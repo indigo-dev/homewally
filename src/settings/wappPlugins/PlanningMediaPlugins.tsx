@@ -12,7 +12,7 @@ import {
 import { ConfirmDialog } from '../../components/ConfirmDialog';
 import { GlyphIcon } from '../../components/Icon';
 import { MapStylePicker } from '../../departures/MapStylePicker';
-import { updateGamesSettings, useGamesSettings } from '../../games/store';
+import { resetGamesRecords, updateGamesSettings, useGamesSettings, useRecords } from '../../games/store';
 import { t, useLanguage } from '../../i18n';
 import { useDeparturesStore } from '../../lib/departures';
 import {
@@ -375,6 +375,9 @@ export function FrameSettingsPlugin() {
 
 export function GamesSettingsPlugin() {
   const g = useGamesSettings();
+  const records = useRecords();
+  const [confirmResetRecords, setConfirmResetRecords] = useState(false);
+  const hasRecords = Object.values(records).some((byPlayer) => Object.keys(byPlayer).length > 0);
   const hasLimits = g.dailyMinutes > 0 || g.from !== 0 || g.to !== 24;
   const [limitsOpen, setLimitsOpen] = useState(hasLimits);
   const showLimits = limitsOpen || hasLimits;
@@ -418,8 +421,28 @@ export function GamesSettingsPlugin() {
               </Row>
             </>
           )}
+          {hasRecords && (
+            <Row label={t('games.resetRecordsTitle')} hint={t('games.resetRecordsHint')}>
+              <button type="button" className="btn danger" onClick={() => setConfirmResetRecords(true)}>
+                {t('games.resetRecordsBtn')}
+              </button>
+            </Row>
+          )}
         </div>
       </Group>
+      {confirmResetRecords && (
+        <ConfirmDialog
+          title={t('games.resetRecordsTitle')}
+          confirmLabel={t('games.resetRecordsBtn')}
+          onConfirm={() => {
+            resetGamesRecords();
+            setConfirmResetRecords(false);
+          }}
+          onClose={() => setConfirmResetRecords(false)}
+        >
+          <p>{t('games.resetRecordsConfirm')}</p>
+        </ConfirmDialog>
+      )}
     </div>
   );
 }

@@ -1,5 +1,5 @@
 import { t } from '../i18n';
-import { birthdays, type Birthday } from './birthdays';
+import { birthdayKindIcon, birthdaySettingsStore, birthdays, type Birthday } from './birthdays';
 import { addDays, startOfDay } from './dates';
 import { dayKey } from './dates';
 import { medsStore, slotTimeOf, visibleMedications, type Medication } from './meds';
@@ -92,6 +92,7 @@ export interface NotificationPlannerInput {
   wasteSettings: WasteSettings;
   meds: readonly Medication[];
   birthdays: readonly Birthday[];
+  birthdaysLeadDays?: number;
   timers?: readonly ActiveTimer[];
 }
 
@@ -191,17 +192,30 @@ export function planUpcomingLocalNotifications(
   }
 
   if (input.settings.birthdays) {
-    for (let dayOffset = 0; dayOffset <= horizonDays; dayOffset++) {
+    const leadDays = Math.max(0, Math.round(input.birthdaysLeadDays ?? 0));
+    const maxOffset = horizonDays + leadDays;
+    for (let dayOffset = 0; dayOffset <= maxOffset; dayOffset++) {
       const day = addDays(start, dayOffset);
       const month = day.getMonth() + 1;
       const dom = day.getDate();
       for (const b of input.birthdays) {
-        if (b.month === month && b.day === dom) {
+        if (b.month !== month || b.day !== dom) continue;
+        const icon = birthdayKindIcon(b.kind);
+        if (dayOffset <= horizonDays) {
           push(
             `bday:${b.id}:${day.getFullYear()}`,
-            `🎂 ${b.name}`,
+            `${icon} ${b.name}`,
             t('birthdays.today'),
             new Date(day.getFullYear(), day.getMonth(), day.getDate(), 9, 0),
+          );
+        }
+        if (leadDays > 0) {
+          const leadDate = addDays(day, -leadDays);
+          push(
+            `bday-lead:${b.id}:${day.getFullYear()}`,
+            `${icon} ${b.name}`,
+            t('birthdays.inDays', { n: leadDays }),
+            new Date(leadDate.getFullYear(), leadDate.getMonth(), leadDate.getDate(), 9, 0),
           );
         }
       }
@@ -233,6 +247,7 @@ export function buildCurrentLocalNotifications(now = new Date()): ScheduledLocal
       wasteSettings: wasteSettingsStore.get(),
       meds: visibleMedications(medsStore.get().medications, miniApps.builtInMembers?.meds, deviceMember),
       birthdays: birthdays.get(),
+      birthdaysLeadDays: birthdaySettingsStore.get().leadDays ?? 7,
       timers: timerStore.get().activeTimers,
     },
     now,

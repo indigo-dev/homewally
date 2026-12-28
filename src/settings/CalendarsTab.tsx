@@ -562,6 +562,15 @@ function CalendarRow({ cal }: { cal: CalendarSource }) {
         </div>
       )}
       <div className="row-actions">
+        <button
+          type="button"
+          className={`chip ${cal.busyOnly ? 'on' : ''}`}
+          aria-pressed={Boolean(cal.busyOnly)}
+          title={t('settings.calendars.busyOnlyHint')}
+          onClick={() => patchCalendar(cal.id, { busyOnly: !cal.busyOnly })}
+        >
+          {t('settings.calendars.busyOnlyBtn')}
+        </button>
         <button type="button" className="btn" onClick={run} disabled={test?.busy}>
           {t('settings.calendars.test')}
         </button>

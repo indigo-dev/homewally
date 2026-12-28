@@ -330,3 +330,11 @@ it('manages allowance balance accounts with credits, payouts, atomic undo, pruni
   expect(allowanceBalanceCents(financeStore.get().allowanceTxs, anna.id)).toBe(0);
   expect(financeStore.get().paid).toEqual([]);
 });
+
+it('supports custom per-participant expense shares alongside default equal splits', () => {
+  const custom = {
+    ...expense(anna, [anna, sam], 1000),
+    shares: { [anna.id]: 300, [sam.id]: 700 },
+  };
+  expect(suggestedSettlements(expenseBalances([custom]))).toEqual([{ from: sam, to: anna, cents: 700 }]);
+});

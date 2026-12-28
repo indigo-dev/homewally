@@ -228,4 +228,26 @@ describe('native Android local notification planner', () => {
     expect(new Date(leadNotif!.triggerAtMs).getHours()).toBe(11);
     expect(items.some((i) => i.title.includes('Vertagt'))).toBe(false);
   });
+
+  it('schedules birthday heads-up reminders based on configured leadDays', () => {
+    const now = new Date(2026, 5, 10, 8, 0); // 2026-06-10
+    const items = planUpcomingLocalNotifications(
+      {
+        settings: { ...defaultLocalNotificationSettings(), enabled: true },
+        sounds: { ...soundSettings.get(), quietEnabled: false },
+        reminders: [],
+        waste: { bins: [], putOut: {} },
+        wasteSettings: { ...defaultWasteSettings(), remindEveningBefore: false },
+        meds: [],
+        birthdays: [{ id: 'b-lead', name: 'Oma', month: 6, day: 20, kind: 'anniversary', createdAt: 1 }],
+        birthdaysLeadDays: 7, // 2026-06-13 09:00
+      },
+      now,
+      7,
+    );
+    const lead = items.find((i) => i.title.includes('Oma'));
+    expect(lead).toBeDefined();
+    expect(lead?.title).toContain('💍');
+    expect(new Date(lead!.triggerAtMs).getDate()).toBe(13);
+  });
 });

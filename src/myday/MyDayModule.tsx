@@ -56,7 +56,8 @@ export function MyDayModule({ onOpenModule }: { onOpenModule: (id: ModuleId) => 
   const lang = useLanguage();
   const { settings: appSettings, members, memberById, calendars, selectedIds, deviceMemberId, paint } = useStore();
   const miniApps = useMiniApps();
-  const { state, settings, upsertTask, removeTask, setTaskDone, clearDone, clearSnoozed } = useMyDay();
+  const { state, settings, upsertTask, addQuickTask, removeTask, setTaskDone, clearDone, clearSnoozed } = useMyDay();
+  const [quickText, setQuickText] = useState('');
 
   const features = useMemo(() => visibleMyDayFeatures(settings), [settings]);
   const [rawTab, setTab] = useSessionTab<MyDayFeatureId>('myday', defaultMyDayFeature(settings));
@@ -96,7 +97,7 @@ export function MyDayModule({ onOpenModule }: { onOpenModule: (id: ModuleId) => 
     return memberById.get(only);
   }, [selectedIds, memberById]);
 
-  const actorMemberId = singleMember?.id ?? deviceMemberId ?? members[0]?.id;
+  const actorMemberId = singleMember?.id ?? deviceMemberId ?? undefined;
   const defaultNewMemberIds = useMemo(() => {
     if (selectedIds.size > 0) return [...selectedIds];
     if (deviceMemberId && memberById.has(deviceMemberId)) return [deviceMemberId];
@@ -591,6 +592,30 @@ export function MyDayModule({ onOpenModule }: { onOpenModule: (id: ModuleId) => 
 
             {/* Right column: Active Actionable Feed */}
             <section className="myday-feed" aria-label={t('myday.feedAria')}>
+              <form
+                className="myday-quick-row"
+                onSubmit={(e) => {
+                  e.preventDefault();
+                  const added = addQuickTask(quickText, { memberIds: defaultNewMemberIds, due: viewedYmd, bucket: 'anytime' });
+                  if (added) {
+                    setQuickText('');
+                    haptic('tap');
+                    playSound('eventSaved');
+                  }
+                }}
+              >
+                <input
+                  type="text"
+                  maxLength={160}
+                  value={quickText}
+                  onChange={(e) => setQuickText(e.target.value)}
+                  placeholder={t('myday.quickAddPlaceholder')}
+                  aria-label={t('myday.quickAddPlaceholder')}
+                />
+                <button type="submit" className="btn primary" disabled={!quickText.trim()} aria-label={t('myday.addTask')}>
+                  <GlyphIcon glyph="+" name="wappPlus" />
+                </button>
+              </form>
               {snoozedCount > 0 && (
                 <div className="myday-feed-controls">
                   <button

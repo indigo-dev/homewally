@@ -222,7 +222,9 @@ export function VaccineEditor({
   const lang = useLanguage();
   const [memberId, setMemberId] = useState(initial.memberId);
   const [name, setName] = useState(initial.name);
+  const [datePrecision, setDatePrecision] = useState<'day' | 'year'>(initial.datePrecision === 'year' ? 'year' : 'day');
   const [lastDate, setLastDate] = useState(initial.lastDate || dayKey(startOfDay(today)));
+  const [lastYear, setLastYear] = useState(() => (initial.lastDate ? initial.lastDate.slice(0, 4) : String(today.getFullYear())));
   const [scheduled, setScheduled] = useState(!!initial.validUntil);
   const [boosterYears, setBoosterYears] = useState(initial.boosterYears ?? 0);
   const [validUntil, setValidUntil] = useState(initial.validUntil ?? '');
@@ -249,15 +251,18 @@ export function VaccineEditor({
     setValidUntil(yrs > 0 && lastDate ? dayKey(addHealthMonths(parseHealthYmd(lastDate), yrs * 12)) : '');
   };
 
+  const effectiveLastDate = datePrecision === 'year' && /^\d{4}$/.test(lastYear.trim()) ? `${lastYear.trim()}-01-01` : lastDate;
+
   const submit = (e: React.FormEvent) => {
     e.preventDefault();
-    if (changed || !name.trim() || !memberId || !lastDate) return;
+    if (changed || !name.trim() || !memberId || !effectiveLastDate) return;
     onSave({
       id: initial.id,
       createdAt: initial.createdAt,
       memberId,
       name: name.trim(),
-      lastDate,
+      lastDate: effectiveLastDate,
+      ...(datePrecision === 'year' ? { datePrecision: 'year' as const } : {}),
       ...(scheduled && validUntil ? { validUntil, ...(boosterYears ? { boosterYears } : {}) } : {}),
       ...(notes.trim() ? { notes: notes.trim() } : {}),
     });
@@ -337,17 +342,46 @@ export function VaccineEditor({
           )}
 
           <div className="field-row">
-            <label className="event-field">
+            <div className="event-field">
               <span>{previous ? t('health.boosterDate') : t('health.vaccineLastDateLabel')}</span>
-              <input
-                type="date"
-                min={previous?.lastDate}
-                max={dayKey(today)}
-                value={lastDate}
-                onChange={(e) => handleLastDateChange(e.target.value)}
-                required
-              />
-            </label>
+              {!previous && (
+                <OptionGroup<'day' | 'year'>
+                  size="small"
+                  label={t('health.vaccineLastDateLabel')}
+                  value={datePrecision}
+                  onChange={setDatePrecision}
+                  options={[
+                    { value: 'day', label: t('health.dateExact') },
+                    { value: 'year', label: t('health.dateYearOnly') },
+                  ]}
+                />
+              )}
+              {datePrecision === 'year' && !previous ? (
+                <input
+                  type="number"
+                  min={1930}
+                  max={today.getFullYear()}
+                  value={lastYear}
+                  onChange={(e) => {
+                    const y = e.target.value;
+                    setLastYear(y);
+                    if (/^\d{4}$/.test(y) && boosterYears > 0) {
+                      setValidUntil(dayKey(addHealthMonths(parseHealthYmd(`${y}-01-01`), boosterYears * 12)));
+                    }
+                  }}
+                  required
+                />
+              ) : (
+                <input
+                  type="date"
+                  min={previous?.lastDate}
+                  max={dayKey(today)}
+                  value={lastDate}
+                  onChange={(e) => handleLastDateChange(e.target.value)}
+                  required
+                />
+              )}
+            </div>
             <div className="event-field">
               <span>{t('health.vaccineValidityLabel')}</span>
               <OptionGroup<'scheduled' | 'none'>

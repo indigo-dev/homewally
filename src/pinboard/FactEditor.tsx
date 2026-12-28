@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { Avatar } from '../components/Avatar';
+import { ConfirmDialog } from '../components/ConfirmDialog';
 import { Modal } from '../components/Modal';
 import { OptionGroup } from '../components/OptionGroup';
 import { Switch } from '../settings/controls';
@@ -27,6 +28,7 @@ export function FactEditor({
   const [category, setCategory] = useState<PinboardCategory>(fact.category);
   const [memberIds, setMemberIds] = useState<string[]>(fact.memberIds);
   const [masked, setMasked] = useState(Boolean(fact.masked));
+  const [askDelete, setAskDelete] = useState(false);
   const titleRef = useRef<HTMLInputElement>(null);
 
   useEffect(() => {
@@ -50,6 +52,19 @@ export function FactEditor({
       masked: masked || undefined,
     });
   };
+
+  if (askDelete) {
+    return (
+      <ConfirmDialog
+        title={t('pinboard.facts.deleteTitle')}
+        confirmLabel={t('common.delete')}
+        onConfirm={onDelete}
+        onClose={() => setAskDelete(false)}
+      >
+        <p>{t('pinboard.facts.deleteConfirm', { title: title.trim() || fact.title })}</p>
+      </ConfirmDialog>
+    );
+  }
 
   return (
     <Modal onClose={onClose} label={isNew ? t('pinboard.facts.newTitle') : t('pinboard.facts.editTitle')}>
@@ -137,6 +152,19 @@ export function FactEditor({
               </button>
               {members.map((m) => {
                 const on = memberIds.includes(m.id);
+                if (askDelete) {
+                  return (
+                    <ConfirmDialog
+                      title={t('pinboard.facts.deleteTitle')}
+                      confirmLabel={t('common.delete')}
+                      onConfirm={onDelete}
+                      onClose={() => setAskDelete(false)}
+                    >
+                      <p>{t('pinboard.facts.deleteConfirm', { title: title.trim() || fact.title })}</p>
+                    </ConfirmDialog>
+                  );
+                }
+
                 return (
                   <button
                     key={m.id}
@@ -168,7 +196,7 @@ export function FactEditor({
 
         <div className="modal-actions todo-editor-actions">
           {!isNew && (
-            <button type="button" className="btn danger" onClick={onDelete}>
+            <button type="button" className="btn danger" onClick={() => setAskDelete(true)}>
               {t('common.delete')}
             </button>
           )}

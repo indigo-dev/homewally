@@ -3,10 +3,13 @@ import { Avatar } from '../components/Avatar';
 import { ConfirmDialog } from '../components/ConfirmDialog';
 import { ViewTabs } from '../components/ViewTabs';
 import { t } from '../i18n';
+import { useToday } from '../lib/clock';
+import { addDays, dayKey, fmt } from '../lib/dates';
 import { haptic } from '../lib/haptics';
-import { subjectMap, subjectsFor } from '../lib/school';
+import { subjectMap, subjectsFor, timetableCellsForDate } from '../lib/school';
 import {
   SUPPLY_PRESETS,
+  packCheckKey,
   schoolShoppingItemId,
   supplyEmojiFor,
   useSchoolExtras,
@@ -403,15 +406,29 @@ export function SchoolSuppliesPanel({ kids, selectedKidId }: { kids: Member[]; s
 
 export function SchoolPackPanel({ kids }: { kids: Member[] }) {
   const { school, paint } = useStore();
-  const { packHints, setPackHint } = useSchoolExtras();
+  const { packHints, packChecked = {}, dayOverrides = [], setPackHint, togglePackChecked } = useSchoolExtras();
   const subjects = subjectMap(school, paint);
+  const today = useToday();
+
+  const nextSchoolDate = useMemo(() => {
+    for (let i = 1; i <= 7; i++) {
+      const cand = addDays(today, i);
+      const wd = cand.getDay();
+      if (wd >= 1 && wd <= 5) return cand;
+    }
+    return addDays(today, 1);
+  }, [today]);
+  const nextYmd = dayKey(nextSchoolDate);
+  const nextDayIdx = nextSchoolDate.getDay() - 1;
 
   const usedSubjectIds = useMemo(() => {
     const ids = new Set<string>();
     for (const k of kids) {
       if (!k.timetable) continue;
-      for (const row of k.timetable.cells) {
-        for (const id of row) if (id) ids.add(id);
+      for (const grid of [k.timetable.cells, ...(k.timetable.cellsB ? [k.timetable.cellsB] : [])]) {
+        for (const row of grid) {
+          for (const id of row) if (id) ids.add(id);
+        }
       }
     }
     return [...ids];
@@ -419,6 +436,70 @@ export function SchoolPackPanel({ kids }: { kids: Member[] }) {
 
   return (
     <div className="sx-wrap">
+      {kids.map((kid) => {
+        if (!kid.timetable) return null;
+        const grid = timetableCellsForDate(kid.timetable, nextSchoolDate);
+        const ov = dayOverrides.find((o) => o.memberId === kid.id && o.date === nextYmd);
+        const cancelled = ov?.cancelledPeriods?.length ? new Set(ov.cancelledPeriods) : null;
+        const row = (grid[nextDayIdx] ?? []).filter((id, idx): id is string => Boolean(id) && !cancelled?.has(idx));
+        const uniqueIds = [...new Set(row)];
+        const checkedList = packChecked[packCheckKey(kid.id, nextYmd)] ?? [];
+        const checkedSet = new Set(checkedList);
+        const items = uniqueIds.map((id) => ({ id, sub: subjects.get(id), hint: packHints[id] })).filter((x) => Boolean(x.sub));
+        const doneCount = items.filter((it) => checkedSet.has(it.id)).length;
+        return (
+          <section key={kid.id} className="sx-card">
+            <div className="sx-sec-bar">
+              <h3 className="sx-sec-head">
+                <Avatar member={kid} size={24} ring={false} />
+                {t('schoolExtras.packChecklistTitle', {
+                  name: kid.name,
+                  day: fmt(nextSchoolDate, { weekday: 'short', day: 'numeric', month: 'short' }),
+                })}
+              </h3>
+              {items.length > 0 && (
+                <span className="muted small">
+                  {doneCount}/{items.length}
+                </span>
+              )}
+            </div>
+            {ov?.note && <p className="muted small">📌 {ov.note}</p>}
+            {items.length === 0 ? (
+              <p className="muted small">{t('schoolDay.freeTomorrow')}</p>
+            ) : (
+              <div className="sx-pack-checklist">
+                {items.map(({ id, sub, hint }) => {
+                  const done = checkedSet.has(id);
+                  return (
+                    <button
+                      key={id}
+                      type="button"
+                      className={`sx-pack-check-row ${done ? 'is-done' : ''}`}
+                      aria-pressed={done}
+                      style={{ '--sub-c': sub!.color } as CSSProperties}
+                      onClick={() => {
+                        togglePackChecked(kid.id, nextYmd, id, today);
+                        haptic('tap');
+                        playSound(done ? 'shopPop' : 'todoDone');
+                      }}
+                    >
+                      <span className="sx-pack-check-box" aria-hidden>
+                        {done ? '✓' : ''}
+                      </span>
+                      <span className="sx-pack-badge">{sub!.short}</span>
+                      <span className="sx-pack-check-text">
+                        <strong>{sub!.name}</strong>
+                        {hint && <small className="muted">{hint}</small>}
+                      </span>
+                    </button>
+                  );
+                })}
+              </div>
+            )}
+          </section>
+        );
+      })}
+
       <section className="sx-card">
         <div className="sx-sec-bar">
           <h3 className="sx-sec-head">

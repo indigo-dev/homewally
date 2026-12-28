@@ -615,7 +615,10 @@ function HealthRecord({ onSettings, onProfile, scopedMembers }: HealthProps & { 
                               : t('health.vaccineValidFor', { span: formatHealthRemaining(info.daysLeft ?? 0) })}
                         </span>
                         <span className="muted small">
-                          {t('health.lastLabel')}: {fmt(parseHealthYmd(v.lastDate), { day: 'numeric', month: 'short', year: 'numeric' })}
+                          {t('health.lastLabel')}:{' '}
+                          {v.datePrecision === 'year'
+                            ? v.lastDate.slice(0, 4)
+                            : fmt(parseHealthYmd(v.lastDate), { day: 'numeric', month: 'short', year: 'numeric' })}
                         </span>
                         {v.validUntil && (
                           <span className="muted small">

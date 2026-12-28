@@ -14,6 +14,8 @@ export interface IcsEvent {
   allDay: boolean;
   location?: string;
   notes?: string;
+  /** true when CLASS:PRIVATE or CLASS:CONFIDENTIAL is set in the ICS source */
+  isPrivate?: boolean;
 }
 
 interface Prop {
@@ -400,6 +402,7 @@ interface RawEvent {
   title: string;
   location?: string;
   notes?: string;
+  isPrivate: boolean;
   cancelled: boolean;
   rrule?: Rule;
   exdates: Set<string>;
@@ -454,6 +457,7 @@ function readEvent(c: Comp): RawEvent | null {
     const p = get(n);
     return p ? unescapeText(p.value).trim() || undefined : undefined;
   };
+  const cls = (get('CLASS')?.value ?? '').trim().toUpperCase();
   return {
     uid: get('UID')?.value.trim() || `${start.naive}-${text('SUMMARY') ?? ''}`,
     start,
@@ -463,6 +467,7 @@ function readEvent(c: Comp): RawEvent | null {
     title: text('SUMMARY') ?? '(Ohne Titel)',
     location: text('LOCATION'),
     notes: text('DESCRIPTION'),
+    isPrivate: cls === 'PRIVATE' || cls === 'CONFIDENTIAL',
     cancelled: (get('STATUS')?.value ?? '').trim().toUpperCase() === 'CANCELLED',
     rrule: rr ? (parseRule(rr.value) ?? undefined) : undefined,
     exdates,
@@ -482,7 +487,16 @@ function instance(ev: RawEvent, naive: Naive): IcsEvent {
     start = toReal(naive, ev.start.zone);
     end = new Date(start.getTime() + ev.durationMs);
   }
-  return { uid: ev.uid, title: ev.title, start, end, allDay: ev.allDay, location: ev.location, notes: ev.notes };
+  return {
+    uid: ev.uid,
+    title: ev.title,
+    start,
+    end,
+    allDay: ev.allDay,
+    location: ev.location,
+    notes: ev.notes,
+    ...(ev.isPrivate ? { isPrivate: true } : {}),
+  };
 }
 
 function overlaps(e: IcsEvent, from: Date, to: Date): boolean {

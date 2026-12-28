@@ -288,6 +288,19 @@ export interface SchoolReportCard {
   grades: Record<string, number>;
 }
 
+export interface SchoolDayOverride {
+  id: string;
+  memberId: string;
+  /** YYYY-MM-DD */
+  date: string;
+  /** 0-based period indices cancelled on this day */
+  cancelledPeriods?: number[];
+  /** optional override end time HH:MM (e.g. early dismissal or field trip) */
+  endTime?: string;
+  /** optional short note (e.g. "Wandertag") */
+  note?: string;
+}
+
 export interface SchoolExtrasState {
   supplies: SchoolSupply[];
   exams: SchoolExam[];
@@ -297,6 +310,10 @@ export interface SchoolExtrasState {
   reportCards: SchoolReportCard[];
   /** subjectId -> short packing reminder (e.g. "Hallenschuhe & Trinkflasche") */
   packHints: Record<string, string>;
+  /** `${memberId}|${ymd}` -> checked subject IDs for the next-day packing checklist */
+  packChecked?: Record<string, string[]>;
+  /** Manual single-day exceptions (cancelled lessons, early end, field trips) */
+  dayOverrides?: SchoolDayOverride[];
   /** Automatically sync needed school supplies into the Shopping list under a dedicated "School" category. */
   syncSuppliesToShopping?: boolean;
 }
@@ -499,6 +516,29 @@ function parseReportCard(raw: unknown): SchoolReportCard | null {
   return { id: raw.id, memberId, title, date, grades, term: parseTerm(raw.term) };
 }
 
+function parseDayOverride(raw: unknown): SchoolDayOverride | null {
+  if (!isRecord(raw) || typeof raw.id !== 'string' || !raw.id) return null;
+  const memberId = typeof raw.memberId === 'string' && raw.memberId ? raw.memberId : '';
+  const date = typeof raw.date === 'string' && YMD_RE.test(raw.date) ? raw.date : '';
+  if (!memberId || !date) return null;
+  const cancelledPeriods = Array.isArray(raw.cancelledPeriods)
+    ? [...new Set(raw.cancelledPeriods.filter((n): n is number => typeof n === 'number' && Number.isInteger(n) && n >= 0 && n <= 16))].sort(
+        (a, b) => a - b,
+      )
+    : undefined;
+  const endTime = typeof raw.endTime === 'string' && HM_RE.test(raw.endTime) ? raw.endTime : undefined;
+  const note = typeof raw.note === 'string' && raw.note.trim() ? raw.note.trim().slice(0, 120) : undefined;
+  if (!cancelledPeriods?.length && !endTime && !note) return null;
+  return {
+    id: raw.id,
+    memberId,
+    date,
+    ...(cancelledPeriods?.length ? { cancelledPeriods } : {}),
+    ...(endTime ? { endTime } : {}),
+    ...(note ? { note } : {}),
+  };
+}
+
 function parseState(raw: unknown): SchoolExtrasState {
   const r = isRecord(raw) ? raw : {};
   const supplies = Array.isArray(r.supplies) ? r.supplies.map(parseSupply).filter((s): s is SchoolSupply => !!s) : [];
@@ -513,6 +553,17 @@ function parseState(raw: unknown): SchoolExtrasState {
       if (k && typeof v === 'string' && v.trim()) packHints[k] = v.trim();
     }
   }
+  let packChecked: Record<string, string[]> | undefined;
+  if (isRecord(r.packChecked)) {
+    const clean: Record<string, string[]> = {};
+    for (const [k, v] of Object.entries(r.packChecked)) {
+      if (!k || !Array.isArray(v)) continue;
+      const ids = [...new Set(v.filter((x): x is string => typeof x === 'string' && x.length > 0))];
+      if (ids.length) clean[k] = ids;
+    }
+    if (Object.keys(clean).length) packChecked = clean;
+  }
+  const dayOverrides = Array.isArray(r.dayOverrides) ? r.dayOverrides.map(parseDayOverride).filter((x): x is SchoolDayOverride => !!x) : [];
   return {
     supplies,
     exams,
@@ -521,6 +572,8 @@ function parseState(raw: unknown): SchoolExtrasState {
     grades,
     reportCards,
     packHints,
+    ...(packChecked ? { packChecked } : {}),
+    ...(dayOverrides.length ? { dayOverrides } : {}),
     syncSuppliesToShopping: r.syncSuppliesToShopping === true,
   };
 }
@@ -1090,6 +1143,46 @@ export function setPackHint(subjectId: string, hint: string): void {
   });
 }
 
+export function packCheckKey(memberId: string, ymd: string): string {
+  return `${memberId}|${ymd}`;
+}
+
+export function togglePackChecked(memberId: string, ymd: string, itemId: string, today = new Date()): void {
+  if (!memberId || !YMD_RE.test(ymd) || !itemId) return;
+  const cutoff = dayKey(addDays(today, -14));
+  schoolExtrasStore.set((s) => {
+    const next: Record<string, string[]> = {};
+    for (const [k, v] of Object.entries(s.packChecked ?? {})) {
+      const d = k.split('|')[1] ?? '';
+      if (!YMD_RE.test(d) || d >= cutoff) next[k] = v;
+    }
+    const key = packCheckKey(memberId, ymd);
+    const cur = next[key] ?? [];
+    const updated = cur.includes(itemId) ? cur.filter((x) => x !== itemId) : [...cur, itemId];
+    if (updated.length) next[key] = updated;
+    else delete next[key];
+    return { ...s, packChecked: Object.keys(next).length ? next : undefined };
+  });
+}
+
+export function upsertSchoolDayOverride(override: Omit<SchoolDayOverride, 'id'> & { id?: string }): void {
+  const clean = parseDayOverride({ ...override, id: override.id ?? `${override.memberId}:${override.date}` });
+  schoolExtrasStore.set((s) => {
+    const list = (s.dayOverrides ?? []).filter(
+      (x) => !(x.memberId === override.memberId && x.date === override.date) && x.id !== override.id,
+    );
+    if (!clean) return { ...s, dayOverrides: list.length ? list : undefined };
+    return { ...s, dayOverrides: [...list, clean].sort((a, b) => a.date.localeCompare(b.date)) };
+  });
+}
+
+export function removeSchoolDayOverride(memberId: string, date: string): void {
+  schoolExtrasStore.set((s) => {
+    const list = (s.dayOverrides ?? []).filter((x) => !(x.memberId === memberId && x.date === date));
+    return { ...s, dayOverrides: list.length ? list : undefined };
+  });
+}
+
 export function pruneSchoolExtrasMember(memberId: string): void {
   schoolExtrasStore.set((s) => ({
     ...s,
@@ -1099,6 +1192,7 @@ export function pruneSchoolExtrasMember(memberId: string): void {
     teachers: s.teachers.filter((x) => x.memberId !== memberId),
     grades: s.grades.filter((x) => x.memberId !== memberId),
     reportCards: s.reportCards.filter((x) => x.memberId !== memberId),
+    dayOverrides: (s.dayOverrides ?? []).filter((x) => x.memberId !== memberId),
   }));
 }
 
@@ -1128,6 +1222,9 @@ export function useSchoolExtras() {
     upsertReportCard,
     removeReportCard,
     setPackHint,
+    togglePackChecked,
+    upsertDayOverride: upsertSchoolDayOverride,
+    removeDayOverride: removeSchoolDayOverride,
   };
 }
 

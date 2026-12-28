@@ -4,6 +4,7 @@ import { ConfirmDialog } from '../components/ConfirmDialog';
 import { GlyphIcon } from '../components/Icon';
 import { Modal, useModalClose } from '../components/Modal';
 import { OverlayToast } from '../components/OverlayToast';
+import { OptionGroup } from '../components/OptionGroup';
 import { PersonPicker } from '../components/PersonPicker';
 import { ViewTabs } from '../components/ViewTabs';
 import { locale, t } from '../i18n';
@@ -742,6 +743,13 @@ function ExpenseEditor({
     entry?.participants.map((p) => p.memberId ?? p.id) ??
       (proposal ? [proposal.to.memberId ?? proposal.to.id] : settlement ? [] : currentPeople.map((m) => m.id)),
   );
+  const [customSplit, setCustomSplit] = useState(Boolean(!settlement && entry?.shares));
+  const [customShares, setCustomShares] = useState<Record<string, string>>(() => {
+    if (!entry?.shares) return {};
+    const out: Record<string, string> = {};
+    for (const [k, v] of Object.entries(entry.shares)) out[k] = (v / 100).toFixed(2).replace('.', ',');
+    return out;
+  });
   const [remove, setRemove] = useState(false);
 
   const ref = (id: string): FinancePerson | undefined => {
@@ -749,6 +757,19 @@ function ExpenseEditor({
     return member ? { id, memberId: id, name: member.name } : knownRefs.get(id);
   };
   const cents = centsFromInput(amount);
+  const resolvedCustomShares = useMemo(() => {
+    if (!customSplit || settlement || splits.length < 2 || !cents) return null;
+    const map: Record<string, number> = {};
+    let sum = 0;
+    for (const id of splits) {
+      const raw = (customShares[id] ?? '').trim();
+      const val = raw === '' || raw === '0' || raw === '0,00' || raw === '0.00' ? 0 : centsFromInput(raw);
+      if (val === undefined || val < 0) return { map, sum, valid: false };
+      map[id] = val;
+      sum += val;
+    }
+    return { map, sum, valid: sum === cents };
+  }, [customSplit, settlement, splits, customShares, cents]);
   const title = `${group.icon} ${group.name || t('finance.household')} · ${t(
     entry ? 'common.edit' : settlement ? 'finance.paymentShort' : 'finance.addExpense',
   )}`;
@@ -758,7 +779,8 @@ function ExpenseEditor({
     !!label.trim() &&
     !!payer &&
     splits.length > 0 &&
-    (!settlement || (splits.length === 1 && !splits.includes(payer)));
+    (!settlement || (splits.length === 1 && !splits.includes(payer))) &&
+    (!customSplit || settlement || splits.length < 2 || Boolean(resolvedCustomShares?.valid));
 
   const preview =
     settlement && valid && cents
@@ -785,7 +807,18 @@ function ExpenseEditor({
       setChanged(true);
       return;
     }
-    onSave({ id: entry?.id ?? uid(), group: group.name, title: label.trim(), date, cents, payer: source, participants, settlement });
+    const shares = customSplit && !settlement && splits.length >= 2 && resolvedCustomShares?.valid ? resolvedCustomShares.map : undefined;
+    onSave({
+      id: entry?.id ?? uid(),
+      group: group.name,
+      title: label.trim(),
+      date,
+      cents,
+      payer: source,
+      participants,
+      ...(shares ? { shares } : {}),
+      settlement,
+    });
   };
 
   if (remove && entry)
@@ -875,14 +908,60 @@ function ExpenseEditor({
               onChange={(id) => id && setSplits([id])}
             />
           ) : (
-            <PersonPicker
-              className="finance-pills"
-              mode="multi"
-              label={t('finance.split')}
-              members={people}
-              selectedIds={splits}
-              onToggle={({ id }) => setSplits((cur) => (cur.includes(id) ? cur.filter((x) => x !== id) : [...cur, id]))}
-            />
+            <>
+              <PersonPicker
+                className="finance-pills"
+                mode="multi"
+                label={t('finance.split')}
+                members={people}
+                selectedIds={splits}
+                onToggle={({ id }) => setSplits((cur) => (cur.includes(id) ? cur.filter((x) => x !== id) : [...cur, id]))}
+              />
+              {splits.length > 1 && (
+                <div style={{ marginTop: 10 }}>
+                  <OptionGroup<'equal' | 'custom'>
+                    size="small"
+                    label={t('finance.splitModeLabel')}
+                    value={customSplit ? 'custom' : 'equal'}
+                    onChange={(next) => {
+                      const on = next === 'custom';
+                      setCustomSplit(on);
+                      if (on && cents) {
+                        const init: Record<string, string> = {};
+                        splits.forEach((id, i) => {
+                          init[id] = (splitCents(cents, splits.length, i) / 100).toFixed(2).replace('.', ',');
+                        });
+                        setCustomShares(init);
+                      }
+                    }}
+                    options={[
+                      { value: 'equal', label: t('finance.splitEqual') },
+                      { value: 'custom', label: t('finance.splitCustom') },
+                    ]}
+                  />
+                  {customSplit && (
+                    <div className="finance-fields" style={{ marginTop: 8 }}>
+                      {splits.map((id) => (
+                        <label key={id}>
+                          {ref(id)?.name ?? id}
+                          <input
+                            inputMode="decimal"
+                            value={customShares[id] ?? ''}
+                            placeholder="0,00"
+                            onChange={(e) => setCustomShares((cur) => ({ ...cur, [id]: e.target.value }))}
+                          />
+                        </label>
+                      ))}
+                      {cents && resolvedCustomShares && !resolvedCustomShares.valid && (
+                        <small className="muted" role="status">
+                          {t('finance.splitDiff', { amount: money(Math.abs(cents - resolvedCustomShares.sum)) })}
+                        </small>
+                      )}
+                    </div>
+                  )}
+                </div>
+              )}
+            </>
           )}
         </fieldset>
         {valid && cents && (
@@ -907,7 +986,10 @@ function ExpenseEditor({
             ) : (
               splits.map((id, i) => (
                 <span key={id}>
-                  {ref(id)?.name} · {money(splitCents(cents, splits.length, i))}
+                  {ref(id)?.name} ·{' '}
+                  {money(
+                    customSplit && resolvedCustomShares?.valid ? (resolvedCustomShares.map[id] ?? 0) : splitCents(cents, splits.length, i),
+                  )}
                 </span>
               ))
             )}

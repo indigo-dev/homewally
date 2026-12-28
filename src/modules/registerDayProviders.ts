@@ -97,14 +97,15 @@ registerDayTaskProvider({
   moduleId: 'meds',
   subscribe: (fn) => medsStore.subscribe(fn),
   getSnapshot: () => medsStore.get(),
-  collect: ({ date, ymd, groupMeds }) => {
+  collect: ({ date, ymd, groupMeds, singlePersonSelected }) => {
     const state = medsStore.get();
     const allowed = miniAppsStore.get().builtInMembers?.meds;
     const active = state.medications.filter((m) => m.active && (!allowed?.length || !m.memberId || allowed.includes(m.memberId)));
     const doses = dueDosesForDay(active, state.logs, date);
     if (doses.length === 0) return [];
+    const discreet = singlePersonSelected !== true;
 
-    if (groupMeds !== false) {
+    if (groupMeds !== false || discreet) {
       const groups = new Map<string, ScheduledDose[]>();
       for (const d of doses) {
         const key = `${d.med.memberId ?? ''}|${d.slot}`;
@@ -118,8 +119,16 @@ registerDayTaskProvider({
         const allDone = list.every((d) => Boolean(d.log));
         const slotLabel = t(`meds.slots.${first.slot}`);
         const names = list.map((d) => (d.med.dosage ? `${d.med.name} (${d.med.dosage})` : d.med.name)).join(' · ');
-        const title = list.length === 1 ? first.med.name : `${slotLabel} · ${t('myday.medsCount', { n: list.length })}`;
-        const subtitle = list.length === 1 ? [slotLabel, first.med.dosage].filter(Boolean).join(' · ') : names;
+        const title = discreet
+          ? `${slotLabel} · ${t('meds.discreetDose')}`
+          : list.length === 1
+            ? first.med.name
+            : `${slotLabel} · ${t('myday.medsCount', { n: list.length })}`;
+        const subtitle = discreet
+          ? t('myday.medsCount', { n: list.length })
+          : list.length === 1
+            ? [slotLabel, first.med.dosage].filter(Boolean).join(' · ')
+            : names;
         const memberIds = first.med.memberId ? [first.med.memberId] : [];
         out.push({
           id: `meds:slot:${key}:${ymd}`,

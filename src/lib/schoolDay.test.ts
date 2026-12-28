@@ -57,4 +57,22 @@ describe('school day', () => {
     timetable.cells[1] = [];
     expect(schoolDay(kid, monday, true, new Map(), new Map()).following).toBeUndefined();
   });
+
+  it('resolves A/B week cells and applies single-day overrides to lessons, end time and note', () => {
+    const { kid, timetable } = student();
+    timetable.cellsB = timetable.cells.map((row) => [...row]);
+    timetable.cellsB[1] = ['en', 'en', 'ma'];
+    // 2026-12-22 is ISO week 52 (even -> B week)
+    const bDay = schoolDay(kid, tuesday(8, 15), false, new Map(), new Map(), hints);
+    expect(bDay.current?.id).toBe('en');
+    expect(bDay.end).toBe('10:40');
+
+    // Override cancels period 2 (ma) and sets early end + note
+    const overridden = schoolDay(kid, tuesday(8, 15), false, new Map(), new Map(), hints, [
+      { id: 'ov1', memberId: kid.id, date: '2026-12-22', cancelledPeriods: [2], endTime: '09:35', note: 'Wandertag' },
+    ]);
+    expect(overridden.cells[2]).toBeNull();
+    expect(overridden.end).toBe('09:35');
+    expect(overridden.overrideNote).toBe('Wandertag');
+  });
 });

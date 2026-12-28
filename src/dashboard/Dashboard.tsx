@@ -21,6 +21,7 @@ import {
   setPositions,
   setWidgetRoute,
   removeWidget,
+  restoreWidget,
   dashboardLayout,
   pagesOf,
   pageTitle,
@@ -165,6 +166,12 @@ export function Dashboard({ reloadKey, editing, onEditing, openModule, startFram
     const timer = window.setTimeout(() => setLaunchError(''), 4000);
     return () => window.clearTimeout(timer);
   }, [launchError]);
+  const [removedToast, setRemovedToast] = useState<{ widget: WidgetInstance; pageId: string; index: number } | null>(null);
+  useEffect(() => {
+    if (!removedToast) return;
+    const timer = window.setTimeout(() => setRemovedToast(null), 5000);
+    return () => window.clearTimeout(timer);
+  }, [removedToast]);
   const swipe = useRef<{
     startX: number;
     startY: number;
@@ -245,7 +252,8 @@ export function Dashboard({ reloadKey, editing, onEditing, openModule, startFram
       document.removeEventListener('visibilitychange', onVis);
     };
   }, [settings.refreshMinutes]);
-  const { events: raw } = useEvents(range, members, calendars, proxyOf(settings), nonce);
+  const { events: raw, status: eventsStatus } = useEvents(range, members, calendars, proxyOf(settings), nonce);
+  const eventsStale = useMemo(() => Object.values(eventsStatus).some((s) => s.state === 'error'), [eventsStatus]);
   const events = useMemo(() => {
     const ids = new Set(members.map((m) => m.id));
     return raw
@@ -262,8 +270,8 @@ export function Dashboard({ reloadKey, editing, onEditing, openModule, startFram
   const pinboard = usePinboardNotes();
   const shopping = useShopping();
   const data = useMemo<DashData>(
-    () => ({ events, pinboard, shopping, marks, openModule, startFrame, openSettings }),
-    [events, pinboard, shopping, marks, openModule, startFrame, openSettings],
+    () => ({ events, eventsStale, pinboard, shopping, marks, openModule, startFrame, openSettings }),
+    [events, eventsStale, pinboard, shopping, marks, openModule, startFrame, openSettings],
   );
 
   /* ---------------- grid geometry */
@@ -1088,6 +1096,26 @@ export function Dashboard({ reloadKey, editing, onEditing, openModule, startFram
           {launchError}
         </OverlayToast>
       )}
+      {removedToast && (
+        <OverlayToast
+          tone="info"
+          onClose={() => setRemovedToast(null)}
+          action={
+            <button
+              type="button"
+              className="link"
+              onClick={() => {
+                restoreWidget(removedToast.widget, removedToast.pageId, removedToast.index);
+                setRemovedToast(null);
+              }}
+            >
+              {t('dashboard.undo')}
+            </button>
+          }
+        >
+          {t('dashboard.widgetRemoved', { title: widgetDef(removedToast.widget.type).title })}
+        </OverlayToast>
+      )}
       {hasPages && (
         <div className="dash-page-tabs">
           <ViewTabs
@@ -1206,8 +1234,10 @@ export function Dashboard({ reloadKey, editing, onEditing, openModule, startFram
                                   aria-label={t('dashboard.removeWidget', { title: widgetDef(w.type).title })}
                                   onClick={(e) => {
                                     e.stopPropagation();
+                                    const idx = stored.findIndex((item) => item.id === w.id);
                                     if (w.id === anchor) setAnchor(layout.find((item) => item.id !== w.id)?.id ?? '');
                                     removeWidget(w.id, page.id);
+                                    setRemovedToast({ widget: w, pageId: page.id, index: idx >= 0 ? idx : stored.length });
                                   }}
                                 >
                                   <svg className="dw-remove-icon" viewBox="0 0 12 12" width="12" height="12" aria-hidden>

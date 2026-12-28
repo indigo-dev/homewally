@@ -25,10 +25,12 @@ import {
   newTimetable,
   SCHOOL_DAYS,
   SCHOOL_TYPES,
+  schoolWeekParity,
   SUBJECT_COLORS,
   subjectMap,
   subjectsFor,
   schoolDayName,
+  timetableCellsForDate,
 } from '../lib/school';
 import { haptic } from '../lib/haptics';
 import { useSessionScroll, useSessionState, useSessionTab } from '../lib/hooks';
@@ -37,6 +39,8 @@ import { contrastInk, type Paint } from '../lib/colors';
 import { Avatar } from '../components/Avatar';
 import { ModuleHeader } from '../components/Header';
 import { IcsImportModal } from '../components/IcsImportModal';
+import { Modal } from '../components/Modal';
+import { OptionGroup } from '../components/OptionGroup';
 import { OverlayToast } from '../components/OverlayToast';
 import { WappToolbar, type ViewTabOption } from '../components/ViewTabs';
 import { parseTimetableIcs } from '../lib/academicIcs';
@@ -57,6 +61,7 @@ import {
   useSchoolExtras,
   useSchoolSettings,
   visibleSchoolFeatures,
+  type SchoolDayOverride,
   type SchoolFeatureId,
   type SchoolTeacher,
   type SubjectDisplayMode,
@@ -121,9 +126,11 @@ export function TimetableModule({
   const visibleFeatures = useMemo(() => visibleSchoolFeatures(schoolSettings), [schoolSettings]);
   const teachersEnabled = isSchoolFeatureEnabled(schoolSettings, 'teachers');
   const [selectedTab, setSchoolTab] = useSessionTab<SchoolFeatureId>('timetable', defaultSchoolFeature(schoolSettings), visibleFeatures);
-  const { teachers } = useSchoolExtras();
+  const { teachers, dayOverrides = [], upsertDayOverride, removeDayOverride } = useSchoolExtras();
   const [draft, setDraft] = useState<TimetableDraft | null>(null);
   const [pending, setPending] = useState<(() => void) | null>(null);
+  const [viewParity, setViewParity] = useState<'A' | 'B' | null>(null);
+  const [overrideModal, setOverrideModal] = useState<{ memberId: string; date: string } | null>(null);
   const editing = !!draft;
   const activeTab = editing ? 'timetable' : selectedTab;
   const dirty = !!draft && hasDraftChanges(draft);
@@ -213,13 +220,16 @@ export function TimetableModule({
   const lookaheadRange = useMemo(() => ({ start: today, end: addDays(today, SCHOOL_LOOKAHEAD) }), [today]);
   const { marks } = useHolidayMarks(range, settings.holidays);
   const { marks: lookaheadMarks } = useHolidayMarks(lookaheadRange, settings.holidays);
-  const { days: schoolDayStatuses } = useSchoolDays(shown, lookaheadMarks);
+  const { days: schoolDayStatuses } = useSchoolDays(shown, lookaheadMarks, true);
   const schoolDayByKidId = useMemo(() => new Map(schoolDayStatuses.map((d) => [d.kid.id, d])), [schoolDayStatuses]);
   const freeByDay = useMemo(
     () => schoolFreeMap(localList, range, settings.localCalendarEnabled),
     [localList, range, settings.localCalendarEnabled],
   );
   const days = useMemo(() => schoolWeek(today, marks), [today, marks]);
+  const currentParity = schoolWeekParity(days[0].date);
+  const activeParity = viewParity ?? currentParity;
+  const hasAnyBWeek = shown.some((k) => Boolean(k.timetable?.cellsB));
   const draftSchool = draft?.added.length ? { ...school, custom: [...school.custom, ...draft.added] } : school;
   const subjects = subjectMap(draftSchool, paintColor);
 
@@ -353,7 +363,14 @@ export function TimetableModule({
             onClick: () => {
               setBrush(subjectsFor(active.timetable!.schoolType, school, paintColor)[0]?.id ?? null);
               setChosen([active.id]);
-              setDraft({ memberId: active.id, original: active.timetable!, cells: active.timetable!.cells, added: [] });
+              setDraft({
+                memberId: active.id,
+                original: active.timetable!,
+                cells: active.timetable!.cells,
+                cellsB: active.timetable!.cellsB,
+                activeWeek: active.timetable!.cellsB && activeParity === 'B' ? 'B' : 'A',
+                added: [],
+              });
             },
           }
       : null;
@@ -399,6 +416,35 @@ export function TimetableModule({
           onChange={(id) => {
             if (id !== activeTab) leaveEditor(() => setSchoolTab(id));
           }}
+          secondary={
+            activeTab === 'timetable' && !editing && shown.length > 0 ? (
+              <div className="tt-toolbar-extras">
+                {hasAnyBWeek && (
+                  <OptionGroup<'A' | 'B'>
+                    size="small"
+                    label={t('timetable.abWeekLabel')}
+                    value={activeParity}
+                    onChange={setViewParity}
+                    options={[
+                      { value: 'A', label: t('timetable.weekA') },
+                      { value: 'B', label: t('timetable.weekB') },
+                    ]}
+                  />
+                )}
+                <button
+                  type="button"
+                  className="btn small"
+                  onClick={() => {
+                    const targetKid = active ?? shown[0];
+                    const defaultDay = days.find((d) => d.today) ?? days[0];
+                    setOverrideModal({ memberId: targetKid.id, date: dayKey(defaultDay.date) });
+                  }}
+                >
+                  {t('timetable.exceptionBtn')}
+                </button>
+              </div>
+            ) : undefined
+          }
           primary={timetableAction}
         />
       )}
@@ -482,22 +528,38 @@ export function TimetableModule({
             </section>
           )}
           <div className="tt-sheets">
-            {shown.map((k) => (
-              <TimetableGrid
-                key={k.id}
-                member={k}
-                timetable={draft ? { ...draft.original, cells: draft.cells } : k.timetable!}
-                subjects={subjects}
-                teachers={teachersEnabled ? teachers : []}
-                subjectDisplay={schoolSettings.subjectDisplay}
-                days={days.map((d) => ({ ...d, off: d.off ?? freeByDay.get(dayKey(d.date))?.get(k.id) }))}
-                dayStatus={!editing ? schoolDayByKidId.get(k.id) : undefined}
-                titled={shown.length > 1}
-                editing={editing && active?.id === k.id}
-                brush={brush}
-                onPaint={(d, p, v) => setDraft((cur) => cur && paintLesson(cur, d, p, v))}
-              />
-            ))}
+            {shown.map((k) => {
+              const ttForGrid = draft
+                ? { ...draft.original, cells: draft.activeWeek === 'B' && draft.cellsB ? draft.cellsB : draft.cells }
+                : {
+                    ...k.timetable!,
+                    cells:
+                      k.timetable!.cellsB && activeParity === 'B'
+                        ? k.timetable!.cellsB
+                        : timetableCellsForDate(
+                            { ...k.timetable!, cellsB: activeParity === 'B' ? k.timetable!.cellsB : undefined },
+                            days[0].date,
+                          ),
+                  };
+              const kidOverrides = dayOverrides.filter((o) => o.memberId === k.id);
+              return (
+                <TimetableGrid
+                  key={k.id}
+                  member={k}
+                  timetable={ttForGrid}
+                  subjects={subjects}
+                  teachers={teachersEnabled ? teachers : []}
+                  subjectDisplay={schoolSettings.subjectDisplay}
+                  days={days.map((d) => ({ ...d, off: d.off ?? freeByDay.get(dayKey(d.date))?.get(k.id) }))}
+                  dayOverrides={kidOverrides}
+                  dayStatus={!editing ? schoolDayByKidId.get(k.id) : undefined}
+                  titled={shown.length > 1}
+                  editing={editing && active?.id === k.id}
+                  brush={brush}
+                  onPaint={(d, p, v) => setDraft((cur) => cur && paintLesson(cur, d, p, v))}
+                />
+              );
+            })}
           </div>
         </main>
       )}
@@ -544,6 +606,16 @@ export function TimetableModule({
           subjects={subjectsFor(draft.original.schoolType, draftSchool, paintColor)}
           schoolLabel={SCHOOL_TYPES[draft.original.schoolType]}
           nameLabel={active.name}
+          hasBWeek={Boolean(draft.cellsB)}
+          activeWeek={draft.activeWeek ?? 'A'}
+          onToggleBWeek={() =>
+            setDraft((cur) => {
+              if (!cur) return cur;
+              if (cur.cellsB) return { ...cur, cellsB: undefined, activeWeek: 'A' };
+              return { ...cur, cellsB: cur.cells.map((r) => [...r]), activeWeek: 'B' };
+            })
+          }
+          onWeekChange={(w) => setDraft((cur) => (cur ? { ...cur, activeWeek: w } : cur))}
           onCancel={() => leaveEditor(() => {})}
           onImport={() => {
             importToken.current = {};
@@ -555,6 +627,27 @@ export function TimetableModule({
             setDraft((cur) => cur && { ...cur, added: [...cur.added, s] });
             setBrush(s.id);
           }}
+        />
+      )}
+      {overrideModal && (
+        <DayOverrideModal
+          kids={shown}
+          initialMemberId={overrideModal.memberId}
+          initialDate={overrideModal.date}
+          overrides={dayOverrides}
+          subjects={subjects}
+          onSave={(ov) => {
+            upsertDayOverride(ov);
+            haptic('tap');
+            playSound('eventSaved');
+            setOverrideModal(null);
+          }}
+          onRemove={(memberId, date) => {
+            removeDayOverride(memberId, date);
+            haptic('tap');
+            setOverrideModal(null);
+          }}
+          onClose={() => setOverrideModal(null)}
         />
       )}
     </>
@@ -570,6 +663,7 @@ function TimetableGrid({
   teachers,
   subjectDisplay,
   days,
+  dayOverrides = [],
   dayStatus,
   titled,
   editing,
@@ -582,6 +676,7 @@ function TimetableGrid({
   teachers: readonly SchoolTeacher[];
   subjectDisplay: SubjectDisplayMode;
   days: DayInfo[];
+  dayOverrides?: readonly SchoolDayOverride[];
   dayStatus?: ReturnType<typeof schoolDay>;
   titled: boolean;
   editing: boolean;
@@ -654,11 +749,16 @@ function TimetableGrid({
   const items: ReactElement[] = [];
   const Cell = editing ? 'button' : 'div';
   days.forEach((day, d) => {
+    const dayOv = !editing ? dayOverrides.find((o) => o.date === dayKey(day.date)) : undefined;
+    const cancelledSet = dayOv?.cancelledPeriods?.length ? new Set(dayOv.cancelledPeriods) : null;
     let p = 0;
     while (p < count) {
       const id = cells[d][p];
+      const isCancelled = Boolean(cancelledSet?.has(p));
       let q = p;
-      if (!editing && id) while (q + 1 < count && cells[d][q + 1] === id && !breakBefore[q + 1]) q++;
+      if (!editing && id && !isCancelled) {
+        while (q + 1 < count && cells[d][q + 1] === id && !breakBefore[q + 1] && !cancelledSet?.has(q + 1)) q++;
+      }
       const s = id ? subjects.get(id) : undefined;
       const cellTeachers = id && !editing ? teachersForSubject(teachers, member.id, id) : [];
       const teacherLabel = cellTeachers.map((x) => x.name).join(' / ');
@@ -691,7 +791,7 @@ function TimetableGrid({
                 }
               : undefined
           }
-          className={`tt-cell ${s ? 'filled' : 'free'} ${span > 1 ? 'double' : ''} ${day.today ? 'today' : ''} ${day.off && !editing ? 'off' : ''} ${isNow ? 'now' : ''} ${isPast ? 'past' : ''}`}
+          className={`tt-cell ${s ? 'filled' : 'free'} ${span > 1 ? 'double' : ''} ${day.today ? 'today' : ''} ${(day.off || isCancelled) && !editing ? 'off' : ''} ${isCancelled ? 'is-cancelled' : ''} ${isNow && !isCancelled ? 'now' : ''} ${isPast ? 'past' : ''}`}
           style={{
             gridColumn: d + 2,
             gridRow: `${rowOf[p]} / ${rowOf[q] + 1}`,
@@ -734,9 +834,9 @@ function TimetableGrid({
   const statusText = useMemo(() => {
     if (!dayStatus) return null;
     const { title, detail } = schoolDayText(dayStatus, subjects);
-    const context = [dayStatus.off, detail, dayStatus.packs.join(', ')].filter(Boolean).join(' · ');
+    const context = [dayStatus.off, dayStatus.overrideNote, detail, dayStatus.packs.join(', ')].filter(Boolean).join(' · ');
     return {
-      title,
+      title: dayStatus.tomorrow ? `${t('common.tomorrow')}: ${title}` : title,
       context,
       end: dayStatus.end,
       live: Boolean(dayStatus.current),
@@ -807,6 +907,10 @@ function Palette({
   subjects,
   schoolLabel,
   nameLabel,
+  hasBWeek,
+  activeWeek,
+  onToggleBWeek,
+  onWeekChange,
   onCancel,
   onImport,
   brush,
@@ -816,6 +920,10 @@ function Palette({
   subjects: Subject[];
   schoolLabel: string;
   nameLabel: string;
+  hasBWeek: boolean;
+  activeWeek: 'A' | 'B';
+  onToggleBWeek: () => void;
+  onWeekChange: (w: 'A' | 'B') => void;
   onCancel: () => void;
   onImport: () => void;
   brush: string | null;
@@ -830,6 +938,21 @@ function Palette({
     <div className="tt-palette">
       <div className="tt-draft-actions">
         <strong>{t('timetable.draft', { name: nameLabel })}</strong>
+        {hasBWeek ? (
+          <OptionGroup<'A' | 'B'>
+            size="small"
+            label={t('timetable.abWeekLabel')}
+            value={activeWeek}
+            onChange={onWeekChange}
+            options={[
+              { value: 'A', label: t('timetable.weekA') },
+              { value: 'B', label: t('timetable.weekB') },
+            ]}
+          />
+        ) : null}
+        <button type="button" className="btn small" onClick={onToggleBWeek}>
+          {hasBWeek ? t('timetable.disableBWeek') : t('timetable.enableBWeek')}
+        </button>
         <button type="button" className="btn" onClick={onImport}>
           {t('timetable.importIcsBtn')}
         </button>
@@ -935,4 +1058,150 @@ async function runWebUntisRefresh(
     }
   }
   return { totalSubs, firstError, addedSubjects, cellPatches };
+}
+
+function DayOverrideModal({
+  kids,
+  initialMemberId,
+  initialDate,
+  overrides,
+  subjects,
+  onSave,
+  onRemove,
+  onClose,
+}: {
+  kids: readonly Member[];
+  initialMemberId: string;
+  initialDate: string;
+  overrides: readonly SchoolDayOverride[];
+  subjects: Map<string, Subject>;
+  onSave: (override: Omit<SchoolDayOverride, 'id'>) => void;
+  onRemove: (memberId: string, date: string) => void;
+  onClose: () => void;
+}) {
+  const [memberId, setMemberId] = useState(initialMemberId);
+  const [date, setDate] = useState(initialDate);
+  const existing = overrides.find((o) => o.memberId === memberId && o.date === date);
+  const [cancelled, setCancelled] = useState<number[]>(() => existing?.cancelledPeriods ?? []);
+  const [endTime, setEndTime] = useState(() => existing?.endTime ?? '');
+  const [note, setNote] = useState(() => existing?.note ?? '');
+
+  const kid = kids.find((k) => k.id === memberId) ?? kids[0];
+  const dayDate = new Date(`${date}T12:00:00`);
+  const wdIdx = dayDate.getDay() - 1;
+  const cellsForDay = kid?.timetable && wdIdx >= 0 && wdIdx < 5 ? (timetableCellsForDate(kid.timetable, dayDate)[wdIdx] ?? []) : [];
+
+  const selectTarget = (nextMember: string, nextDate: string) => {
+    setMemberId(nextMember);
+    setDate(nextDate);
+    const found = overrides.find((o) => o.memberId === nextMember && o.date === nextDate);
+    setCancelled(found?.cancelledPeriods ?? []);
+    setEndTime(found?.endTime ?? '');
+    setNote(found?.note ?? '');
+  };
+
+  const togglePeriod = (p: number) => {
+    setCancelled((cur) => (cur.includes(p) ? cur.filter((x) => x !== p) : [...cur, p].sort((a, b) => a - b)));
+  };
+
+  const canSave = cancelled.length > 0 || Boolean(endTime) || Boolean(note.trim());
+
+  return (
+    <Modal onClose={onClose} label={t('timetable.exceptionTitle')}>
+      <div className="modal event-editor">
+        <div className="event-editor-head">
+          <h2>{t('timetable.exceptionTitle')}</h2>
+          <button type="button" className="icon-btn" onClick={onClose} aria-label={t('common.close')}>
+            ✕
+          </button>
+        </div>
+        <div className="event-editor-body">
+          {kids.length > 1 && (
+            <div className="event-field">
+              <span>{t('timetable.kids')}</span>
+              <div className="chip-row">
+                {kids.map((k) => (
+                  <button
+                    key={k.id}
+                    type="button"
+                    className={`chip ${memberId === k.id ? 'on' : ''}`}
+                    onClick={() => selectTarget(k.id, date)}
+                  >
+                    <Avatar member={k} size={22} ring={false} />
+                    {k.name}
+                  </button>
+                ))}
+              </div>
+            </div>
+          )}
+
+          <label className="event-field">
+            <span>{t('calendar.local.dateLabel')}</span>
+            <input type="date" value={date} onChange={(e) => e.target.value && selectTarget(memberId, e.target.value)} />
+          </label>
+
+          {cellsForDay.some(Boolean) && (
+            <div className="event-field">
+              <span>{t('timetable.exceptionCancelLabel')}</span>
+              <div className="chip-row">
+                {cellsForDay.map((subId, p) => {
+                  if (!subId) return null;
+                  const sub = subjects.get(subId);
+                  const on = cancelled.includes(p);
+                  return (
+                    <button key={p} type="button" className={`chip ${on ? 'on' : ''}`} aria-pressed={on} onClick={() => togglePeriod(p)}>
+                      {p + 1}. {sub?.short ?? subId} {on ? '✕' : ''}
+                    </button>
+                  );
+                })}
+              </div>
+            </div>
+          )}
+
+          <div className="event-editor-grid">
+            <label className="event-field">
+              <span>{t('timetable.exceptionEndLabel')}</span>
+              <input type="time" value={endTime} onChange={(e) => setEndTime(e.target.value)} />
+            </label>
+            <label className="event-field">
+              <span>{t('timetable.exceptionNoteLabel')}</span>
+              <input
+                type="text"
+                value={note}
+                placeholder={t('timetable.exceptionNotePlaceholder')}
+                onChange={(e) => setNote(e.target.value)}
+              />
+            </label>
+          </div>
+        </div>
+        <div className="modal-actions">
+          {existing && (
+            <button type="button" className="btn danger" onClick={() => onRemove(memberId, date)}>
+              {t('common.delete')}
+            </button>
+          )}
+          <span className="board-spacer" />
+          <button type="button" className="btn" onClick={onClose}>
+            {t('common.cancel')}
+          </button>
+          <button
+            type="button"
+            className="btn primary"
+            disabled={!canSave}
+            onClick={() =>
+              onSave({
+                memberId,
+                date,
+                cancelledPeriods: cancelled.length ? cancelled : undefined,
+                endTime: endTime || undefined,
+                note: note.trim() || undefined,
+              })
+            }
+          >
+            {t('common.save')}
+          </button>
+        </div>
+      </div>
+    </Modal>
+  );
 }

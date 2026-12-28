@@ -73,14 +73,15 @@ function MedsView({
   onOpen: () => void;
   onDose?: (slot: MedSlot) => void;
 }) {
-  const { memberById } = useStore();
+  const { memberById, settings } = useStore();
+  const discreet = settings.wallDiscreet;
   const doses = dueDosesForDay(medications, logs, now);
   const low = lowStockMeds(medications);
   const takenCount = doses.filter((d) => Boolean(d.log)).length;
   const pending = doses.filter((d) => !d.log);
   const doseLabel = (dose: (typeof doses)[number]) =>
     t('meds.openDose', {
-      name: dose.med.name,
+      name: discreet ? t('meds.discreetDose') : dose.med.name,
       person: (dose.med.memberId && memberById.get(dose.med.memberId)?.name) || t('meds.personNone'),
       time: dose.time,
     });
@@ -167,8 +168,8 @@ function MedsView({
                 <span>{member?.name}</span>
               </span>
               <span className="dw-med-info">
-                <strong>{d.med.name}</strong>
-                {(size === 'l' || size === 't') && d.med.dosage && <small>{d.med.dosage}</small>}
+                <strong>{discreet ? t('meds.discreetDose') : d.med.name}</strong>
+                {!discreet && (size === 'l' || size === 't') && d.med.dosage && <small>{d.med.dosage}</small>}
               </span>
               <span className="dw-med-time">{d.time}</span>
             </button>

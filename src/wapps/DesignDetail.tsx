@@ -13,14 +13,28 @@ interface Props {
   available: boolean;
   installed: boolean;
   active: boolean;
+  previewing?: boolean;
   busy: boolean;
   onInstall: () => void;
   onActivate: () => void;
+  onPreview?: () => void;
   onCustomize?: () => void;
   onUninstall: () => void;
 }
 
-export function DesignDetail({ entry, available, installed, active, busy, onInstall, onActivate, onCustomize, onUninstall }: Props) {
+export function DesignDetail({
+  entry,
+  available,
+  installed,
+  active,
+  previewing,
+  busy,
+  onInstall,
+  onActivate,
+  onPreview,
+  onCustomize,
+  onUninstall,
+}: Props) {
   const [mode, setMode] = useState<'light' | 'dark'>(() =>
     document.documentElement.getAttribute('data-mode') === 'dark' ? 'dark' : 'light',
   );
@@ -105,6 +119,11 @@ export function DesignDetail({ entry, available, installed, active, busy, onInst
                     )}
                   </>
                 ))}
+              {available && !active && onPreview && (
+                <button type="button" className="wapp-action" onClick={onPreview} disabled={busy}>
+                  {t(previewing ? 'wappsStore.stopPreviewDesign' : 'wappsStore.previewDesign')}
+                </button>
+              )}
             </div>
           </div>
         </div>

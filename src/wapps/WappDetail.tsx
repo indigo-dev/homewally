@@ -61,6 +61,8 @@ export function WappDetail({ entry, available, installed, required, busy, onActi
               )}
               {entry.core && ' · '}
               {t(`wappsStore.categories.${entry.category}`)}
+              {' · '}
+              {t(entry.official ? 'wappsStore.official' : 'wappsStore.community')}
               {installed && <> · {t('wappsStore.installed')}</>}
             </small>
             <h1>{entry.name}</h1>

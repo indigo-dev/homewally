@@ -113,6 +113,7 @@ export const DEFAULT_SETTINGS: Settings = {
   schoolEnabled: true,
   showSchoolInCalendar: true,
   localCalendarEnabled: true,
+  wallDiscreet: false,
 };
 
 export const DEFAULT_STYLE: UiStyle = 'wally';
@@ -269,6 +270,7 @@ export function parseConfig(raw: unknown): AppConfig {
           (id): id is string => typeof id === 'string' && memberIds.has(id),
         ),
         enabled: c.enabled !== false,
+        ...(c.busyOnly === true ? { busyOnly: true } : {}),
       };
     });
 

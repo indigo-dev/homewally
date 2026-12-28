@@ -137,6 +137,7 @@ export function EventEditor({
   });
   const [location, setLocation] = useState(initial.location ?? '');
   const [notes, setNotes] = useState(initial.notes ?? '');
+  const [busyOnly, setBusyOnly] = useState(Boolean(initial.busyOnly));
 
   // --- birthday state (shared in the same Modal so switching never flashes the backdrop)
   const [bdayBase] = useState<Birthday>(() => newBirthday(initialDate ?? new Date(`${initial.date}T00:00`)));
@@ -254,6 +255,7 @@ export function EventEditor({
       overrides: repeat !== 'none' ? initial.overrides : undefined,
       memberIds,
       schoolFree: undefined,
+      busyOnly: busyOnly || undefined,
       location: trimmedLoc || undefined,
       notes: trimmedNotes || undefined,
     });
@@ -583,27 +585,41 @@ export function EventEditor({
             )}
 
             {!allDay && (
-              <label className="event-field">
-                <span>{t('calendar.local.timeZoneLabel')}</span>
-                <select value={timeZone} disabled={occurrence} onChange={(e) => setTimeZone(e.target.value)}>
-                  {[
-                    ...new Set([
-                      localTimeZone(),
-                      timeZone,
-                      'Europe/Berlin',
-                      'Europe/Vienna',
-                      'Europe/Zurich',
-                      'Europe/London',
-                      'America/New_York',
-                      'UTC',
-                    ]),
-                  ].map((tz) => (
-                    <option key={tz} value={tz}>
-                      {tz}
-                    </option>
-                  ))}
-                </select>
-              </label>
+              <details open={timeZone !== localTimeZone()}>
+                <summary className="muted small">{`${t('calendar.local.timeZoneLabel')}: ${timeZone}`}</summary>
+                <label className="event-field" style={{ marginTop: 6 }}>
+                  <select
+                    aria-label={t('calendar.local.timeZoneLabel')}
+                    value={timeZone}
+                    disabled={occurrence}
+                    onChange={(e) => setTimeZone(e.target.value)}
+                  >
+                    {[
+                      ...new Set([
+                        localTimeZone(),
+                        timeZone,
+                        'Europe/Berlin',
+                        'Europe/Vienna',
+                        'Europe/Zurich',
+                        'Europe/London',
+                        'America/New_York',
+                        'UTC',
+                      ]),
+                    ].map((tz) => (
+                      <option key={tz} value={tz}>
+                        {tz}
+                      </option>
+                    ))}
+                  </select>
+                </label>
+              </details>
+            )}
+
+            {!occurrence && (
+              <div className="event-editor-row">
+                <span>{t('calendar.local.busyOnlyLabel')}</span>
+                <Switch checked={busyOnly} onChange={setBusyOnly} label={t('calendar.local.busyOnlyLabel')} />
+              </div>
             )}
 
             <label className="event-field">

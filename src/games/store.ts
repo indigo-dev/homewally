@@ -228,5 +228,10 @@ export function pruneGamesRecordsMember(memberId: string) {
   playerStore.set((p) => (p === memberId ? GUEST : p));
 }
 
+/** Clears all saved family game highscores across all games. */
+export function resetGamesRecords() {
+  recordsStore.set({});
+}
+
 /** "1:23" for seconds */
 export const clockTime = (seconds: number) => `${Math.floor(seconds / 60)}:${String(Math.floor(seconds % 60)).padStart(2, '0')}`;

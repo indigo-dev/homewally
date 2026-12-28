@@ -91,6 +91,8 @@ export interface DayCollectContext {
   memberIds: readonly string[];
   /** Whether medication doses should be grouped by slot (morning/noon/evening) */
   groupMeds?: boolean;
+  /** True when explicitly filtered to a single person (allows showing medication names) */
+  singlePersonSelected?: boolean;
 }
 
 export interface DayTaskProvider {
@@ -182,6 +184,7 @@ export function collectDayTaskItems(opts: {
     todayYmd,
     memberIds: opts.allMemberIds,
     groupMeds: opts.groupMeds ?? true,
+    singlePersonSelected: opts.selectedMemberIds.size === 1,
   };
   const hasPersonFilter = opts.selectedMemberIds.size > 0;
   const hasSinglePerson = opts.selectedMemberIds.size === 1;

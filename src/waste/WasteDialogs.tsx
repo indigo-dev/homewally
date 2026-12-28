@@ -16,6 +16,7 @@ import {
   type WasteCollection,
   type WasteImportRow,
   type WasteMove,
+  type WasteSkip,
   type WasteState,
 } from '../lib/waste';
 
@@ -72,12 +73,14 @@ export function ShiftDialog({
   today,
   close,
   save,
+  onSkip,
 }: {
   col: WasteCollection;
   state: WasteState;
   today: Date;
   close: () => void;
   save: (move: WasteMove) => void;
+  onSkip?: (skip: WasteSkip) => void;
 }) {
   const [to, setTo] = useState(dayKey(addDays(parseYmd(col.date), 1)));
   const move = { original: col.shiftedFrom ?? col.date, binId: col.bin.id, from: col.date, to };
@@ -101,6 +104,16 @@ export function ShiftDialog({
         )}
       </div>
       <div className="event-editor-foot">
+        {onSkip && (
+          <button
+            className="btn danger"
+            type="button"
+            onClick={() => onSkip({ binId: col.bin.id, original: move.original, from: move.from })}
+          >
+            {t('waste.skipDateBtn')}
+          </button>
+        )}
+        <div style={{ flex: 1 }} />
         <button className="btn" type="button" onClick={close}>
           {t('common.cancel')}
         </button>

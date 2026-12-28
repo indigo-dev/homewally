@@ -24,6 +24,8 @@ const HM_RE = /^\d{2}:\d{2}$/;
 export const MYDAY_FEATURES = ['today', 'tasks'] as const;
 export type MyDayFeatureId = (typeof MYDAY_FEATURES)[number];
 export type MyDayGroupMode = 'time' | 'source';
+export const MYDAY_RECURRENCES = ['none', 'daily', 'weekdays', 'weekends'] as const;
+export type MyDayRecurrence = (typeof MYDAY_RECURRENCES)[number];
 
 export function isBasicMyDayFeature(id: MyDayFeatureId): boolean {
   return id === 'today';
@@ -35,8 +37,12 @@ export interface MyDayTask {
   note?: string;
   /** Assigned family members; empty = whole household */
   memberIds: string[];
-  /** Optional due day as YYYY-MM-DD */
+  /** Optional due day as YYYY-MM-DD (ignored when recurrence is set) */
   due?: string;
+  /** Optional repeating routine cadence (daily / weekdays / weekends) */
+  recurrence?: Exclude<MyDayRecurrence, 'none'>;
+  /** YYYY-MM-DD dates completed for recurring routines (pruned to last 30 days) */
+  completedDates?: string[];
   /** Preferred time-of-day bucket */
   bucket: DayTimeBucket;
   done: boolean;
@@ -110,6 +116,12 @@ export function defaultSourceEnabled(source: DaySourceId): boolean {
 function parseTask(raw: unknown): MyDayTask | null {
   if (!isRecord(raw) || typeof raw.id !== 'string' || !raw.id || typeof raw.text !== 'string') return null;
   const due = typeof raw.due === 'string' && YMD_RE.test(raw.due) ? raw.due : undefined;
+  const recurrence: MyDayTask['recurrence'] =
+    raw.recurrence === 'daily' || raw.recurrence === 'weekdays' || raw.recurrence === 'weekends' ? raw.recurrence : undefined;
+  const completedDates =
+    recurrence && Array.isArray(raw.completedDates)
+      ? [...new Set(raw.completedDates.filter((x): x is string => typeof x === 'string' && YMD_RE.test(x)))].sort().slice(-30)
+      : undefined;
   return {
     id: raw.id,
     text: raw.text,
@@ -117,9 +129,11 @@ function parseTask(raw: unknown): MyDayTask | null {
     memberIds: Array.isArray(raw.memberIds)
       ? [...new Set(raw.memberIds.filter((x): x is string => typeof x === 'string' && x.length > 0))]
       : [],
-    ...(due ? { due } : {}),
+    ...(!recurrence && due ? { due } : {}),
+    ...(recurrence ? { recurrence } : {}),
+    ...(completedDates && completedDates.length > 0 ? { completedDates } : {}),
     bucket: isDayTimeBucket(raw.bucket) ? raw.bucket : 'anytime',
-    done: raw.done === true,
+    done: recurrence ? false : raw.done === true,
     createdAt: typeof raw.createdAt === 'number' && Number.isFinite(raw.createdAt) ? raw.createdAt : Date.now(),
     ...(typeof raw.doneAt === 'number' && Number.isFinite(raw.doneAt) ? { doneAt: raw.doneAt } : {}),
   };
@@ -413,11 +427,16 @@ export function newMyDayTask(memberIds: string[], due?: string, bucket: DayTimeB
 export function upsertMyDayTask(task: MyDayTask): void {
   const cleanText = task.text.trim();
   if (!cleanText) return;
+  const recurrence =
+    task.recurrence === 'daily' || task.recurrence === 'weekdays' || task.recurrence === 'weekends' ? task.recurrence : undefined;
   const clean: MyDayTask = {
     ...task,
     text: cleanText,
     note: task.note?.trim() || undefined,
-    due: task.due && YMD_RE.test(task.due) ? task.due : undefined,
+    recurrence,
+    completedDates: recurrence ? (task.completedDates?.filter((d) => YMD_RE.test(d)).slice(-30) ?? undefined) : undefined,
+    due: !recurrence && task.due && YMD_RE.test(task.due) ? task.due : undefined,
+    done: recurrence ? false : task.done,
     bucket: isDayTimeBucket(task.bucket) ? task.bucket : 'anytime',
     memberIds: [...new Set(task.memberIds)],
   };
@@ -425,6 +444,34 @@ export function upsertMyDayTask(task: MyDayTask): void {
     ...cur,
     tasks: cur.tasks.some((x) => x.id === clean.id) ? cur.tasks.map((x) => (x.id === clean.id ? clean : x)) : [...cur.tasks, clean],
   }));
+}
+
+export function setMyDayRoutineDone(id: string, ymd: string, done: boolean): boolean {
+  if (!YMD_RE.test(ymd)) return false;
+  const cur = myDayStore.get();
+  const existing = cur.tasks.find((x) => x.id === id && x.recurrence);
+  if (!existing) return false;
+  const has = Boolean(existing.completedDates?.includes(ymd));
+  if (has === done) return false;
+  myDayStore.set((s) => ({
+    ...s,
+    tasks: s.tasks.map((x) => {
+      if (x.id !== id) return x;
+      const list = x.completedDates ?? [];
+      const next = done ? [...new Set([...list, ymd])].sort().slice(-30) : list.filter((d) => d !== ymd);
+      return { ...x, completedDates: next.length ? next : undefined, doneAt: done ? Date.now() : x.doneAt };
+    }),
+  }));
+  playSound(done ? 'todoDone' : 'shopPop');
+  return true;
+}
+
+export function routineOccursOnDay(recurrence: MyDayTask['recurrence'], ymd: string): boolean {
+  if (!recurrence || !YMD_RE.test(ymd)) return false;
+  if (recurrence === 'daily') return true;
+  const [y, m, d] = ymd.split('-').map(Number);
+  const wd = new Date(y, m - 1, d).getDay();
+  return recurrence === 'weekdays' ? wd >= 1 && wd <= 5 : wd === 0 || wd === 6;
 }
 
 export function addQuickMyDayTask(
@@ -546,6 +593,41 @@ export function collectOwnMyDayItems(state: MyDayState, ymd: string, todayYmd: s
   const out: DayTaskItem[] = [];
   for (const task of state.tasks) {
     if (!task.text.trim()) continue;
+    if (task.recurrence) {
+      if (!routineOccursOnDay(task.recurrence, ymd)) continue;
+      const doneForDay = Boolean(task.completedDates?.includes(ymd));
+      out.push({
+        id: `myday:routine:${task.id}:${ymd}`,
+        source: 'myday',
+        moduleId: 'myday',
+        title: task.text,
+        subtitle: task.note ?? t(`myday.recurrences.${task.recurrence}`),
+        iconName: 'myday',
+        emoji: '🔁',
+        dueDate: ymd,
+        bucket: task.bucket,
+        overdue: false,
+        done: doneForDay,
+        doneAt: doneForDay ? task.doneAt : undefined,
+        memberIds: task.memberIds,
+        canMoveDate: false,
+        canShiftBucket: true,
+        internalTaskId: task.id,
+        complete: () => {
+          if (!setMyDayRoutineDone(task.id, ymd, true)) return false;
+          return () => {
+            setMyDayRoutineDone(task.id, ymd, false);
+          };
+        },
+        undo: () => {
+          setMyDayRoutineDone(task.id, ymd, false);
+        },
+        shiftBucket: (bucket) => {
+          shiftMyDayTaskBucket(task.id, bucket);
+        },
+      });
+      continue;
+    }
     const doneDay = task.doneAt ? dayKey(new Date(task.doneAt)) : undefined;
 
     if (task.done) {

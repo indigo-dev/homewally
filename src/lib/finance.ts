@@ -39,6 +39,8 @@ export interface Expense {
   cents: number;
   payer: FinancePerson;
   participants: FinancePerson[];
+  /** Optional custom share in cents per participant key (`memberId ?? id`), summing to `cents`. */
+  shares?: Record<string, number>;
   settlement?: boolean;
 }
 export interface ChoreTask {
@@ -149,6 +151,20 @@ export function parseFinance(raw: unknown): FinanceData {
       cents: row.cents,
       payer,
       participants,
+      ...(isRecord(row.shares)
+        ? (() => {
+            const parsed: Record<string, number> = {};
+            let sum = 0;
+            for (const p of participants) {
+              const key = p.memberId ?? p.id;
+              const v = row.shares[key];
+              if (typeof v !== 'number' || !Number.isSafeInteger(v) || v < 0) return {};
+              parsed[key] = v;
+              sum += v;
+            }
+            return sum === row.cents ? { shares: parsed } : {};
+          })()
+        : {}),
       settlement: row.settlement === true,
     };
   });
@@ -811,7 +827,19 @@ export function expenseBalances(expenses: readonly Expense[]) {
   };
   for (const expense of expenses) {
     credit(expense.payer, expense.cents);
-    expense.participants.forEach((person, i) => credit(person, -splitCents(expense.cents, expense.participants.length, i)));
+    const hasCustomShares =
+      expense.shares &&
+      expense.participants.every((p) => {
+        const v = expense.shares![p.memberId ?? p.id];
+        return typeof v === 'number' && Number.isSafeInteger(v) && v >= 0;
+      }) &&
+      expense.participants.reduce((s, p) => s + expense.shares![p.memberId ?? p.id], 0) === expense.cents;
+    expense.participants.forEach((person, i) => {
+      const share = hasCustomShares
+        ? expense.shares![person.memberId ?? person.id]
+        : splitCents(expense.cents, expense.participants.length, i);
+      credit(person, -share);
+    });
   }
   return [...balances.values()];
 }

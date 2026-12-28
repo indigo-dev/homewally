@@ -11,6 +11,15 @@ const KEY = 'fc.birthdays';
 export const BIRTHDAY_GROUPS = ['family', 'friends', 'school', 'work', 'misc'] as const;
 export type BirthdayGroup = (typeof BIRTHDAY_GROUPS)[number];
 
+export const BIRTHDAY_KINDS = ['birthday', 'anniversary', 'holiday'] as const;
+export type BirthdayKind = (typeof BIRTHDAY_KINDS)[number];
+
+export function birthdayKindIcon(kind?: BirthdayKind): string {
+  if (kind === 'anniversary') return '💍';
+  if (kind === 'holiday') return '✨';
+  return '🎂';
+}
+
 export const GIFT_STATUSES = ['idea', 'bought', 'wrapped'] as const;
 export type GiftStatus = (typeof GIFT_STATUSES)[number];
 
@@ -57,6 +66,8 @@ export interface Birthday {
   memberId?: string;
   /** Optional link to a pet from the Pets Wapp (shows pet badge when Pets is active). */
   petId?: string;
+  /** Optional occasion type (defaults to 'birthday') */
+  kind?: BirthdayKind;
   group?: BirthdayGroup;
   notes?: string;
   gifts?: GiftIdea[];
@@ -120,6 +131,7 @@ function parseBirthday(raw: unknown): Birthday | null {
   const year = typeof raw.year === 'number' && Number.isInteger(raw.year) && raw.year >= 1900 && raw.year <= 2100 ? raw.year : undefined;
   const memberId = typeof raw.memberId === 'string' && raw.memberId.trim() ? raw.memberId.trim() : undefined;
   const petId = !memberId && typeof raw.petId === 'string' && raw.petId.trim() ? raw.petId.trim() : undefined;
+  const kind = BIRTHDAY_KINDS.includes(raw.kind as BirthdayKind) && raw.kind !== 'birthday' ? (raw.kind as BirthdayKind) : undefined;
   const group = BIRTHDAY_GROUPS.includes(raw.group as BirthdayGroup) ? (raw.group as BirthdayGroup) : undefined;
   const gifts = Array.isArray(raw.gifts) ? raw.gifts.map(parseGift).filter((g): g is GiftIdea => !!g) : undefined;
   const pastGifts = Array.isArray(raw.pastGifts) ? raw.pastGifts.map(parsePastGift).filter((g): g is PastGift => !!g) : undefined;
@@ -132,6 +144,7 @@ function parseBirthday(raw: unknown): Birthday | null {
     year,
     ...(memberId ? { memberId } : {}),
     ...(petId ? { petId } : {}),
+    ...(kind ? { kind } : {}),
     group,
     notes: typeof raw.notes === 'string' && raw.notes.trim() ? raw.notes.trim() : undefined,
     gifts: gifts && gifts.length ? gifts : undefined,
@@ -300,6 +313,8 @@ export function isBasicBirthdayFeature(id: BirthdayFeatureId): boolean {
 
 export interface BirthdaySettings {
   showInCalendar: boolean;
+  /** Days before a birthday to fire a heads-up notification (0 = day-of only; defaults to 7) */
+  leadDays?: number;
   /** Ordered list of birthday features; the first enabled feature becomes the start view. */
   featureOrder: BirthdayFeatureId[];
   /** Per-feature enabled toggles. Basic features (`upcoming`) are always forced `true`. */
@@ -350,8 +365,11 @@ function normalizeBirthdayEnabled(raw: unknown): Record<BirthdayFeatureId, boole
 
 export function parseBirthdaySettings(raw: unknown): BirthdaySettings {
   const obj = isRecord(raw) ? raw : {};
+  const leadDays =
+    typeof obj.leadDays === 'number' && Number.isFinite(obj.leadDays) ? Math.max(0, Math.min(30, Math.round(obj.leadDays))) : undefined;
   return {
     showInCalendar: typeof obj.showInCalendar === 'boolean' ? obj.showInCalendar : true,
+    ...(leadDays !== undefined ? { leadDays } : {}),
     featureOrder: normalizeBirthdayOrder(obj.featureOrder, obj.defaultView),
     enabledFeatures: normalizeBirthdayEnabled(obj.enabledFeatures),
   };

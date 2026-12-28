@@ -23,7 +23,7 @@ const TEXT_TTL_MS = 5 * 60_000;
 type Serialized = Omit<CalEvent, 'start' | 'end'> & { start: string; end: string };
 
 function sigHash(calendars: CalendarSource[]): string {
-  const sig = calendars.map((c) => c.id + ':' + c.memberIds.join(',')).join('|');
+  const sig = calendars.map((c) => c.id + (c.busyOnly ? ':b' : '') + ':' + c.memberIds.join(',')).join('|');
   return hash(sig);
 }
 
@@ -219,18 +219,21 @@ export async function testCalendarLink(proxy: Proxy, url: string): Promise<{ nam
 }
 
 function calendarEvents(text: string, cal: CalendarSource, range: DateRange): CalEvent[] {
-  return parseIcs(text, range.start, range.end).map((e) => ({
-    key: `${e.uid}|${e.start.getTime()}`,
-    title: e.title,
-    start: e.start,
-    end: e.end.getTime() > e.start.getTime() ? e.end : new Date(e.start.getTime() + (e.allDay ? 86400000 : 15 * 60000)),
-    allDay: e.allDay,
-    location: e.location,
-    notes: e.notes,
-    calendarName: cal.name,
-    calendarIds: [cal.id],
-    memberIds: [...cal.memberIds],
-  }));
+  return parseIcs(text, range.start, range.end).map((e) => {
+    const hideDetails = Boolean(cal.busyOnly || e.isPrivate);
+    return {
+      key: `${e.uid}|${e.start.getTime()}`,
+      title: hideDetails ? t('calendar.busyTitle') : e.title,
+      start: e.start,
+      end: e.end.getTime() > e.start.getTime() ? e.end : new Date(e.start.getTime() + (e.allDay ? 86400000 : 15 * 60000)),
+      allDay: e.allDay,
+      location: hideDetails ? undefined : e.location,
+      notes: hideDetails ? undefined : e.notes,
+      calendarName: cal.name,
+      calendarIds: [cal.id],
+      memberIds: [...cal.memberIds],
+    };
+  });
 }
 
 /** Merges the same meeting appearing in several family members' calendars into one event. */
@@ -313,7 +316,7 @@ export function useEvents(
   const sig = JSON.stringify([
     proxy.url,
     proxy.key,
-    active.map((c) => [c.id, c.url, c.name, c.memberIds]),
+    active.map((c) => [c.id, c.url, c.name, c.memberIds, Boolean(c.busyOnly)]),
     members.map((m) => [m.id, m.demo]),
   ]);
 

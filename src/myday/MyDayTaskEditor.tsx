@@ -6,7 +6,7 @@ import { OptionGroup } from '../components/OptionGroup';
 import { addDays, dayKey } from '../lib/dates';
 import { personSegmentColors } from '../lib/colors';
 import { DAY_TIME_BUCKETS, type DayTimeBucket } from '../modules/dayProviders';
-import type { MyDayTask } from '../lib/myday';
+import { MYDAY_RECURRENCES, type MyDayRecurrence, type MyDayTask } from '../lib/myday';
 import { useStore } from '../store';
 import { t } from '../i18n';
 
@@ -32,6 +32,7 @@ export function MyDayTaskEditor({
   const [note, setNote] = useState(task.note ?? '');
   const [memberIds, setMemberIds] = useState<string[]>(task.memberIds);
   const [due, setDue] = useState(task.due ?? '');
+  const [recurrence, setRecurrence] = useState<MyDayRecurrence>(task.recurrence ?? 'none');
   const [bucket, setBucket] = useState<DayTimeBucket>(task.bucket);
   const [confirmDelete, setConfirmDelete] = useState(false);
   const inputRef = useRef<HTMLInputElement>(null);
@@ -51,12 +52,14 @@ export function MyDayTaskEditor({
 
   const handleSave = () => {
     if (!valid) return;
+    const rec = recurrence === 'none' ? undefined : recurrence;
     onSave({
       ...task,
       text: text.trim(),
       note: note.trim() || undefined,
       memberIds,
-      due: due || undefined,
+      recurrence: rec,
+      due: rec ? undefined : due || undefined,
       bucket,
     });
   };
@@ -104,30 +107,42 @@ export function MyDayTaskEditor({
           </div>
 
           <div className="myday-field">
-            <div className="muted small">{t('myday.editor.when')}</div>
-            <div className="myday-due-row">
-              <OptionGroup<DueChoice>
-                label={t('myday.editor.when')}
-                value={dueChoice}
-                onChange={(id) => {
-                  if (id === 'date') return;
-                  setDue(id === 'none' ? '' : id === 'today' ? todayYmd : tomorrowYmd);
-                }}
-                options={[
-                  { value: 'today', label: t('common.today') },
-                  { value: 'tomorrow', label: t('common.tomorrow') },
-                  { value: 'none', label: t('myday.editor.noDue') },
-                ]}
-              />
-              <input
-                type="date"
-                className={`myday-date-input ${dueChoice === 'date' ? 'active' : ''}`}
-                value={due}
-                onChange={(e) => setDue(e.target.value)}
-                aria-label={t('myday.editor.pickDate')}
-              />
-            </div>
+            <div className="muted small">{t('myday.editor.repeatLabel')}</div>
+            <OptionGroup<MyDayRecurrence>
+              label={t('myday.editor.repeatLabel')}
+              value={recurrence}
+              onChange={setRecurrence}
+              options={MYDAY_RECURRENCES.map((r) => ({ value: r, label: t(`myday.recurrences.${r}`) }))}
+            />
           </div>
+
+          {recurrence === 'none' && (
+            <div className="myday-field">
+              <div className="muted small">{t('myday.editor.when')}</div>
+              <div className="myday-due-row">
+                <OptionGroup<DueChoice>
+                  label={t('myday.editor.when')}
+                  value={dueChoice}
+                  onChange={(id) => {
+                    if (id === 'date') return;
+                    setDue(id === 'none' ? '' : id === 'today' ? todayYmd : tomorrowYmd);
+                  }}
+                  options={[
+                    { value: 'today', label: t('common.today') },
+                    { value: 'tomorrow', label: t('common.tomorrow') },
+                    { value: 'none', label: t('myday.editor.noDue') },
+                  ]}
+                />
+                <input
+                  type="date"
+                  className={`myday-date-input ${dueChoice === 'date' ? 'active' : ''}`}
+                  value={due}
+                  onChange={(e) => setDue(e.target.value)}
+                  aria-label={t('myday.editor.pickDate')}
+                />
+              </div>
+            </div>
+          )}
 
           <div className="myday-field">
             <div className="muted small">{t('myday.editor.timeOfDay')}</div>

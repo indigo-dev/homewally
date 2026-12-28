@@ -3,7 +3,7 @@ import { publicDemo } from './publicDemo';
 import { validFamilyList, writable, type FamilyShopping, type FamilySnapshot } from './familyShopping';
 import { reduceShopping, type ShoppingAction } from './shoppingActions';
 import { uid } from './id';
-import { arrayOf, isRecord, isString, persisted } from './persisted';
+import { arrayOf, isRecord, isString, persisted, storage } from './persisted';
 import { playSound } from './sounds';
 import { registerShoppingSink, shoppingCatalogExtras, type ShoppingCategoryId } from '../modules/shoppingProviders';
 import { t, type Messages } from '../i18n';
@@ -295,6 +295,19 @@ function publish(changedScope: boolean) {
   if (changedScope) shoppingActions = actionsFor(++scope);
   listeners.forEach((fn) => fn());
 }
+const FAMILY_BOUGHT_KEY = 'fc.shopping.familyBought';
+
+function readFamilyBought(): Record<string, number> {
+  const raw = storage.read(FAMILY_BOUGHT_KEY);
+  const out: Record<string, number> = {};
+  if (isRecord(raw)) {
+    for (const [k, v] of Object.entries(raw)) {
+      if (!k.startsWith('f-') && typeof v === 'number' && Number.isFinite(v) && v > 0) out[k] = v;
+    }
+  }
+  return out;
+}
+
 function familyView(snapshot: FamilySnapshot): ShoppingState {
   return {
     list: snapshot.list,
@@ -302,7 +315,7 @@ function familyView(snapshot: FamilySnapshot): ShoppingState {
       e.label ? [{ id: e.itemId, name: e.label, cat: 'other' as const, emoji: '🛒', custom: true }] : [],
     ),
     hidden: [],
-    bought: {},
+    bought: readFamilyBought(),
   };
 }
 
@@ -359,7 +372,15 @@ function commit(owner: number, action: ShoppingAction): boolean {
   } else shopping.set(after);
   if (action.type === 'check') {
     const prev = before.list.find((e) => e.itemId === action.itemId);
-    if (prev) checkedListeners.forEach((fn) => fn(prev.itemId, prev.qty));
+    if (prev) {
+      if (family && !prev.itemId.startsWith('f-')) {
+        const nextBought = readFamilyBought();
+        nextBought[prev.itemId] = (nextBought[prev.itemId] ?? 0) + 1;
+        storage.write(FAMILY_BOUGHT_KEY, nextBought);
+        family.view = familyView(family.snapshot);
+      }
+      checkedListeners.forEach((fn) => fn(prev.itemId, prev.qty));
+    }
   } else if (action.type === 'restore') {
     restoredListeners.forEach((fn) => fn(action.entry.itemId, action.entry.qty));
   }

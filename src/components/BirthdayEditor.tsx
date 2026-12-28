@@ -1,5 +1,14 @@
 import { useState } from 'react';
-import { BIRTHDAY_GROUPS, nextBirthdayInfo, type Birthday, type BirthdayGroup } from '../lib/birthdays';
+import {
+  BIRTHDAY_GROUPS,
+  BIRTHDAY_KINDS,
+  birthdayKindIcon,
+  nextBirthdayInfo,
+  type Birthday,
+  type BirthdayGroup,
+  type BirthdayKind,
+} from '../lib/birthdays';
+import { OptionGroup } from './OptionGroup';
 import { dayKey, fmt } from '../lib/dates';
 import { haptic } from '../lib/haptics';
 import { usePetLookup, type PetLookupEntry } from '../modules/petLookup';
@@ -41,6 +50,7 @@ export function BirthdayEditor({
   const [month, setMonth] = useState(initial.month);
   const [day, setDay] = useState(initial.day);
   const [year, setYear] = useState(initial.year ? String(initial.year) : '');
+  const [kind, setKind] = useState<BirthdayKind>(initial.kind ?? 'birthday');
   const [group, setGroup] = useState<BirthdayGroup>(initial.group ?? 'family');
   const [notes, setNotes] = useState(initial.notes ?? '');
 
@@ -123,6 +133,7 @@ export function BirthdayEditor({
       year: parsedYear,
       memberId: memberId ?? undefined,
       petId: !memberId && petId ? petId : undefined,
+      kind: kind === 'birthday' ? undefined : kind,
       group,
       notes: notes.trim() || undefined,
       celebration: hasCelebration
@@ -179,6 +190,17 @@ export function BirthdayEditor({
         )}
 
         <div className="event-editor-body">
+          <div className="event-field">
+            <span>{t('birthdays.kindLabel')}</span>
+            <OptionGroup<BirthdayKind>
+              size="default"
+              label={t('birthdays.kindLabel')}
+              value={kind}
+              onChange={setKind}
+              options={BIRTHDAY_KINDS.map((k) => ({ value: k, label: `${birthdayKindIcon(k)} ${t(`birthdays.kinds.${k}`)}` }))}
+            />
+          </div>
+
           {(members.length > 0 || pets.length > 0) && (
             <div className="event-field">
               <span>{t('birthdays.linkLabel')}</span>

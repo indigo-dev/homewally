@@ -80,6 +80,7 @@ export function FinanceWidget({ size }: WidgetProps) {
   const store = useStore();
   const today = useToday();
   const members = preview?.finance.members ?? store.members;
+  const discreet = !preview && store.settings.wallDiscreet;
   const language = locale();
   const rows = useMemo(() => {
     const allowed = preview
@@ -120,7 +121,7 @@ export function FinanceWidget({ size }: WidgetProps) {
           >
             <span>{row.sub}</span>
             <strong>{row.title}</strong>
-            {row.cents !== undefined && <b>{currency.format(row.cents / 100)}</b>}
+            {row.cents !== undefined && <b>{discreet ? '••• €' : currency.format(row.cents / 100)}</b>}
           </button>
         ))}
       </div>

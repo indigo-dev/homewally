@@ -343,6 +343,16 @@ export function removeWidget(id: string, pageId?: string) {
   editWidgets(pageId, (l) => l.filter((w) => w.id !== id));
 }
 
+export function restoreWidget(widget: WidgetInstance, pageId?: string, index?: number) {
+  editWidgets(pageId, (l) => {
+    if (l.some((w) => w.id === widget.id)) return l;
+    const next = [...l];
+    const at = typeof index === 'number' && index >= 0 && index <= next.length ? index : next.length;
+    next.splice(at, 0, widget);
+    return next;
+  });
+}
+
 export function resizeWidget(id: string, size: WidgetSize, pageId?: string) {
   editWidgets(pageId, (l) => l.map((w) => (w.id === id ? { ...w, size } : w)));
 }

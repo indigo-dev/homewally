@@ -259,6 +259,19 @@ export function BirthdaysSettingsPlugin() {
               label={t('birthdays.settingsShowInCalendar')}
             />
           </Row>
+          <Row label={t('birthdays.settingsLeadDays')} hint={t('birthdays.settingsLeadDaysHint')}>
+            <OptionGroup<string>
+              label={t('birthdays.settingsLeadDays')}
+              value={String(settings.leadDays ?? 7)}
+              onChange={(v) => update({ leadDays: Number(v) })}
+              options={[
+                { value: '0', label: t('birthdays.leadOptions.d0') },
+                { value: '3', label: t('birthdays.leadOptions.d3') },
+                { value: '7', label: t('birthdays.leadOptions.d7') },
+                { value: '14', label: t('birthdays.leadOptions.d14') },
+              ]}
+            />
+          </Row>
         </div>
       </Group>
     </div>

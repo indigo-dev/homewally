@@ -325,6 +325,7 @@ export function toSharedLocalEvent(ev: LocalEvent, linkMap?: MemberLinkMap): Dom
       ...(ev.repeat !== 'none' && overrides && Object.keys(overrides).length ? { overrides } : {}),
       memberIds: mapMemberIdsToShared(ev.memberIds, linkMap),
       ...(ev.allDay && ev.schoolFree ? { schoolFree: true } : {}),
+      ...(ev.busyOnly ? { busyOnly: true } : {}),
       ...(ev.location?.trim() ? { location: ev.location.trim().slice(0, 120) } : {}),
       ...(ev.notes?.trim() ? { notes: ev.notes.trim().slice(0, 600) } : {}),
     },

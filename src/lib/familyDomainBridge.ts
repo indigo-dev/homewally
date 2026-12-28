@@ -578,6 +578,7 @@ function createSchoolAdapter(): DomainStoreAdapter {
       readIdList(out, extras.supplies, { prefix: 'supply:' });
       readIdList(out, extras.grades, { prefix: 'grade:' });
       readIdList(out, extras.reportCards, { prefix: 'report:', tagKey: 'kind', tagValue: 'report' });
+      readIdList(out, extras.dayOverrides ?? [], { prefix: 'override:', tagKey: 'kind', tagValue: 'override' });
       for (const [subjectId, hint] of Object.entries(extras.packHints)) {
         if (validRecordId(subjectId) && hint.trim()) out[`pack:${subjectId}`] = { kind: 'pack', subjectId, hint: hint.trim() };
       }
@@ -640,6 +641,11 @@ function createSchoolAdapter(): DomainStoreAdapter {
           supplies: mergeIdList(cur.supplies, activeRecords, removedSet, { prefix: 'supply:' }),
           grades: mergeIdList(cur.grades, activeRecords, removedSet, { prefix: 'grade:' }),
           reportCards: mergeIdList(cur.reportCards, activeRecords, removedSet, { prefix: 'report:', tagKey: 'kind', tagValue: 'report' }),
+          dayOverrides: mergeIdList(cur.dayOverrides ?? [], activeRecords, removedSet, {
+            prefix: 'override:',
+            tagKey: 'kind',
+            tagValue: 'override',
+          }),
           packHints,
         });
       } finally {
@@ -1187,14 +1193,24 @@ function createMyDayAdapter(): DomainStoreAdapter {
             if (isDemoId(id) || !validRecordId(id)) continue;
             const r = asRecord(raw);
             if (!r || typeof r.text !== 'string' || !r.text.trim()) continue;
+            const recurrence =
+              r.recurrence === 'daily' || r.recurrence === 'weekdays' || r.recurrence === 'weekends' ? r.recurrence : undefined;
+            const completedDates =
+              recurrence && Array.isArray(r.completedDates)
+                ? [...new Set(r.completedDates.filter((x): x is string => typeof x === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(x)))]
+                    .sort()
+                    .slice(-30)
+                : undefined;
             byId.set(id, {
               id,
               text: r.text,
               ...(typeof r.note === 'string' && r.note.trim() ? { note: r.note.trim() } : {}),
               memberIds: stringList(r.memberIds),
-              ...(typeof r.due === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(r.due) ? { due: r.due } : {}),
+              ...(!recurrence && typeof r.due === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(r.due) ? { due: r.due } : {}),
+              ...(recurrence ? { recurrence } : {}),
+              ...(completedDates && completedDates.length > 0 ? { completedDates } : {}),
               bucket: isDayTimeBucket(r.bucket) ? r.bucket : 'anytime',
-              done: r.done === true,
+              done: recurrence ? false : r.done === true,
               createdAt: typeof r.createdAt === 'number' && Number.isFinite(r.createdAt) ? r.createdAt : Date.now(),
               ...(typeof r.doneAt === 'number' && Number.isFinite(r.doneAt) ? { doneAt: r.doneAt } : {}),
             });
@@ -1292,6 +1308,8 @@ export function clearSyncedDomainStores(): void {
       grades: [],
       reportCards: [],
       packHints: {},
+      packChecked: undefined,
+      dayOverrides: undefined,
     });
     wasteStore.restore({ bins: [], putOut: {} });
     preppingStore.restore({

@@ -50,8 +50,10 @@ export interface HealthVaccine {
   id: string;
   memberId: string;
   name: string;
-  /** YYYY-MM-DD date of last vaccination */
+  /** YYYY-MM-DD date of last vaccination (YYYY-01-01 when datePrecision === 'year') */
   lastDate: string;
+  /** 'year' when only the vaccination year is known for historical records */
+  datePrecision?: 'day' | 'year';
   /** Optional YYYY-MM-DD reminder; absence says nothing about immunity. */
   validUntil?: string;
   /** Optional booster cadence in years (used when logging a booster) */
@@ -241,6 +243,7 @@ function parseVaccine(raw: unknown): HealthVaccine | null {
     memberId,
     name,
     lastDate: raw.lastDate,
+    ...(raw.datePrecision === 'year' ? { datePrecision: 'year' as const } : {}),
     ...(typeof raw.validUntil === 'string' && YMD_RE.test(raw.validUntil) ? { validUntil: raw.validUntil } : {}),
     ...(boosterYears ? { boosterYears } : {}),
     ...(clean(raw.notes, 240) ? { notes: clean(raw.notes, 240) } : {}),

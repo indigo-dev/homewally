@@ -1,10 +1,19 @@
 import type { Member } from '../types';
+import { startOfDay } from '../lib/dates';
 import { vtItem } from '../lib/transition';
 import type { PinboardNote as Todo } from '../lib/pinboard';
 import { AvatarStack } from '../components/Avatar';
 
 import { dueInfo, noteStyle, noteHeight, noteWidth } from './layout';
 import { t } from '../i18n';
+
+function noteAgeLabel(createdAt: number, today: Date): string | null {
+  if (!Number.isFinite(createdAt) || createdAt <= 0) return null;
+  const days = Math.floor((startOfDay(today).getTime() - startOfDay(new Date(createdAt)).getTime()) / 86_400_000);
+  if (days <= 0) return t('common.today');
+  if (days === 1) return t('common.yesterday');
+  return t('meds.daysAgo', { n: days });
+}
 
 export function Note({
   todo,
@@ -26,6 +35,7 @@ export function Note({
   resizable?: boolean;
 }) {
   const due = todo.done ? null : dueInfo(todo.due, today);
+  const age = !due && !todo.done ? noteAgeLabel(todo.createdAt, today) : null;
   const checked = todo.done || completing;
   // long text or long German compound words -> smaller text
   const longestWord = Math.max(0, ...todo.text.split(/\s+/).map((w) => w.length));
@@ -67,6 +77,11 @@ export function Note({
       </div>
       <p className={`note-text ${len > 90 ? 'xs' : len > 45 ? 'sm' : ''}`}>{todo.text}</p>
       {due && <span className={`note-due ${due.tone}`}>{due.label}</span>}
+      {age && (
+        <span className="note-due" style={{ opacity: 0.65 }}>
+          {age}
+        </span>
+      )}
       {resizable && <span className="note-resize" aria-hidden />}
     </div>
   );

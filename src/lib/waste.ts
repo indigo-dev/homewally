@@ -502,6 +502,38 @@ export function moveWaste(state: WasteState, move: WasteMove): WasteState | null
   };
 }
 
+export type WasteSkip = { binId: string; original: string; from: string };
+
+/** Skips a single scheduled collection (`overrides[original] = null`) without affecting later dates. */
+export function skipWaste(state: WasteState, skip: WasteSkip): WasteState | null {
+  const { binId, original, from } = skip;
+  const bin = state.bins.find((b) => b.id === binId && b.active);
+  if (!bin || !isWasteDate(original) || !baseMatchesDay(bin, parseYmd(original), original)) return null;
+  const current = bin.overrides?.[original];
+  if ((current === undefined ? original : current) !== from) return null;
+  const overrides = { ...bin.overrides, [original]: null };
+  const putOut = { ...state.putOut };
+  delete putOut[putOutKey(binId, from)];
+  return {
+    bins: state.bins.map((b) => (b === bin ? { ...b, overrides } : b)),
+    putOut,
+  };
+}
+
+/** Restores a previously skipped collection back to its original (or previous) date. */
+export function restoreSkippedWaste(state: WasteState, skip: WasteSkip): WasteState | null {
+  const { binId, original, from } = skip;
+  const bin = state.bins.find((b) => b.id === binId);
+  if (!bin || bin.overrides?.[original] !== null) return null;
+  const overrides = { ...bin.overrides };
+  if (from === original) delete overrides[original];
+  else overrides[original] = from;
+  return {
+    bins: state.bins.map((b) => (b === bin ? { ...b, overrides: Object.keys(overrides).length ? overrides : undefined } : b)),
+    putOut: state.putOut,
+  };
+}
+
 export function isWasteDate(value: string) {
   return YMD_RE.test(value) && dayKey(parseYmd(value)) === value;
 }

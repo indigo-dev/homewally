@@ -99,6 +99,13 @@ export function DeviceTab() {
               label={t('settings.device.keepAwake')}
             />
           </Row>
+          <Row label={t('settings.device.wallDiscreet')} hint={t('settings.device.wallDiscreetHint')}>
+            <Switch
+              checked={settings.wallDiscreet}
+              onChange={(wallDiscreet) => updateSettings({ wallDiscreet })}
+              label={t('settings.device.wallDiscreet')}
+            />
+          </Row>
         </div>
       </Group>
     </div>

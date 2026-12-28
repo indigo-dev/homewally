@@ -59,6 +59,8 @@ export interface DashPreview {
 export interface DashData {
   /** today and tomorrow, all family members */
   events: CalEvent[];
+  /** true when at least one subscribed calendar failed to refresh */
+  eventsStale?: boolean;
   pinboard: ReturnType<typeof usePinboardNotes>;
   shopping: ReturnType<typeof useShopping>;
   /** holiday marks for the next weeks */

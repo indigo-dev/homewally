@@ -33,8 +33,10 @@ export interface Timetable {
   schoolType: SchoolType;
   /** bell times; the number of entries is the number of lessons per day */
   periods: Period[];
-  /** Mo..Fr (index 0..4) → subject id per lesson, null = free */
+  /** Mo..Fr (index 0..4) → subject id per lesson, null = free (Week A / every week) */
   cells: (string | null)[][];
+  /** Optional alternating B-week grid (used in even ISO calendar weeks when present) */
+  cellsB?: (string | null)[][];
   /** Additional or managed subjects for this child; empty string means no room. */
   subjectRooms?: Record<string, string>;
 }
@@ -61,6 +63,8 @@ export interface CalendarSource {
   /** family members this calendar belongs to; empty = not shown */
   memberIds: string[];
   enabled: boolean;
+  /** when true, hides titles/locations/notes and shows events only as "Busy" */
+  busyOnly?: boolean;
 }
 
 /** German federal state code like 'DE-NW', '' = off */
@@ -110,6 +114,8 @@ export interface Settings {
   showSchoolInCalendar: boolean;
   /** local family calendar (stored only on this device, not synced) */
   localCalendarEnabled: boolean;
+  /** hide sensitive medication names and finance amounts on shared wall dashboard tiles */
+  wallDiscreet: boolean;
 }
 
 export type UiStyle = 'wally' | 'classic' | 'clear' | 'flow' | 'aurora' | 'minimal' | 'robot' | 'minimum';

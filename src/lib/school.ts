@@ -1,7 +1,7 @@
 import type { Period, SchoolConfig, SchoolType, Subject, Timetable } from '../types';
 import { uid } from './id';
 import type { Paint } from './colors';
-import { weekdayNames } from './dates';
+import { isoWeek, weekdayNames } from './dates';
 import { t, type Messages } from '../i18n';
 
 /** school type → name in the active language */
@@ -158,9 +158,21 @@ export function catalogColor(id: string): string | undefined {
   return CATALOG.find((s) => s.id === id)?.color;
 }
 
+/** Week parity for A/B timetables: odd ISO week = 'A', even ISO week = 'B'. */
+export function schoolWeekParity(date: Date): 'A' | 'B' {
+  return isoWeek(date) % 2 === 0 ? 'B' : 'A';
+}
+
+/** Returns the active cell matrix for `date` (falls back to `cells` when no B-week is configured). */
+export function timetableCellsForDate(plan: Timetable, date: Date): (string | null)[][] {
+  if (plan.cellsB && schoolWeekParity(date) === 'B') return plan.cellsB;
+  return plan.cells;
+}
+
 /** Start of the first and end of the last lesson on a weekday (0 = Mo), null on a day without lessons. */
-export function schoolHours(t: Timetable, day: number): Period | null {
-  const row = t.cells[day] ?? [];
+export function schoolHours(t: Timetable, day: number, date?: Date): Period | null {
+  const grid = date ? timetableCellsForDate(t, date) : t.cells;
+  const row = grid[day] ?? [];
   const first = row.findIndex((c) => c);
   if (first < 0) return null;
   const last = row.length - 1 - [...row].reverse().findIndex((c) => c);
@@ -177,9 +189,11 @@ export function minutes(hhmm: string): number {
 /** Bring a timetable into shape (5 days, one cell per lesson). */
 export function normalizeTimetable(t: Timetable): Timetable {
   const n = t.periods.length;
+  const normGrid = (g: (string | null)[][]) => SCHOOL_DAYS.map((_, d) => Array.from({ length: n }, (_, p) => g[d]?.[p] ?? null));
   return {
     ...t,
-    cells: SCHOOL_DAYS.map((_, d) => Array.from({ length: n }, (_, p) => t.cells[d]?.[p] ?? null)),
+    cells: normGrid(t.cells),
+    ...(t.cellsB ? { cellsB: normGrid(t.cellsB) } : {}),
   };
 }
 
@@ -192,9 +206,10 @@ export function parseTimetable(raw: unknown): Timetable | undefined {
   const periods = (Array.isArray(o.periods) ? o.periods : [])
     .filter((p): p is Period => !!p && TIME.test((p as Period).start) && TIME.test((p as Period).end))
     .map((p) => ({ start: p.start, end: p.end }));
-  const cells = (Array.isArray(o.cells) ? o.cells : []).map((day) =>
-    (Array.isArray(day) ? day : []).map((c) => (typeof c === 'string' ? c : null)),
-  );
+  const parseGrid = (g: unknown) =>
+    (Array.isArray(g) ? g : []).map((day) => (Array.isArray(day) ? day : []).map((c) => (typeof c === 'string' ? c : null)));
+  const cells = parseGrid(o.cells);
+  const cellsB = Array.isArray(o.cellsB) ? parseGrid(o.cellsB) : undefined;
   const subjectRooms =
     o.subjectRooms && typeof o.subjectRooms === 'object' && !Array.isArray(o.subjectRooms)
       ? Object.fromEntries(Object.entries(o.subjectRooms).filter(([id, room]) => id && typeof room === 'string'))
@@ -203,6 +218,7 @@ export function parseTimetable(raw: unknown): Timetable | undefined {
     schoolType,
     periods: periods.length ? periods : DEFAULT_PERIODS.map((p) => ({ ...p })),
     cells,
+    ...(cellsB ? { cellsB } : {}),
     subjectRooms,
   });
 }

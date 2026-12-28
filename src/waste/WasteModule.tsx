@@ -18,6 +18,8 @@ import {
   parseYmd,
   planWasteImport,
   previewWasteImport,
+  restoreSkippedWaste,
+  skipWaste,
   syncWasteFromIcs,
   useWaste,
   useWasteSettings,
@@ -31,6 +33,7 @@ import {
   type WasteCollection,
   type WasteImportRow,
   type WasteMove,
+  type WasteSkip,
 } from '../lib/waste';
 import { fetchIcs, proxyOf } from '../lib/events';
 import { onWasteRequest, type WasteDestination } from '../lib/wasteNav';
@@ -75,7 +78,7 @@ export function WasteModule() {
   const [selected, setSelected] = useSessionState('waste:selected', '');
   const [panel, setPanel] = useState<Panel>(null);
   const [syncingIcs, setSyncingIcs] = useState(false);
-  const [notice, setNotice] = useState<{ message: string; undo?: WasteMove; error?: boolean } | null>(null);
+  const [notice, setNotice] = useState<{ message: string; undo?: WasteMove; undoSkip?: WasteSkip; error?: boolean } | null>(null);
   const [portal, setPortal] = useState<HTMLDivElement | null>(null);
   const bgSyncDoneRef = useRef<string | null>(null);
   const days = useMemo(() => wasteDays(state, today), [state, today]);
@@ -105,7 +108,7 @@ export function WasteModule() {
 
   useEffect(() => {
     if (!notice) return;
-    const timer = setTimeout(() => setNotice(null), notice.undo ? 7000 : 3600);
+    const timer = setTimeout(() => setNotice(null), notice.undo || notice.undoSkip ? 7000 : 3600);
     return () => clearTimeout(timer);
   }, [notice]);
 
@@ -203,6 +206,30 @@ export function WasteModule() {
     playSound('eventSaved');
     haptic('tap');
   }
+  function saveSkip(skip: WasteSkip) {
+    const next = skipWaste(wasteStore.get(), skip);
+    close();
+    if (!next) {
+      setNotice({ message: t('waste.moveConflict'), error: true });
+      return;
+    }
+    wasteStore.set(next);
+    setNotice({
+      message: t('waste.skippedDate', { date: fmt(parseYmd(skip.from), { weekday: 'short', day: 'numeric', month: 'long' }) }),
+      undoSkip: skip,
+    });
+    playSound('shopPop');
+    haptic('tap');
+  }
+  function undoSkip(skip: WasteSkip) {
+    const next = restoreSkippedWaste(wasteStore.get(), skip);
+    if (!next) return;
+    wasteStore.set(next);
+    setSelected(skip.from);
+    setNotice(null);
+    playSound('eventSaved');
+    haptic('tap');
+  }
   const onIcsFile = async (e: ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
     e.target.value = '';
@@ -277,8 +304,15 @@ export function WasteModule() {
           tone={notice.error ? 'warn' : 'ok'}
           onClose={() => setNotice(null)}
           action={
-            notice.undo && (
-              <button className="btn" type="button" onClick={() => notice.undo && saveMove(notice.undo, true)}>
+            (notice.undo || notice.undoSkip) && (
+              <button
+                className="btn"
+                type="button"
+                onClick={() => {
+                  if (notice.undo) saveMove(notice.undo, true);
+                  else if (notice.undoSkip) undoSkip(notice.undoSkip);
+                }}
+              >
                 {t('common.undo')}
               </button>
             )
@@ -420,7 +454,7 @@ export function WasteModule() {
         </WasteDialog>
       )}
       {panel && typeof panel === 'object' && 'shift' in panel && (
-        <ShiftDialog col={panel.shift} state={state} today={today} close={close} save={saveMove} />
+        <ShiftDialog col={panel.shift} state={state} today={today} close={close} save={saveMove} onSkip={saveSkip} />
       )}
       {panel && typeof panel === 'object' && 'rows' in panel && (
         <ImportDialog

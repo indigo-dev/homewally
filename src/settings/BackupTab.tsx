@@ -2,6 +2,8 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { OverlayToast } from '../components/OverlayToast';
 import { useStore } from '../store';
 import { applyBackup, exportBackup, readBackupFile, type BackupPayload } from '../lib/backup';
+import { fmt } from '../lib/dates';
+import { storage } from '../lib/persisted';
 import { hasDemoData, loadDemo, removeDemo, resetApp, useDemoSummary, type DemoSummary } from '../lib/demoData';
 import { ConfirmDialog } from '../components/ConfirmDialog';
 import { Group } from './controls';
@@ -27,6 +29,10 @@ export function BackupTab() {
   const [pendingImport, setPendingImport] = useState<{ backup: BackupPayload; message: string } | null>(null);
   const [busy, setBusy] = useState(false);
   const [exporting, setExporting] = useState(false);
+  const [lastBackupAt, setLastBackupAt] = useState<number | null>(() => {
+    const raw = storage.read('fc.backup.lastExportAt');
+    return typeof raw === 'number' && Number.isFinite(raw) ? raw : null;
+  });
   const demo = useDemoSummary();
   const parts = demoParts(demo);
   useEffect(() => {
@@ -103,7 +109,12 @@ export function BackupTab() {
             setExporting(true);
             try {
               const saved = await exportBackup(config);
-              if (saved) setMsg({ ok: true, text: t('settings.backup.exported') });
+              if (saved) {
+                const ts = Date.now();
+                storage.write('fc.backup.lastExportAt', ts);
+                setLastBackupAt(ts);
+                setMsg({ ok: true, text: t('settings.backup.exported') });
+              }
             } catch {
               setMsg({ ok: false, text: t('settings.backup.exportFailed') });
             } finally {
@@ -118,6 +129,13 @@ export function BackupTab() {
         </button>
         <input ref={fileRef} type="file" accept="application/json,.json" hidden onChange={(e) => onImport(e.target.files?.[0])} />
       </div>
+      <p className="muted small">
+        {lastBackupAt
+          ? t('settings.backup.lastBackupAt', {
+              date: fmt(new Date(lastBackupAt), { day: 'numeric', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit' }),
+            })
+          : t('settings.backup.lastBackupNever')}
+      </p>
       {msg && (
         <OverlayToast portalTarget={dialog} tone={msg.ok ? 'ok' : 'danger'} onClose={() => setMsg(null)}>
           {msg.text}

@@ -12,13 +12,13 @@ Ein Wand-Tablet hängt mitten im Wohnraum – die meiste Zeit bedient es niemand
 
 ## 3. Typische Alltagssituationen
 - **Nach dem Morgen-Trubel:** Alle haben das Haus verlassen oder die Küche geräumt; nach wenigen ruhigen Minuten geht das Wand-Tablet sanft in die Lieblingsbilder über.
-- **Frisch aus dem Urlaub:** Abends auf der Couch wählt jemand zehn besonders gelungene Fotos auf dem Smartphone aus und fügt sie hinzu – am nächsten Morgen laufen sie automatisch im Flur mit.
+- **Frisch aus dem Urlaub:** Neue Lieblingsbilder lassen sich direkt am Gerät aus der Galerie, über einen verknüpften Geräteordner (Android) oder über eine eigene WebDAV-/Nextcloud-Freigabe einbinden, ohne fremde Fotoclouds zu benötigen.
 - **Besuch steht vor dem Tablet:** Ein Gast entdeckt ein schönes Foto; ein kurzes Tippen hält das Bild fest oder blättert eines weiter, ein bewusster Wechsel öffnet sofort wieder die reguläre HomeWally-Ansicht.
 - **Später Abend im Wohnzimmer:** Wenn das Licht gedimmt wird oder Schlafenszeit ist, soll die Wand nicht wie ein Scheinwerfer strahlen, sondern sich an Ruhezeiten halten oder sanft zurücknehmen.
 
 **Geräteperspektive *(Schwerpunkt, keine Funktionseinschränkung)*:**
 - **Wand-Tablet:** Hauptbühne für den ruhigen Dauerbetrieb als Bilderrahmen mit verzögerungsfreiem Aufwachen bei Berührung.
-- **Smartphone:** Bequemes Auswählen, Hochladen, Ordnen und Aussortieren von Lieblingsbildern direkt aus der eigenen Fotogalerie.
+- **Smartphone:** Eigenständiges lokales Bestücken als persönlicher Bilderrahmen am Schreibtisch oder Nachladen über eine gemeinsame WebDAV-/Nextcloud-Quelle – ohne automatischen Cloud-Foto-Sync über die Familienverbindung.
 
 ## 4. Kern-Erwartungen
 - **Das Bild steht im Mittelpunkt:** Ruhige, wohnliche Darstellung ohne flackernde Effekte, überladene Rahmen oder ablenkende Einblendungen (höchstens dezente Basisinfos wie Uhrzeit, wenn gewünscht).

@@ -2,11 +2,11 @@
 
 Dieses Dokument hält die **qualitative Prüfung** aller 28 realen HomeWally-Bereiche gegen ihre unabhängig (blind) erstellten funktionalen Soll-Personas unter `specs/personas/<id>.md` fest. Grundlage und Bewertungsmaßstab stehen in [specs/personas.md](specs/personas.md); das Vorgehen ist im Skill [persona-audit](.agents/skills/persona-audit/SKILL.md) verankert.
 
-> **Stand:** **28 / 28 Bereiche qualitativ geprüft** · **Welle 1 (Bugs & Quick-Wins)**, **Welle 2A (alle 8 strategischen Produktentscheidungen + 5 Umbauten)** und **Welle 2B (Alltags-Kernlücken in 6 Wapps)** umgesetzt & verifiziert.
+> **Stand:** **28 / 28 Bereiche qualitativ geprüft** · **Alle Wellen (1, 2A, 2B & 3) sowie alle bewussten Produktentscheidungen vollständig umgesetzt & verifiziert.**
 
 ---
 
-## Bewusste Produktentscheidungen & Wellen 1 + 2A + 2B (Umgesetzt)
+## Bewusste Produktentscheidungen & Wellen 1 + 2A + 2B + 3 (Umgesetzt)
 
 - **Bewusste Produktgrenzen (in Personas verankert):**
   - **Kein PIN-/Passwortschutz:** Bewusst ausgeklammert ([specs/personas.md](specs/personas.md)); stattdessen Fokus auf `<ConfirmDialog>`, Undo-Toasts, gerätelokale Profile (`deviceMemberId`) und ruhige visuelle Diskretion.
@@ -21,6 +21,14 @@ Dieses Dokument hält die **qualitative Prüfung** aller 28 realen HomeWally-Ber
   - **WG (`flatshare`):** Als „WG-Tafel“ geschärft (inkl. Store-Tagline) mit smarten Live-Brücken zu **Putzplan** (fällige Aufgaben + 1-Tipp-Sprung) und **Ausgaben** (diskreter Ausgleichsstatus ohne Schulden-Bloßstellung + 1-Tipp-Sprung), wenn die jeweiligen Wapps aktiv sind; `lastBuyerId` beim Nachfüllen von WG-Basics befüllt und angezeigt.
   - **Ausgaben (`finance`):** Echtes **Taschengeld-Guthabenkonto** je Kind (`allowanceTxs`, Gutschrift fälliger Raten aufs Guthaben + freie Ein-/Auszahlungen mit Notiz, Datum, laufendem Kontostand und Undo, voll im Backup & Familien-Sync); Aufgaben-Bonus (`choresEnabled`) hinter einem optionalen Master-Toggle in den Einstellungen (Standard aus).
   - **Wetter (`weather`):** Ruhiges, API-Key-freies **Regenradar** (`RainRadar.tsx` + `src/lib/rainRadar.ts`) auf Basis von RainViewer + Leaflet mit gerundetem Zuhause-Marker (~1 km), Rückblick + Vorhersage, Play/Pause, Zeitleisten-Slider und sauberem Offline-Fallback.
+- **Umgesetzte Welle-3-Abschlüsse (alle verbleibenden Hoch- & Mittel-Punkte):**
+  - **Übersicht (`dashboard`):** Undo-Toast (`restoreWidget`) beim Entfernen einer Kachel, gerätelokaler Schalter „Diskrete Kacheln am Wand-Tablet“ (`wallDiscreet` in `DeviceTab` für neutrale Medikamenten-Kachel und maskierte Finanzbeträge) sowie ehrlicher Veraltet-/Offline-Hinweis in `EventsWidget` & `ClockWidget` (`canShowWeather` / `weatherIsStale`).
+  - **Kalender (`calendar`):** „Nur als belegt anzeigen“ (`busyOnly`) je abonniertem Kalender (`CalendarsTab`) und für lokale Termine (`EventEditor`, inkl. Sync), `CLASS:PRIVATE`/`CONFIDENTIAL`-Unterstützung in `ics.ts` sowie klappbare Zeitzonen-Auswahl im `EventEditor`.
+  - **Mein Tag (`myday`):** Wiederkehrende Routinen (`daily`, `weekdays`, `weekends` inkl. Sync), Ein-Zeilen-Schnelleingabe direkt im Heute-Tab, diskrete `meds`-Anzeige unter „Alle“ und sauberer Akteur-Fallback ohne stilles `members[0]`.
+  - **Schule (`timetable`):** A-/B-Wochen (`cellsB` auf `Timetable` mit ISO-KW-Parität und Editor-Umschaltung), manuelle Einzeltag-Ausnahmen (`dayOverrides` für Ausfall, geänderte Endzeit & Sonder-Tage inkl. Widget-/Tageswirkung), abhakbare Vorabend-Packliste (`packChecked`) und Nach-Schulschluss-Fokus auf den nächsten Schultag.
+  - **Geburtstage (`birthdays`):** Konfigurierbare Vorlauf-Erinnerungen (`leadDays` 0/3/7/14 Tage in `localNotifications.ts` & Einstellungen) sowie optionaler Anlasstyp (`Geburtstag`, `Jubiläum`, `Festtag`).
+  - **Pinnwand, Gesundheit, Store & Standby (`pinboard`, `health`, `store`, `frame`):** `<ConfirmDialog>` beim Löschen von Dauer-Infos (`FactEditor`) + dezentes Zettel-Alter (`Note.tsx`), „Nur Jahr“-Impfdatum in `health`, Live-Vollbild-Design-Vorschau (`previewStyle`) + Herkunfts-Badge im Store sowie präzisierte `frame`-Persona (lokal/Ordner/WebDAV ohne Cloud-Foto-Sync).
+  - **Feinschliff (`settings`, `games`, `waste`, `finance`, `shopping`):** Sicherungs-Zeitstempel in `BackupTab`, Bestenlisten-Reset mit `<ConfirmDialog>` in `GamesSettingsPlugin`, einmaliges „Termin auslassen“ mit Undo im `ShiftDialog`, individuelle Betrags-Aufteilung (`shares`) in `finance` sowie lokale `bought`-Fortführung im Familien-Einkauf (ohne `ShoppingModule` anzufassen).
 - **Umgesetzte Welle-2B-Verbesserungen (Alltags-Kernlücken in 6 Wapps):**
   - **Essen (`meals`):** Geplante Mahlzeiten per 1-Klick verschieben oder tauschen (`moveOrSwapMeal` inkl. atomarem Undo), editierbares Notizfeld im Slot-Picker sowie 1-Tipp-Schnellchips („Reste“, „Auswärts“, „Brotzeit“).
   - **Putzplan (`cleaning`):** Aufgaben pausieren & wieder fortsetzen (`active` inkl. atomarem Undo und aufklappbarer „Pausiert“-Sektion), Snooze auf ein beliebiges Wunschdatum im `•••`-Menü sowie sachliche, punktefreie 30-Tage-Übersicht pro Person (wenn Sterne/Fairness aus sind).

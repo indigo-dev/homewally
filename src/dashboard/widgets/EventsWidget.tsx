@@ -32,7 +32,7 @@ function EventRow({ e, now, byId }: { e: CalEvent; now: Date; byId: Map<string, 
 }
 
 export function EventsWidget({ size }: WidgetProps) {
-  const { events } = useDash();
+  const { events, eventsStale } = useDash();
   const now = useMinute();
   const { memberById } = useStore();
   const today = startOfDay(now);
@@ -57,7 +57,13 @@ export function EventsWidget({ size }: WidgetProps) {
         icon="📅"
         iconName="calendar"
         title={t('dashboard.widgets.events.title')}
-        meta={size === 't' ? undefined : fmt(now, { weekday: 'short', day: 'numeric', month: 'short' })}
+        meta={
+          eventsStale
+            ? `⚠ ${t('weather.stale')}`
+            : size === 't'
+              ? undefined
+              : fmt(now, { weekday: 'short', day: 'numeric', month: 'short' })
+        }
       />
       <CalendarPreview title={t('dashboard.widgets.events.title')} layout={size === 'xl' ? 'two-col' : ''}>
         {group(t('common.today'), todays, t('dashboard.nothingPlanned'))}

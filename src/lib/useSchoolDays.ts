@@ -13,14 +13,14 @@ export function useSchoolDays(kids: Member[], marks: Map<string, DayMarks>, prev
   const now = useMinute();
   const { school, paint, settings } = useStore();
   const { events } = useLocalEvents();
-  const { packHints } = useSchoolExtras();
+  const { packHints, dayOverrides } = useSchoolExtras();
   const { settings: features } = useSchoolSettings();
   const freeByDay = useMemo(
     () => schoolFreeMap(events, { start: today, end: addDays(today, SCHOOL_LOOKAHEAD) }, settings.localCalendarEnabled),
     [events, today, settings.localCalendarEnabled],
   );
   const hints = isSchoolFeatureEnabled(features, 'pack') ? packHints : undefined;
-  const rows = (tomorrow: boolean) => kids.map((kid) => schoolDay(kid, now, tomorrow, marks, freeByDay, hints));
+  const rows = (tomorrow: boolean) => kids.map((kid) => schoolDay(kid, now, tomorrow, marks, freeByDay, hints, dayOverrides));
   const current = rows(false);
   const tomorrow = previewTomorrow && !current.some((day) => day.current || day.next);
   return { days: tomorrow ? rows(true) : current, tomorrow, current, subjects: subjectMap(school, paint) };

@@ -53,6 +53,8 @@ export interface LocalEvent {
   memberIds: string[];
   /** when true on an all-day event, suspends school timetables for the selected children on those days */
   schoolFree?: boolean;
+  /** when true, masks title/location/notes in calendar views as "Busy" */
+  busyOnly?: boolean;
   location?: string;
   notes?: string;
   /** epoch ms */
@@ -187,6 +189,7 @@ export function parseLocalEvent(raw: unknown): LocalEvent | null {
     ...(overrides ? { overrides } : {}),
     memberIds: arrayOf(raw.memberIds, isString),
     schoolFree: allDay && raw.schoolFree === true ? true : undefined,
+    ...(raw.busyOnly === true ? { busyOnly: true } : {}),
     location: typeof raw.location === 'string' && raw.location.trim() ? raw.location.trim() : undefined,
     notes: typeof raw.notes === 'string' && raw.notes.trim() ? raw.notes.trim() : undefined,
     createdAt: typeof raw.createdAt === 'number' && Number.isFinite(raw.createdAt) ? raw.createdAt : Date.now(),
@@ -382,12 +385,12 @@ export function expandLocalEvents(items: LocalEvent[], range: DateRange, validMe
         ...(ev.repeat !== 'none' ? { occurrenceDate: occYmd } : {}),
         ...(ev.timeZone ? { timeZone: ev.timeZone } : {}),
         ...(ev.allDay && ev.schoolFree ? { schoolFree: true } : {}),
-        title: override?.title ?? ev.title,
+        title: ev.busyOnly ? t('calendar.busyTitle') : (override?.title ?? ev.title),
         start,
         end,
         allDay: ev.allDay,
-        location: override?.location ?? ev.location,
-        notes: override?.notes ?? ev.notes,
+        location: ev.busyOnly ? undefined : (override?.location ?? ev.location),
+        notes: ev.busyOnly ? undefined : (override?.notes ?? ev.notes),
         calendarName: calName,
         memberIds: [...memberIds],
       });

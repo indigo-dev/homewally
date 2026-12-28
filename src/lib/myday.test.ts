@@ -2,6 +2,7 @@ import { beforeEach, describe, expect, it } from 'vitest';
 import '../modules/registerDayProviders';
 import {
   addQuickMyDayTask,
+  collectOwnMyDayItems,
   defaultMyDaySettings,
   isSourceEnabledForMember,
   isSourceEnabledForSelection,
@@ -11,11 +12,14 @@ import {
   myDayStore,
   pruneMyDayMember,
   recordDayCheckin,
+  routineOccursOnDay,
   setMemberSourcePref,
+  setMyDayRoutineDone,
   setMyDayTaskDone,
   snoozeDayItem,
   suggestedCheckinMode,
   unsnoozeDayItem,
+  upsertMyDayTask,
 } from './myday';
 import { collectDayTaskItems } from '../modules/dayProviders';
 import { pinboardNotes } from './pinboard';
@@ -210,5 +214,30 @@ describe('myday store & dayProviders', () => {
     pruneMyDayMember('m1');
     expect(myDayStore.get().tasks[0].memberIds).toEqual(['m2']);
     expect(myDaySettingsStore.get().memberPrefs.m1).toBeUndefined();
+  });
+
+  it('supports recurring weekday/weekend/daily routines with per-day check-off and undo', () => {
+    expect(routineOccursOnDay('weekdays', '2026-12-25')).toBe(true);
+    expect(routineOccursOnDay('weekdays', '2026-12-26')).toBe(false);
+    expect(routineOccursOnDay('weekends', '2026-12-26')).toBe(true);
+
+    upsertMyDayTask({
+      id: 'rt1',
+      text: 'Brotdose einpacken',
+      memberIds: ['m1'],
+      recurrence: 'weekdays',
+      bucket: 'morning',
+      done: false,
+      createdAt: 1,
+    });
+    const friItems = collectOwnMyDayItems(myDayStore.get(), '2026-12-25', '2026-12-25');
+    expect(friItems).toHaveLength(1);
+    expect(friItems[0].done).toBe(false);
+    expect(collectOwnMyDayItems(myDayStore.get(), '2026-12-26', '2026-12-26')).toHaveLength(0);
+
+    expect(setMyDayRoutineDone('rt1', '2026-12-25', true)).toBe(true);
+    expect(collectOwnMyDayItems(myDayStore.get(), '2026-12-25', '2026-12-25')[0].done).toBe(true);
+    expect(setMyDayRoutineDone('rt1', '2026-12-25', false)).toBe(true);
+    expect(collectOwnMyDayItems(myDayStore.get(), '2026-12-25', '2026-12-25')[0].done).toBe(false);
   });
 });

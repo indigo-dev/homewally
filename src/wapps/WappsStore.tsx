@@ -136,8 +136,18 @@ export function WappsStore({ page, app, target }: { page?: string; app?: AppActi
   );
   const [removing, setRemoving] = useState(false);
   const [removingDesign, setRemovingDesign] = useState(false);
+  const [previewStyle, setPreviewStyle] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const [feedback, setFeedback] = useState<Feedback>();
+  useEffect(() => {
+    if (!previewStyle) return;
+    const prev = document.documentElement.getAttribute('data-style');
+    document.documentElement.setAttribute('data-style', previewStyle);
+    return () => {
+      if (prev) document.documentElement.setAttribute('data-style', prev);
+      else document.documentElement.removeAttribute('data-style');
+    };
+  }, [previewStyle]);
   const appBaseRef = useRef<string>(document.baseURI);
   const root = useRef<HTMLElement>(null);
   const origin = useRef<HTMLElement | null>(null);
@@ -375,9 +385,17 @@ export function WappsStore({ page, app, target }: { page?: string; app?: AppActi
             available={!!app}
             installed={designInstalled && !busy}
             active={designActive}
+            previewing={previewStyle === designDetail.id}
             busy={busy}
-            onInstall={handleInstallDesign}
-            onActivate={handleActivateDesign}
+            onInstall={() => {
+              setPreviewStyle(null);
+              handleInstallDesign();
+            }}
+            onActivate={() => {
+              setPreviewStyle(null);
+              handleActivateDesign();
+            }}
+            onPreview={() => setPreviewStyle((cur) => (cur === designDetail.id ? null : designDetail.id))}
             onCustomize={app?.onManageDesigns}
             onUninstall={() => setRemovingDesign(true)}
           />
@@ -426,6 +444,32 @@ export function WappsStore({ page, app, target }: { page?: string; app?: AppActi
         >
           <p>{t(designActive ? 'wappsStore.uninstallActiveDesignBody' : 'wappsStore.uninstallDesignBody', { name: designDetail.name })}</p>
         </ConfirmDialog>
+      )}
+      {previewStyle && designDetail && (
+        <OverlayToast
+          portalTarget={dialog}
+          tone="info"
+          action={
+            <div style={{ display: 'inline-flex', gap: 10 }}>
+              <button
+                type="button"
+                className="link"
+                onClick={() => {
+                  setPreviewStyle(null);
+                  if (!designInstalled) handleInstallDesign();
+                  else handleActivateDesign();
+                }}
+              >
+                {t('wappsStore.applyPreviewDesign')}
+              </button>
+              <button type="button" className="link" onClick={() => setPreviewStyle(null)}>
+                {t('common.back')}
+              </button>
+            </div>
+          }
+        >
+          {t('wappsStore.previewDesignBanner', { name: designDetail.name })}
+        </OverlayToast>
       )}
       {feedback && !pending && (
         <OverlayToast portalTarget={dialog} tone={feedback === 'installFailed' ? 'danger' : 'ok'} onClose={() => setFeedback(undefined)}>
