@@ -3,8 +3,8 @@ import { Modal } from '../components/Modal';
 import { PersonPicker } from '../components/PersonPicker';
 import { ViewTabs } from '../components/ViewTabs';
 import { t } from '../i18n';
-import { fmt } from '../lib/dates';
-import type { MealSlot, PlannedMeal } from '../lib/meals';
+import { addDays, dayKey, fmt } from '../lib/dates';
+import { planKey, type MealSlot, type PlannedMeal } from '../lib/meals';
 import {
   MEAL_CATEGORIES,
   MEAL_CATEGORY_EMOJI,
@@ -239,18 +239,24 @@ export function RecipeSearch({
 export function MealSlotPicker({
   date,
   slot,
+  slots,
+  plan,
   current,
   recipes,
   stale,
   onSave,
+  onMove,
   onClose,
 }: {
   date: Date;
   slot: MealSlot;
+  slots: readonly MealSlot[];
+  plan: Readonly<Record<string, PlannedMeal>>;
   current?: PlannedMeal;
   recipes: Recipe[];
   stale: boolean;
   onSave: (meal?: PlannedMeal) => void;
+  onMove?: (targetKey: string) => void;
   onClose: () => void;
 }) {
   const { members, memberById } = useStore();
@@ -259,11 +265,18 @@ export function MealSlotPicker({
   const [cook, setCook] = useState(current?.cookMemberId ?? null);
   const [recipeId, setRecipeId] = useState(current?.recipeId);
   const [title, setTitle] = useState(current?.customTitle ?? '');
+  const [notes, setNotes] = useState(current?.notes ?? '');
   const [mode, setMode] = useState<'recipe' | 'text'>(current?.customTitle && !current.recipeId ? 'text' : 'recipe');
+  const [moveDate, setMoveDate] = useState(() => dayKey(addDays(date, 1)));
+  const [moveSlot, setMoveSlot] = useState<MealSlot>(slot);
   const selected = recipes.find((r) => r.id === recipeId);
   const filtered = filterRecipes(recipes, query, filter);
   const label = `${fmt(date, { weekday: 'short', day: 'numeric', month: 'short' })} · ${t(`meals.slots.${slot}`)}`;
   const invalid = stale || (!!cook && !memberById.has(cook));
+  const currentKey = planKey(dayKey(date), slot);
+  const targetKey = moveDate ? planKey(moveDate, moveSlot) : '';
+  const targetHasMeal = Boolean(targetKey && targetKey !== currentKey && plan[targetKey]);
+  const quickTexts = [t('meals.quickLeftovers'), t('meals.quickEatingOut'), t('meals.quickBread')];
   return (
     <Modal label={label} onClose={onClose}>
       <div className="modal meal-picker">
@@ -289,6 +302,35 @@ export function MealSlotPicker({
               />
             </details>
           )}
+          {current && onMove && (
+            <details className="meal-cook">
+              <summary>⇄ {t('meals.moveOrSwapTitle')}</summary>
+              <div className="meal-move-row">
+                <input type="date" aria-label={t('meals.moveDateLabel')} value={moveDate} onChange={(e) => setMoveDate(e.target.value)} />
+                <div className="meal-quick-filters" role="group" aria-label={t('meals.moveSlotLabel')}>
+                  {slots.map((s) => (
+                    <button
+                      key={s}
+                      type="button"
+                      className={`chip small ${moveSlot === s ? 'on' : ''}`}
+                      aria-pressed={moveSlot === s}
+                      onClick={() => setMoveSlot(s)}
+                    >
+                      {t(`meals.slots.${s}`)}
+                    </button>
+                  ))}
+                </div>
+                <button
+                  type="button"
+                  className="btn primary"
+                  disabled={stale || !targetKey || targetKey === currentKey}
+                  onClick={() => onMove(targetKey)}
+                >
+                  {targetHasMeal ? t('meals.swapBtn') : t('meals.moveBtn')}
+                </button>
+              </div>
+            </details>
+          )}
           <ViewTabs<'recipe' | 'text'>
             ariaLabel={t('meals.pickMeal')}
             options={[
@@ -299,13 +341,22 @@ export function MealSlotPicker({
             onChange={setMode}
           />
           {mode === 'text' ? (
-            <input
-              type="text"
-              aria-label={t('meals.freeText')}
-              placeholder={t('meals.freeTextPlaceholder')}
-              value={title}
-              onChange={(e) => setTitle(e.target.value)}
-            />
+            <>
+              <div className="meal-quick-filters">
+                {quickTexts.map((qt) => (
+                  <button key={qt} type="button" className={`chip small ${title.trim() === qt ? 'on' : ''}`} onClick={() => setTitle(qt)}>
+                    {qt}
+                  </button>
+                ))}
+              </div>
+              <input
+                type="text"
+                aria-label={t('meals.freeText')}
+                placeholder={t('meals.freeTextPlaceholder')}
+                value={title}
+                onChange={(e) => setTitle(e.target.value)}
+              />
+            </>
           ) : (
             <>
               <RecipeSearch {...{ recipes, query, setQuery, filter, setFilter }} compact />
@@ -333,6 +384,14 @@ export function MealSlotPicker({
               </div>
             </>
           )}
+          <input
+            type="text"
+            aria-label={t('meals.slotNotesLabel')}
+            placeholder={t('meals.slotNotesPlaceholder')}
+            maxLength={160}
+            value={notes}
+            onChange={(e) => setNotes(e.target.value)}
+          />
         </div>
         <div className="meal-picker-foot">
           {invalid ? (
@@ -352,7 +411,7 @@ export function MealSlotPicker({
               onSave({
                 ...(mode === 'recipe' ? { recipeId } : { customTitle: title.trim() }),
                 cookMemberId: cook ?? undefined,
-                notes: current?.notes,
+                notes: notes.trim() || undefined,
               })
             }
           >

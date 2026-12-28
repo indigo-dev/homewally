@@ -183,4 +183,49 @@ describe('native Android local notification planner', () => {
     expect(rem?.body).not.toContain('999');
     expect(items.some((i) => i.title.includes('Nudeln') && i.triggerAtMs === now.getTime() + 600_000)).toBe(true);
   });
+
+  it('schedules reminder leadDays at configured nudgeHour and respects deferUntil', () => {
+    const now = new Date(2026, 5, 10, 8, 0); // 2026-06-10 08:00
+    const items = planUpcomingLocalNotifications(
+      {
+        settings: { ...defaultLocalNotificationSettings(), enabled: true },
+        sounds: { ...soundSettings.get(), quietEnabled: false },
+        reminders: [
+          {
+            id: 'r-lead',
+            entityId: 'e1',
+            title: 'Pass verlängern',
+            dueDate: '2026-06-26', // lead 14d -> 2026-06-12 (within 7d horizon!)
+            interval: '10y',
+            leadDays: 14,
+            active: true,
+            createdAt: 1,
+          },
+          {
+            id: 'r-def',
+            entityId: 'e1',
+            title: 'Vertagt',
+            dueDate: '2026-06-12',
+            interval: '1y',
+            leadDays: 14,
+            deferUntil: '2026-06-15',
+            active: true,
+            createdAt: 1,
+          },
+        ],
+        remindersSettings: { nudgesEnabled: true, nudgeHour: 11 },
+        waste: { bins: [], putOut: {} },
+        wasteSettings: { ...defaultWasteSettings(), remindEveningBefore: false },
+        meds: [],
+        birthdays: [],
+      },
+      now,
+      7,
+    );
+    const leadNotif = items.find((i) => i.title.includes('Pass verlängern'));
+    expect(leadNotif).toBeDefined();
+    expect(new Date(leadNotif!.triggerAtMs).getDate()).toBe(12);
+    expect(new Date(leadNotif!.triggerAtMs).getHours()).toBe(11);
+    expect(items.some((i) => i.title.includes('Vertagt'))).toBe(false);
+  });
 });

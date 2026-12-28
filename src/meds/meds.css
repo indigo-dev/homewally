@@ -399,6 +399,31 @@
   .med-stock-panel.low {
     background: color-mix(in srgb, #f59e0b 15%, var(--surface-2));
   }
+  .med-stock-panel.expired {
+    background: color-mix(in srgb, var(--danger) 14%, var(--surface-2));
+  }
+  .med-expiry-note {
+    font-size: 0.76rem;
+    font-weight: 700;
+  }
+  .med-expiry-note.is-expired {
+    color: var(--danger);
+  }
+  .med-expiry-note.is-soon {
+    color: var(--text);
+  }
+  .med-tag-ended {
+    opacity: 0.75;
+  }
+  .med-opt-date-row {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+  }
+  .med-opt-date-row input[type='date'] {
+    flex: 1;
+    min-width: 0;
+  }
   .med-stock-top {
     display: flex;
     align-items: center;

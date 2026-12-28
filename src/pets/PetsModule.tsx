@@ -17,6 +17,7 @@ import {
   nextPetDueDate,
   parsePetYmd,
   petCareRows,
+  petTaskDailyLimit,
   scopedPets,
   seedPetsStarter,
   usePets,
@@ -35,10 +36,10 @@ import './pets.css';
 type View = 'care' | 'profiles';
 type Row = ReturnType<typeof petCareRows>[number];
 type Panel =
-  | { kind: 'wizard' | 'history' }
+  | { kind: 'wizard' | 'history' | 'sitter' }
   | { kind: 'profile' | 'add'; pet: PetProfile }
   | { kind: 'edit'; row: Row }
-  | { kind: 'confirm'; row: Row; day: string }
+  | { kind: 'confirm'; row: Row; day: string; actorId?: string }
   | { kind: 'assign'; pet: PetProfile; task?: PetCareTask; person?: string };
 type Notice = { message: string; undo?: string; error?: boolean };
 const dateLabel = (date: string) => fmt(parsePetYmd(date), { day: 'numeric', month: 'short', year: 'numeric' });
@@ -103,7 +104,13 @@ export function PetsModule({ onSettings }: { onSettings: () => void }) {
     .filter((l) => matches(l.memberId) && (!activePet || l.petId === activePet.id))
     .sort((a, b) => b.completedAt - a.completedAt);
   const done = logs.filter((l) => l.date === day);
-  const doneIds = new Set(raw.logs.filter((l) => l.date === day).map((l) => l.taskId));
+  const doneCounts = useMemo(() => {
+    const counts = new Map<string, number>();
+    for (const l of raw.logs) {
+      if (l.date === day) counts.set(l.taskId, (counts.get(l.taskId) ?? 0) + 1);
+    }
+    return counts;
+  }, [raw.logs, day]);
   const urgent = visible.filter((r) => r.days <= 0);
   const [expanded, setExpanded] = useSessionState<string | null | undefined>('pets:expanded', undefined, target);
   const open = expanded === undefined ? urgent[0]?.task.id : expanded;
@@ -173,8 +180,9 @@ export function PetsModule({ onSettings }: { onSettings: () => void }) {
     setNotice({ message: t(ok ? 'pets.restored' : 'pets.changed'), error: !ok });
     if (ok) playSound('shopPop');
   }
-  function finish({ task, pet }: Row) {
-    const log = completeTask(task.id, today, undefined, task);
+  function finish({ task, pet }: Row, actorId?: string) {
+    const acting = actorId ?? selected ?? deviceMemberId ?? undefined;
+    const log = completeTask(task.id, today, acting, task);
     close();
     setExpanded(null);
     if (!log) {
@@ -199,7 +207,9 @@ export function PetsModule({ onSettings }: { onSettings: () => void }) {
     const { task, pet, days, ownerId } = row;
     const owner = ownerId ? memberById.get(ownerId) : undefined;
     const showing = open === task.id;
-    const completed = doneIds.has(task.id);
+    const dailyLimit = petTaskDailyLimit(task.interval);
+    const doneTodayCount = doneCounts.get(task.id) ?? 0;
+    const completed = doneTodayCount >= dailyLimit;
     const completing = isCompleting(task.id);
     return (
       <article className={`pet-card ${days < 0 ? 'late' : ''} ${completing ? 'hw-completing' : ''}`} key={task.id}>
@@ -230,6 +240,7 @@ export function PetsModule({ onSettings }: { onSettings: () => void }) {
           <>
             <div className="pet-info small">
               {t(`pets.intervals.${task.interval}`)}
+              {dailyLimit > 1 && ` · ${doneTodayCount}/${dailyLimit} ${t('common.today')}`}
               {task.notes && <div>{task.notes}</div>}
             </div>
             <div className="pet-actions">
@@ -241,7 +252,7 @@ export function PetsModule({ onSettings }: { onSettings: () => void }) {
                   disabled={completing}
                   onClick={() =>
                     days > 0 || task.interval === 'once'
-                      ? setPanel({ kind: 'confirm', row, day })
+                      ? setPanel({ kind: 'confirm', row, day, actorId: selected ?? deviceMemberId ?? ownerId })
                       : triggerCheckOff(task.id, () => finish(row))
                   }
                 >
@@ -410,7 +421,14 @@ export function PetsModule({ onSettings }: { onSettings: () => void }) {
           onClose={close}
         />
       );
-    const title = panel.kind === 'history' ? t('pets.logBtn') : panel.kind === 'assign' ? t('pets.reassign') : t('pets.confirm');
+    const title =
+      panel.kind === 'history'
+        ? t('pets.logBtn')
+        : panel.kind === 'sitter'
+          ? t('pets.sitterTitle')
+          : panel.kind === 'assign'
+            ? t('pets.reassign')
+            : t('pets.confirm');
     return (
       <Modal label={title} onClose={close}>
         <div className="modal pet-dialog-wide">
@@ -422,6 +440,67 @@ export function PetsModule({ onSettings }: { onSettings: () => void }) {
           </div>
           <div className="pet-dialog-body">
             {panel.kind === 'history' && logs.map(logRow)}
+            {panel.kind === 'sitter' && (
+              <>
+                <p className="muted small">{t('pets.sitterHint')}</p>
+                {profiles.map((p) => {
+                  const petTasks = rows.filter((r) => r.pet.id === p.id);
+                  const phone = p.vetPhone?.replace(/[\s()./-]/g, '');
+                  return (
+                    <section key={p.id} className="pet-dossier">
+                      <div className="pet-dossier-head">
+                        {portrait(p)}
+                        <div className="pet-dossier-title">
+                          <h3>{p.name}</h3>
+                          <span className="muted small">
+                            {t(`pets.species.${p.species}`)}
+                            {p.breed && ` · ${p.breed}`}
+                            {p.weight && ` · ${p.weight}`}
+                          </span>
+                        </div>
+                      </div>
+                      {p.foodNotes && (
+                        <div>
+                          <strong>{t('pets.foodNotesLabel')}:</strong> {p.foodNotes}
+                        </div>
+                      )}
+                      {p.notes && (
+                        <div>
+                          <strong>{t('calendar.local.notesLabel')}:</strong> {p.notes}
+                        </div>
+                      )}
+                      {(p.chipNumber || p.ringNumber) && (
+                        <div className="small muted">
+                          {p.chipNumber ? `${t('pets.chipLabel')}: ${p.chipNumber}` : `${t('pets.ringLabel')}: ${p.ringNumber}`}
+                        </div>
+                      )}
+                      {(p.vetName || p.vetPhone) && (
+                        <div className="pet-actions">
+                          {p.vetName && <strong>{p.vetName}</strong>}
+                          {p.vetPhone &&
+                            (phone && /^\+?\d+$/.test(phone) ? (
+                              <a className="btn" href={`tel:${phone}`}>
+                                📞 {p.vetPhone}
+                              </a>
+                            ) : (
+                              <span>{p.vetPhone}</span>
+                            ))}
+                        </div>
+                      )}
+                      {petTasks.length > 0 && (
+                        <ul className="pet-facts">
+                          {petTasks.map(({ task }) => (
+                            <li key={task.id}>
+                              <strong>{task.title}</strong> · {t(`pets.intervals.${task.interval}`)} ({dateLabel(task.dueDate)})
+                            </li>
+                          ))}
+                        </ul>
+                      )}
+                    </section>
+                  );
+                })}
+              </>
+            )}
             {panel.kind === 'assign' && (
               <>
                 <strong>
@@ -461,11 +540,20 @@ export function PetsModule({ onSettings }: { onSettings: () => void }) {
                     ? t('pets.ends')
                     : t('pets.nextAfter', { date: dateLabel(nextPetDueDate(panel.row.task.interval, today)!) })}
                 </span>
+                {people.length > 1 && (
+                  <PersonPicker
+                    mode="single"
+                    label={t('pets.doneByLabel')}
+                    members={people}
+                    value={panel.actorId ?? null}
+                    onChange={(id) => setPanel({ ...panel, actorId: id ?? undefined })}
+                  />
+                )}
                 <div className="pet-actions">
                   <button className="btn" onClick={close}>
                     {t('common.cancel')}
                   </button>
-                  <button className="btn primary" onClick={() => finish(panel.row)}>
+                  <button className="btn primary" onClick={() => finish(panel.row, panel.actorId)}>
                     {t('pets.doneBtn')}
                   </button>
                 </div>
@@ -509,11 +597,18 @@ export function PetsModule({ onSettings }: { onSettings: () => void }) {
           ariaLabel={t('titles.pets')}
           onChange={changeView}
           secondary={
-            logs.length ? (
-              <button className="btn" onClick={() => setPanel({ kind: 'history' })}>
-                {t('pets.logBtn')}
-              </button>
-            ) : undefined
+            <>
+              {profiles.length > 0 && (
+                <button className="btn" onClick={() => setPanel({ kind: 'sitter' })}>
+                  {t('pets.sitterBtn')}
+                </button>
+              )}
+              {logs.length > 0 && (
+                <button className="btn" onClick={() => setPanel({ kind: 'history' })}>
+                  {t('pets.logBtn')}
+                </button>
+              )}
+            </>
           }
           primary={{ label: t('pets.addPetBtn'), icon: 'wappPlus', onClick: () => setPanel({ kind: 'wizard' }) }}
         />

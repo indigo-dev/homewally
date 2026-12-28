@@ -16,6 +16,7 @@ import {
   createRecipeFork,
   dinnerSuggestions,
   mealSlots,
+  moveOrSwapMeal,
   newRecipe,
   planKey,
   prioritySlot,
@@ -530,9 +531,22 @@ export function MealsModule() {
       {picking && (
         <MealSlotPicker
           {...picking}
+          slots={slots}
+          plan={state.plan}
           recipes={recipes}
           stale={picking.current !== state.plan[picking.key] || !slots.includes(picking.slot)}
           onClose={() => setPicking(null)}
+          onMove={(targetKey) => {
+            const { key, current } = picking;
+            setPicking(null);
+            const res = moveOrSwapMeal(key, targetKey, current);
+            if (!res) {
+              changed();
+              return;
+            }
+            playSound('eventSaved');
+            setNotice({ message: t(res.swapped ? 'meals.swapped' : 'meals.moved'), undo: res.undo });
+          }}
           onSave={(meal) => {
             const { key, current } = picking;
             setPicking(null);

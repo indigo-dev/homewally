@@ -409,6 +409,31 @@ export function updateMeal(key: string, expected: PlannedMeal | undefined, next:
   return true;
 }
 
+/** Moves a planned meal to another day/slot — or swaps both if the target slot already has a meal — with atomic Undo. */
+export function moveOrSwapMeal(fromKey: string, toKey: string, expectedFrom: PlannedMeal | undefined) {
+  const state = mealsStore.get();
+  if (!expectedFrom || fromKey === toKey || state.plan[fromKey] !== expectedFrom) return null;
+  const existingTo = state.plan[toKey];
+  const plan = { ...state.plan };
+  plan[toKey] = expectedFrom;
+  if (existingTo) plan[fromKey] = existingTo;
+  else delete plan[fromKey];
+  mealsStore.set({ ...state, plan });
+  return {
+    swapped: Boolean(existingTo),
+    undo: () => {
+      const cur = mealsStore.get();
+      if (cur.plan[toKey] !== expectedFrom || cur.plan[fromKey] !== existingTo) return false;
+      const reverted = { ...cur.plan };
+      reverted[fromKey] = expectedFrom;
+      if (existingTo) reverted[toKey] = existingTo;
+      else delete reverted[toKey];
+      mealsStore.set({ ...cur, plan: reverted });
+      return true;
+    },
+  };
+}
+
 export function pruneMealsMember(memberId: string): void {
   mealsStore.set((cur) => {
     let changed = false;

@@ -34,7 +34,7 @@ import { CleaningTaskEditor } from './CleaningTaskEditor';
 import './cleaning.css';
 
 type Notice = { message: string; undo?: () => boolean; error?: boolean };
-type Action = { task: CleaningTask; kind: 'complete' | 'transfer' | 'more'; person: string | null };
+type Action = { task: CleaningTask; kind: 'complete' | 'transfer' | 'more'; person: string | null; customDate?: string };
 const dateLabel = (date: string) => fmt(parseYmd(date), { weekday: 'short', day: 'numeric', month: 'short' });
 
 function Panel({ title, close, children }: { title: string; close: () => void; children: ReactNode }) {
@@ -73,6 +73,7 @@ export function CleaningModule({ onSettings }: { onSettings: () => void }) {
   const [drag, setDrag] = useState<CleaningTask | null>(null);
   const [over, setOver] = useState<string | null>(null);
   const sorted = useMemo(() => orderedCleaningTasks(state.tasks, today), [state.tasks, today]);
+  const pausedTasks = useMemo(() => state.tasks.filter((task) => !task.active), [state.tasks]);
   const person = (task: CleaningTask) => byId.get(cleaningAssignee(task) ?? '');
   const visible = sorted.filter(({ task }) => !selected || !person(task) || person(task)?.id === selected);
   const due = visible.filter((x) => x.days <= 0);
@@ -267,7 +268,11 @@ export function CleaningModule({ onSettings }: { onSettings: () => void }) {
                   {t('cleaning.transfer')}
                 </button>
               )}
-              <button className="icon-btn" aria-label={t('cleaning.more')} onClick={() => setAction({ task, kind: 'more', person: null })}>
+              <button
+                className="icon-btn"
+                aria-label={t('cleaning.more')}
+                onClick={() => setAction({ task, kind: 'more', person: null, customDate: dayKey(addDays(today, 3)) })}
+              >
                 •••
               </button>
             </div>
@@ -322,11 +327,12 @@ export function CleaningModule({ onSettings }: { onSettings: () => void }) {
       </ul>
     );
   }
-  function actionPanel({ task, kind, person: id }: Action) {
+  function actionPanel({ task, kind, person: id, customDate }: Action) {
     const stale = !state.tasks.includes(task);
     const isDone = kind === 'complete';
     const tomorrow = dayKey(addDays(today, 1));
     const nextDay = dayKey(addDays(parseYmd(task.dueDate), 1));
+    const chosenDate = customDate || tomorrow;
     const canAct = id === null ? !isDone : byId.has(id) || (id === 'household' && !members.length && !allowed?.length);
     return (
       <Panel title={kind === 'more' ? task.title : t(isDone ? 'cleaning.whoDidTitle' : 'cleaning.swapTitle')} close={close}>
@@ -346,6 +352,30 @@ export function CleaningModule({ onSettings }: { onSettings: () => void }) {
                 {date === tomorrow ? t('common.tomorrow') : t('cleaning.snoozeBtn')} · {dateLabel(date)}
               </button>
             ))}
+            <div className="cl-date-row">
+              <input
+                type="date"
+                aria-label={t('cleaning.pickDateLabel')}
+                min={todayKey}
+                value={chosenDate}
+                onChange={(e) => setAction({ task, kind, person: id, customDate: e.target.value })}
+              />
+              <button
+                type="button"
+                className="btn"
+                disabled={!chosenDate || chosenDate === task.dueDate}
+                onClick={() => change(task, { dueDate: chosenDate }, t('cleaning.moved', { date: dateLabel(chosenDate) }))}
+              >
+                {t('cleaning.moveToDateBtn')}
+              </button>
+            </div>
+            <button
+              type="button"
+              className="btn"
+              onClick={() => change(task, { active: false }, t('cleaning.pausedToast', { title: task.title }))}
+            >
+              ⏸ {t('cleaning.pauseTaskBtn')}
+            </button>
           </>
         ) : (
           <>
@@ -534,8 +564,48 @@ export function CleaningModule({ onSettings }: { onSettings: () => void }) {
                         {t('cleaning.logBtn')}
                       </button>
                     </div>
+                    {!settings.fairnessEnabled && people.length > 1 && fairness.totalCount > 0 && (
+                      <div className="cl-tally" aria-label={t('cleaning.factualTallyLabel')}>
+                        {fairness.rows.map((r) => {
+                          const member = byId.get(r.memberId);
+                          return (
+                            member && (
+                              <span key={r.memberId} className="cl-tally-chip">
+                                <Avatar member={member} size={18} ring={false} />
+                                {member.name}: <b>{r.count}×</b>
+                              </span>
+                            )
+                          );
+                        })}
+                      </div>
+                    )}
                     {history(false)}
                   </section>
+                )}
+                {pausedTasks.length > 0 && (
+                  <details className="cl-side-card cl-paused">
+                    <summary>{t('cleaning.pausedSectionTitle', { n: pausedTasks.length })}</summary>
+                    <ul className="cl-recent-list">
+                      {pausedTasks.map((task) => (
+                        <li key={task.id} className="cl-recent-item">
+                          <span style={{ color: 'var(--muted)' }}>
+                            <CleaningIcon icon={task.icon} size={20} />
+                          </span>
+                          <div className="cl-recent-text">
+                            <strong>{task.title}</strong>
+                            <span className="muted small">{t(`cleaning.freq.${task.frequency}`)}</span>
+                          </div>
+                          <button
+                            type="button"
+                            className="btn small"
+                            onClick={() => change(task, { active: true }, t('cleaning.resumedToast', { title: task.title }))}
+                          >
+                            ▶ {t('cleaning.resumeTaskBtn')}
+                          </button>
+                        </li>
+                      ))}
+                    </ul>
+                  </details>
                 )}
               </aside>
             </div>
@@ -601,6 +671,21 @@ export function CleaningModule({ onSettings }: { onSettings: () => void }) {
         {action && actionPanel(action)}
         {panel === 'log' && (
           <Panel title={t('cleaning.logBtn')} close={close}>
+            {!settings.fairnessEnabled && people.length > 1 && fairness.totalCount > 0 && (
+              <div className="cl-tally" aria-label={t('cleaning.factualTallyLabel')}>
+                {fairness.rows.map((r) => {
+                  const member = byId.get(r.memberId);
+                  return (
+                    member && (
+                      <span key={r.memberId} className="cl-tally-chip">
+                        <Avatar member={member} size={18} ring={false} />
+                        {member.name}: <b>{r.count}×</b>
+                      </span>
+                    )
+                  );
+                })}
+              </div>
+            )}
             <span className="muted small">{t('cleaning.undoHint')}</span>
             {history(true)}
           </Panel>

@@ -47,7 +47,7 @@ import { defaultEmergencyPlan, preppingStore } from './prepping';
 import { remindersStore } from './reminders';
 import { parseSchool, parseTimetable } from './school';
 import { schoolExtrasStore } from './schoolExtras';
-import { studyStore } from './study';
+import { defaultStudySettings, sanitizeStudySettings, studySettingsStore, studyStore } from './study';
 import { trainingStore } from './training';
 import { wasteStore } from './waste';
 import { weatherSettings } from './weather';
@@ -972,23 +972,84 @@ const createDeparturesAdapter = () =>
     },
   });
 
-const createStudyAdapter = () =>
-  createRestoringAdapter(studyStore, {
-    read(state) {
+const createStudyAdapter = (): DomainStoreAdapter => {
+  let applying = false;
+  const termKey = () => {
+    const s = studySettingsStore.get();
+    return `${s.termType}|${s.termName}|${s.termStart}|${s.termEnd}|${s.targetCredits}`;
+  };
+  return {
+    read() {
+      const state = studyStore.get();
+      const s = studySettingsStore.get();
+      const def = defaultStudySettings();
       const out: Record<string, Record<string, unknown>> = {};
       readIdList(out, state.courses, { prefix: 'course:' });
       readIdList(out, state.deadlines, { prefix: 'deadline:' });
       readIdList(out, state.sessions, { prefix: 'session:' });
+      const hasCustomTerm =
+        s.termType !== def.termType ||
+        s.termName !== def.termName ||
+        s.termStart !== def.termStart ||
+        s.termEnd !== def.termEnd ||
+        s.targetCredits !== def.targetCredits;
+      if (hasCustomTerm) {
+        out['term:meta'] = toRecord({
+          termType: s.termType,
+          termName: s.termName,
+          termStart: s.termStart,
+          termEnd: s.termEnd,
+          targetCredits: s.targetCredits,
+        });
+      }
       return out;
     },
-    merge(cur, activeRecords, removedSet) {
-      return {
-        courses: mergeIdList(cur.courses, activeRecords, removedSet, { prefix: 'course:' }),
-        deadlines: mergeIdList(cur.deadlines, activeRecords, removedSet, { prefix: 'deadline:' }),
-        sessions: mergeIdList(cur.sessions, activeRecords, removedSet, { prefix: 'session:' }),
+    apply(activeRecords, removedIds) {
+      applying = true;
+      try {
+        const removedSet = new Set(removedIds);
+        const cur = studyStore.get();
+        studyStore.restore({
+          courses: mergeIdList(cur.courses, activeRecords, removedSet, { prefix: 'course:' }),
+          deadlines: mergeIdList(cur.deadlines, activeRecords, removedSet, { prefix: 'deadline:' }),
+          sessions: mergeIdList(cur.sessions, activeRecords, removedSet, { prefix: 'session:' }),
+        });
+        const remoteTerm = asRecord(activeRecords['term:meta']);
+        if (remoteTerm) {
+          studySettingsStore.set((curSet) =>
+            sanitizeStudySettings({
+              ...curSet,
+              ...(remoteTerm.termType === 'semester' || remoteTerm.termType === 'trimester' ? { termType: remoteTerm.termType } : {}),
+              ...(typeof remoteTerm.termName === 'string' ? { termName: remoteTerm.termName } : {}),
+              ...(typeof remoteTerm.termStart === 'string' ? { termStart: remoteTerm.termStart } : {}),
+              ...(typeof remoteTerm.termEnd === 'string' ? { termEnd: remoteTerm.termEnd } : {}),
+              ...(typeof remoteTerm.targetCredits === 'number' ? { targetCredits: remoteTerm.targetCredits } : {}),
+            }),
+          );
+        }
+      } finally {
+        applying = false;
+      }
+    },
+    subscribe(listener) {
+      let lastTerm = termKey();
+      const offStudy = studyStore.subscribe(() => {
+        if (!applying) listener();
+      });
+      const offSettings = studySettingsStore.subscribe(() => {
+        const nextTerm = termKey();
+        if (nextTerm !== lastTerm) {
+          lastTerm = nextTerm;
+          if (!applying) listener();
+        }
+      });
+      return () => {
+        offStudy();
+        offSettings();
       };
     },
-  });
+  };
+};
 
 const createTimerAdapter = () =>
   createRestoringAdapter(timerStore, {
@@ -1250,6 +1311,17 @@ export function clearSyncedDomainStores(): void {
     weatherSettings.set(() => ({ places: [], activeId: undefined }));
     departuresStore.set((cur) => ({ ...cur, stops: [], routes: [], home: undefined }));
     studyStore.restore({ courses: [], deadlines: [], sessions: [] });
+    studySettingsStore.set((cur) => {
+      const def = defaultStudySettings();
+      return {
+        ...cur,
+        termType: def.termType,
+        termName: def.termName,
+        termStart: def.termStart,
+        termEnd: def.termEnd,
+        targetCredits: def.targetCredits,
+      };
+    });
     timerStore.set((cur) => ({ ...cur, sessions: [] }));
     financeStore.restore({ plans: [], paid: [], expenses: [], groups: [], chores: [], choreLogs: [], allowanceTxs: [] });
     medsStore.set((cur) => ({ ...cur, medications: [], logs: [] }));

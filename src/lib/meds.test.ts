@@ -13,6 +13,8 @@ import {
   dueDosesForDay,
   expandMedEvents,
   isMedFeatureEnabled,
+  isMedScheduledOnDay,
+  lastPrnLog,
   logPrnDose,
   lowStockMeds,
   pillboxDay,
@@ -24,7 +26,9 @@ import {
   pillUsesSecondColor,
   pruneMedsMember,
   refillMedication,
+  removeMedLog,
   setMedFeatureEnabled,
+  stockExpiryStatus,
   toggleDoseTaken,
   upsertMedication,
   visibleMedFeatures,
@@ -386,5 +390,50 @@ describe('medications Mini-App logic', () => {
       { memberId: undefined, items: [doses[3]] },
     ]);
     expect(groupDosesByPerson([])).toEqual([]);
+  });
+
+  it('supports PRN undo with exact stock restoration and cross-midnight lastPrnLog', () => {
+    upsertMedication({
+      id: 'fever',
+      name: 'Fiebersaft',
+      dosage: '5 ml',
+      active: true,
+      createdAt: 1,
+      schedule: { kind: 'prn', slots: [] },
+      stock: { remaining: 2, perDose: 5, lowThreshold: 2 },
+    });
+    const lateNight = new Date(2026, 4, 10, 23, 30).getTime();
+    const entry = logPrnDose('fever', '2026-05-10', lateNight);
+    expect(entry).toBeDefined();
+    expect(medsStore.get().medications[0].stock?.remaining).toBe(0);
+    // Still visible after midnight via lastPrnLog
+    expect(lastPrnLog(medsStore.get().logs, 'fever')?.takenAt).toBe(lateNight);
+    // Reload + undo restores exact actual deduction (2, not 5)
+    medsStore.reload();
+    expect(removeMedLog(entry!.id)).toBe(true);
+    expect(medsStore.get().logs).toHaveLength(0);
+    expect(medsStore.get().medications[0].stock?.remaining).toBe(2);
+  });
+
+  it('ends time-limited daily courses after endDate and classifies stock expiry dates', () => {
+    const course: Medication = {
+      id: 'abx',
+      name: 'Antibiotikum',
+      dosage: '1 Tablette',
+      active: true,
+      createdAt: new Date(2026, 4, 1).getTime(),
+      schedule: { kind: 'daily', slots: ['morning', 'evening'], endDate: '2026-05-07' },
+      stock: { remaining: 14, perDose: 1, lowThreshold: 3, expiresAt: '2026-05-20' },
+    };
+    upsertMedication(course);
+    medsStore.reload();
+    const loaded = medsStore.get().medications[0];
+    expect(loaded.schedule.endDate).toBe('2026-05-07');
+    expect(loaded.stock?.expiresAt).toBe('2026-05-20');
+    expect(isMedScheduledOnDay(loaded, new Date(2026, 4, 7))).toBe(true);
+    expect(isMedScheduledOnDay(loaded, new Date(2026, 4, 8))).toBe(false);
+    expect(stockExpiryStatus(loaded.stock, new Date(2026, 3, 1))).toBe('ok');
+    expect(stockExpiryStatus(loaded.stock, new Date(2026, 4, 1))).toBe('soon');
+    expect(stockExpiryStatus(loaded.stock, new Date(2026, 4, 21))).toBe('expired');
   });
 });

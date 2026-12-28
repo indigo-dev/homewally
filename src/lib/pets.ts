@@ -10,7 +10,7 @@ import { isRecord, persisted, usePersisted } from './persisted';
 export const PET_SPECIES = ['dog', 'cat', 'bird', 'small', 'fish', 'reptile', 'horse', 'custom'] as const;
 export type PetSpecies = (typeof PET_SPECIES)[number];
 
-export const PET_INTERVALS = ['daily', 'weekly', '2w', '1m', '6w', '3m', '6m', '1y', 'once'] as const;
+export const PET_INTERVALS = ['twiceDaily', 'daily', 'weekly', '2w', '1m', '6w', '3m', '6m', '1y', 'once'] as const;
 export type PetCareInterval = (typeof PET_INTERVALS)[number];
 
 export type PetLivingMode = 'indoor' | 'outdoor' | 'both';
@@ -121,6 +121,7 @@ export const PET_COLORS = ['#d97706', '#8b5cf6', '#0ea5e9', '#16a34a', '#ec4899'
 
 export const PET_SPECIES_PRESETS: Record<PetSpecies, readonly PetCarePreset[]> = {
   dog: [
+    { id: 'feed', de: 'Füttern (morgens & abends)', en: 'Feeding (morning & evening)', interval: 'twiceDaily', leadDays: 0 },
     { id: 'deworm', de: 'Wurmkur', en: 'Deworming', interval: '3m', leadDays: 7, selectedByDefault: true },
     {
       id: 'vaccine',
@@ -135,6 +136,7 @@ export const PET_SPECIES_PRESETS: Record<PetSpecies, readonly PetCarePreset[]> =
     { id: 'vet', de: 'Jährlicher Tierarzt-Check', en: 'Annual vet checkup', interval: '1y', leadDays: 30 },
   ],
   cat: [
+    { id: 'feed', de: 'Füttern (morgens & abends)', en: 'Feeding (morning & evening)', interval: 'twiceDaily', leadDays: 0 },
     { id: 'litter', de: 'Katzenklo komplett reinigen', en: 'Deep-clean litter box', interval: '2w', leadDays: 2, selectedByDefault: true },
     { id: 'deworm', de: 'Wurmkur', en: 'Deworming', interval: '3m', leadDays: 7, selectedByDefault: true },
     { id: 'vaccine', de: 'Impfung (Katzenschnupfen/-seuche)', en: 'Vaccinations', interval: '1y', leadDays: 30, selectedByDefault: true },
@@ -309,7 +311,7 @@ export function addPetMonths(date: Date, months: number): Date {
 export function nextPetDueDate(interval: PetCareInterval, fromDate: Date): string | null {
   const base = startOfDay(fromDate);
   if (interval === 'once') return null;
-  if (interval === 'daily') return dayKey(addDays(base, 1));
+  if (interval === 'daily' || interval === 'twiceDaily') return dayKey(addDays(base, 1));
   if (interval === 'weekly') return dayKey(addDays(base, 7));
   if (interval === '2w') return dayKey(addDays(base, 14));
   if (interval === '6w') return dayKey(addDays(base, 42));
@@ -536,19 +538,21 @@ export function removePetCareTask(taskId: string): void {
   }));
 }
 
+export function petTaskDailyLimit(interval: PetCareInterval): number {
+  return interval === 'twiceDaily' ? 2 : 1;
+}
+
 export function completePetCareTask(taskId: string, today = new Date(), memberId?: string, expected?: PetCareTask): PetCareLog | null {
   const cur = petsStore.get();
   const task = scopedPets(cur, miniAppsStore.get().builtInMembers?.pets).tasks.find((x) => x.id === taskId);
-  if (
-    !task?.active ||
-    !validPetDate(task.dueDate) ||
-    (expected && expected !== task) ||
-    cur.logs.some((x) => x.taskId === taskId && x.date === dayKey(today))
-  )
+  const todayStr = dayKey(startOfDay(today));
+  const doneTodayCount = cur.logs.filter((x) => x.taskId === taskId && x.date === todayStr).length;
+  if (!task?.active || !validPetDate(task.dueDate) || (expected && expected !== task) || doneTodayCount >= petTaskDailyLimit(task.interval))
     return null;
   const pet = cur.pets.find((p) => p.id === task.petId);
   if (!pet) return null;
-  const nextDue = nextPetDueDate(task.interval, today);
+  const remainingAfterThis = petTaskDailyLimit(task.interval) - (doneTodayCount + 1);
+  const nextDue = remainingAfterThis > 0 ? todayStr : nextPetDueDate(task.interval, today);
   const log: PetCareLog = {
     id: uid(),
     taskId: task.id,
@@ -557,7 +561,7 @@ export function completePetCareTask(taskId: string, today = new Date(), memberId
     species: pet.species,
     color: pet.color,
     title: task.title,
-    date: dayKey(startOfDay(today)),
+    date: todayStr,
     completedAt: Date.now(),
     memberId: memberId ?? task.memberId ?? pet.memberId,
     prevDueDate: task.dueDate,

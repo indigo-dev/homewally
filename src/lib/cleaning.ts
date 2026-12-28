@@ -790,7 +790,10 @@ export function undoCleaningLog(logId: string) {
   return true;
 }
 
-export function changeCleaningCycle(expected: CleaningTask, patch: Pick<CleaningTask, 'substituteId'> | Pick<CleaningTask, 'dueDate'>) {
+export function changeCleaningCycle(
+  expected: CleaningTask,
+  patch: Pick<CleaningTask, 'substituteId'> | Pick<CleaningTask, 'dueDate'> | Pick<CleaningTask, 'active'>,
+) {
   const state = cleaningStore.get();
   if (!state.tasks.includes(expected) || ('dueDate' in patch && !validCleaningDate(patch.dueDate))) return;
   const next = { ...expected, ...patch, undoLogId: undefined };

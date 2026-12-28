@@ -43,7 +43,9 @@ export function CourseEditor({
   const [short, setShort] = useState(initial.short);
   const [kind, setKind] = useState<CourseKind>(initial.kind);
   const [color, setColor] = useState(initial.color);
-  const [scheduleMode, setScheduleMode] = useState<CourseScheduleMode>(initial.scheduleMode === 'dates' ? 'dates' : 'weekly');
+  const [scheduleMode, setScheduleMode] = useState<'weekly' | 'biweekly' | 'dates'>(
+    initial.scheduleMode === 'dates' ? 'dates' : initial.intervalWeeks === 2 ? 'biweekly' : 'weekly',
+  );
   const [weekday, setWeekday] = useState(initial.weekday);
   const [startDate, setStartDate] = useState(initial.startDate ?? '');
   const [endDate, setEndDate] = useState(initial.endDate ?? '');
@@ -57,12 +59,13 @@ export function CourseEditor({
   const [memberId, setMemberId] = useState(initial.memberId ?? '');
   const [askDelete, setAskDelete] = useState(false);
 
-  const invalid = !start || !end || end <= start || (scheduleMode === 'weekly' && startDate && endDate && startDate > endDate);
+  const isRecurring = scheduleMode !== 'dates';
+  const invalid = !start || !end || end <= start || (isRecurring && startDate && endDate && startDate > endDate);
   const canSave =
     !invalid &&
     (memberId ? members.some((m) => m.id === memberId) : !allowed?.length) &&
     title.trim().length > 0 &&
-    (scheduleMode === 'weekly' || dates.length > 0);
+    (isRecurring || dates.length > 0);
 
   const addSpecificDate = () => {
     if (!/^\d{4}-\d{2}-\d{2}$/.test(dateInput)) return;
@@ -77,16 +80,18 @@ export function CourseEditor({
     if (!canSave) return;
     const ects = credits.trim() ? Number(credits.replace(',', '.')) : undefined;
     const derivedWd = scheduleMode === 'dates' && dates[0] ? parseStudyYmd(dates[0]).getDay() : weekday;
+    const effectiveMode: CourseScheduleMode = scheduleMode === 'dates' ? 'dates' : 'weekly';
     onSave({
       ...initial,
       title: title.trim(),
       short: short.trim() || title.trim().slice(0, 4).toUpperCase(),
       kind,
       color,
-      scheduleMode,
+      scheduleMode: effectiveMode,
+      intervalWeeks: scheduleMode === 'biweekly' ? 2 : undefined,
       weekday: derivedWd,
-      startDate: scheduleMode === 'weekly' && startDate ? startDate : undefined,
-      endDate: scheduleMode === 'weekly' && endDate ? endDate : undefined,
+      startDate: isRecurring && startDate ? startDate : undefined,
+      endDate: isRecurring && endDate ? endDate : undefined,
       dates: scheduleMode === 'dates' ? dates : undefined,
       start,
       end,
@@ -166,7 +171,7 @@ export function CourseEditor({
 
           <div className="event-field">
             <span>{t('study.scheduleModeLabel')}</span>
-            <OptionGroup<'weekly' | 'dates'>
+            <OptionGroup<'weekly' | 'biweekly' | 'dates'>
               size="default"
               label={t('study.scheduleModeLabel')}
               value={scheduleMode}
@@ -178,12 +183,13 @@ export function CourseEditor({
               }}
               options={[
                 { value: 'weekly', label: t('study.scheduleModes.weekly') },
+                { value: 'biweekly', label: t('study.scheduleModes.biweekly') },
                 { value: 'dates', label: t('study.scheduleModes.dates') },
               ]}
             />
           </div>
 
-          {scheduleMode === 'weekly' ? (
+          {isRecurring ? (
             <>
               <div className="event-field">
                 <span>{t('training.weekdayLabel')}</span>
@@ -212,7 +218,9 @@ export function CourseEditor({
                   <input type="date" value={endDate} onChange={(e) => setEndDate(e.target.value)} />
                 </label>
               </div>
-              <p className="muted small std-field-hint">{t('study.dateRangeHint')}</p>
+              <p className="muted small std-field-hint">
+                {scheduleMode === 'biweekly' ? t('study.biweeklyHint') : t('study.dateRangeHint')}
+              </p>
             </>
           ) : (
             <div className="event-field">

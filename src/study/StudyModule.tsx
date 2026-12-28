@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useState } from 'react';
+import { ConfirmDialog } from '../components/ConfirmDialog';
 import { IcsImportModal } from '../components/IcsImportModal';
 import { OverlayToast } from '../components/OverlayToast';
 import { WappToolbar } from '../components/ViewTabs';
@@ -15,6 +16,7 @@ import {
   computeTermProgress,
   computeWeeklySws,
   defaultStudyFeature,
+  finishStudyTerm,
   isOverdue,
   isoWeekNumber,
   newCourse,
@@ -55,6 +57,7 @@ export function StudyModule() {
   const scrollRef = useSessionScroll<HTMLDivElement>(`study:scroll:${tab}`);
   const [editor, setEditor] = useState<{ item: Entry; fresh: boolean }>();
   const [importing, setImporting] = useState(false);
+  const [confirmFinishTerm, setConfirmFinishTerm] = useState(false);
   const [ics, setIcs] = useState<string>();
   const [toast, setToast] = useState<{ text: string; undo?: StudyDeadline; warn?: boolean }>();
   const { trigger: triggerCheckOff, isCompleting } = useCheckOff();
@@ -75,6 +78,24 @@ export function StudyModule() {
   const pending = useMemo(() => openDeadlines(scoped.deadlines), [scoped.deadlines]);
   const overdue = pending.filter((d) => isOverdue(d, now));
   const later = pending.filter((d) => d.date > today);
+  const in7Days = dayKey(addDays(now, 7));
+  const in14Days = dayKey(addDays(now, 14));
+  const thisWeekDeadlines = later.filter((d) => d.date <= in7Days);
+  const nextWeekDeadlines = later.filter((d) => d.date > in7Days && d.date <= in14Days);
+  const farLaterDeadlines = later.filter((d) => d.date > in14Days);
+  const completedDeadlines = scoped.deadlines.filter((d) => d.done);
+  const finishScopeIds = useMemo(() => {
+    const ids = new Set<string>();
+    if (selectedIds.size) {
+      for (const id of selectedIds) if (!allowed?.length || allowed.includes(id)) ids.add(id);
+      return ids;
+    }
+    if (allowed?.length) {
+      for (const id of allowed) ids.add(id);
+      return ids;
+    }
+    return undefined;
+  }, [allowed, selectedIds]);
   const past = day.courses.filter((c) => date === today && live.pastIds.has(c.id));
   const agenda = day.entries.filter((e) => e !== next && ('start' in e ? !past.includes(e) : date !== today || !isOverdue(e, now)));
   const term = computeTermProgress(settings, now);
@@ -143,6 +164,7 @@ export function StudyModule() {
             {[
               person(item),
               course ? `${item.start}–${item.end}` : showDate ? time : undefined,
+              course && item.intervalWeeks === 2 ? t('study.scheduleModes.biweekly') : undefined,
               course ? item.room : t(`study.deadlineKinds.${item.kind}`),
               linked && linked.short,
             ]
@@ -340,6 +362,11 @@ export function StudyModule() {
                     {t('study.focusWeek')} · {weeklyStudyMinutes(scoped.sessions, now)} min ›
                   </button>
                 )}
+                {(scoped.courses.length > 0 || completedDeadlines.length > 0) && (
+                  <button type="button" className="btn small" onClick={() => setConfirmFinishTerm(true)}>
+                    {t('study.finishTermBtn')}
+                  </button>
+                )}
               </section>
             </aside>
           </div>
@@ -351,11 +378,10 @@ export function StudyModule() {
               t('common.today'),
               pending.filter((d) => d.date === today && !isOverdue(d, now)),
             )}
-            {group(t('study.later'), later)}
-            {group(
-              t('study.completedTitle'),
-              scoped.deadlines.filter((d) => d.done),
-            )}
+            {group(t('study.horizonThisWeek'), thisWeekDeadlines)}
+            {group(t('study.horizonNextWeek'), nextWeekDeadlines)}
+            {group(t('study.later'), farLaterDeadlines)}
+            {group(t('study.completedTitle'), completedDeadlines)}
           </div>
         ) : (
           <StudyFocusPanel people={people} state={scoped} now={now} />
@@ -414,6 +440,21 @@ export function StudyModule() {
         <OverlayToast tone="warn" onClose={close}>
           {t('study.changed')}
         </OverlayToast>
+      )}
+      {confirmFinishTerm && (
+        <ConfirmDialog
+          title={t('study.finishTermTitle')}
+          confirmLabel={t('study.finishTermConfirmBtn')}
+          onConfirm={() => {
+            const res = finishStudyTerm(finishScopeIds);
+            setConfirmFinishTerm(false);
+            haptic('tap');
+            setToast({ text: t('study.finishTermDone', { courses: res.removedCourses, deadlines: res.removedDeadlines }) });
+          }}
+          onClose={() => setConfirmFinishTerm(false)}
+        >
+          <p>{t('study.finishTermConfirm', { courses: scoped.courses.length, deadlines: completedDeadlines.length })}</p>
+        </ConfirmDialog>
       )}
       {editor &&
         item &&

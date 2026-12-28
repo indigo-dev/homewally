@@ -916,6 +916,7 @@
   }
   .meal-picker input[type='text'],
   .meal-picker input[type='search'],
+  .meal-picker input[type='date'],
   .meal-mod input[type='search'],
   .meal-mod input[type='text'] {
     flex: 1;
@@ -930,6 +931,16 @@
     font-size: 0.92rem;
     outline: none;
     transition: border-color 0.16s ease;
+  }
+  .meal-move-row {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 8px;
+    padding-top: 8px;
+  }
+  .meal-move-row input[type='date'] {
+    flex: 0 1 160px;
   }
   .meal-picker input[type='text']:focus,
   .meal-picker input[type='search']:focus,

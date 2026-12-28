@@ -7,7 +7,7 @@ import { PersonPicker } from '../components/PersonPicker';
 import { WappToolbar } from '../components/ViewTabs';
 import { locale, t, useLanguage } from '../i18n';
 import { useToday } from '../lib/clock';
-import { dayKey, fmt } from '../lib/dates';
+import { addDays, dayKey, fmt } from '../lib/dates';
 import { useSessionScroll, useSessionState, useSessionTab } from '../lib/hooks';
 import { haptic } from '../lib/haptics';
 import { pendingReminder, requestReminder } from '../lib/reminderNav';
@@ -15,7 +15,9 @@ import {
   addCalendarMonths,
   advanceDueDate,
   canUndoReminder,
+  deferReminderUntil,
   formatReminderCountdown,
+  nextWeekendYmd,
   parseYmd,
   reminderRows,
   scopedReminders,
@@ -43,6 +45,7 @@ type Panel =
   | { kind: 'edit'; item: ReminderItem; entity: ReminderEntity }
   | { kind: 'add'; entity: ReminderEntity }
   | { kind: 'done'; row: Row; next: string; day: string }
+  | { kind: 'defer'; item: ReminderItem; entity: ReminderEntity; until: string }
   | { kind: 'assign'; entity: ReminderEntity; item?: ReminderItem; person?: string };
 
 const dateLabel = (value: string) => fmt(parseYmd(value), { day: 'numeric', month: 'short', year: 'numeric' });
@@ -159,6 +162,9 @@ export function RemindersModule({ onSettings }: { onSettings: () => void }) {
             <span className="rm-card-meta">
               <span className={`rm-pill urg-${urgency}`}>{formatReminderCountdown(days)}</span>
               <span className="muted small">{dateLabel(item.dueDate)}</span>
+              {item.deferUntil && item.deferUntil > day && (
+                <span className="muted small">· {t('reminders.deferredUntil', { date: dateLabel(item.deferUntil) })}</span>
+              )}
             </span>
           </span>
           {person && <Avatar member={person} size={24} ring={false} />}
@@ -185,6 +191,22 @@ export function RemindersModule({ onSettings }: { onSettings: () => void }) {
               {!done && (
                 <button type="button" className="btn primary rm-done-btn" onClick={() => setPanel({ kind: 'done', row, next, day })}>
                   ✓ {t('reminders.doneBtn')}
+                </button>
+              )}
+              {!done && urgency !== 'ok' && (
+                <button
+                  type="button"
+                  className="btn"
+                  onClick={() =>
+                    setPanel({
+                      kind: 'defer',
+                      item,
+                      entity,
+                      until: item.deferUntil && item.deferUntil > day ? item.deferUntil : nextWeekendYmd(today),
+                    })
+                  }
+                >
+                  {t('reminders.deferBtn')}
                 </button>
               )}
               <button type="button" className="btn rm-edit-btn" onClick={() => setPanel({ kind: 'edit', item, entity })}>
@@ -297,7 +319,9 @@ export function RemindersModule({ onSettings }: { onSettings: () => void }) {
           ? t('reminders.seedStarterBtn')
           : panel.kind === 'assign'
             ? t('reminders.reassign')
-            : t('reminders.review');
+            : panel.kind === 'defer'
+              ? t('reminders.deferTitle')
+              : t('reminders.review');
     return (
       <Modal label={title} onClose={close}>
         <div className="modal rm-dialog-wide">
@@ -368,6 +392,78 @@ export function RemindersModule({ onSettings }: { onSettings: () => void }) {
                 >
                   {t('common.save')}
                 </button>
+              </>
+            )}
+            {panel.kind === 'defer' && (
+              <>
+                <strong>
+                  {panel.entity.name} · {panel.item.title}
+                </strong>
+                <span className="muted small">{t('reminders.deferHint')}</span>
+                <div className="rm-card-actions">
+                  <button
+                    type="button"
+                    className="btn"
+                    onClick={() => {
+                      const d = dayKey(addDays(today, 1));
+                      deferReminderUntil(panel.item.id, d);
+                      close();
+                      setNotice({ message: t('reminders.deferredToast', { date: dateLabel(d) }) });
+                    }}
+                  >
+                    {t('common.tomorrow')}
+                  </button>
+                  <button
+                    type="button"
+                    className="btn"
+                    onClick={() => {
+                      const d = nextWeekendYmd(today);
+                      deferReminderUntil(panel.item.id, d);
+                      close();
+                      setNotice({ message: t('reminders.deferredToast', { date: dateLabel(d) }) });
+                    }}
+                  >
+                    {t('reminders.deferWeekend')}
+                  </button>
+                </div>
+                <label className="field">
+                  {t('reminders.deferDateLabel')}
+                  <input
+                    type="date"
+                    min={dayKey(addDays(today, 1))}
+                    value={panel.until}
+                    onChange={(e) => setPanel({ ...panel, until: e.target.value })}
+                  />
+                </label>
+                <div className="rm-card-actions">
+                  {panel.item.deferUntil && panel.item.deferUntil > day && (
+                    <button
+                      type="button"
+                      className="btn"
+                      onClick={() => {
+                        deferReminderUntil(panel.item.id, undefined);
+                        close();
+                      }}
+                    >
+                      {t('reminders.deferClearBtn')}
+                    </button>
+                  )}
+                  <button type="button" className="btn" onClick={close}>
+                    {t('common.cancel')}
+                  </button>
+                  <button
+                    type="button"
+                    className="btn primary"
+                    disabled={!validReminderDate(panel.until) || panel.until <= day}
+                    onClick={() => {
+                      deferReminderUntil(panel.item.id, panel.until);
+                      close();
+                      setNotice({ message: t('reminders.deferredToast', { date: dateLabel(panel.until) }) });
+                    }}
+                  >
+                    {t('reminders.deferBtn')}
+                  </button>
+                </div>
               </>
             )}
             {panel.kind === 'done' &&

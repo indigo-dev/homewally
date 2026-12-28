@@ -2,11 +2,11 @@
 
 Dieses Dokument hält die **qualitative Prüfung** aller 28 realen HomeWally-Bereiche gegen ihre unabhängig (blind) erstellten funktionalen Soll-Personas unter `specs/personas/<id>.md` fest. Grundlage und Bewertungsmaßstab stehen in [specs/personas.md](specs/personas.md); das Vorgehen ist im Skill [persona-audit](.agents/skills/persona-audit/SKILL.md) verankert.
 
-> **Stand:** **28 / 28 Bereiche qualitativ geprüft** · **Welle 1 (Bugs & Quick-Wins)** und **Welle 2A (alle 8 strategischen Produktentscheidungen + 5 Umbauten)** umgesetzt & verifiziert. Weitere optionale Funktions-Verfeinerungen (Welle 2B) stehen nach Priorität bereit.
+> **Stand:** **28 / 28 Bereiche qualitativ geprüft** · **Welle 1 (Bugs & Quick-Wins)**, **Welle 2A (alle 8 strategischen Produktentscheidungen + 5 Umbauten)** und **Welle 2B (Alltags-Kernlücken in 6 Wapps)** umgesetzt & verifiziert.
 
 ---
 
-## Bewusste Produktentscheidungen & Wellen 1 + 2A (Umgesetzt)
+## Bewusste Produktentscheidungen & Wellen 1 + 2A + 2B (Umgesetzt)
 
 - **Bewusste Produktgrenzen (in Personas verankert):**
   - **Kein PIN-/Passwortschutz:** Bewusst ausgeklammert ([specs/personas.md](specs/personas.md)); stattdessen Fokus auf `<ConfirmDialog>`, Undo-Toasts, gerätelokale Profile (`deviceMemberId`) und ruhige visuelle Diskretion.
@@ -21,6 +21,13 @@ Dieses Dokument hält die **qualitative Prüfung** aller 28 realen HomeWally-Ber
   - **WG (`flatshare`):** Als „WG-Tafel“ geschärft (inkl. Store-Tagline) mit smarten Live-Brücken zu **Putzplan** (fällige Aufgaben + 1-Tipp-Sprung) und **Ausgaben** (diskreter Ausgleichsstatus ohne Schulden-Bloßstellung + 1-Tipp-Sprung), wenn die jeweiligen Wapps aktiv sind; `lastBuyerId` beim Nachfüllen von WG-Basics befüllt und angezeigt.
   - **Ausgaben (`finance`):** Echtes **Taschengeld-Guthabenkonto** je Kind (`allowanceTxs`, Gutschrift fälliger Raten aufs Guthaben + freie Ein-/Auszahlungen mit Notiz, Datum, laufendem Kontostand und Undo, voll im Backup & Familien-Sync); Aufgaben-Bonus (`choresEnabled`) hinter einem optionalen Master-Toggle in den Einstellungen (Standard aus).
   - **Wetter (`weather`):** Ruhiges, API-Key-freies **Regenradar** (`RainRadar.tsx` + `src/lib/rainRadar.ts`) auf Basis von RainViewer + Leaflet mit gerundetem Zuhause-Marker (~1 km), Rückblick + Vorhersage, Play/Pause, Zeitleisten-Slider und sauberem Offline-Fallback.
+- **Umgesetzte Welle-2B-Verbesserungen (Alltags-Kernlücken in 6 Wapps):**
+  - **Essen (`meals`):** Geplante Mahlzeiten per 1-Klick verschieben oder tauschen (`moveOrSwapMeal` inkl. atomarem Undo), editierbares Notizfeld im Slot-Picker sowie 1-Tipp-Schnellchips („Reste“, „Auswärts“, „Brotzeit“).
+  - **Putzplan (`cleaning`):** Aufgaben pausieren & wieder fortsetzen (`active` inkl. atomarem Undo und aufklappbarer „Pausiert“-Sektion), Snooze auf ein beliebiges Wunschdatum im `•••`-Menü sowie sachliche, punktefreie 30-Tage-Übersicht pro Person (wenn Sterne/Fairness aus sind).
+  - **Reminder (`reminders`):** Echtes Vertagen auf ein Zieldatum (`deferUntil`, behält das echte Fälligkeitsdatum und löscht sich beim Erledigen) mit Schnellwahl (Morgen, Wochenende, Wunschdatum) sowie Android-Benachrichtigungen mit `leadDays`, `nudgeHour`, `nudgesEnabled` und `deferUntil` in `localNotifications.ts`.
+  - **Haustiere (`pets`):** Neues Intervall `twiceDaily` (2× täglich, bleibt nach 1. Gabe am selben Tag fällig und rückt erst nach der 2. auf morgen weiter), echte Urheber-Zuordnung (`selected ?? deviceMemberId` + `<PersonPicker>` im Bestätigungsdialog) sowie kompakte **Sitter- & Notfall-Übersicht** in der Toolbar.
+  - **Medikamente (`meds`):** PRN-Einnahmen mit sofortigem Undo-Toast (`removeMedLog`, stellt exakt den abgezogenen Vorrat wieder her) und tagesübergreifender „Zuletzt eingenommen“-Anzeige (verschwindet um Mitternacht nicht mehr), optionales **Kur-Enddatum** (`endDate` auf `MedSchedule`, stoppt tägliche Fälligkeiten & Benachrichtigungen nach Kurende) sowie optionales **Haltbarkeitsdatum / MHD** (`expiresAt` auf `MedStock` mit Vorwarnung & Ablaufhinweis).
+  - **Studium (`study`):** Gemeinsame Semester-Metadaten (`termStart`, `termEnd`, `termName`, `termType`, `targetCredits`) werden im Familien-Sync (`createStudyAdapter`) sauber mitgeführt, **14-tägiger Kurs-Rhythmus** (`intervalWeeks: 2`), nach Zeithorizont gruppierte Fristen (**Überfällig**, **Heute**, **Diese Woche**, **Nächste Woche**, **Später**, **Erledigt**) sowie ein personen-gescopeter **Semester-Abschluss** hinter `<ConfirmDialog>` (räumt Kurse & erledigte Fristen auf, behält offene Abgaben & Lernzeiten).
 - **Umgesetzte Welle-1-Korrekturen:**
   - **Kalender (`calendar`):** `expandDavCalendarEvents` und `expandNativeCalendarEvents` setzen `sourceModuleId: 'calendar'`, und `Dashboard.tsx` zeigt sie im `EventsWidget` an (kein stilles Wegfiltern mehr).
   - **Müll (`waste`):** `defaultWasteSettings().showInCalendar` auf `false` umgestellt; Vorabend-Erinnerung in den Einstellungen unabhängig vom Kalender nutzbar; `localNotifications.ts` respektiert `remindEveningBefore: false`.

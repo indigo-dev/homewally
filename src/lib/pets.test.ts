@@ -164,4 +164,24 @@ describe('Pets Wapp library (src/lib/pets.ts)', () => {
     expect(events.every((e) => e.allDay && e.key.startsWith('pets:'))).toBe(true);
     expect(expandPetEvents(demo, { showInCalendar: false }, range)).toEqual([]);
   });
+
+  it('allows twice-daily routines to be logged twice per day with real caregiver attribution', () => {
+    const pet = createPetWithTasks({ name: 'Bello', species: 'dog', color: '#d97706', memberId: 'm1' }, [
+      { title: 'Füttern', dueDate: '2026-11-23', interval: 'twiceDaily', leadDays: 0 },
+    ]);
+    const task = petsStore.get().tasks[0];
+    const morning = completePetCareTask(task.id, TODAY, 'm2');
+    expect(morning?.memberId).toBe('m2');
+    // Still due today after 1st feeding
+    expect(petsStore.get().tasks[0].dueDate).toBe('2026-11-23');
+
+    const evening = completePetCareTask(task.id, TODAY, 'm1');
+    expect(evening?.memberId).toBe('m1');
+    // Advances to tomorrow after 2nd feeding
+    expect(petsStore.get().tasks[0].dueDate).toBe('2026-11-24');
+
+    // 3rd attempt same day is blocked
+    expect(completePetCareTask(task.id, TODAY, 'm2')).toBeNull();
+    expect(pet.id).toBeTruthy();
+  });
 });

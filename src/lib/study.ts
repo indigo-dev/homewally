@@ -47,6 +47,8 @@ export interface StudyCourse {
   color: string;
   /** 'weekly' (recurring weekday, optionally bounded by startDate/endDate) or 'dates' (explicit sporadic/block dates) */
   scheduleMode?: CourseScheduleMode;
+  /** 1 = every week (default), 2 = biweekly anchored to startDate or termStart */
+  intervalWeeks?: 1 | 2;
   /** 0 = Sun .. 6 = Sat (used for weekly courses) */
   weekday: number;
   /** Optional YYYY-MM-DD start bound for weekly courses */
@@ -196,6 +198,7 @@ function sanitizeCourse(v: unknown): StudyCourse | null {
     typeof v.credits === 'number' && Number.isFinite(v.credits) && v.credits > 0 ? Math.min(30, Math.round(v.credits * 2) / 2) : undefined;
   const dates = sanitizeDatesList(v.dates);
   const scheduleMode: CourseScheduleMode = v.scheduleMode === 'dates' && dates && dates.length > 0 ? 'dates' : 'weekly';
+  const intervalWeeks: 1 | 2 | undefined = scheduleMode === 'weekly' && v.intervalWeeks === 2 ? 2 : undefined;
   let startDate = typeof v.startDate === 'string' && YMD_RE.test(v.startDate) ? v.startDate : undefined;
   let endDate = typeof v.endDate === 'string' && YMD_RE.test(v.endDate) ? v.endDate : undefined;
   if (startDate && endDate && endDate < startDate) {
@@ -210,6 +213,7 @@ function sanitizeCourse(v: unknown): StudyCourse | null {
     kind,
     color,
     ...(scheduleMode === 'dates' ? { scheduleMode: 'dates' as const, dates } : {}),
+    ...(intervalWeeks === 2 ? { intervalWeeks: 2 as const } : {}),
     ...(scheduleMode === 'weekly' && startDate ? { startDate } : {}),
     ...(scheduleMode === 'weekly' && endDate ? { endDate } : {}),
     weekday,
@@ -352,6 +356,16 @@ export function courseOccursOnDate(
   const effEnd = course.endDate ?? bounds?.termEnd;
   if (effStart && ymd < effStart) return false;
   if (effEnd && ymd > effEnd) return false;
+  if (course.intervalWeeks === 2) {
+    const dateWeek = startOfWeek(parseStudyYmd(ymd), 1);
+    if (effStart) {
+      const anchorWeek = startOfWeek(parseStudyYmd(effStart), 1);
+      const diffWeeks = Math.round((dateWeek.getTime() - anchorWeek.getTime()) / (7 * 86_400_000));
+      if (Math.abs(diffWeeks) % 2 !== 0) return false;
+    } else if (isoWeek(dateWeek) % 2 !== 0) {
+      return false;
+    }
+  }
   return true;
 }
 
@@ -528,6 +542,40 @@ export function unlinkStudyCourse(state: StudyState, id: string): StudyState {
     deadlines: state.deadlines.map((d) => (d.courseId === id ? { ...d, courseId: undefined } : d)),
     sessions: state.sessions.map((s) => (s.courseId === id ? { ...s, courseId: undefined } : s)),
   };
+}
+
+/**
+ * Wraps up a completed term: removes courses and completed deadlines (scoped to `memberIds` when provided)
+ * while keeping open deadlines and study session logs intact (unlinking removed course references).
+ */
+export function finishStudyTerm(memberIds?: ReadonlySet<string>): { removedCourses: number; removedDeadlines: number } {
+  const scoped = memberIds && memberIds.size > 0;
+  const inScope = (memberId?: string) => !scoped || (Boolean(memberId) && memberIds.has(memberId!));
+  let removedCourses = 0;
+  let removedDeadlines = 0;
+  studyStore.set((cur) => {
+    const removedCourseIds = new Set<string>();
+    const courses = cur.courses.filter((c) => {
+      if (inScope(c.memberId)) {
+        removedCourseIds.add(c.id);
+        return false;
+      }
+      return true;
+    });
+    const deadlines: StudyDeadline[] = [];
+    for (const d of cur.deadlines) {
+      if (d.done && inScope(d.memberId)) {
+        removedDeadlines += 1;
+        continue;
+      }
+      deadlines.push(d.courseId && removedCourseIds.has(d.courseId) ? { ...d, courseId: undefined } : d);
+    }
+    const sessions = cur.sessions.map((s) => (s.courseId && removedCourseIds.has(s.courseId) ? { ...s, courseId: undefined } : s));
+    removedCourses = removedCourseIds.size;
+    if (removedCourses === 0 && removedDeadlines === 0) return cur;
+    return { courses, deadlines, sessions };
+  });
+  return { removedCourses, removedDeadlines };
 }
 
 export function pruneStudyMember(memberId: string): void {

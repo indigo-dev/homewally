@@ -9,6 +9,7 @@ import {
   defaultStudySettings,
   defaultStudyState,
   expandStudyEvents,
+  finishStudyTerm,
   isBasicStudyFeature,
   isStudyFeatureEnabled,
   pruneStudyMember,
@@ -31,6 +32,7 @@ import {
 import { finishStudyFocus, studyFocusStore } from './studyFocus';
 import { miniAppsStore } from '../modules/miniAppsStore';
 import { configStore, newMember } from './config';
+import { createDomainStoreAdapters } from './familyDomainBridge';
 
 beforeEach(() => {
   studyStore.set(defaultStudyState());
@@ -246,5 +248,103 @@ describe('study calendar expansion & member pruning', () => {
     pruneStudyMember('m-del');
     expect(studyStore.get().courses[0].memberId).toBeUndefined();
     expect(studyStore.get().deadlines[0].memberId).toBeUndefined();
+  });
+
+  it('supports biweekly courses and scoped term wrap-up without touching other students or open deadlines', () => {
+    const bounds = { termStart: '2026-10-05', termEnd: '2027-03-31' };
+    const biweekly: StudyCourse = {
+      id: 'bw1',
+      title: 'Tutorium',
+      short: 'TUT',
+      kind: 'exercise',
+      color: '#0d9488',
+      scheduleMode: 'weekly',
+      intervalWeeks: 2,
+      weekday: 2, // Tuesday
+      startDate: '2026-10-06',
+      start: '14:00',
+      end: '15:30',
+      memberId: 'lea',
+    };
+    expect(courseOccursOnDate(biweekly, '2026-10-06', 2, bounds)).toBe(true);
+    expect(courseOccursOnDate(biweekly, '2026-10-13', 2, bounds)).toBe(false);
+    expect(courseOccursOnDate(biweekly, '2026-10-20', 2, bounds)).toBe(true);
+
+    studyStore.set({
+      courses: [biweekly, { ...biweekly, id: 'c-ben', memberId: 'ben' }],
+      deadlines: [
+        {
+          id: 'd-done-lea',
+          title: 'Abgabe 1',
+          kind: 'paper',
+          courseId: 'bw1',
+          date: '2026-11-01',
+          progress: 100,
+          done: true,
+          memberId: 'lea',
+        },
+        {
+          id: 'd-open-lea',
+          title: 'Nachklausur',
+          kind: 'exam',
+          courseId: 'bw1',
+          date: '2027-04-10',
+          progress: 20,
+          done: false,
+          memberId: 'lea',
+        },
+        {
+          id: 'd-done-ben',
+          title: 'Bens Abgabe',
+          kind: 'paper',
+          courseId: 'c-ben',
+          date: '2026-11-01',
+          progress: 100,
+          done: true,
+          memberId: 'ben',
+        },
+      ],
+      sessions: [{ id: 's1', date: '2026-10-10', minutes: 45, courseId: 'bw1', memberId: 'lea' }],
+    });
+
+    const res = finishStudyTerm(new Set(['lea']));
+    expect(res).toEqual({ removedCourses: 1, removedDeadlines: 1 });
+    const after = studyStore.get();
+    expect(after.courses.map((c) => c.id)).toEqual(['c-ben']);
+    expect(after.deadlines.map((d) => ({ id: d.id, courseId: d.courseId }))).toEqual([
+      { id: 'd-open-lea', courseId: undefined },
+      { id: 'd-done-ben', courseId: 'c-ben' },
+    ]);
+    expect(after.sessions[0].courseId).toBeUndefined();
+  });
+
+  it('syncs custom term bounds via study domain adapter while preserving local UI preferences', () => {
+    const adapter = createDomainStoreAdapters().study;
+    // Default term metadata does not emit an unnecessary record
+    expect(adapter.read()).toEqual({});
+
+    studySettingsStore.set((cur) => ({
+      ...cur,
+      termName: 'SS 2027',
+      termStart: '2027-04-12',
+      termEnd: '2027-07-31',
+      showInCalendar: false,
+    }));
+    const exported = adapter.read();
+    expect(exported['term:meta']).toMatchObject({
+      termName: 'SS 2027',
+      termStart: '2027-04-12',
+      termEnd: '2027-07-31',
+    });
+
+    // Apply on another device with different local showInCalendar preference
+    studySettingsStore.set({ ...defaultStudySettings(), showInCalendar: true });
+    adapter.apply(exported, []);
+    expect(studySettingsStore.get()).toMatchObject({
+      termName: 'SS 2027',
+      termStart: '2027-04-12',
+      termEnd: '2027-07-31',
+      showInCalendar: true,
+    });
   });
 });

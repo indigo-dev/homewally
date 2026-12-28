@@ -62,10 +62,12 @@ export function MedEditor({
   const [slots, setSlots] = useState<MedSlot[]>(initial.schedule.slots.length ? initial.schedule.slots : ['morning']);
   const [times, setTimes] = useState<Partial<Record<MedSlot, string>>>(initial.schedule.times ?? {});
   const [days, setDays] = useState<number[]>(initial.schedule.days ?? []);
+  const [endDate, setEndDate] = useState(initial.schedule.endDate ?? '');
   const [trackStock, setTrackStock] = useState(Boolean(initial.stock));
   const [remaining, setRemaining] = useState(String(initial.stock?.remaining ?? 30));
   const [perDose, setPerDose] = useState(String(initial.stock?.perDose ?? 1));
   const [lowThreshold, setLowThreshold] = useState(String(initial.stock?.lowThreshold ?? 7));
+  const [expiresAt, setExpiresAt] = useState(initial.stock?.expiresAt ?? '');
   const [askDelete, setAskDelete] = useState(false);
 
   const toggleSlot = (s: MedSlot) => {
@@ -109,8 +111,9 @@ export function MedEditor({
         slots: kind === 'daily' ? slots : [],
         days: kind === 'daily' && days.length > 0 && days.length < 7 ? days : undefined,
         times: kind === 'daily' ? times : undefined,
+        endDate: kind === 'daily' && endDate ? endDate : undefined,
       },
-      stock: trackStock ? { remaining: remNum, perDose: perNum, lowThreshold: lowNum } : undefined,
+      stock: trackStock ? { remaining: remNum, perDose: perNum, lowThreshold: lowNum, ...(expiresAt ? { expiresAt } : {}) } : undefined,
     });
   };
 
@@ -248,6 +251,19 @@ export function MedEditor({
                 </div>
                 <small className="muted">{days.length === 0 ? t('meds.everyDay') : t('meds.selectedDays')}</small>
               </div>
+
+              <label className="event-field">
+                <span>{t('meds.endDateLabel')}</span>
+                <div className="med-opt-date-row">
+                  <input type="date" value={endDate} onChange={(e) => setEndDate(e.target.value)} />
+                  {endDate && (
+                    <button type="button" className="btn small" onClick={() => setEndDate('')}>
+                      {t('common.remove')}
+                    </button>
+                  )}
+                </div>
+                <small className="muted">{t('meds.endDateHint')}</small>
+              </label>
             </>
           )}
 
@@ -292,6 +308,17 @@ export function MedEditor({
                 />
               </label>
             </div>
+            <label className={`event-field ${trackStock ? '' : 'is-disabled'}`}>
+              <span>{t('meds.expiresAtLabel')}</span>
+              <div className="med-opt-date-row">
+                <input type="date" disabled={!trackStock} value={expiresAt} onChange={(e) => setExpiresAt(e.target.value)} />
+                {trackStock && expiresAt && (
+                  <button type="button" className="btn small" onClick={() => setExpiresAt('')}>
+                    {t('common.remove')}
+                  </button>
+                )}
+              </div>
+            </label>
           </div>
 
           {/* 5. Priority: Notes */}

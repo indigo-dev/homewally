@@ -95,6 +95,8 @@ export interface MedStock {
   remaining: number;
   perDose: number;
   lowThreshold: number;
+  /** optional expiry date (YYYY-MM-DD) for home pharmacy / pack tracking */
+  expiresAt?: string;
 }
 
 export interface MedSchedule {
@@ -104,6 +106,8 @@ export interface MedSchedule {
   days?: number[];
   /** optional HH:MM override per slot */
   times?: Partial<Record<MedSlot, string>>;
+  /** optional inclusive end date (YYYY-MM-DD) for time-limited courses (e.g. 7-day antibiotic) */
+  endDate?: string;
 }
 
 export interface Medication {
@@ -261,7 +265,8 @@ function parseStock(raw: unknown): MedStock | undefined {
     typeof raw.perDose === 'number' && Number.isFinite(raw.perDose) && raw.perDose > 0 ? Math.round(raw.perDose * 10) / 10 : 1;
   const lowThreshold =
     typeof raw.lowThreshold === 'number' && Number.isFinite(raw.lowThreshold) && raw.lowThreshold >= 0 ? Math.round(raw.lowThreshold) : 7;
-  return { remaining, perDose, lowThreshold };
+  const expiresAt = typeof raw.expiresAt === 'string' && YMD_RE.test(raw.expiresAt) ? raw.expiresAt : undefined;
+  return { remaining, perDose, lowThreshold, ...(expiresAt ? { expiresAt } : {}) };
 }
 
 function parseSchedule(raw: unknown): MedSchedule {
@@ -280,11 +285,13 @@ function parseSchedule(raw: unknown): MedSchedule {
     }
     if (Object.keys(tObj).length) times = tObj;
   }
+  const endDate = kind === 'daily' && typeof raw.endDate === 'string' && YMD_RE.test(raw.endDate) ? raw.endDate : undefined;
   return {
     kind,
     slots: kind === 'daily' ? (slots.length ? slots : ['morning']) : [],
     days: days && days.length > 0 && days.length < 7 ? days : undefined,
     times,
+    ...(endDate ? { endDate } : {}),
   };
 }
 
@@ -380,6 +387,7 @@ function samePlan(a: Medication, b: Medication) {
   return (
     a.memberId === b.memberId &&
     a.schedule.kind === b.schedule.kind &&
+    a.schedule.endDate === b.schedule.endDate &&
     a.active === b.active &&
     MED_SLOTS.every(
       (slot) =>
@@ -466,13 +474,15 @@ export function toggleDoseTaken(medId: string, date: string, slot: MedSlot, now 
   return takenNow;
 }
 
-/** Logs an as-needed (PRN) dose with current timestamp and decrements stock if tracked. */
-export function logPrnDose(medId: string, date: string, now = Date.now()): void {
+/** Logs an as-needed (PRN) dose with current timestamp and decrements stock if tracked. Returns the created log for undo. */
+export function logPrnDose(medId: string, date: string, now = Date.now()): MedLog | undefined {
+  let created: MedLog | undefined;
   medsStore.set((s) => {
     const med = s.medications.find((m) => m.id === medId);
     if (!med || !allowedNow(med)) return s;
-    const delta = med.stock ? med.stock.perDose : 0;
-    const entry: MedLog = { id: uid(), medId, date, slot: 'prn', takenAt: now };
+    const delta = med.stock ? Math.min(med.stock.remaining, med.stock.perDose) : 0;
+    const entry: MedLog = { id: uid(), medId, date, slot: 'prn', takenAt: now, stockDeducted: delta };
+    created = entry;
     return {
       ...s,
       logs: pruneOldLogs([...s.logs, entry], new Date(now)),
@@ -485,6 +495,33 @@ export function logPrnDose(medId: string, date: string, now = Date.now()): void 
         : s.medications,
     };
   });
+  return created;
+}
+
+/** Removes a logged intake (e.g. PRN undo) and restores the exact stock deduction recorded on that log. */
+export function removeMedLog(logId: string): boolean {
+  let removed = false;
+  medsStore.set((s) => {
+    const existing = s.logs.find((l) => l.id === logId);
+    if (!existing) return s;
+    const med = s.medications.find((m) => m.id === existing.medId);
+    if (!med || !allowedNow(med)) return s;
+    removed = true;
+    const delta = existing.stockDeducted ?? (med.stock ? med.stock.perDose : 0);
+    return {
+      ...s,
+      logs: s.logs.filter((l) => l.id !== logId),
+      medications:
+        delta && med.stock
+          ? s.medications.map((m) =>
+              m.id === med.id && m.stock
+                ? { ...m, stock: { ...m.stock, remaining: Math.round((m.stock.remaining + delta) * 10) / 10 } }
+                : m,
+            )
+          : s.medications,
+    };
+  });
+  return removed;
 }
 
 export function refillMedication(medId: string, amount: number): void {
@@ -549,6 +586,7 @@ export function useMeds() {
     toggleActive: toggleMedicationActive,
     toggleDose: toggleDoseTaken,
     logPrn: logPrnDose,
+    removeLog: removeMedLog,
     refill: refillMedication,
     updateSettings: updateMedSettings,
     setFeatureEnabled: setMedFeatureEnabled,
@@ -601,8 +639,28 @@ export function slotTimeOf(med: Medication, slot: MedSlot): string {
 export function isMedScheduledOnDay(med: Medication, date: Date): boolean {
   if (!med.active || med.schedule.kind !== 'daily') return false;
   if (date < startOfDay(new Date(med.scheduleFrom ?? med.createdAt))) return false;
+  if (med.schedule.endDate && dayKey(date) > med.schedule.endDate) return false;
   if (!med.schedule.days || med.schedule.days.length === 0) return true;
   return med.schedule.days.includes(date.getDay());
+}
+
+/** Returns the most recent as-needed (PRN) intake across all days (never vanishes at midnight). */
+export function lastPrnLog(logs: readonly MedLog[], medId: string): MedLog | undefined {
+  let latest: MedLog | undefined;
+  for (const log of logs) {
+    if (log.medId !== medId || log.slot !== 'prn') continue;
+    if (!latest || log.takenAt > latest.takenAt) latest = log;
+  }
+  return latest;
+}
+
+/** Classifies optional stock expiry date relative to `today` (within 30 days = `'soon'`). */
+export function stockExpiryStatus(stock: MedStock | undefined, today: Date): 'expired' | 'soon' | 'ok' | null {
+  if (!stock?.expiresAt || !YMD_RE.test(stock.expiresAt)) return null;
+  const todayKey = dayKey(today);
+  if (stock.expiresAt < todayKey) return 'expired';
+  const soonKey = dayKey(addDays(startOfDay(today), 30));
+  return stock.expiresAt <= soonKey ? 'soon' : 'ok';
 }
 
 export interface ScheduledDose {

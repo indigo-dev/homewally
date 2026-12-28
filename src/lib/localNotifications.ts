@@ -1,10 +1,18 @@
 import { t } from '../i18n';
 import { birthdays, type Birthday } from './birthdays';
 import { addDays, startOfDay } from './dates';
+import { dayKey } from './dates';
 import { medsStore, slotTimeOf, visibleMedications, type Medication } from './meds';
 import { miniAppsStore } from '../modules/miniAppsStore';
 import { isRecord, persisted, storage, usePersisted } from './persisted';
-import { remindersStore, scopedReminders, type ReminderItem } from './reminders';
+import {
+  formatReminderCountdown,
+  remindersSettingsStore,
+  remindersStore,
+  scopedReminders,
+  type ReminderItem,
+  type RemindersSettings,
+} from './reminders';
 import { isQuietTime, soundSettings, type SoundSettings } from './sounds';
 import { collectionsInRange, parseYmd, wasteSettingsStore, wasteStore, type WasteSettings, type WasteState } from './waste';
 import { timerStore } from '../timer/store';
@@ -79,6 +87,7 @@ export interface NotificationPlannerInput {
   settings: LocalNotificationSettings;
   sounds: SoundSettings;
   reminders: readonly ReminderItem[];
+  remindersSettings?: Pick<RemindersSettings, 'nudgesEnabled' | 'nudgeHour'>;
   waste: WasteState;
   wasteSettings: WasteSettings;
   meds: readonly Medication[];
@@ -110,11 +119,32 @@ export function planUpcomingLocalNotifications(
     out.push({ id: stableAlarmId(key), title, body, triggerAtMs: ms });
   };
 
-  if (input.settings.reminders) {
+  if (input.settings.reminders && input.remindersSettings?.nudgesEnabled !== false) {
+    const hour = input.remindersSettings?.nudgeHour ?? 9;
     for (const r of input.reminders) {
       if (!r.active || !r.dueDate) continue;
-      const d = parseYmd(r.dueDate);
-      push(`rem:${r.id}:${r.dueDate}`, `🔔 ${r.title}`, t('titles.reminders'), new Date(d.getFullYear(), d.getMonth(), d.getDate(), 9, 0));
+      const due = parseYmd(r.dueDate);
+      const deferKey = r.deferUntil;
+      if (r.leadDays > 0) {
+        const leadDate = addDays(due, -r.leadDays);
+        const leadKey = dayKey(leadDate);
+        if (!deferKey || leadKey >= deferKey) {
+          push(
+            `rem-lead:${r.id}:${leadKey}`,
+            `🔔 ${r.title}`,
+            formatReminderCountdown(r.leadDays),
+            new Date(leadDate.getFullYear(), leadDate.getMonth(), leadDate.getDate(), hour, 0),
+          );
+        }
+      }
+      if (!deferKey || r.dueDate >= deferKey) {
+        push(
+          `rem:${r.id}:${r.dueDate}`,
+          `🔔 ${r.title}`,
+          t('titles.reminders'),
+          new Date(due.getFullYear(), due.getMonth(), due.getDate(), hour, 0),
+        );
+      }
     }
   }
 
@@ -141,9 +171,11 @@ export function planUpcomingLocalNotifications(
   if (input.settings.meds) {
     for (let dayOffset = 0; dayOffset <= Math.min(horizonDays, 3); dayOffset++) {
       const day = addDays(start, dayOffset);
+      const dayYmd = dayKey(day);
       const wd = day.getDay();
       for (const med of input.meds) {
         if (!med.active || med.schedule.kind !== 'daily') continue;
+        if (med.schedule.endDate && dayYmd > med.schedule.endDate) continue;
         if (med.schedule.days?.length && !med.schedule.days.includes(wd)) continue;
         for (const slot of med.schedule.slots) {
           const [hh, mm] = parseHm(slotTimeOf(med, slot), 8, 0);
@@ -196,6 +228,7 @@ export function buildCurrentLocalNotifications(now = new Date()): ScheduledLocal
       settings: localNotificationSettingsStore.get(),
       sounds: soundSettings.get(),
       reminders: scopedReminders(remindersStore.get(), miniApps.builtInMembers?.reminders).items,
+      remindersSettings: remindersSettingsStore.get(),
       waste: wasteStore.get(),
       wasteSettings: wasteSettingsStore.get(),
       meds: visibleMedications(medsStore.get().medications, miniApps.builtInMembers?.meds, deviceMember),

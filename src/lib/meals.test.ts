@@ -15,6 +15,7 @@ import {
   mealIngredientShoppingId,
   mealsSettingsStore,
   mealsStore,
+  moveOrSwapMeal,
   planKey,
   pruneMealsMember,
   resolveMealIngredientShoppingId,
@@ -306,4 +307,29 @@ it('invalidates the calendar snapshot when replacing a meal in an occupied slot'
   setDinner('Curry');
   expect(provider.getSnapshot()).not.toBe(before);
   expect(provider.expand({ start: new Date(2026, 11, 6), end: new Date(2026, 11, 7) })[0].title).toContain('Curry');
+});
+
+it('moves or swaps planned meals between slots with atomic undo', () => {
+  const k1 = planKey('2026-07-06', 'dinner');
+  const k2 = planKey('2026-07-07', 'dinner');
+  const pasta = { recipeId: 'cat-bolognese', cookMemberId: 'm1', notes: 'Extra Parmesan' };
+  const soup = { customTitle: 'Reste' };
+  mealsStore.set({ recipes: [], favoriteIds: [], plan: { [k1]: pasta } });
+
+  const moved = moveOrSwapMeal(k1, k2, pasta);
+  expect(moved?.swapped).toBe(false);
+  expect(mealsStore.get().plan[k1]).toBeUndefined();
+  expect(mealsStore.get().plan[k2]).toEqual(pasta);
+  expect(moved?.undo()).toBe(true);
+  expect(mealsStore.get().plan[k1]).toEqual(pasta);
+  expect(mealsStore.get().plan[k2]).toBeUndefined();
+
+  mealsStore.set({ recipes: [], favoriteIds: [], plan: { [k1]: pasta, [k2]: soup } });
+  const swapped = moveOrSwapMeal(k1, k2, pasta);
+  expect(swapped?.swapped).toBe(true);
+  expect(mealsStore.get().plan[k1]).toEqual(soup);
+  expect(mealsStore.get().plan[k2]).toEqual(pasta);
+  expect(swapped?.undo()).toBe(true);
+  expect(mealsStore.get().plan[k1]).toEqual(pasta);
+  expect(mealsStore.get().plan[k2]).toEqual(soup);
 });

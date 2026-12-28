@@ -79,6 +79,8 @@ export interface ReminderItem {
   costCents?: number;
   costCycle?: ReminderCostCycle;
   notes?: string;
+  /** Optional YYYY-MM-DD date until which reminder nudges are deliberately deferred without changing `dueDate` */
+  deferUntil?: string;
   active: boolean;
   createdAt: number;
 }
@@ -391,9 +393,11 @@ export function dueReminderNudges(
 ): ReminderItem[] {
   if (now.getHours() < nudgeHour) return [];
   const today = startOfDay(now);
+  const todayKey = dayKey(today);
   return items
     .filter((item) => {
       if (!item.active) return false;
+      if (item.deferUntil && item.deferUntil > todayKey) return false;
       const daysLeft = daysUntilDue(item.dueDate, today);
       const cadence = escalationCadenceDays(daysLeft, item.leadDays);
       if (cadence === null) return false;
@@ -403,6 +407,30 @@ export function dueReminderNudges(
       return daysSinceLast >= cadence;
     })
     .sort((a, b) => a.dueDate.localeCompare(b.dueDate));
+}
+
+/** Returns the upcoming Saturday (or next Saturday if today is already Saturday/Sunday) as YYYY-MM-DD. */
+export function nextWeekendYmd(today = new Date()): string {
+  const wd = today.getDay(); // 0=Sun..6=Sat
+  const daysToSat = wd === 6 ? 7 : (6 - wd + 7) % 7 || 7;
+  return dayKey(addDays(startOfDay(today), daysToSat));
+}
+
+/** Defers nudges for a reminder until `untilYmd` (or clears deferral if undefined) without touching its real `dueDate`. */
+export function deferReminderUntil(itemId: string, untilYmd: string | undefined): boolean {
+  if (untilYmd !== undefined && !validReminderDate(untilYmd)) return false;
+  let updated = false;
+  remindersStore.set((cur) => {
+    const idx = cur.items.findIndex((i) => i.id === itemId);
+    if (idx < 0) return cur;
+    updated = true;
+    const item = cur.items[idx];
+    const nextItem: ReminderItem = { ...item };
+    if (untilYmd) nextItem.deferUntil = untilYmd;
+    else delete nextItem.deferUntil;
+    return { ...cur, items: cur.items.map((x, i) => (i === idx ? nextItem : x)) };
+  });
+  return updated;
 }
 
 /** The cadence can shorten while a reminder is snoozed. */
@@ -461,6 +489,7 @@ function sanitizeItem(raw: unknown): ReminderItem | null {
     costCents,
     costCycle,
     notes: typeof raw.notes === 'string' && raw.notes.trim() ? raw.notes.trim() : undefined,
+    ...(typeof raw.deferUntil === 'string' && validReminderDate(raw.deferUntil) ? { deferUntil: raw.deferUntil } : {}),
     active: raw.active !== false,
     createdAt: typeof raw.createdAt === 'number' && Number.isFinite(raw.createdAt) ? raw.createdAt : Date.now(),
   };
@@ -687,7 +716,13 @@ export function completeReminderItem(itemId: string, today = new Date(), expecte
   };
   const nextItems = cur.items.map((x) => {
     if (x.id !== itemId) return x;
-    return { ...x, undoLogId: entry.id, active: x.interval !== 'once', dueDate: x.interval === 'once' ? x.dueDate : dueDate };
+    return {
+      ...x,
+      undoLogId: entry.id,
+      deferUntil: undefined,
+      active: x.interval !== 'once',
+      dueDate: x.interval === 'once' ? x.dueDate : dueDate,
+    };
   });
   remindersStore.set({
     ...cur,

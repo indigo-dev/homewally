@@ -507,6 +507,46 @@
     flex-direction: column;
     gap: 8px;
   }
+  .cl-date-row {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+    align-items: center;
+  }
+  .cl-date-row input[type='date'] {
+    flex: 1 1 150px;
+    min-height: 44px;
+    padding: 8px 12px;
+    border-radius: calc(var(--radius) * 0.8);
+    border: 1px solid var(--line);
+    background: var(--surface-2);
+    color: var(--text);
+    font: inherit;
+  }
+  .cl-tally {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px;
+    padding-bottom: 6px;
+    border-bottom: 1px solid var(--line);
+  }
+  .cl-tally-chip {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    padding: 4px 10px;
+    border-radius: 999px;
+    background: var(--surface-2);
+    border: 1px solid var(--line);
+    font-size: 0.8rem;
+    font-variant-numeric: tabular-nums;
+  }
+  .cl-paused summary {
+    cursor: pointer;
+    font-weight: 700;
+    min-height: 44px;
+    line-height: 44px;
+  }
   .cl-log-full {
     gap: 10px;
   }

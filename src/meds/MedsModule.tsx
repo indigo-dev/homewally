@@ -9,14 +9,16 @@ import { OverlayToast } from '../components/OverlayToast';
 import { WappToolbar } from '../components/ViewTabs';
 import { t, useLanguage } from '../i18n';
 import { useMinute, useToday } from '../lib/clock';
-import { dayKey, fmt, fmtTime } from '../lib/dates';
+import { addDays, dayKey, fmt, fmtTime } from '../lib/dates';
 import { haptic } from '../lib/haptics';
 import { useSessionScroll, useSessionState, useSessionTab } from '../lib/hooks';
 import {
   groupDosesByPerson,
   isMedFeatureEnabled,
+  lastPrnLog,
   medHistory,
   defaultMedFeature,
+  stockExpiryStatus,
   visibleMedications,
   type MedLog,
   lowStockMeds,
@@ -218,12 +220,13 @@ function MedRefillModal({ med, onRefill, onClose }: { med: Medication; onRefill:
 
 export function MedsModule({ initialSlot }: { initialSlot?: MedSlot }) {
   useLanguage();
-  const { medications, logs, settings, upsert, remove, toggleActive, toggleDose, logPrn, refill } = useMeds();
+  const { medications, logs, settings, upsert, remove, toggleActive, toggleDose, logPrn, removeLog, refill } = useMeds();
   const { memberById, selectedIds, selectMembers, showAll } = useStore();
   const miniApps = useMiniApps();
   const hasShopping = useHasShoppingSink(true);
   const today = useToday();
   const todayKey = dayKey(today);
+  const yesterdayKey = dayKey(addDays(today, -1));
 
   const visibleFeatures = useMemo(() => visibleMedFeatures(settings), [settings]);
   const [activeTab, setTab] = useSessionTab<MedFeatureId>(
@@ -246,7 +249,11 @@ export function MedsModule({ initialSlot }: { initialSlot?: MedSlot }) {
   }, [bmpToast]);
   const [shopAddedIds, setShopAddedIds] = useState<string[]>([]);
   const [selectedPillboxSlot, setSelectedPillboxSlot] = useState<MedSlot | null>(initialSlot ?? null);
-  const [doseToast, setDoseToast] = useState<{ medId: string; medName: string; slot: MedSlot; ymd: string; taken: boolean } | null>(null);
+  const [doseToast, setDoseToast] = useState<
+    | { kind: 'scheduled'; medId: string; medName: string; slot: MedSlot; ymd: string; taken: boolean }
+    | { kind: 'prn'; logId: string; medId: string; medName: string }
+    | null
+  >(null);
   const doseToastTimer = useRef<number | undefined>(undefined);
   useEffect(() => () => window.clearTimeout(doseToastTimer.current), []);
 
@@ -321,8 +328,18 @@ export function MedsModule({ initialSlot }: { initialSlot?: MedSlot }) {
     playSound(taken ? 'todoDone' : 'shopPop');
     haptic(taken ? 'match' : 'tap');
     window.clearTimeout(doseToastTimer.current);
-    setDoseToast({ medId: med.id, medName: med.name, slot, ymd, taken });
+    setDoseToast({ kind: 'scheduled', medId: med.id, medName: med.name, slot, ymd, taken });
     doseToastTimer.current = window.setTimeout(() => setDoseToast(null), 4200);
+  };
+
+  const confirmPrnDose = (med: Medication) => {
+    const entry = logPrn(med.id, todayKey);
+    if (!entry) return;
+    playSound('todoDone');
+    haptic('tap');
+    window.clearTimeout(doseToastTimer.current);
+    setDoseToast({ kind: 'prn', logId: entry.id, medId: med.id, medName: med.name });
+    doseToastTimer.current = window.setTimeout(() => setDoseToast(null), 5000);
   };
 
   const assignmentCards = (
@@ -404,17 +421,20 @@ export function MedsModule({ initialSlot }: { initialSlot?: MedSlot }) {
 
       {doseToast &&
         filteredMeds.some((m) => m.id === doseToast.medId) &&
-        logs.some((l) => l.medId === doseToast.medId && l.date === doseToast.ymd && l.slot === doseToast.slot) === doseToast.taken && (
+        (doseToast.kind === 'prn'
+          ? logs.some((l) => l.id === doseToast.logId)
+          : logs.some((l) => l.medId === doseToast.medId && l.date === doseToast.ymd && l.slot === doseToast.slot) === doseToast.taken) && (
           <OverlayToast tone="ok">
             <span>
-              {doseToast.medName} · {doseToast.taken ? t('meds.pillboxConfirmed') : t('meds.pillboxUndo')}
+              {doseToast.medName} · {doseToast.kind === 'prn' || doseToast.taken ? t('meds.pillboxConfirmed') : t('meds.pillboxUndo')}
             </span>
             <button
               type="button"
               className="link"
               onClick={() => {
                 window.clearTimeout(doseToastTimer.current);
-                toggleDose(doseToast.medId, doseToast.ymd, doseToast.slot);
+                if (doseToast.kind === 'prn') removeLog(doseToast.logId);
+                else toggleDose(doseToast.medId, doseToast.ymd, doseToast.slot);
                 setDoseToast(null);
               }}
             >
@@ -591,7 +611,12 @@ export function MedsModule({ initialSlot }: { initialSlot?: MedSlot }) {
                                       time,
                                       fmt(day.date, { day: 'numeric', month: 'long' }),
                                     ].join(' · ')}
-                                    disabled={doseToast?.medId === med.id && doseToast.slot === slot && doseToast.ymd === day.ymd}
+                                    disabled={
+                                      doseToast?.kind === 'scheduled' &&
+                                      doseToast.medId === med.id &&
+                                      doseToast.slot === slot &&
+                                      doseToast.ymd === day.ymd
+                                    }
                                     onClick={() => confirmPillboxDose(med, day.ymd, slot)}
                                   >
                                     {!log && <GlyphIcon name="wappCheck" glyph="✓" />}
@@ -622,7 +647,19 @@ export function MedsModule({ initialSlot }: { initialSlot?: MedSlot }) {
                     <div className="med-dose-list">
                       {prnMeds.map((med) => {
                         const todayLogs = logs.filter((l) => l.medId === med.id && l.date === todayKey && l.slot === 'prn');
-                        const lastLog = todayLogs[todayLogs.length - 1];
+                        const lastToday = todayLogs[todayLogs.length - 1];
+                        const lastAny = lastToday ?? lastPrnLog(logs, med.id);
+                        const lastLabel = lastToday
+                          ? t('meds.prnLastTaken', { time: fmtTime(new Date(lastToday.takenAt)), n: todayLogs.length })
+                          : lastAny
+                            ? t('meds.prnLastOtherDay', {
+                                day:
+                                  lastAny.date === yesterdayKey
+                                    ? t('meds.yesterday')
+                                    : fmt(new Date(lastAny.takenAt), { day: 'numeric', month: 'short' }),
+                                time: fmtTime(new Date(lastAny.takenAt)),
+                              })
+                            : t('meds.prnNoneToday');
                         const member = med.memberId ? memberById.get(med.memberId) : undefined;
                         return (
                           <div
@@ -640,22 +677,13 @@ export function MedsModule({ initialSlot }: { initialSlot?: MedSlot }) {
                                 {med.dosage && <span className="med-dosage-pill">{med.dosage}</span>}
                               </div>
                               <div className="med-dose-sub muted">
-                                {lastLog
-                                  ? t('meds.prnLastTaken', { time: fmtTime(new Date(lastLog.takenAt)), n: todayLogs.length })
-                                  : med.notes || t('meds.prnNoneToday')}
+                                <span>{lastLabel}</span>
+                                {med.notes && <span>· {med.notes}</span>}
                               </div>
                             </div>
                             <div className="med-dose-right">
                               {member && <Avatar member={member} size={26} ring={false} />}
-                              <button
-                                type="button"
-                                className="btn small primary"
-                                onClick={() => {
-                                  logPrn(med.id, todayKey);
-                                  playSound('todoDone');
-                                  haptic('tap');
-                                }}
-                              >
+                              <button type="button" className="btn small primary" onClick={() => confirmPrnDose(med)}>
                                 {t('meds.takeNow')}
                               </button>
                             </div>
@@ -719,12 +747,18 @@ export function MedsModule({ initialSlot }: { initialSlot?: MedSlot }) {
               {filteredMeds.map((med) => {
                 const member = med.memberId ? memberById.get(med.memberId) : undefined;
                 const low = med.stock !== undefined && med.stock.remaining <= med.stock.lowThreshold;
+                const expiry = stockExpiryStatus(med.stock, today);
+                const courseEnded = Boolean(med.schedule.endDate && med.schedule.endDate < todayKey);
                 const ratio = stockRatio(med);
                 const onList = shopAddedIds.includes(med.id) || isItemOnShoppingSink(medShoppingItemId(med.id));
+                const formatYmdShort = (ymd: string) => {
+                  const [y, m, d] = ymd.split('-').map(Number);
+                  return fmt(new Date(y, m - 1, d), { day: 'numeric', month: 'short', year: 'numeric' });
+                };
                 return (
                   <article
                     key={med.id}
-                    className={`med-plan-card ${med.active ? '' : 'paused'}`}
+                    className={`med-plan-card ${med.active && !courseEnded ? '' : 'paused'}`}
                     style={{ '--card-c': member?.color ?? 'var(--accent)' } as CSSProperties}
                   >
                     <div className="med-plan-head">
@@ -753,6 +787,13 @@ export function MedsModule({ initialSlot }: { initialSlot?: MedSlot }) {
                           </span>
                         ))
                       )}
+                      {med.schedule.endDate && (
+                        <span className={`med-slot-tag ${courseEnded ? 'med-tag-ended' : ''}`}>
+                          {courseEnded
+                            ? t('meds.courseEnded', { date: formatYmdShort(med.schedule.endDate) })
+                            : t('meds.courseUntil', { date: formatYmdShort(med.schedule.endDate) })}
+                        </span>
+                      )}
                     </div>
 
                     {med.schedule.kind === 'daily' && !!med.schedule.days?.length && (
@@ -764,7 +805,7 @@ export function MedsModule({ initialSlot }: { initialSlot?: MedSlot }) {
                       </span>
                     )}
                     {med.stock && (
-                      <div className={`med-stock-panel ${low ? 'low' : ''}`}>
+                      <div className={`med-stock-panel ${low || expiry === 'soon' ? 'low' : ''} ${expiry === 'expired' ? 'expired' : ''}`}>
                         <div className="med-stock-top">
                           <span>📦 {t('meds.remainingCount', { n: med.stock.remaining })}</span>
                           <div className="med-low-actions">
@@ -794,6 +835,15 @@ export function MedsModule({ initialSlot }: { initialSlot?: MedSlot }) {
                         <span className="med-stock-bar" aria-hidden>
                           <i style={{ width: `${Math.round(ratio * 100)}%` }} />
                         </span>
+                        {med.stock.expiresAt && (
+                          <span
+                            className={`med-expiry-note ${expiry === 'expired' ? 'is-expired' : expiry === 'soon' ? 'is-soon' : 'muted'}`}
+                          >
+                            {expiry === 'expired'
+                              ? t('meds.expiredOn', { date: formatYmdShort(med.stock.expiresAt) })
+                              : t('meds.expiresOn', { date: formatYmdShort(med.stock.expiresAt) })}
+                          </span>
+                        )}
                       </div>
                     )}
 
