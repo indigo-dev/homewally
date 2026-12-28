@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { menuInset, tabScrollLeft } from './frameLayout';
+import { menuInset, PHONE_HEADROOM_LOCK_MS, stepPhoneHeadroom, tabScrollLeft, type PhoneHeadroomState } from './frameLayout';
 
 describe('Wapp frame', () => {
   it('reveals either end of a resized strip without moving a visible selection', () => {
@@ -16,5 +16,34 @@ describe('Wapp frame', () => {
     expect(menuInset(198, 224, 360)).toBe(-38);
     expect(menuInset(358, 224, 360)).toBe(10);
     expect(menuInset(310, 224, 360)).toBe(0);
+  });
+
+  it('auto-hides the phone topbar on downward scroll with overflow slack and reveals on upward scroll without bounce', () => {
+    const start: PhoneHeadroomState = { hidden: false, lastTop: 0, accum: 0, lockedUntil: 0 };
+
+    // Short container (< 96px overflow) must never hide to prevent resize bounce
+    expect(stepPhoneHeadroom(start, 45, 60, 100).hidden).toBe(false);
+
+    // Downward scroll past threshold hides and locks briefly
+    const hidden = stepPhoneHeadroom(start, 44, 320, 100);
+    expect(hidden.hidden).toBe(true);
+    expect(hidden.lockedUntil).toBe(100 + PHONE_HEADROOM_LOCK_MS);
+
+    // Resize feedback during lock window does not flip back
+    const duringLock = stepPhoneHeadroom(hidden, 5, 320, 200);
+    expect(duringLock.hidden).toBe(true);
+
+    // After lock expires, modest upward scroll reveals topbar again
+    const downMore = stepPhoneHeadroom(hidden, 160, 320, 500);
+    expect(downMore.hidden).toBe(true);
+    const smallUp = stepPhoneHeadroom(downMore, 152, 320, 520);
+    expect(smallUp.hidden).toBe(true);
+    const revealed = stepPhoneHeadroom(smallUp, 140, 320, 540);
+    expect(revealed.hidden).toBe(false);
+
+    // Returning near top also reveals immediately once unlocked
+    const reHidden = stepPhoneHeadroom(revealed, 190, 320, 900);
+    expect(reHidden.hidden).toBe(true);
+    expect(stepPhoneHeadroom(reHidden, 4, 320, 1300).hidden).toBe(false);
   });
 });

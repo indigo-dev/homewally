@@ -127,7 +127,7 @@
   .trn-today-btn.is-away {
     background: color-mix(in srgb, var(--accent) 13%, var(--surface));
     border-color: color-mix(in srgb, var(--accent) 36%, var(--line));
-    color: var(--accent);
+    color: var(--accent-ink, var(--accent));
   }
   .trn-track {
     --trn-card-w: 304px;
@@ -222,7 +222,7 @@
     color: var(--text);
   }
   .trn-day-wd.is-focused {
-    color: var(--accent);
+    color: var(--accent-ink, var(--accent));
   }
   .trn-day-date,
   .trn-day-min {

@@ -3,7 +3,21 @@ import type { Messages } from './types';
 /** English texts, typed against the German source (de.ts): a missing key is a compile error. */
 export const en: Messages = {
   boot: {
-    starting: 'Starting HomeWally…',
+    starting: 'Getting everything ready…',
+    lines: {
+      l1: 'Getting your day ready…',
+      l2: 'Sorting schedules and sticky notes…',
+      l3: 'Taking a quick peek at the weather…',
+      l4: 'Everything for today is almost ready…',
+      l5: 'Opening the family calendar…',
+      l6: 'Waking up the wallboard…',
+      l7: 'Tidying up the pinboard…',
+      l8: 'Shopping lists and plans incoming…',
+      l9: 'Coffee ready? Your board almost is…',
+      l10: 'All family plans in one glance…',
+      l11: 'Deep breath, almost ready to go…',
+      l12: 'A fresh overview for the whole home…',
+    },
     skip: 'Skip startup screen',
     slow: 'Starting up is taking a little longer…',
     failed: 'HomeWally could not load.',

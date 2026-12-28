@@ -252,8 +252,35 @@ export function contrastInk(hex: string): '#091100' | '#ffffff' {
 
 const DARK_SEG_INK = '#0f172a' as const;
 const LIGHT_SEG_INK = '#ffffff' as const;
+const LIGHT_SURFACE_REF = '#edf0f5' as const;
+const DARK_SURFACE_REF = '#151921' as const;
 const MIN_SEG_CONTRAST = 4.5;
 const DARK_INK_LUMINANCE_THRESHOLD = 0.38;
+
+/**
+ * Resolves a WCAG AA (>= 4.5:1) readable foreground accent colour for text and icons
+ * drawn directly on `--surface` / `--surface-2`, preserving the exact hue of `hex`.
+ * Bright accents (e.g. Robot Lime `#c2f000`, Yellow `#f5c400`, Cyan `#22d3ee`) stay
+ * vivid on dark surfaces and deepen gracefully on light surfaces.
+ */
+export function accentInk(hex: string, darkMode: boolean): string {
+  const norm = normalizeHexColor(hex);
+  if (!norm) return hex;
+  const refBg = darkMode ? DARK_SURFACE_REF : LIGHT_SURFACE_REF;
+  if (contrastRatio(norm, refBg) >= MIN_SEG_CONTRAST) return norm;
+  const hsl = hexToHsl(norm);
+  if (!hsl) return norm;
+  const [h, s, l] = hsl;
+  const step = darkMode ? 2 : -2;
+  let curL = l;
+  let candidate = norm;
+  for (let i = 0; i < 45; i++) {
+    curL = Math.max(8, Math.min(92, curL + step));
+    candidate = hslToHex([h, s, curL]);
+    if (contrastRatio(candidate, refBg) >= MIN_SEG_CONTRAST) return candidate;
+  }
+  return candidate;
+}
 
 /**
  * Resolves a solid person-segment fill + high-contrast text ink (WCAG AA >= 4.5:1)

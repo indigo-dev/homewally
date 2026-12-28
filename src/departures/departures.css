@@ -776,7 +776,7 @@
   }
   [data-mode='dark'] .dep-map-canvas .leaflet-control-attribution a,
   [data-mode='dark'] .dep-route-map-canvas .leaflet-control-attribution a {
-    color: var(--accent);
+    color: var(--accent-ink, var(--accent));
   }
   .dep-map-legs {
     overflow-y: auto;

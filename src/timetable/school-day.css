@@ -43,12 +43,12 @@
     color: var(--text);
   }
   .tt-status-inline.is-live .tt-status-title {
-    color: var(--accent);
+    color: var(--accent-ink, var(--accent));
   }
   .tt-status-end {
     font-size: 0.8rem;
     font-weight: 700;
-    color: var(--accent);
+    color: var(--accent-ink, var(--accent));
     white-space: nowrap;
   }
   .tt-status-ctx {

@@ -10,3 +10,49 @@ export function menuInset(anchorRight: number, width: number, viewport: number) 
   const right = Math.min(viewport - 12, Math.max(width + 12, anchorRight));
   return anchorRight - right;
 }
+
+export interface PhoneHeadroomState {
+  hidden: boolean;
+  lastTop: number;
+  /** Accumulated delta in the current vertical scroll direction (+ down, - up). */
+  accum: number;
+  /** Timestamp (ms) until which transitions are ignored to prevent layout-resize feedback loops. */
+  lockedUntil: number;
+}
+
+export const PHONE_HEADROOM_MIN_OVERFLOW = 96;
+export const PHONE_HEADROOM_HIDE_TOP = 36;
+export const PHONE_HEADROOM_HIDE_DELTA = 24;
+export const PHONE_HEADROOM_SHOW_TOP = 10;
+export const PHONE_HEADROOM_SHOW_DELTA = 16;
+export const PHONE_HEADROOM_LOCK_MS = 320;
+
+/**
+ * Pure state step for auto-hiding the phone `.topbar` while scrolling down and revealing it on upward scroll.
+ * Requires enough overflow slack to prevent jitter on short containers and ignores resize feedback during transition.
+ */
+export function stepPhoneHeadroom(state: PhoneHeadroomState, scrollTop: number, maxScroll: number, nowMs: number): PhoneHeadroomState {
+  const top = Math.max(0, scrollTop);
+  const delta = top - state.lastTop;
+  if (Math.abs(delta) < 0.5) return state;
+
+  if (nowMs < state.lockedUntil) {
+    return { ...state, lastTop: top, accum: 0 };
+  }
+
+  if (top <= PHONE_HEADROOM_SHOW_TOP) {
+    if (!state.hidden) return { hidden: false, lastTop: top, accum: 0, lockedUntil: state.lockedUntil };
+    return { hidden: false, lastTop: top, accum: 0, lockedUntil: nowMs + PHONE_HEADROOM_LOCK_MS };
+  }
+
+  const sameDir = (delta > 0 && state.accum >= 0) || (delta < 0 && state.accum <= 0);
+  const accum = sameDir ? state.accum + delta : delta;
+
+  if (!state.hidden && maxScroll >= PHONE_HEADROOM_MIN_OVERFLOW && top >= PHONE_HEADROOM_HIDE_TOP && accum >= PHONE_HEADROOM_HIDE_DELTA) {
+    return { hidden: true, lastTop: top, accum: 0, lockedUntil: nowMs + PHONE_HEADROOM_LOCK_MS };
+  }
+  if (state.hidden && accum <= -PHONE_HEADROOM_SHOW_DELTA) {
+    return { hidden: false, lastTop: top, accum: 0, lockedUntil: nowMs + PHONE_HEADROOM_LOCK_MS };
+  }
+  return { ...state, lastTop: top, accum };
+}

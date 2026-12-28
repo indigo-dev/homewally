@@ -66,7 +66,7 @@ Bei mehreren Funktionen steht links in der zweiten Zeile ein zusammenhängender 
 
 - **Grundfläche.** Eine zurückhaltend abgesetzte, abgerundete Fläche fasst die Tabs zusammen. Inaktive Beschriftungen stehen direkt darauf und bleiben gut lesbar.
 - **Aktive Funktion.** Ein leicht erhabenes, abgerundetes Rechteck mit kräftiger Schrift und weichem Schatten hebt den gewählten Tab hervor. Im hellen Modus liegt eine helle Fläche auf einer leicht abgedunkelten Leiste. Im dunklen Modus erzeugen abgestufte Oberflächen und eine dezente Kante denselben Tiefeneindruck. Die Fläche bleibt neutral, unabhängig von Person und Bedienakzent.
-- **Wechsel.** Die erhabene Fläche gleitet kurz und ruhig zum gewählten Tab. Beschriftungen, Leiste und Hauptaktion bleiben an ihrem Platz. Bei reduzierter Bewegung erfolgt der Wechsel direkt. Auf Smartphones gilt die Unterstreichung aus den Mobile Design Patterns.
+- **Wechsel.** Die erhabene Fläche gleitet kurz und ruhig zum gewählten Tab. Beschriftungen, Leiste und Hauptaktion bleiben an ihrem Platz. Bei reduzierter Bewegung erfolgt der Wechsel direkt. Auf Smartphones gilt dieselbe erhabene, abgesetzt hinterlegte Segment-Leiste mit kompakterem Innenabstand.
 - **Sichtbarkeit.** Personen- und Funktionssegmente haben mindestens 44 × 44 CSS-Pixel Bedienfläche. Bei Auswahl, Größenwechsel oder veränderter Beschriftung rückt der aktive Tab vollständig in den sichtbaren Bereich. Nur die Tab-Leiste bewegt sich. Weiche Kanten zeigen weitere Funktionen an. Manuelles Wischen bleibt frei.
 
 ### Mobile Design Patterns
@@ -75,13 +75,13 @@ Bei mehreren Funktionen steht links in der zweiten Zeile ein zusammenhängender 
 
 #### Kopf und Funktionszeile
 
-1. **Eine Kopfzeile.** Links steht der Titel. Rechts daneben folgen bei Personenbezug der kompakte Auswahlknopf und ganz rechts die Wapp-Einstellungen. Uhrzeit und Datum aus der Systemleiste werden im Wapp-Kopf nicht wiederholt. Ein fachlich relevantes Datum wie der ausgewählte Kalendertag bleibt beim Inhalt.
+1. **Eine Kopfzeile (mit Scroll-Einklappen).** Links steht der Titel. Rechts daneben folgen bei Personenbezug der kompakte Auswahlknopf und ganz rechts die Wapp-Einstellungen. Uhrzeit und Datum aus der Systemleiste werden im Wapp-Kopf nicht wiederholt. Ein fachlich relevantes Datum wie der ausgewählte Kalendertag bleibt beim Inhalt. Beim Runterscrollen längerer Listen darf die Kopfzeile sanft nach oben einklappen, während Funktionszeile und Hauptaktion erreichbar bleiben; beim leichten Hochscrollen oder Tab-/Wapp-Wechsel erscheint sie sofort wieder.
 2. **Personenwahl als Dropdown.** Die abgerundete Taste zeigt Gruppensymbol, „Alle“ und Pfeil nach unten. Bei einer Person zeigt sie Avatar und Namen, bei Mehrfachauswahl Avatarstapel und Anzahl. Antippen öffnet direkt an der Taste ein Menü mit Avataren, Namen und sichtbarer Auswahl. Bestehende Mehrfachauswahl bleibt auch ohne langes Drücken bedienbar. Teilnehmerkreis und Diskretion gelten wie oben. Bei Haushalts-Wapps entfällt die Taste.
-3. **Funktionen direkt darunter.** Links stehen die aktiven Funktionen in der eingestellten Reihenfolge. Eine Unterstreichung markiert die gewählte Funktion. Rechts bleibt die lokale Hauptaktion als kompakte, abgerundete Symboltaste erreichbar. Bei „Offen / Erledigt“ öffnet das Plus einen neuen Zettel. Bei vielen Funktionen darf nur der Tab-Bereich horizontal scrollen. Bei einer Funktion gilt die Ein-Zeilen-Regel aus Abschnitt 2.
+3. **Funktionen direkt darunter.** Links stehen die aktiven Funktionen in der eingestellten Reihenfolge in derselben abgesetzt hinterlegten Segment-Leiste mit erhabener Auswahlfläche wie auf dem Tablet (kompakt gepolstert). Rechts bleibt die lokale Hauptaktion als kompakte, abgerundete Symboltaste erreichbar. Bei „Offen / Erledigt“ öffnet das Plus einen neuen Zettel. Bei vielen Funktionen darf nur der Tab-Bereich horizontal scrollen. Bei einer Funktion gilt die Ein-Zeilen-Regel aus Abschnitt 2.
 4. **Bei Enge.** Lange Namen zuerst auf Avatar und kurze Beschriftung verdichten. Der vollständige Name bleibt im Menü und für Screenreader verfügbar. Titel und Bedienelemente dürfen sich weder überlagern noch die Personenwahl in eine eigene Zeile drücken. Symboltasten erhalten eindeutige zugängliche Namen und mindestens 44 × 44 CSS-Pixel große Touch-Ziele.
 
 5. **Weitere Aktionen.** Tabs und Hauptaktion haben Vorrang. Passen die Nebenaktionen daneben, bleiben sie direkt erreichbar. Bei Platzmangel öffnet „…“ das lokale Menü „Weitere Aktionen“. Im To-do-Beispiel bleiben bei 360 px „Offen“ und „Erledigt“ samt Zählern und das Plus sichtbar. „Aufräumen“ und „Alle entfernen“ sind im Menü erreichbar. Eine bestehende Sicherheitsabfrage bleibt erhalten.
-6. **Kalender.** Der Zeitraum bleibt einschließlich Monat und Jahr lesbar. Bei sehr wenig Platz darf der Personenknopf nur Avatar und Pfeil zeigen. Das geöffnete Menü bleibt innerhalb der Bildschirmränder und zeigt auch lange Namen vollständig.
+6. **Kalender.** Der Zeitraum bleibt einschließlich Monat und Jahr lesbar. Bei sehr wenig Platz darf der Personenknopf nur Avatar und Pfeil zeigen. Das geöffnete Menü bleibt innerhalb der Bildschirmränder und zeigt auch lange Namen vollständig. Die Funktionszeile bleibt mobil einzeilig (Ansichtstabs, bei Bedarf direktes „Heute“ bei verlassenem heutigen Zeitraum, „…“ für Zeitraum-Pfeile/Tagesanzahl sowie „+“).
 
 #### Feste Navigation am unteren Rand
 
@@ -108,7 +108,7 @@ Die Leiste bleibt beim Scrollen sichtbar. Reihenfolge und Anzahl der Ziele sind 
 | --- | --- | --- | --- |
 | Navigation | Fest unten | Kompakte Seitenleiste | Seitenleiste mit festem Kern |
 | Personenwahl | Dropdown im Kopf | Integrierte Leiste oder Dropdown nach Platz | Integrierte Leiste mit Personenfüllung, bei Enge Dropdown |
-| Funktionswechsel | Unterstrichener Tab | Erhabene Segmente im Tablet-Layout | Erhabene Segmente |
+| Funktionswechsel | Erhabene Segmente (kompakt, bei Bedarf scrollbar) | Erhabene Segmente im Tablet-Layout | Erhabene Segmente |
 | Hauptaktion | Symbol mit zugänglichem Namen | Symbol und Text, soweit Platz | Symbol und Text |
 | Ergänzende Übersicht | Auf Abruf | Nach Platz und Nutzen | Neben dem Kern, wenn hilfreich |
 | Kurze Verwaltung | Sheet von unten oder eigene Vollbildansicht | Dialog | Dialog |

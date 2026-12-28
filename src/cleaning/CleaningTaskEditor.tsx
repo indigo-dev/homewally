@@ -139,7 +139,7 @@ export function CleaningTaskEditor({
             <h2 className="cl-editor-title">
               <span
                 className="cl-editor-ico"
-                style={{ background: 'color-mix(in srgb, var(--accent) 14%, var(--surface-2))', color: 'var(--accent)' }}
+                style={{ background: 'color-mix(in srgb, var(--accent) 14%, var(--surface-2))', color: 'var(--accent-ink, var(--accent))' }}
               >
                 <CleaningIcon icon={icon} size={22} />
               </span>

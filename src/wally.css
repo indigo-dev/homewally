@@ -53,6 +53,7 @@
     --accent: #d23f1c;
     --accent-2: #f59e0b;
     --accent-text: #ffffff;
+    --accent-ink: #b93313;
     --today: #f0532d;
     --today-text: var(--ink);
     --danger: #e11d48;
@@ -110,6 +111,7 @@
     --accent: #fb923c;
     --accent-2: #fbbf24;
     --accent-text: var(--ink);
+    --accent-ink: #fb923c;
     --today: #fb923c;
     --today-text: var(--ink);
     --danger: #fb7185;
@@ -313,7 +315,7 @@
   }
   [data-style='wally'] .link,
   [data-style='wally'] .dw-link {
-    color: var(--accent);
+    color: var(--accent-ink, var(--accent));
     font-weight: 700;
   }
 
@@ -548,7 +550,7 @@
   }
   [data-style='wally'] .tg-dayhead.today .tg-wd,
   [data-style='wally'] .agenda-day.today .agenda-dn {
-    color: var(--accent);
+    color: var(--accent-ink, var(--accent));
   }
   [data-style='wally'] .tg-col.today {
     background: linear-gradient(180deg, color-mix(in srgb, #fb923c 7%, transparent), color-mix(in srgb, #fb923c 2%, transparent));
@@ -832,7 +834,7 @@
   [data-style='wally'] .wx-tl-col.on .wx-tl-time,
   [data-style='wally'] .wx-tile-when,
   [data-style='wally'] .wx-wd.on .wx-wd-name {
-    color: var(--accent);
+    color: var(--accent-ink, var(--accent));
   }
   [data-style='wally'] .wx-big,
   [data-style='wally'] .wx-wd-max,
@@ -890,21 +892,6 @@
     background: color-mix(in srgb, var(--surface) 92%, #fff 8%);
     border: 1px solid var(--line-strong);
     box-shadow: 0 4px 14px -4px rgba(0, 0, 0, 0.5);
-  }
-  @media (max-width: 640px) {
-    [data-style='wally'] .vtabs {
-      background: transparent;
-      border: 0;
-      border-bottom: 1px solid var(--line);
-      border-radius: 0;
-    }
-    [data-style='wally'] .vtabs-thumb,
-    [data-style='wally'][data-mode='dark'] .vtabs-thumb {
-      background: var(--text);
-      border: 0;
-      border-radius: 999px;
-      box-shadow: none;
-    }
   }
   [data-style='wally'] .module-nav-phone {
     background: var(--sidebar);

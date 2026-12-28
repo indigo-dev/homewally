@@ -98,7 +98,7 @@
     height: 1.2em;
   }
   .wapp-store-modal-head h2 .ui-icon {
-    color: var(--accent);
+    color: var(--accent-ink, var(--accent));
   }
   .ws-text,
   .ws-circle,
@@ -403,7 +403,7 @@
       color-mix(in srgb, var(--accent) 22%, var(--track)),
       color-mix(in srgb, var(--accent) 8%, var(--panel))
     );
-    color: var(--accent);
+    color: var(--accent-ink, var(--accent));
     font-size: clamp(2rem, 4vw, 3rem);
   }
   .ws-cover-fallback .ui-icon {
@@ -438,7 +438,7 @@
     padding: 2px 8px;
     border-radius: 999px;
     background: color-mix(in srgb, var(--accent) 16%, var(--track));
-    color: var(--accent);
+    color: var(--accent-ink, var(--accent));
     font-weight: 700;
   }
   .ws-tick {

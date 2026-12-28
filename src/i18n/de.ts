@@ -4,7 +4,21 @@
  */
 export const de = {
   boot: {
-    starting: 'HomeWally startet …',
+    starting: 'Alles wird vorbereitet …',
+    lines: {
+      l1: 'Dein Tag wird vorbereitet …',
+      l2: 'Termine und Zettel werden sortiert …',
+      l3: 'Ein kurzer Blick aufs Wetter …',
+      l4: 'Alles für heute liegt gleich bereit …',
+      l5: 'Kalender aufschlagen, los geht’s …',
+      l6: 'Die Wandtafel wacht auf …',
+      l7: 'Pinnwand wird frisch geordnet …',
+      l8: 'Einkaufsliste & Pläne im Anflug …',
+      l9: 'Kaffee fertig? Die Übersicht gleich auch …',
+      l10: 'Alle Familienpläne auf einen Blick …',
+      l11: 'Kurz durchatmen, gleich geht’s los …',
+      l12: 'Frische Übersicht für das ganze Haus …',
+    },
     skip: 'Startbildschirm überspringen',
     slow: 'Der Start dauert etwas länger …',
     failed: 'HomeWally konnte nicht geladen werden.',

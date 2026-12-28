@@ -379,7 +379,7 @@
     place-items: center;
     font-size: 1.7rem;
     background: color-mix(in srgb, var(--accent) 12%, var(--surface-2));
-    color: var(--accent);
+    color: var(--accent-ink, var(--accent));
     margin: 0 auto 4px;
   }
   .todo-empty-card .btn {

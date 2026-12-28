@@ -879,7 +879,7 @@ export function PreppingModule({ onSettings }: { onSettings: () => void }) {
               {/* --- Mode 1: BBK Topics (G5) --- */}
               {viewMode === 'topics' && (
                 <>
-                  <div className="chip-row" role="group" aria-label={t('prepping.checklistViews.topics')}>
+                  <div className="chip-row prep-filter-bar" role="group" aria-label={t('prepping.checklistViews.topics')}>
                     <button
                       type="button"
                       className={`chip small ${groupFilter === 'all' ? 'on' : ''}`}
@@ -929,7 +929,7 @@ export function PreppingModule({ onSettings }: { onSettings: () => void }) {
               {/* --- Mode 2: By Storage Room --- */}
               {viewMode === 'location' && (
                 <>
-                  <div className="chip-row" role="group" aria-label={t('prepping.checklistViews.location')}>
+                  <div className="chip-row prep-filter-bar" role="group" aria-label={t('prepping.checklistViews.location')}>
                     <button
                       type="button"
                       className={`chip small ${locationFilter === 'all' ? 'on' : ''}`}

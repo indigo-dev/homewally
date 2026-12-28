@@ -299,7 +299,7 @@ export function CleaningModule({ onSettings }: { onSettings: () => void }) {
       <ul className="cl-recent-list">
         {(full ? logs : logs.slice(0, 3)).map((log) => (
           <li key={log.id} className="cl-recent-item">
-            <span style={{ color: 'var(--accent)' }}>
+            <span style={{ color: 'var(--accent-ink, var(--accent))' }}>
               <CleaningIcon icon={log.icon} size={20} />
             </span>
             <div className="cl-recent-text">

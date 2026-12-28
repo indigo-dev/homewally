@@ -260,7 +260,7 @@
     font-weight: 800;
     letter-spacing: 0.08em;
     text-transform: uppercase;
-    color: var(--accent);
+    color: var(--accent-ink, var(--accent));
   }
   .bday-hero-name {
     font-family: var(--display, inherit);
@@ -398,7 +398,7 @@
   .bday-pill.soon {
     background: color-mix(in srgb, var(--accent) 14%, var(--surface));
     border-color: color-mix(in srgb, var(--accent) 35%, var(--line));
-    color: var(--accent);
+    color: var(--accent-ink, var(--accent));
   }
   .bday-pill.today {
     background: var(--accent);
@@ -432,7 +432,7 @@
   .bday-tag.party {
     background: color-mix(in srgb, var(--accent) 14%, var(--surface));
     border-color: color-mix(in srgb, var(--accent) 32%, var(--line));
-    color: var(--accent);
+    color: var(--accent-ink, var(--accent));
   }
   .bday-month-sec {
     display: flex;
@@ -555,7 +555,7 @@
     padding: 4px 8px;
     border-radius: 9px;
     background: color-mix(in srgb, var(--accent) 13%, var(--surface));
-    color: var(--accent);
+    color: var(--accent-ink, var(--accent));
     font-size: 0.76rem;
     font-weight: 800;
     font-variant-numeric: tabular-nums;
@@ -654,7 +654,7 @@
     padding: 1px 7px;
     border-radius: 999px;
     background: color-mix(in srgb, var(--accent) 14%, var(--surface));
-    color: var(--accent);
+    color: var(--accent-ink, var(--accent));
     font-variant-numeric: tabular-nums;
   }
   .bday-ycal-days {
@@ -1038,7 +1038,7 @@
   }
   .bday-gift-row.st-bought .bday-gift-status {
     background: color-mix(in srgb, var(--accent) 15%, var(--surface));
-    color: var(--accent);
+    color: var(--accent-ink, var(--accent));
   }
   .bday-gift-row.st-wrapped .bday-gift-status {
     background: color-mix(in srgb, var(--ok) 15%, var(--surface));

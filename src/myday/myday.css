@@ -145,7 +145,7 @@
     position: absolute;
     inset: 4px;
     border-radius: 50%;
-    box-shadow: 0 0 24px color-mix(in srgb, var(--ok) 32%, transparent);
+    box-shadow: 0 0 24px color-mix(in srgb, var(--ring-color, var(--accent)) 30%, transparent);
     pointer-events: none;
   }
 
@@ -188,7 +188,7 @@
     font-size: 1.75rem;
     font-weight: 700;
     line-height: 1;
-    color: var(--ok);
+    color: color-mix(in srgb, var(--ring-color, var(--accent)) 78%, var(--text));
   }
 
   .myday-ring.is-compact .myday-ring-check {
@@ -202,6 +202,19 @@
     color: var(--muted);
     letter-spacing: 0.01em;
     text-wrap: balance;
+  }
+
+  .myday-ring.is-complete .myday-ring-sub {
+    color: color-mix(in srgb, var(--ring-color, var(--accent)) 42%, var(--text));
+    font-weight: 600;
+  }
+
+  :root[data-mode='dark'] .myday-ring-check {
+    color: color-mix(in srgb, var(--ring-color, var(--accent)) 85%, var(--text));
+  }
+
+  :root[data-mode='dark'] .myday-ring.is-complete .myday-ring-sub {
+    color: color-mix(in srgb, var(--ring-color, var(--accent)) 55%, var(--text));
   }
 
   .myday-checkin-cta {
@@ -673,7 +686,7 @@
     align-items: center;
     justify-content: center;
     font-size: 1.5rem;
-    color: var(--accent);
+    color: var(--accent-ink, var(--accent));
   }
 
   .myday-empty p {
@@ -891,7 +904,7 @@
   }
 
   .myday-swipe-cue.is-left {
-    color: var(--accent);
+    color: var(--accent-ink, var(--accent));
   }
 
   .myday-card-deck {

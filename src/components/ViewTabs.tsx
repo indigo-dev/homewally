@@ -17,8 +17,8 @@ export interface ViewTabOption<T extends string> {
 
 /**
  * Shared Wapp function-tab switcher (DESIGN_SYSTEM §2):
- * - Tablet: elevated neutral sliding segment on a calm track (independent of style accent & person colour).
- * - Phone: underlined tabs with horizontal scroll when needed.
+ * - Unified across tablet and phone: elevated neutral sliding segment on a calm track (independent of style accent & person colour),
+ *   with compact padding and horizontal scroll when needed on narrow phones.
  * Default start view is determined by feature/view ordering in Settings rather than long-press.
  */
 export function ViewTabs<T extends string>({

@@ -282,7 +282,7 @@
     border-radius: 10px;
     border: 1.5px dashed var(--line-strong);
     background: transparent;
-    color: var(--accent);
+    color: var(--accent-ink, var(--accent));
     font-weight: 700;
     font-size: 0.82rem;
     cursor: pointer;
@@ -645,7 +645,7 @@
     height: 38px;
     border-radius: 12px;
     background: color-mix(in srgb, var(--accent) 16%, var(--surface));
-    color: var(--accent);
+    color: var(--accent-ink, var(--accent));
     font-weight: 800;
     font-size: 0.9rem;
     display: grid;
@@ -724,7 +724,7 @@
     font-size: 0.78rem;
     font-weight: 700;
     background: color-mix(in srgb, var(--accent) 18%, var(--surface-2));
-    color: var(--accent);
+    color: var(--accent-ink, var(--accent));
   }
   .tt-webuntis-quiet {
     font-size: 0.85rem;
@@ -764,7 +764,7 @@
   }
   .tt-webuntis-badge.irregular {
     background: color-mix(in srgb, var(--accent) 18%, var(--surface));
-    color: var(--accent);
+    color: var(--accent-ink, var(--accent));
   }
   .tt-webuntis-body {
     display: flex;

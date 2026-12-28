@@ -197,7 +197,7 @@ export function PetsModule({ onSettings }: { onSettings: () => void }) {
     return (
       <span
         className="pet-dossier-badge"
-        style={{ background: 'color-mix(in srgb, var(--accent) 12%, var(--surface-2))', color: 'var(--accent)' }}
+        style={{ background: 'color-mix(in srgb, var(--accent) 12%, var(--surface-2))', color: 'var(--accent-ink, var(--accent))' }}
       >
         <PetIcon species={p.species} size={24} />
       </span>

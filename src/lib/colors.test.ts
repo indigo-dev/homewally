@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import {
+  accentInk,
   colorScheme,
   CONCEPT_ACCENTS,
   contrastInk,
@@ -124,6 +125,28 @@ describe('personSegmentColors (DESIGN_SYSTEM §6)', () => {
         expect(res.fg, `${bright} (dark=${darkMode})`).toBe('#0f172a');
         expect(contrastRatio(res.fg, res.bg)).toBeGreaterThanOrEqual(4.5);
       }
+    }
+  });
+});
+
+describe('accentInk (readable foreground accent on light & dark surfaces)', () => {
+  it('guarantees >= 4.5:1 WCAG AA contrast for every preset & palette colour in light and dark modes', () => {
+    const allColours = [...ROBOT_ACCENTS, ...CONCEPT_ACCENTS, ...MINIMUM_ACCENTS, ...PALETTE, '#ffffff', '#000000'];
+    for (const hex of allColours) {
+      const lightInk = accentInk(hex, false);
+      expect(contrastRatio(lightInk, '#ffffff'), `light on white ${hex} -> ${lightInk}`).toBeGreaterThanOrEqual(4.5);
+      expect(contrastRatio(lightInk, '#edf0f5'), `light on surface-2 ${hex} -> ${lightInk}`).toBeGreaterThanOrEqual(4.5);
+
+      const darkInk = accentInk(hex, true);
+      expect(contrastRatio(darkInk, '#0c0e12'), `dark on surface ${hex} -> ${darkInk}`).toBeGreaterThanOrEqual(4.5);
+      expect(contrastRatio(darkInk, '#151921'), `dark on surface-2 ${hex} -> ${darkInk}`).toBeGreaterThanOrEqual(4.5);
+    }
+  });
+
+  it('deepens Robot Lime/Yellow/Cyan on light surfaces while keeping them vivid in dark mode', () => {
+    for (const bright of [DEFAULT_ROBOT_ACCENT, '#f5c400', '#22d3ee']) {
+      expect(accentInk(bright, false)).not.toBe(bright);
+      expect(accentInk(bright, true)).toBe(bright);
     }
   });
 });

@@ -8,6 +8,7 @@ import { haptic } from '../lib/haptics';
 import { useStore } from '../store';
 import { Avatar, AvatarStack } from './Avatar';
 import { GlyphIcon, Icon } from './Icon';
+import { ToolbarExtras } from './ToolbarExtras';
 import { ViewTabs, type ViewTabOption } from './ViewTabs';
 import { t } from '../i18n';
 import { menuInset } from './frameLayout';
@@ -129,37 +130,87 @@ export function Header({
           <ViewTabs<ViewMode> options={viewOptions} value={activeTab} ariaLabel={t('nav.calendar')} onChange={onView} />
         </div>
         <div className="wapp-toolbar-actions">
-          <button className="cal-step-btn" aria-label={t('calendar.previousPeriod')} onClick={() => onStep(-1)}>
-            ‹
-          </button>
-          <button className="cal-step-btn" aria-label={t('calendar.nextPeriod')} onClick={() => onStep(1)}>
-            ›
-          </button>
-          {isDaysActive && (
-            <div className="cal-day-stepper" role="group" aria-label={t('calendar.nDays', { n: activeDays })}>
-              <button
-                type="button"
-                className="cal-step-btn"
-                onClick={() => onMultiDays(activeDays - 1)}
-                disabled={activeDays <= 1}
-                aria-label={t('calendar.fewerDays')}
-              >
-                −
+          {phone ? (
+            <>
+              {away && (
+                <button type="button" className="btn cal-today-btn" aria-pressed={false} onClick={onToday}>
+                  {t('common.today')}
+                </button>
+              )}
+              <ToolbarExtras key={`${activeTab}:${away ? 1 : 0}`}>
+                <div className="cal-more-step-row">
+                  <button type="button" className="cal-step-btn" aria-label={t('calendar.previousPeriod')} onClick={() => onStep(-1)}>
+                    ‹
+                  </button>
+                  {!away && (
+                    <button type="button" className="btn cal-today-btn today-active" aria-pressed={true} onClick={onToday}>
+                      {t('common.today')}
+                    </button>
+                  )}
+                  <button type="button" className="cal-step-btn" aria-label={t('calendar.nextPeriod')} onClick={() => onStep(1)}>
+                    ›
+                  </button>
+                </div>
+                {isDaysActive && (
+                  <div className="cal-day-stepper" role="group" aria-label={t('calendar.nDays', { n: activeDays })}>
+                    <button
+                      type="button"
+                      className="cal-step-btn"
+                      onClick={() => onMultiDays(activeDays - 1)}
+                      disabled={activeDays <= 1}
+                      aria-label={t('calendar.fewerDays')}
+                    >
+                      −
+                    </button>
+                    <span className="cal-day-stepper-val">{t('calendar.nDays', { n: activeDays })}</span>
+                    <button
+                      type="button"
+                      className="cal-step-btn"
+                      onClick={() => onMultiDays(activeDays + 1)}
+                      disabled={activeDays >= 6}
+                      aria-label={t('calendar.moreDays')}
+                    >
+                      +
+                    </button>
+                  </div>
+                )}
+              </ToolbarExtras>
+            </>
+          ) : (
+            <>
+              <button type="button" className="cal-step-btn" aria-label={t('calendar.previousPeriod')} onClick={() => onStep(-1)}>
+                ‹
               </button>
-              <button
-                type="button"
-                className="cal-step-btn"
-                onClick={() => onMultiDays(activeDays + 1)}
-                disabled={activeDays >= 6}
-                aria-label={t('calendar.moreDays')}
-              >
-                +
+              <button type="button" className="cal-step-btn" aria-label={t('calendar.nextPeriod')} onClick={() => onStep(1)}>
+                ›
               </button>
-            </div>
+              {isDaysActive && (
+                <div className="cal-day-stepper" role="group" aria-label={t('calendar.nDays', { n: activeDays })}>
+                  <button
+                    type="button"
+                    className="cal-step-btn"
+                    onClick={() => onMultiDays(activeDays - 1)}
+                    disabled={activeDays <= 1}
+                    aria-label={t('calendar.fewerDays')}
+                  >
+                    −
+                  </button>
+                  <button
+                    type="button"
+                    className="cal-step-btn"
+                    onClick={() => onMultiDays(activeDays + 1)}
+                    disabled={activeDays >= 6}
+                    aria-label={t('calendar.moreDays')}
+                  >
+                    +
+                  </button>
+                </div>
+              )}
+              <button type="button" className={`btn cal-today-btn ${away ? '' : 'today-active'}`} aria-pressed={!away} onClick={onToday}>
+                {t('common.today')}
+              </button>
+            </>
           )}
-          <button type="button" className={`btn cal-today-btn ${away ? '' : 'today-active'}`} aria-pressed={!away} onClick={onToday}>
-            {t('common.today')}
-          </button>
           {onCreateEvent && (
             <button
               type="button"

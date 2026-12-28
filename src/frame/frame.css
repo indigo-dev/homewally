@@ -496,7 +496,7 @@
   .fr-add b {
     font-size: 1.8rem;
     line-height: 1;
-    color: var(--accent);
+    color: var(--accent-ink, var(--accent));
   }
   .fr-busy {
     position: absolute;

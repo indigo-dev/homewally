@@ -434,9 +434,12 @@ async function checkFrame(cdp, sessionId, cfg, mod) {
       if (tabs.length !== 4 || tabs.some((b) => /woche|week/i.test(b.textContent || '')))
         throw new Error('Mobile calendar should hide Week tab');
       if (find('.agenda .agenda-date').offsetHeight < 44) throw new Error('Small agenda date target');
+      if (find('.cal-toolbar').getBoundingClientRect().height > 64) throw new Error('Mobile calendar toolbar wrapped onto 2 rows');
+      if (document.querySelector('.cal-toolbar .wapp-more')) await click('.cal-toolbar .wapp-more');
       await click('.cal-toolbar .cal-step-btn[aria-label*="Nächster"], .cal-toolbar .cal-step-btn[aria-label*="Next"]');
       await click('.cal-today-btn');
-      if (find('.cal-today-btn').getAttribute('aria-pressed') !== 'true') throw new Error('Calendar did not return to today');
+      if (document.querySelector('.cal-toolbar .wapp-toolbar-actions > .cal-today-btn'))
+        throw new Error('Calendar did not return to today');
       await click('.member-drop-btn');
       await click('.member-drop-row:last-child .member-drop-item');
       await click('.member-drop-btn');

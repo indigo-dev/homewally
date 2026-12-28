@@ -81,7 +81,7 @@
   }
   .apps-search-toggle.on {
     background: color-mix(in srgb, var(--accent) 16%, var(--surface-2));
-    color: var(--accent);
+    color: var(--accent-ink, var(--accent));
     border-color: color-mix(in srgb, var(--accent) 34%, var(--line));
   }
   .apps-search-row {
@@ -237,7 +237,7 @@
     border-radius: 14px;
     display: grid;
     place-items: center;
-    color: var(--accent);
+    color: var(--accent-ink, var(--accent));
     background: color-mix(in srgb, var(--accent) 14%, var(--surface-2));
     border: 1px solid color-mix(in srgb, var(--accent) 28%, var(--line));
   }
@@ -274,7 +274,7 @@
   .dev-pill.accent {
     background: color-mix(in srgb, var(--accent) 15%, var(--surface-2));
     border-color: color-mix(in srgb, var(--accent) 32%, var(--line));
-    color: var(--accent);
+    color: var(--accent-ink, var(--accent));
   }
   .dev-body {
     flex: 1;
@@ -302,7 +302,7 @@
     font-variant-numeric: tabular-nums;
   }
   .dev-bat-bolt {
-    color: var(--accent);
+    color: var(--accent-ink, var(--accent));
   }
   .dev-bat-sub {
     display: flex;
@@ -405,7 +405,7 @@
     padding: 8px 0 20px;
   }
   .apps-grid.compact {
-    grid-template-columns: repeat(auto-fill, minmax(76px, 1fr));
+    grid-template-columns: repeat(auto-fill, minmax(80px, 1fr));
     gap: 4px 2px;
     padding: 6px 0 18px;
   }
@@ -415,7 +415,7 @@
     padding: 10px 0 22px;
   }
   .apps-cat-section .apps-grid.compact {
-    grid-template-columns: repeat(auto-fill, minmax(70px, 1fr));
+    grid-template-columns: repeat(auto-fill, minmax(72px, 1fr));
     padding: 8px 0 4px;
   }
   .apps-cat-section .apps-grid.large {
@@ -429,7 +429,7 @@
       padding: 12px 0 24px;
     }
     .apps-scroll > .apps-grid.compact {
-      grid-template-columns: repeat(auto-fill, minmax(92px, 1fr));
+      grid-template-columns: repeat(auto-fill, minmax(96px, 1fr));
       gap: 8px 6px;
       padding: 10px 0 24px;
     }
@@ -440,19 +440,19 @@
     }
   }
   .apps-grid.compact .app-tile {
-    padding: 8px 4px;
-    gap: 5px;
+    padding: 9px 4px;
+    gap: 6px;
   }
   .apps-grid.compact .app-icon {
-    width: 48px;
-    height: 48px;
+    width: 56px;
+    height: 56px;
   }
   .apps-grid.compact .app-icon-letter {
-    border-radius: 14px;
-    font-size: 1.35rem;
+    border-radius: 15px;
+    font-size: 1.55rem;
   }
   .apps-grid.compact .app-label {
-    font-size: 0.78rem;
+    font-size: 0.81rem;
   }
   .apps-grid.large .app-tile {
     padding: 14px 8px;

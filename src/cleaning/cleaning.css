@@ -259,7 +259,7 @@
     min-width: 0;
   }
   .cl-card-ico {
-    color: var(--accent);
+    color: var(--accent-ink, var(--accent));
     background: color-mix(in srgb, var(--accent) 12%, var(--surface-2));
     border: 1px solid color-mix(in srgb, var(--accent) 24%, var(--line));
     width: 44px;
@@ -818,7 +818,7 @@
     cursor: pointer;
   }
   .cl-icon-pick.on {
-    color: var(--accent);
+    color: var(--accent-ink, var(--accent));
     border-color: var(--accent);
     background: color-mix(in srgb, var(--accent) 14%, var(--surface));
   }

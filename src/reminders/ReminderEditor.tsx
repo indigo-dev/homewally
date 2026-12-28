@@ -98,7 +98,10 @@ export function ReminderItemEditor({
                 {entity && (
                   <span
                     className="rm-editor-ico"
-                    style={{ background: 'color-mix(in srgb, var(--accent) 12%, var(--surface-2))', color: 'var(--accent)' }}
+                    style={{
+                      background: 'color-mix(in srgb, var(--accent) 12%, var(--surface-2))',
+                      color: 'var(--accent-ink, var(--accent))',
+                    }}
                   >
                     <ReminderIcon kind={entity.kind} size={20} />
                   </span>
@@ -139,7 +142,7 @@ export function ReminderItemEditor({
                           aria-pressed={on}
                           onClick={() => setEntityId(ent.id)}
                         >
-                          <span className="rm-chip-ico" style={{ color: 'var(--accent)' }}>
+                          <span className="rm-chip-ico" style={{ color: 'var(--accent-ink, var(--accent))' }}>
                             <ReminderIcon kind={ent.kind} size={16} />
                           </span>
                           {ent.name}
@@ -320,7 +323,10 @@ export function ReminderEntityEditor({
               <h2 className="rm-editor-title">
                 <span
                   className="rm-editor-ico"
-                  style={{ background: 'color-mix(in srgb, var(--accent) 12%, var(--surface-2))', color: 'var(--accent)' }}
+                  style={{
+                    background: 'color-mix(in srgb, var(--accent) 12%, var(--surface-2))',
+                    color: 'var(--accent-ink, var(--accent))',
+                  }}
                 >
                   <ReminderIcon kind={entity.kind} size={20} />
                 </span>

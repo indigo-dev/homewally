@@ -958,7 +958,7 @@
     white-space: nowrap;
   }
   .wx-tl-col.on .wx-tl-time {
-    color: var(--accent);
+    color: var(--accent-ink, var(--accent));
   }
   .wx-tl-icon {
     font-size: 1.45rem;
@@ -1092,7 +1092,7 @@
     white-space: nowrap;
     font-size: 0.66rem;
     font-weight: 800;
-    color: var(--accent);
+    color: var(--accent-ink, var(--accent));
   }
   .wx-big {
     display: flex;
@@ -1525,7 +1525,7 @@
     color: var(--muted);
   }
   .wx-wd.on .wx-wd-name {
-    color: var(--accent);
+    color: var(--accent-ink, var(--accent));
   }
   .wx-wd-icon {
     font-size: 1.75rem;
@@ -1951,7 +1951,7 @@
   .wx-radar-badge.is-forecast {
     background: color-mix(in srgb, var(--accent) 16%, var(--surface-2));
     border-color: color-mix(in srgb, var(--accent) 40%, var(--line));
-    color: var(--accent);
+    color: var(--accent-ink, var(--accent));
   }
   .wx-radar-stage {
     position: relative;
@@ -1985,7 +1985,7 @@
     color: var(--muted);
   }
   [data-mode='dark'] .wx-radar-map .leaflet-control-attribution a {
-    color: var(--accent);
+    color: var(--accent-ink, var(--accent));
   }
   .wx-radar-overlay {
     position: absolute;

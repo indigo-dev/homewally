@@ -120,7 +120,7 @@
     flex: none;
   }
   .voice-session-state svg {
-    color: var(--accent);
+    color: var(--accent-ink, var(--accent));
   }
   .voice-body {
     min-height: 0;
@@ -179,7 +179,7 @@
     padding: 0;
     border: 0;
     background: none;
-    color: var(--accent);
+    color: var(--accent-ink, var(--accent));
     font: inherit;
     cursor: pointer;
   }

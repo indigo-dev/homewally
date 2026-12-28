@@ -406,18 +406,25 @@
       padding: 10px;
       gap: 8px;
     }
-    .meal-cat-bar {
+    .meal-cat-bar,
+    .meal-filter-panel .meal-quick-filters {
       flex-wrap: nowrap;
       overflow-x: auto;
       overscroll-behavior-x: contain;
       padding-bottom: 2px;
       scrollbar-width: none;
+      -webkit-overflow-scrolling: touch;
+      min-width: 0;
+      max-width: 100%;
     }
-    .meal-cat-bar::-webkit-scrollbar {
+    .meal-cat-bar::-webkit-scrollbar,
+    .meal-filter-panel .meal-quick-filters::-webkit-scrollbar {
       display: none;
     }
-    .meal-cat-chip {
+    .meal-cat-chip,
+    .meal-filter-panel .meal-quick-filters > * {
       flex: none;
+      white-space: nowrap;
     }
   }
   .meal-tag-row {
@@ -468,7 +475,7 @@
   }
   .meal-badge.fork {
     background: color-mix(in srgb, var(--accent) 16%, var(--surface-2));
-    color: var(--accent);
+    color: var(--accent-ink, var(--accent));
   }
   .meal-fav-btn {
     flex: none;
@@ -528,7 +535,7 @@
   }
   .meal-ed-step-num {
     font-weight: 800;
-    color: var(--accent);
+    color: var(--accent-ink, var(--accent));
     flex: none;
   }
   .meal-ed-step-text {

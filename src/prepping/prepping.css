@@ -810,7 +810,7 @@
   }
   .prep-slot-chev.open {
     transform: rotate(180deg);
-    color: var(--accent);
+    color: var(--accent-ink, var(--accent));
   }
 
   .prep-slot-detail {
@@ -1317,6 +1317,24 @@
   .prep-unit-pills .chip.small {
     min-height: 32px;
     font-size: 0.8rem;
+  }
+  @media (max-width: 640px) {
+    .prep-filter-bar {
+      flex-wrap: nowrap;
+      overflow-x: auto;
+      overscroll-behavior-x: contain;
+      scrollbar-width: none;
+      -webkit-overflow-scrolling: touch;
+      padding: 2px 2px 4px;
+      gap: 6px;
+    }
+    .prep-filter-bar::-webkit-scrollbar {
+      display: none;
+    }
+    .prep-filter-bar .chip {
+      flex: none;
+      white-space: nowrap;
+    }
   }
   @media (min-width: 641px) and (max-height: 450px) {
     .prep-kpi-row,

@@ -202,14 +202,14 @@
   }
   .wg-extras h3 small {
     font-size: 0.85rem;
-    color: var(--accent);
+    color: var(--accent-ink, var(--accent));
   }
   .wg-all {
     min-height: 44px;
     width: 100%;
     font-size: 0.9rem;
     font-weight: 700;
-    color: var(--accent);
+    color: var(--accent-ink, var(--accent));
     border-top: 1px solid var(--line);
     justify-content: space-between;
   }
@@ -426,7 +426,7 @@
     margin-top: 3px;
   }
   .wg-supply-main[aria-pressed='true'] small {
-    color: var(--accent);
+    color: var(--accent-ink, var(--accent));
     font-weight: 700;
   }
   .wg-emoji-row,

@@ -5,7 +5,8 @@ import { useStore } from './store';
 import { oneOf, onStorageWriteError, persisted, usePersisted } from './lib/persisted';
 import { OverlayToast } from './components/OverlayToast';
 import { useStudyFocusAlarm } from './lib/studyFocus';
-import { clearSessionState, useWakeLock } from './lib/hooks';
+import { clearSessionState, useIsPhone, useWakeLock } from './lib/hooks';
+import { stepPhoneHeadroom, type PhoneHeadroomState } from './components/frameLayout';
 import type { MedSlot } from './lib/meds';
 import { onMinute, useMinute } from './lib/clock';
 import { ModuleHeader } from './components/Header';
@@ -43,7 +44,14 @@ import { startBootDismiss } from './lib/boot';
 import { capabilities } from './native/platform';
 import { consumeSharedUrl, onAndroidBack, onAndroidHome, onSharedUrl, setSystemBars } from './native/launcher';
 import { onSoundActivity, setScreenDim, startWakeWord, stopWakeWord, wakeScreen } from './native/wakeword';
-import { DEFAULT_CONCEPT_ACCENT, DEFAULT_MINIMUM_ACCENT, DEFAULT_ROBOT_ACCENT, contrastInk, normalizeHexColor } from './lib/colors';
+import {
+  DEFAULT_CONCEPT_ACCENT,
+  DEFAULT_MINIMUM_ACCENT,
+  DEFAULT_ROBOT_ACCENT,
+  accentInk,
+  contrastInk,
+  normalizeHexColor,
+} from './lib/colors';
 import { t, useLanguage } from './i18n';
 import { pickLocalized } from './modules/manifest';
 import { miniAppsStore, useMiniApps } from './modules/miniAppsStore';
@@ -160,6 +168,8 @@ export function App() {
   const [extSettingsTarget, setExtSettingsTarget] = useState<string | null>(null);
   const [reloadKey, setReloadKey] = useState(0);
   const [dashEditing, setDashEditing] = useState(false);
+  const isPhone = useIsPhone();
+  const appRef = useRef<HTMLDivElement>(null);
   const [medSlot, setMedSlot] = useState<MedSlot>();
   const [mountedAt] = useState(Date.now);
   const lastInteraction = useRef(mountedAt);
@@ -168,6 +178,69 @@ export function App() {
   const [frame, setFrame] = useState<{ mode: FrameMode; startId?: string } | null>(null);
   // selected photos that still exist, in the user's custom album order
   const frameIds = orderedSelectedIds(photos ?? [], frameCfg);
+
+  // Phone Headroom (DESIGN_SYSTEM §2): gently collapse `.topbar` while scrolling down to free vertical space,
+  // keeping `<WappToolbar>` (tabs + primary action) accessible and revealing `.topbar` on upward scroll or tab/module change.
+  useEffect(() => {
+    const appEl = appRef.current;
+    if (!appEl) return;
+    const reset = () => appEl.classList.remove('phone-topbar-hidden');
+    reset();
+    if (!isPhone || overlayOpen || !!frame || dashEditing || module === 'pinboard' || module === 'games') return;
+
+    let state: PhoneHeadroomState = { hidden: false, lastTop: 0, accum: 0, lockedUntil: 0 };
+    let activeScroller: HTMLElement | null = null;
+
+    const show = () => {
+      if (!state.hidden) return;
+      state = { ...state, hidden: false, accum: 0, lockedUntil: performance.now() + 260 };
+      appEl.classList.remove('phone-topbar-hidden');
+    };
+
+    const onScroll = (e: Event) => {
+      const target = e.target;
+      if (!(target instanceof HTMLElement)) return;
+      if (target.clientHeight < 160) return;
+      if (target.closest('.topbar, .wapp-toolbar, .vtabs, .opt-group, .member-drop-menu, .wapp-extras, dialog, [data-no-headroom]')) return;
+      if (appEl.querySelector('.member-drop.open, .wapp-extras.open')) {
+        show();
+        return;
+      }
+      const top = target.scrollTop;
+      const maxScroll = target.scrollHeight - target.clientHeight;
+      if (activeScroller !== target) {
+        activeScroller = target;
+        state = { hidden: state.hidden, lastTop: top, accum: 0, lockedUntil: state.lockedUntil };
+        return;
+      }
+      const next = stepPhoneHeadroom(state, top, maxScroll, performance.now());
+      if (next.hidden !== state.hidden) {
+        appEl.classList.toggle('phone-topbar-hidden', next.hidden);
+      }
+      state = next;
+    };
+
+    const onClick = (e: MouseEvent) => {
+      if ((e.target as Element | null)?.closest('.vtabs, .topbar')) {
+        activeScroller = null;
+        show();
+      }
+    };
+
+    const onFocusIn = (e: FocusEvent) => {
+      if ((e.target as Element | null)?.closest('.topbar')) show();
+    };
+
+    appEl.addEventListener('scroll', onScroll, { capture: true, passive: true });
+    appEl.addEventListener('click', onClick, true);
+    appEl.addEventListener('focusin', onFocusIn);
+    return () => {
+      appEl.removeEventListener('scroll', onScroll, true);
+      appEl.removeEventListener('click', onClick, true);
+      appEl.removeEventListener('focusin', onFocusIn);
+      reset();
+    };
+  }, [isPhone, module, overlayOpen, frame, dashEditing]);
 
   // Android wake-word ("Hey Wally") & screen power saving
   const voice = useVoiceSettings();
@@ -359,27 +432,36 @@ export function App() {
 
   const lastThemeColorRef = useRef('');
 
-  // Dynamic accent variables for styles that support custom accent colours (no layout/theme-color recalculation)
+  // Dynamic accent variables for styles that support custom accent colours (incl. light/dark readable --accent-ink)
   useEffect(() => {
     const root = document.documentElement;
-    if (settings.style === 'robot' || settings.style === 'flow' || settings.style === 'minimum') {
-      const fallback =
-        settings.style === 'robot' ? DEFAULT_ROBOT_ACCENT : settings.style === 'flow' ? DEFAULT_CONCEPT_ACCENT : DEFAULT_MINIMUM_ACCENT;
-      const rawAccent =
-        settings.style === 'robot' ? settings.robotAccent : settings.style === 'flow' ? settings.conceptAccent : settings.minimumAccent;
-      const accent = normalizeHexColor(rawAccent) ?? fallback;
-      const ink = contrastInk(accent);
-      root.style.setProperty('--accent', accent);
-      root.style.setProperty('--accent-text', ink);
-      root.style.setProperty('--today', accent);
-      root.style.setProperty('--today-text', ink);
-    } else {
-      root.style.removeProperty('--accent');
-      root.style.removeProperty('--accent-text');
-      root.style.removeProperty('--today');
-      root.style.removeProperty('--today-text');
-    }
-  }, [settings.style, settings.robotAccent, settings.conceptAccent, settings.minimumAccent]);
+    const mq = window.matchMedia('(prefers-color-scheme: dark)');
+    const applyAccent = () => {
+      if (settings.style === 'robot' || settings.style === 'flow' || settings.style === 'minimum') {
+        const dark = settings.theme === 'dark' || (settings.theme === 'auto' && mq.matches);
+        const fallback =
+          settings.style === 'robot' ? DEFAULT_ROBOT_ACCENT : settings.style === 'flow' ? DEFAULT_CONCEPT_ACCENT : DEFAULT_MINIMUM_ACCENT;
+        const rawAccent =
+          settings.style === 'robot' ? settings.robotAccent : settings.style === 'flow' ? settings.conceptAccent : settings.minimumAccent;
+        const accent = normalizeHexColor(rawAccent) ?? fallback;
+        const ink = contrastInk(accent);
+        root.style.setProperty('--accent', accent);
+        root.style.setProperty('--accent-text', ink);
+        root.style.setProperty('--accent-ink', accentInk(accent, dark));
+        root.style.setProperty('--today', accent);
+        root.style.setProperty('--today-text', ink);
+      } else {
+        root.style.removeProperty('--accent');
+        root.style.removeProperty('--accent-text');
+        root.style.removeProperty('--accent-ink');
+        root.style.removeProperty('--today');
+        root.style.removeProperty('--today-text');
+      }
+    };
+    applyAccent();
+    mq.addEventListener('change', applyAccent);
+    return () => mq.removeEventListener('change', applyAccent);
+  }, [settings.style, settings.theme, settings.robotAccent, settings.conceptAccent, settings.minimumAccent]);
 
   // style + resolved light/dark (the styles only need one dark selector: [data-mode='dark'])
   useEffect(() => {
@@ -659,7 +741,7 @@ export function App() {
   return (
     <div className="shell" data-module={module}>
       <ModuleNav active={module} onSelect={goModule} onPreload={preloadModule} onOpenStore={openWappStoreDefault} />
-      <div className="app">
+      <div className="app" ref={appRef}>
         <ErrorBoundary label={errorLabel} resetKey={module}>
           <Suspense fallback={<div className="module-loading" aria-busy="true" />}>
             {module === 'dashboard' && (
