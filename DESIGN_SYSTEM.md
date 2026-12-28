@@ -190,10 +190,10 @@ Zurück oder Abbrechen führt zur vorherigen Auswahl, Position und zum auslösen
 | Rolle | Bedeutung | Verbindliche Anwendung |
 | --- | --- | --- |
 | 1 · Stil | In welcher Umgebung bin ich? | Der Stil definiert Grundflächen, Schrift, Kontrast, Linien, Rundungen, Licht und Schatten. Große Flächen bleiben ruhig. |
-| 2 · Bedienakzent | Was kann ich tun & wie weit ist es? | Ein gemeinsamer Akzent des gewählten Stils (`--accent`) für Navigation, Fokus, „Alle“, Hauptaktionen, **alle Fortschritts- und Füllstandsbalken** (auch bei 100 %, kein Grün-Wechsel) sowie einheitliche Objekt-Kacheln (48 × 48 px, sanfte `--accent`-Tönung um Bildsymbole). Keine eigene Bedien- oder Themenfarbe pro Wapp, auch bei Kopfzeilen und Widgets (z. B. Uhr-Wochentag in `--accent`). |
+| 2 · Bedienakzent | Was kann ich tun & wie weit ist es? | Ein gemeinsamer Akzent des gewählten Stils (`--accent`) für Navigation, Fokus, „Alle“, Hauptaktionen, **alle Fortschritts- und Füllstandsbalken** (auch bei 100 %, kein Grün-Wechsel) sowie **Kacheln für monochrome Linien-/Vektorsymbole** (`--tile-mono-bg` / `--tile-mono-border` + `--accent-ink`). Vordergrund-Texte und -Icons auf Flächen nutzen immer `--accent-ink` (WCAG AA ≥ 4,5:1). Keine eigene Bedien- oder Themenfarbe pro Wapp, auch bei Kopfzeilen und Widgets (z. B. Uhr-Wochentag in `--accent-ink`). |
 | 3 · Personen · B | Wem gehört es? | Die gewählte Farbe bleibt erkennbar und wird bei der Darstellung an den Stil angepasst. Primärer Träger ist der Avatar; in der integrierten Personenleiste füllt sie das ausgewählte Segment. **Pinnwand- und WG-Notizzettel** nutzen ausschließlich die Personenfarbe bzw. Mehrpersonen-Mischung (`noteStyle`), ohne Personenzuordnung `--accent`. |
 | 4 · Ausnahmen · Planungsraster | Wo strukturiert Farbe ein dichtes Raster? | Eigene Themen-/Kategoriefarben sind ausdrücklich auf **Einkauf** (`DS-14`), **Schule/Stundenplan**, **Studium** und **Zyklus** begrenzt. Andere Wapps (Vorsorge, Putzplan, Rezepte, Haustiere, Reminder, WG-Zettel) bieten keine eigenen Item-/Themen-Farbwähler und keine bunten Kartenkanten an. |
-| 5 · Objekte & Bildsymbole · A | Wie sieht es wirklich aus? | Komplexe mehrfarbige Bildsymbole (z. B. Ausgaben, Vorsorge) und reale Gegenstände (Mülltonnen, Tabletten/Kapseln, ÖPNV-Linien, Wetter, Spiele) behalten ihre Originalfarben strikt *im* Objekt – nie als Kartenrand oder Balken. |
+| 5 · Objekte & Bildsymbole · A | Wie sieht es wirklich aus? | Komplexe mehrfarbige Bildsymbole (z. B. Vorsorge-Illustrationen, Essen-, Trainings-, Ausgaben- oder Geburtstags-Emojis) und reale Gegenstände (Mülltonnen, Tabletten/Kapseln, ÖPNV-Linien, Wetter, Spiele) behalten ihre Originalfarben strikt *im* Objekt – nie als Kartenrand oder Balken und **immer auf neutraler Objekt-Kachel** (`--tile-obj-bg` / `--tile-obj-border`, keine `--accent`-Tönung). |
 | 6 · Zustand | Muss ich handeln? | Sparsam für echte Signalwerte (`+/-`-Salden, überfällige Fristen, Gefahren/Warnungen mit eindeutigem Zeichen und Rot/Bernstein), nie als reguläre Balkenfarbe. Inaktiv wird zurückgenommen. Die Auswahl folgt dem jeweiligen Bedienelement aus Abschnitt 2. |
 
 ### B · Personen und Kategorien stilgerecht darstellen
@@ -213,6 +213,18 @@ Bei einer schwarzen Tonne mit gelbem Deckel bleiben Körper und Deckel getrennt.
 **Entscheidungshilfe.** Würde ein anderer Farbton das Wiedererkennen des realen Gegenstands erschweren? Dann gilt A. Dient die Farbe der Zuordnung, gilt B. So bleibt etwa der Tonnendeckel gelb, während die Kategorie „Verpackungen“ in einer Auswertung harmonisiert werden darf.
 
 **Wenn mehrere Rollen zusammentreffen.** Bei einer roten Kapsel für eine Person mit violettem Avatar bleibt die Kapsel rot. Der Avatar zeigt die Person. Die Handlung trägt den Stilakzent. Eine ausstehende Bestätigung wird mit Text und Symbol am Fach kenntlich. Rot am Objekt allein bedeutet keine Warnung. Auch bei identischen Farbtönen müssen Rolle und Zustand verständlich bleiben.
+
+### Symbol- & Objekt-Kacheln nach Symbol-Art (`DS-20`)
+
+Große Symbole in Karten, Listen, Dialogen und Leer-Zuständen folgen einer **einheitlichen Geometrie** und unterscheiden strikt nach Symbol-Art (zentrale Tokens und Klassen `.hw-tile` in [src/styles.css](src/styles.css)):
+
+- **Einheitliche Form & Größenstufen (immer abgerundetes Quadrat; Kreise bleiben Personen-Avataren vorbehalten):**
+  - **Kompakt (`.hw-tile--sm`):** `40 × 40 px`, `border-radius: 12px` (dichte Listen, Verläufe, Editor-Köpfe)
+  - **Standard (`.hw-tile`):** `48 × 48 px`, `border-radius: 14px` (Inhalts-Karten, Kategorien, Einträge)
+  - **Hero / Leer-Zustand (`.hw-tile--lg`):** `64 × 64 px`, `border-radius: 18px` (Karussell-Karten, Hero-Köpfe, leere Ansichten)
+- **Monochrome Linien-/Vektorsymbole (`.hw-tile--mono`):** Sanfte Akzent-Kachel (`--tile-mono-bg`: `color-mix(in srgb, var(--accent) 11%, var(--surface-2))`, `--tile-mono-border`: `color-mix(in srgb, var(--accent) 24%, var(--line))`) mit Symbolfarbe `var(--accent-ink, var(--accent))` — z. B. Putzplan, Haustiere, Reminder, System-/Einstellungs-Symbole.
+- **Mehrfarbige Bildsymbole, Emojis & reale Objekte (`.hw-tile--obj`):** Neutrale Kachel (`--tile-obj-bg`: `var(--surface-2)`, `--tile-obj-border`: `var(--line)`), **ohne** `--accent`-Hinterlegung — z. B. Vorsorge-Illustrationen (`PrepIcon`), Training, Essen, Ausgaben-Emojis, Geburtstage, Gesundheit, Abfahrten, Medikamente, Emoji-Leerzustände. So entstehen in keinem der 8 Stile Farbkonflikte zwischen buntem Symbol und Stilakzent.
+- **Ausnahmen:** Planungsraster mit eigenen Kategoriefarben (Rolle 4: Einkauf, Schule, Medikamenten-Zeitfenster) sowie runde Personen-Avatare (`border-radius: 50%`).
 
 ### Stile und Kontrast
 
@@ -362,4 +374,5 @@ Jede verbindliche Regel dieses Systems ist einer konkreten technischen Absicheru
 | `DS-17` | Verlauf auf Abruf per Taste und Dialog oder Sheet, außerhalb der Funktionsreihenfolge | Review nach §4, `meds.test.ts` und `npm run test:ui` für Medikamente |
 | `DS-18` | Einheitliches, animiertes und vertontes Abhaken in allen Wapps & Widgets (sofortiger Ton, ~440 ms Animation, kein Doppel-Ton, `prefers-reduced-motion`) | `useCheckOff()` (`src/lib/useCheckOff.ts`) · `playSound('todoDone' / 'shopPop')` · `.hw-completing` / `hw-check-pop` (`src/styles.css`) |
 | `DS-19` | **Wand-Tablet-Atemraum & Kartendichte:** Inhalts-Karten mit `16–20 px` Innenabstand (`14–16 px` mobil), `14–18 px` Karten- und `22–28 px` Abschnittsabstand; Kartenraster mit Icon + Titel + Status mindestens `minmax(min(100%, 340px), 1fr)` (max. 3 ruhige Karten auf 1280–1440 px statt 4 gequetschte); Status-Pills & Daten immer mit `white-space: nowrap; flex-shrink: 0;` und nie globalem `overflow-wrap: anywhere` auf Karten-Containern | Review-Pflicht bei jeder neuen/überarbeiteten Ansicht · `responsive-css.test.mjs` |
+| `DS-20` | **Einheitliche Symbol- & Objekt-Kacheln nach Symbol-Art:** Feste abgerundete Quadrate (`40/48/64 px`, Radien `12/14/18 px`, Kreise nur für Avatare); monochrome Vektor-Icons auf sanfter `--accent`-Kachel (`--tile-mono-bg`/`--tile-mono-border` + `--accent-ink`), mehrfarbige Emojis/Illustrationen/Objekte auf neutraler Kachel (`--tile-obj-bg`/`--tile-obj-border`) | `.hw-tile` / `--tile-mono-*` / `--tile-obj-*` (`src/styles.css`) · `design-contracts.test.mjs` |
 

@@ -70,14 +70,14 @@
     padding: 36px 20px;
   }
   .dep-empty-orb {
-    width: 84px;
-    height: 84px;
-    border-radius: 26px;
+    width: 64px;
+    height: 64px;
+    border-radius: 18px;
     display: grid;
     place-items: center;
-    font-size: 2.7rem;
-    background: color-mix(in srgb, var(--accent) 14%, var(--surface));
-    border: 1px solid var(--line);
+    font-size: 2.15rem;
+    background: var(--tile-obj-bg);
+    border: 1px solid var(--tile-obj-border);
   }
   .dep-none {
     text-align: center;
@@ -594,14 +594,14 @@
   }
   .dep-route-orb {
     flex: none;
-    width: 38px;
-    height: 38px;
+    width: 40px;
+    height: 40px;
     border-radius: 12px;
     display: grid;
     place-items: center;
     font-size: 1.25rem;
-    background: var(--surface);
-    border: 1px solid var(--line);
+    background: var(--tile-obj-bg);
+    border: 1px solid var(--tile-obj-border);
   }
   .dep-mode-pills {
     display: grid;

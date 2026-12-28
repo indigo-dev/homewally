@@ -216,12 +216,12 @@
   .bday-hero-orb {
     display: grid;
     place-items: center;
-    width: clamp(62px, 6.2vw, 76px);
-    height: clamp(62px, 6.2vw, 76px);
-    border-radius: 22px;
-    background: color-mix(in srgb, var(--accent) 14%, var(--surface));
-    border: 1px solid color-mix(in srgb, var(--accent) 26%, var(--line));
-    font-size: clamp(2.15rem, 3.6vw, 2.8rem);
+    width: 64px;
+    height: 64px;
+    border-radius: 18px;
+    background: var(--tile-obj-bg);
+    border: 1px solid var(--tile-obj-border);
+    font-size: 2.15rem;
     line-height: 1;
     flex: none;
   }

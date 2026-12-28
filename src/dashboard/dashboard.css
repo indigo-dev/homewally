@@ -4157,11 +4157,11 @@
   /* Ring-free visual replacements for Wind, Sun, Training & Cycle dashboard widgets */
   .wx-wind-badge {
     flex: none;
-    width: 60px;
-    height: 60px;
-    border-radius: 16px;
-    background: color-mix(in srgb, var(--accent) 12%, var(--surface-2));
-    border: 1px solid color-mix(in srgb, var(--accent) 26%, var(--line));
+    width: 64px;
+    height: 64px;
+    border-radius: 18px;
+    background: var(--tile-mono-bg);
+    border: 1px solid var(--tile-mono-border);
     display: flex;
     flex-direction: column;
     align-items: center;

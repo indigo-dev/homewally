@@ -90,14 +90,14 @@
     padding: 36px 20px;
   }
   .cl-empty-orb {
-    width: 74px;
-    height: 74px;
-    border-radius: 50%;
+    width: 64px;
+    height: 64px;
+    border-radius: 18px;
     display: grid;
     place-items: center;
-    font-size: 2.2rem;
-    background: color-mix(in srgb, var(--accent) 14%, var(--surface));
-    border: 1.5px solid var(--line);
+    font-size: 2.15rem;
+    background: var(--tile-obj-bg);
+    border: 1px solid var(--tile-obj-border);
     box-shadow: var(--shadow);
   }
   .cl-empty h3,
@@ -260,11 +260,11 @@
   }
   .cl-card-ico {
     color: var(--accent-ink, var(--accent));
-    background: color-mix(in srgb, var(--accent) 12%, var(--surface-2));
-    border: 1px solid color-mix(in srgb, var(--accent) 24%, var(--line));
-    width: 44px;
-    height: 44px;
-    border-radius: 13px;
+    background: var(--tile-mono-bg);
+    border: 1px solid var(--tile-mono-border);
+    width: 48px;
+    height: 48px;
+    border-radius: 14px;
     flex: none;
     display: grid;
     place-items: center;
@@ -560,12 +560,15 @@
     border: 1px solid var(--line);
   }
   .cl-log-ico {
-    width: 34px;
-    height: 34px;
-    border-radius: 10px;
+    width: 40px;
+    height: 40px;
+    border-radius: 12px;
     flex: none;
     display: grid;
     place-items: center;
+    background: var(--tile-mono-bg);
+    border: 1px solid var(--tile-mono-border);
+    color: var(--accent-ink, var(--accent));
   }
   .cl-recent-item {
     display: flex;
@@ -787,11 +790,14 @@
     gap: 10px;
   }
   .cl-editor-ico {
-    width: 36px;
-    height: 36px;
-    border-radius: 10px;
+    width: 40px;
+    height: 40px;
+    border-radius: 12px;
     display: grid;
     place-items: center;
+    background: var(--tile-mono-bg);
+    border: 1px solid var(--tile-mono-border);
+    color: var(--accent-ink, var(--accent));
   }
   .cl-icon-grid {
     display: grid;

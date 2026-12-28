@@ -66,8 +66,8 @@
     border-radius: 14px;
     display: grid;
     place-items: center;
-    background: color-mix(in srgb, var(--accent) 12%, var(--surface-2));
-    border: 1px solid color-mix(in srgb, var(--accent) 24%, var(--line));
+    background: var(--tile-obj-bg);
+    border: 1px solid var(--tile-obj-border);
   }
   .prep-kpi-body {
     flex: 1;
@@ -381,8 +381,8 @@
     border-radius: 14px;
     display: grid;
     place-items: center;
-    background: color-mix(in srgb, var(--accent) 12%, var(--surface-2));
-    border: 1px solid color-mix(in srgb, var(--accent) 24%, var(--line));
+    background: var(--tile-obj-bg);
+    border: 1px solid var(--tile-obj-border);
   }
   .prep-item-info {
     flex: 1;
@@ -705,10 +705,6 @@
       0 8px 18px -8px color-mix(in srgb, var(--accent) 24%, rgba(0, 0, 0, 0.14));
     transform: translateY(-2px);
   }
-  .prep-slot-tile.open .prep-slot-ico {
-    background: color-mix(in srgb, var(--accent) 20%, var(--surface-2));
-    border-color: color-mix(in srgb, var(--accent) 45%, var(--line));
-  }
   .prep-slot-tile.open .prep-slot-title {
     color: var(--text);
   }
@@ -727,13 +723,13 @@
   }
   .prep-slot-ico {
     flex: none;
-    width: 44px;
-    height: 44px;
-    border-radius: 13px;
+    width: 48px;
+    height: 48px;
+    border-radius: 14px;
     display: grid;
     place-items: center;
-    background: color-mix(in srgb, var(--accent) 11%, var(--surface-2));
-    border: 1px solid color-mix(in srgb, var(--accent) 22%, var(--line));
+    background: var(--tile-obj-bg);
+    border: 1px solid var(--tile-obj-border);
   }
   .prep-slot-ico.lg {
     width: 48px;
@@ -1250,13 +1246,13 @@
     margin: 0;
   }
   .prep-ed-orb {
-    width: 44px;
-    height: 44px;
-    border-radius: 13px;
+    width: 48px;
+    height: 48px;
+    border-radius: 14px;
     display: grid;
     place-items: center;
-    background: color-mix(in srgb, var(--accent) 12%, var(--surface-2));
-    border: 1px solid color-mix(in srgb, var(--accent) 24%, var(--line));
+    background: var(--tile-obj-bg);
+    border: 1px solid var(--tile-obj-border);
   }
   .prep-cat-grid {
     display: grid;

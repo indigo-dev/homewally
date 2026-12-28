@@ -44,14 +44,14 @@
   }
   .persona-orb {
     flex: none;
-    width: 42px;
-    height: 42px;
-    border-radius: 13px;
+    width: 48px;
+    height: 48px;
+    border-radius: 14px;
     display: grid;
     place-items: center;
-    font-size: 1.35rem;
-    background: color-mix(in srgb, var(--p-accent, var(--accent)) 14%, var(--surface-2));
-    border: 1px solid color-mix(in srgb, var(--p-accent, var(--accent)) 28%, var(--line));
+    font-size: 1.55rem;
+    background: var(--tile-obj-bg);
+    border: 1px solid var(--tile-obj-border);
   }
   .persona-head-text {
     flex: 1;
@@ -131,14 +131,14 @@
   }
   .tpl-intro-orb {
     flex: none;
-    width: 44px;
-    height: 44px;
+    width: 48px;
+    height: 48px;
     border-radius: 14px;
     display: grid;
     place-items: center;
-    font-size: 1.4rem;
-    background: color-mix(in srgb, var(--accent) 16%, var(--surface-2));
-    border: 1px solid color-mix(in srgb, var(--accent) 30%, var(--line));
+    font-size: 1.55rem;
+    background: var(--tile-obj-bg);
+    border: 1px solid var(--tile-obj-border);
   }
   .tpl-intro-head h4 {
     margin: 0 0 4px;

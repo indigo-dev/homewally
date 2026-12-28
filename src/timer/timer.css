@@ -58,15 +58,15 @@
     box-shadow: var(--shadow);
   }
   .tm-hero-orb {
-    width: 72px;
-    height: 72px;
-    border-radius: 50%;
+    width: 64px;
+    height: 64px;
+    border-radius: 18px;
     flex: none;
     display: grid;
     place-items: center;
-    font-size: 2.2rem;
-    background: color-mix(in srgb, var(--accent) 15%, var(--surface-2));
-    border: 1px solid color-mix(in srgb, var(--accent) 30%, var(--line));
+    font-size: 2.15rem;
+    background: var(--tile-obj-bg);
+    border: 1px solid var(--tile-obj-border);
   }
   .tm-hero-empty h2 {
     margin: 2px 0 0;

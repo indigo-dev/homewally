@@ -68,11 +68,12 @@
   .feat-order-icon {
     display: grid;
     place-items: center;
-    width: 2.15rem;
-    height: 2.15rem;
-    border-radius: 0.65rem;
-    background: color-mix(in srgb, var(--accent) 12%, var(--surface-2));
-    font-size: 1.1rem;
+    width: 40px;
+    height: 40px;
+    border-radius: 12px;
+    background: var(--tile-obj-bg);
+    border: 1px solid var(--tile-obj-border);
+    font-size: 1.15rem;
     flex: none;
   }
 

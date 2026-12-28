@@ -52,14 +52,14 @@
     border: 1px dashed var(--line);
   }
   .hlth-empty-orb {
-    width: 72px;
-    height: 72px;
-    border-radius: 50%;
+    width: 64px;
+    height: 64px;
+    border-radius: 18px;
     display: grid;
     place-items: center;
-    font-size: 2.1rem;
-    background: color-mix(in srgb, var(--accent) 12%, var(--surface));
-    border: 1.5px solid var(--line);
+    font-size: 2.15rem;
+    background: var(--tile-obj-bg);
+    border: 1px solid var(--tile-obj-border);
     box-shadow: var(--shadow);
   }
   .hlth-private-gate {
@@ -506,14 +506,15 @@
     box-shadow: none;
   }
   .hlth-apt-ico {
-    width: 38px;
-    height: 38px;
-    border-radius: 11px;
+    width: 40px;
+    height: 40px;
+    border-radius: 12px;
     flex: none;
     display: grid;
     place-items: center;
-    font-size: 1.2rem;
-    background: var(--surface-2);
+    font-size: 1.25rem;
+    background: var(--tile-obj-bg);
+    border: 1px solid var(--tile-obj-border);
   }
   .hlth-scroll .hlth-apt-main {
     flex: 1;

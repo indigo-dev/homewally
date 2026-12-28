@@ -372,14 +372,14 @@
     font-size: 1.15rem;
   }
   .todo-empty-orb {
-    width: 56px;
-    height: 56px;
+    width: 64px;
+    height: 64px;
     border-radius: 18px;
     display: grid;
     place-items: center;
-    font-size: 1.7rem;
-    background: color-mix(in srgb, var(--accent) 12%, var(--surface-2));
-    color: var(--accent-ink, var(--accent));
+    font-size: 2.15rem;
+    background: var(--tile-obj-bg);
+    border: 1px solid var(--tile-obj-border);
     margin: 0 auto 4px;
   }
   .todo-empty-card .btn {

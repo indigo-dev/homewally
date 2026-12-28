@@ -126,14 +126,14 @@
     padding: 36px 20px;
   }
   .rm-empty-orb {
-    width: 74px;
-    height: 74px;
-    border-radius: 50%;
+    width: 64px;
+    height: 64px;
+    border-radius: 18px;
     display: grid;
     place-items: center;
-    font-size: 2.2rem;
-    background: color-mix(in srgb, var(--accent) 14%, var(--surface));
-    border: 1.5px solid var(--line);
+    font-size: 2.15rem;
+    background: var(--tile-obj-bg);
+    border: 1px solid var(--tile-obj-border);
     box-shadow: var(--shadow);
   }
   .rm-empty h3,
@@ -297,10 +297,12 @@
     min-width: 0;
   }
   .rm-card-ico {
-    width: 42px;
-    height: 42px;
-    border-radius: 12px;
-    border: 0;
+    width: 48px;
+    height: 48px;
+    border-radius: 14px;
+    background: var(--tile-mono-bg);
+    border: 1px solid var(--tile-mono-border);
+    color: var(--accent-ink, var(--accent));
     flex: none;
     display: grid;
     place-items: center;
@@ -426,9 +428,12 @@
     border-color: var(--accent);
   }
   .rm-entity-row-ico {
-    width: 32px;
-    height: 32px;
-    border-radius: 10px;
+    width: 40px;
+    height: 40px;
+    border-radius: 12px;
+    background: var(--tile-mono-bg);
+    border: 1px solid var(--tile-mono-border);
+    color: var(--accent-ink, var(--accent));
     flex: none;
     display: grid;
     place-items: center;
@@ -497,9 +502,12 @@
     border: 1px solid var(--line);
   }
   .rm-log-ico {
-    width: 34px;
-    height: 34px;
-    border-radius: 10px;
+    width: 40px;
+    height: 40px;
+    border-radius: 12px;
+    background: var(--tile-mono-bg);
+    border: 1px solid var(--tile-mono-border);
+    color: var(--accent-ink, var(--accent));
     flex: none;
     display: grid;
     place-items: center;
@@ -551,9 +559,12 @@
     min-width: 0;
   }
   .rm-ent-badge {
-    width: 44px;
-    height: 44px;
-    border-radius: 13px;
+    width: 48px;
+    height: 48px;
+    border-radius: 14px;
+    background: var(--tile-mono-bg);
+    border: 1px solid var(--tile-mono-border);
+    color: var(--accent-ink, var(--accent));
     flex: none;
     display: grid;
     place-items: center;
@@ -701,12 +712,13 @@
     transform: translateY(-1px);
   }
   .rm-kind-ico {
-    width: 42px;
-    height: 42px;
-    border-radius: 12px;
+    width: 48px;
+    height: 48px;
+    border-radius: 14px;
     display: grid;
     place-items: center;
-    background: color-mix(in srgb, var(--accent) 12%, var(--surface-2));
+    background: var(--tile-mono-bg);
+    border: 1px solid var(--tile-mono-border);
     color: var(--accent-ink, var(--accent));
   }
   .rm-kind-tile strong {
@@ -806,9 +818,12 @@
     gap: 10px;
   }
   .rm-editor-ico {
-    width: 34px;
-    height: 34px;
-    border-radius: 10px;
+    width: 40px;
+    height: 40px;
+    border-radius: 12px;
+    background: var(--tile-mono-bg);
+    border: 1px solid var(--tile-mono-border);
+    color: var(--accent-ink, var(--accent));
     display: grid;
     place-items: center;
   }

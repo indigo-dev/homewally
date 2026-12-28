@@ -289,11 +289,12 @@
   .wapp-manage-orb {
     display: grid;
     place-items: center;
-    width: 2.85rem;
-    aspect-ratio: 1;
-    border: 1px solid color-mix(in srgb, var(--accent) 32%, var(--line));
-    border-radius: 0.85rem;
-    background: color-mix(in srgb, var(--accent) 14%, var(--sheet, var(--surface)));
+    width: 48px;
+    height: 48px;
+    border: 1px solid var(--tile-mono-border);
+    border-radius: 14px;
+    background: var(--tile-mono-bg);
+    color: var(--accent-ink, var(--accent));
   }
 
   .wapp-manage-sheet {

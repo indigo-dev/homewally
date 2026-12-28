@@ -50,13 +50,14 @@
   }
 
   .fs-hero-icon {
-    width: 42px;
-    height: 42px;
-    border-radius: 12px;
+    width: 48px;
+    height: 48px;
+    border-radius: 14px;
     flex: none;
     display: grid;
     place-items: center;
-    background: color-mix(in srgb, var(--accent) 14%, transparent);
+    background: var(--tile-mono-bg);
+    border: 1px solid var(--tile-mono-border);
     color: var(--accent-ink, var(--accent));
   }
 
@@ -156,8 +157,8 @@
     border-radius: 12px;
     display: grid;
     place-items: center;
-    background: var(--surface);
-    border: 1px solid var(--line);
+    background: var(--tile-mono-bg);
+    border: 1px solid var(--tile-mono-border);
     color: var(--accent-ink, var(--accent));
   }
 

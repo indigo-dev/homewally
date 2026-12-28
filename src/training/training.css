@@ -253,7 +253,8 @@
     width: 64px;
     height: 64px;
     border-radius: 18px;
-    background: var(--surface-2);
+    background: var(--tile-obj-bg);
+    border: 1px solid var(--tile-obj-border);
     display: grid;
     place-items: center;
     font-size: 2.15rem;
@@ -361,13 +362,14 @@
     cursor: pointer;
   }
   .trn-row-ico {
-    width: 44px;
-    height: 44px;
-    border-radius: 12px;
+    width: 48px;
+    height: 48px;
+    border-radius: 14px;
     background: var(--surface);
+    border: 1px solid var(--tile-obj-border);
     display: grid;
     place-items: center;
-    font-size: 1.45rem;
+    font-size: 1.55rem;
     flex: none;
   }
   .trn-row-copy {

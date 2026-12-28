@@ -11,6 +11,10 @@
     --accent: #e8613c;
     --accent-text: #ffffff;
     --accent-ink: #c2411f;
+    --tile-mono-bg: color-mix(in srgb, var(--accent) 11%, var(--surface-2));
+    --tile-mono-border: color-mix(in srgb, var(--accent) 24%, var(--line));
+    --tile-obj-bg: var(--surface-2);
+    --tile-obj-border: var(--line);
     --today: #e8613c;
     --bday: #ec4899;
     --danger: #d03b3b;
@@ -120,6 +124,38 @@
   }
   .muted {
     color: var(--muted);
+  }
+  /* Unified Symbol & Object Tiles (DESIGN_SYSTEM §6 · DS-20) */
+  .hw-tile {
+    display: grid;
+    place-items: center;
+    flex: none;
+    width: 48px;
+    height: 48px;
+    border-radius: 14px;
+    font-size: 1.55rem;
+    line-height: 1;
+  }
+  .hw-tile--sm {
+    width: 40px;
+    height: 40px;
+    border-radius: 12px;
+    font-size: 1.25rem;
+  }
+  .hw-tile--lg {
+    width: 64px;
+    height: 64px;
+    border-radius: 18px;
+    font-size: 2.15rem;
+  }
+  .hw-tile--mono {
+    background: var(--tile-mono-bg);
+    border: 1px solid var(--tile-mono-border);
+    color: var(--accent-ink, var(--accent));
+  }
+  .hw-tile--obj {
+    background: var(--tile-obj-bg);
+    border: 1px solid var(--tile-obj-border);
   }
   .small {
     font-size: 0.8rem;
@@ -3801,14 +3837,14 @@
     align-items: center;
   }
   .tt-empty-orb {
-    width: 80px;
-    height: 80px;
-    border-radius: 24px;
+    width: 64px;
+    height: 64px;
+    border-radius: 18px;
     display: grid;
     place-items: center;
-    font-size: 2.5rem;
-    background: color-mix(in srgb, var(--accent) 14%, var(--surface));
-    border: 1px solid var(--line);
+    font-size: 2.15rem;
+    background: var(--tile-obj-bg);
+    border: 1px solid var(--tile-obj-border);
   }
   .tt-empty h3 {
     margin: 4px 0 0;
@@ -5222,8 +5258,8 @@
     display: grid;
     place-items: center;
     font-size: 1.05rem;
-    background: color-mix(in srgb, var(--accent) 14%, var(--surface-2));
-    border: 1px solid color-mix(in srgb, var(--accent) 28%, var(--line));
+    background: var(--tile-obj-bg);
+    border: 1px solid var(--tile-obj-border);
   }
   .sx-sec-orb.ok {
     background: color-mix(in srgb, var(--ok) 16%, var(--surface-2));

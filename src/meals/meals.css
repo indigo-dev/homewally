@@ -462,8 +462,8 @@
     display: grid;
     place-items: center;
     font-size: 1.65rem;
-    background: color-mix(in srgb, var(--accent) 12%, var(--surface-2));
-    border: 1px solid color-mix(in srgb, var(--accent) 24%, var(--line));
+    background: var(--tile-obj-bg);
+    border: 1px solid var(--tile-obj-border);
   }
   .meal-badge {
     padding: 2px 7px;
@@ -562,14 +562,14 @@
   }
   .meal-detail-orb {
     flex: none;
-    width: 56px;
-    height: 56px;
-    border-radius: 16px;
+    width: 64px;
+    height: 64px;
+    border-radius: 18px;
     display: grid;
     place-items: center;
-    font-size: 2rem;
-    background: color-mix(in srgb, var(--accent) 12%, var(--surface-2));
-    border: 1px solid color-mix(in srgb, var(--accent) 24%, var(--line));
+    font-size: 2.15rem;
+    background: var(--tile-obj-bg);
+    border: 1px solid var(--tile-obj-border);
   }
   .meal-detail-title {
     flex: 1;
@@ -826,12 +826,14 @@
     margin: 0;
   }
   .meal-ed-orb {
-    width: 44px;
-    height: 44px;
-    border-radius: 13px;
+    width: 48px;
+    height: 48px;
+    border-radius: 14px;
     display: grid;
     place-items: center;
     font-size: 1.6rem;
+    background: var(--tile-obj-bg);
+    border: 1px solid var(--tile-obj-border);
   }
   .meal-emoji-row {
     display: flex;
@@ -1007,11 +1009,12 @@
     flex: none;
     width: 40px;
     height: 40px;
-    border-radius: 11px;
+    border-radius: 12px;
     display: grid;
     place-items: center;
-    font-size: 1.45rem;
-    background: color-mix(in srgb, var(--accent) 12%, var(--surface-2));
+    font-size: 1.4rem;
+    background: var(--tile-obj-bg);
+    border: 1px solid var(--tile-obj-border);
   }
   .meal-pick-info {
     min-width: 0;

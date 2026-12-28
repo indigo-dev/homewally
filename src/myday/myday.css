@@ -677,15 +677,15 @@
   }
 
   .myday-empty-orb {
-    width: 60px;
-    height: 60px;
-    border-radius: 50%;
-    background: var(--surface-2);
-    border: 1px solid var(--line);
+    width: 64px;
+    height: 64px;
+    border-radius: 18px;
+    background: var(--tile-mono-bg);
+    border: 1px solid var(--tile-mono-border);
     display: inline-flex;
     align-items: center;
     justify-content: center;
-    font-size: 1.5rem;
+    font-size: 1.75rem;
     color: var(--accent-ink, var(--accent));
   }
 

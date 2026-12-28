@@ -531,20 +531,21 @@
     min-width: 0;
   }
   .fin-group-orb {
-    width: 58px;
-    height: 58px;
-    border-radius: calc(var(--radius) * 0.95);
+    width: 48px;
+    height: 48px;
+    border-radius: 14px;
     flex: none;
     display: grid;
     place-items: center;
-    font-size: 1.95rem;
-    background: color-mix(in srgb, var(--accent) 12%, var(--surface-2));
-    border: 1px solid color-mix(in srgb, var(--accent) 26%, var(--line));
+    font-size: 1.65rem;
+    background: var(--tile-obj-bg);
+    border: 1px solid var(--tile-obj-border);
   }
   .fin-group-orb.sm {
-    width: 44px;
-    height: 44px;
-    font-size: 1.45rem;
+    width: 40px;
+    height: 40px;
+    border-radius: 12px;
+    font-size: 1.35rem;
   }
   .fin-group-title-wrap {
     display: flex;
@@ -1171,20 +1172,21 @@
     gap: 12px;
   }
   .fin-chore-icon {
-    width: 46px;
-    height: 46px;
-    border-radius: calc(var(--radius) * 0.8);
+    width: 48px;
+    height: 48px;
+    border-radius: 14px;
     display: grid;
     place-items: center;
     flex: none;
-    font-size: 1.45rem;
-    background: color-mix(in srgb, var(--accent) 12%, var(--surface-2));
-    border: 1px solid var(--line);
+    font-size: 1.5rem;
+    background: var(--tile-obj-bg);
+    border: 1px solid var(--tile-obj-border);
   }
   .fin-chore-icon.lg {
-    width: 56px;
-    height: 56px;
-    font-size: 1.75rem;
+    width: 64px;
+    height: 64px;
+    border-radius: 18px;
+    font-size: 2rem;
   }
   .fin-chore-copy {
     display: flex;
@@ -1434,12 +1436,12 @@
   .finance-orb {
     display: grid;
     place-items: center;
-    width: 72px;
-    height: 72px;
-    border: 1px solid var(--line);
-    border-radius: var(--radius);
-    background: color-mix(in srgb, var(--accent) 14%, var(--surface));
-    color: var(--text);
+    width: 64px;
+    height: 64px;
+    border: 1px solid var(--tile-mono-border);
+    border-radius: 18px;
+    background: var(--tile-mono-bg);
+    color: var(--accent-ink, var(--accent));
     font-size: 1.75rem;
   }
   .finance-editor {

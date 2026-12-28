@@ -358,4 +358,55 @@ describe('HomeWally design & native bridge guardrails (AGENTS.md)', () => {
     }
     expect(toolbarInViewViolations).toEqual([]);
   });
+
+  it('enforces DS-20 unified symbol & object tile tokens and keeps multicolor/object tiles neutral', () => {
+    const stylesCss = readFileSync(join(process.cwd(), 'src', 'styles.css'), 'utf8');
+    for (const token of ['--accent-ink:', '--tile-mono-bg:', '--tile-mono-border:', '--tile-obj-bg:', '--tile-obj-border:']) {
+      expect(stylesCss, `Missing ${token} token in src/styles.css`).toContain(token);
+    }
+    for (const cls of ['.hw-tile', '.hw-tile--sm', '.hw-tile--lg', '.hw-tile--mono', '.hw-tile--obj']) {
+      expect(stylesCss, `Missing ${cls} utility class in src/styles.css`).toContain(cls);
+    }
+
+    // Multicolor pictorial/emoji tile classes must use neutral --tile-obj-bg (never --accent tint)
+    const objectTileChecks = [
+      ['src/prepping/prepping.css', ['.prep-kpi-orb', '.prep-item-orb', '.prep-slot-ico', '.prep-ed-orb']],
+      ['src/training/training.css', ['.trn-day-orb']],
+      ['src/meals/meals.css', ['.meal-rec-orb', '.meal-detail-orb', '.meal-ed-orb', '.meal-pick-orb']],
+      ['src/finance/finance.css', ['.fin-group-orb', '.fin-chore-icon']],
+      ['src/birthdays/birthdays.css', ['.bday-hero-orb']],
+      ['src/health/health.css', ['.hlth-empty-orb', '.hlth-apt-ico']],
+      ['src/departures/departures.css', ['.dep-empty-orb', '.dep-route-orb']],
+      ['src/meds/meds.css', ['.med-empty-orb']],
+      ['src/pinboard/pinboard.css', ['.todo-empty-orb']],
+    ];
+    for (const [rel, selectors] of objectTileChecks) {
+      const css = readFileSync(join(process.cwd(), rel), 'utf8');
+      for (const sel of selectors) {
+        const esc = sel.replace('.', '\\.');
+        const match = css.match(new RegExp(`(?:^|[\\r\\n])\\s*${esc}\\s*\\{([^}]*)\\}`));
+        expect(match, `Missing ${sel} in ${rel}`).not.toBeNull();
+        expect(match[1], `${sel} in ${rel} must use neutral var(--tile-obj-bg)`).toContain('var(--tile-obj-bg)');
+        expect(match[1], `${sel} in ${rel} must not tint multicolor/object symbols with --accent`).not.toContain('var(--accent)');
+      }
+    }
+
+    // Monochrome vector icon tile classes must use --tile-mono-bg + --accent-ink
+    const monoTileChecks = [
+      ['src/cleaning/cleaning.css', ['.cl-card-ico', '.cl-log-ico', '.cl-editor-ico']],
+      ['src/pets/pets.css', ['.pet-dossier-badge', '.pet-species-ico', '.pet-editor-ico']],
+      ['src/reminders/reminders.css', ['.rm-card-ico', '.rm-kind-ico', '.rm-ent-badge', '.rm-editor-ico']],
+      ['src/myday/myday.css', ['.myday-empty-orb']],
+      ['src/finance/finance.css', ['.finance-orb']],
+    ];
+    for (const [rel, selectors] of monoTileChecks) {
+      const css = readFileSync(join(process.cwd(), rel), 'utf8');
+      for (const sel of selectors) {
+        const esc = sel.replace('.', '\\.');
+        const match = css.match(new RegExp(`(?:^|[\\r\\n])\\s*${esc}\\s*\\{([^}]*)\\}`));
+        expect(match, `Missing ${sel} in ${rel}`).not.toBeNull();
+        expect(match[1], `${sel} in ${rel} must use var(--tile-mono-bg)`).toContain('var(--tile-mono-bg)');
+      }
+    }
+  });
 });
