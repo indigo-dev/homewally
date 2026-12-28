@@ -29,8 +29,8 @@ export interface PrepSlotDescriptor {
   isCustom: boolean;
 }
 
-const SLOT_MIN_PX = 300;
-const SLOT_GAP_PX = 12;
+const SLOT_MIN_PX = 360;
+const SLOT_GAP_PX = 16;
 
 export function PrepSupplyCard({
   item,

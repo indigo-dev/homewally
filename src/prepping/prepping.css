@@ -689,14 +689,28 @@
     transition:
       border-color 0.16s ease,
       background-color 0.16s ease,
-      box-shadow 0.16s ease;
+      box-shadow 0.16s ease,
+      transform 0.16s ease;
   }
   .prep-slot-tile:hover {
     border-color: color-mix(in srgb, var(--accent) 45%, var(--line));
   }
   .prep-slot-tile.open {
+    position: relative;
+    z-index: 1;
     border-color: var(--accent);
-    background: color-mix(in srgb, var(--accent) 6%, var(--surface));
+    background: color-mix(in srgb, var(--accent) 12%, var(--surface));
+    box-shadow:
+      0 0 0 2px color-mix(in srgb, var(--accent) 16%, transparent),
+      0 8px 18px -8px color-mix(in srgb, var(--accent) 24%, rgba(0, 0, 0, 0.14));
+    transform: translateY(-2px);
+  }
+  .prep-slot-tile.open .prep-slot-ico {
+    background: color-mix(in srgb, var(--accent) 20%, var(--surface-2));
+    border-color: color-mix(in srgb, var(--accent) 45%, var(--line));
+  }
+  .prep-slot-tile.open .prep-slot-title {
+    color: var(--text);
   }
   .prep-slot-tile.ok:not(.open) {
     border-color: color-mix(in srgb, var(--ok) 32%, var(--line));
@@ -1332,6 +1346,9 @@
     .prep-slot-tile,
     .prep-slot-chev {
       transition: none;
+    }
+    .prep-slot-tile.open {
+      transform: none;
     }
     .prep-slot-detail {
       animation: none;
