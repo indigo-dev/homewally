@@ -10,13 +10,22 @@ export function leaveIn(remaining: number) {
   return remaining ? t('departures.leaveIn', { n: remaining }) : t('departures.leaveNow');
 }
 
+export function isNoticeableDelay(dep: Pick<LiveDeparture, 'delayMin' | 'cancelled'>): boolean {
+  return !dep.cancelled && dep.delayMin >= 3;
+}
+
+export function departureBaseInfo(dep: LiveDeparture, now: Date) {
+  return [atTime(new Date(dep.when), now), dep.platform && `${t('departures.platformShort')} ${dep.platform}`].filter(Boolean).join(' · ');
+}
+
+export function departureDelayLabel(dep: LiveDeparture) {
+  if (dep.cancelled) return '';
+  return dep.delayMin ? `${dep.delayMin > 0 ? '+' : ''}${dep.delayMin}` : t(dep.realtime ? 'departures.realtime' : 'departures.planned');
+}
+
 export function departureTime(dep: LiveDeparture, now: Date) {
-  const info = dep.delayMin
-    ? `${dep.delayMin > 0 ? '+' : ''}${dep.delayMin}`
-    : t(dep.realtime ? 'departures.realtime' : 'departures.planned');
-  return [atTime(new Date(dep.when), now), dep.platform && `${t('departures.platformShort')} ${dep.platform}`, !dep.cancelled && info]
-    .filter(Boolean)
-    .join(' · ');
+  const info = departureDelayLabel(dep);
+  return [departureBaseInfo(dep, now), info].filter(Boolean).join(' · ');
 }
 
 export function journeyTime(journey: LiveJourney, now: Date) {

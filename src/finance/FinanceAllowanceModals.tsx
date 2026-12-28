@@ -6,14 +6,19 @@ import { PersonPicker } from '../components/PersonPicker';
 import { t } from '../i18n';
 import { useToday } from '../lib/clock';
 import {
+  addAllowanceTransaction,
+  allowanceBalanceCents,
   allowanceTimeline,
   centsFromInput,
   completeAdHocChore,
   financeStore,
+  removeAllowanceTransaction,
   setChoreLogPaid,
   type AllowanceDue,
   type AllowanceFrequency,
   type AllowancePlan,
+  type AllowanceTransaction,
+  type AllowanceTxKind,
   type ChoreTask,
 } from '../lib/finance';
 import { uid } from '../lib/id';
@@ -48,6 +53,11 @@ export function AllowanceHistoryModal({
   const paidChores = useMemo(
     () => data.choreLogs.filter((log) => memberById.has(log.memberId) && filterSet.has(log.memberId)).slice(0, 15),
     [data.choreLogs, memberById, filterSet],
+  );
+
+  const accountTxs = useMemo(
+    () => (data.allowanceTxs ?? []).filter((tx) => memberById.has(tx.memberId) && filterSet.has(tx.memberId)).slice(0, 20),
+    [data.allowanceTxs, memberById, filterSet],
   );
 
   return (
@@ -172,6 +182,184 @@ export function AllowanceHistoryModal({
                 })}
               </ul>
             </div>
+          )}
+          {accountTxs.length > 0 && (
+            <div className="fin-modal-subsec">
+              <h3>{t('finance.accountHistoryTitle')}</h3>
+              <ul className="fin-tx-list">
+                {accountTxs.map((tx) => {
+                  const member = memberById.get(tx.memberId);
+                  if (!member) return null;
+                  return (
+                    <li key={tx.id} className="fin-tx-row">
+                      <span className="fin-tx-icon" aria-hidden>
+                        {tx.kind === 'credit' ? '➕' : '➖'}
+                      </span>
+                      <div className="fin-tx-main">
+                        <strong>{tx.note || t(tx.kind === 'credit' ? 'finance.accountDeposit' : 'finance.accountPayout')}</strong>
+                        <div className="fin-tl-meta muted">
+                          <span className="finance-person">
+                            <Avatar member={member} size={18} ring={false} /> {member.name}
+                          </span>
+                          <span>·</span>
+                          <span>{compactDate(tx.date)}</span>
+                        </div>
+                      </div>
+                      <strong className={`finance-amount fin-tx-amt ${tx.kind}`}>
+                        {tx.kind === 'credit' ? '+' : '−'}
+                        {money(tx.cents)}
+                      </strong>
+                    </li>
+                  );
+                })}
+              </ul>
+            </div>
+          )}
+        </div>
+      </div>
+    </Modal>
+  );
+}
+
+export function AllowanceAccountModal({
+  member,
+  onDeleted,
+  onClose,
+}: {
+  member: Member;
+  onDeleted: (tx: AllowanceTransaction) => void;
+  onClose: () => void;
+}) {
+  const close = useModalClose(onClose);
+  const data = usePersisted(financeStore);
+  const txs = useMemo(() => (data.allowanceTxs ?? []).filter((tx) => tx.memberId === member.id), [data.allowanceTxs, member.id]);
+  const balanceCents = useMemo(() => allowanceBalanceCents(txs, member.id), [txs, member.id]);
+
+  const [kind, setKind] = useState<AllowanceTxKind>('credit');
+  const [amount, setAmount] = useState('');
+  const [note, setNote] = useState('');
+  const [date, setDate] = useState(todayDate);
+
+  const cents = centsFromInput(amount);
+  const valid = Boolean(cents && date);
+
+  const submit = (event: FormEvent) => {
+    event.preventDefault();
+    if (!valid || !cents) return;
+    addAllowanceTransaction({ memberId: member.id, date, cents, kind, note });
+    saved();
+    setAmount('');
+    setNote('');
+  };
+
+  return (
+    <Modal onClose={onClose} label={`${member.name} · ${t('finance.accountTitle')}`}>
+      <div className="modal finance-history-modal">
+        <div className="fin-modal-head">
+          <div className="fin-lane-ident">
+            <Avatar member={member} size={36} ring={false} />
+            <div>
+              <h2>
+                {member.name} · {t('finance.accountTitle')}
+              </h2>
+              <p className="muted fin-section-sub">{t('finance.accountHint')}</p>
+            </div>
+          </div>
+          <button type="button" className="icon-btn" aria-label={t('common.close')} onClick={close}>
+            ✕
+          </button>
+        </div>
+
+        <div className="fin-account-hero">
+          <span className="muted">{t('finance.accountBalanceLabel')}</span>
+          <strong className={balanceCents < 0 ? 'neg' : ''}>{money(balanceCents)}</strong>
+        </div>
+
+        <form className="fin-account-form" onSubmit={submit}>
+          <div className="fin-account-seg" role="group" aria-label={t('finance.accountKindLabel')}>
+            <button
+              type="button"
+              className={`btn ${kind === 'credit' ? 'primary' : ''}`}
+              aria-pressed={kind === 'credit'}
+              onClick={() => setKind('credit')}
+            >
+              + {t('finance.accountDeposit')}
+            </button>
+            <button
+              type="button"
+              className={`btn ${kind === 'payout' ? 'primary' : ''}`}
+              aria-pressed={kind === 'payout'}
+              onClick={() => setKind('payout')}
+            >
+              − {t('finance.accountPayout')}
+            </button>
+          </div>
+          <div className="finance-fields">
+            <label>
+              {t('finance.amount')}
+              <input
+                type="text"
+                inputMode="decimal"
+                placeholder="5,00"
+                value={amount}
+                onChange={(e) => setAmount(e.target.value)}
+                required
+              />
+            </label>
+            <label>
+              {t('finance.date')}
+              <input type="date" value={date} onChange={(e) => setDate(e.target.value)} required />
+            </label>
+          </div>
+          <div className="fin-account-note-row">
+            <input
+              type="text"
+              aria-label={t('finance.description')}
+              maxLength={120}
+              placeholder={t(kind === 'credit' ? 'finance.accountDepositPlaceholder' : 'finance.accountPayoutPlaceholder')}
+              value={note}
+              onChange={(e) => setNote(e.target.value)}
+            />
+            <button type="submit" className="btn primary" disabled={!valid}>
+              {t('common.save')}
+            </button>
+          </div>
+        </form>
+
+        <div className="fin-modal-scroll">
+          {txs.length === 0 ? (
+            <p className="muted">{t('finance.accountEmpty')}</p>
+          ) : (
+            <ul className="fin-tx-list">
+              {txs.slice(0, 30).map((tx) => (
+                <li key={tx.id} className="fin-tx-row">
+                  <span className="fin-tx-icon" aria-hidden>
+                    {tx.kind === 'credit' ? '➕' : '➖'}
+                  </span>
+                  <div className="fin-tx-main">
+                    <strong>{tx.note || t(tx.kind === 'credit' ? 'finance.accountDeposit' : 'finance.accountPayout')}</strong>
+                    <div className="fin-tl-meta muted">
+                      <span>{compactDate(tx.date)}</span>
+                    </div>
+                  </div>
+                  <strong className={`finance-amount fin-tx-amt ${tx.kind}`}>
+                    {tx.kind === 'credit' ? '+' : '−'}
+                    {money(tx.cents)}
+                  </strong>
+                  <button
+                    type="button"
+                    className="btn fin-icon-btn danger-ghost"
+                    aria-label={t('common.delete')}
+                    onClick={() => {
+                      const removed = removeAllowanceTransaction(tx.id);
+                      if (removed) onDeleted(removed);
+                    }}
+                  >
+                    ×
+                  </button>
+                </li>
+              ))}
+            </ul>
           )}
         </div>
       </div>

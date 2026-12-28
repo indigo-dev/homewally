@@ -813,7 +813,9 @@ export function App() {
             {module === 'health' && (
               <HealthModule onProfile={setHealthProfile} onSettings={() => openSettings(settingsTabForModule('health', miniApps))} />
             )}
-            {module === 'flatshare' && <FlatshareModule onSettings={() => openSettings(settingsTabForModule('flatshare', miniApps))} />}
+            {module === 'flatshare' && (
+              <FlatshareModule onSettings={() => openSettings(settingsTabForModule('flatshare', miniApps))} onOpenModule={goModule} />
+            )}
             {module === 'apps' && capabilities.appLauncher && (
               <AppsModule backRef={appsBack} onSettings={() => openSettings(settingsTabForModule('apps', miniApps))} />
             )}

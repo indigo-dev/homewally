@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, type PointerEvent, type ReactNode } from 'react';
-import { t } from '../i18n';
+import { locale, t } from '../i18n';
 import { fmt } from '../lib/dates';
 import { haptic } from '../lib/haptics';
 import { CATEGORY_META, plannedLog, type TrainingRollingDay, type WorkoutLog, type WorkoutPlanItem } from '../lib/training';
@@ -476,8 +476,17 @@ export function TrainingCarousel({
                         <span className="trn-single-meta muted">
                           {renderPerson(item)}
                           <span aria-hidden>·</span>
-                          <span>{t('training.minutes', { n: item.durationMin })}</span>
+                          <span>{t('training.minutes', { n: recorded ? recorded.durationMin : item.durationMin })}</span>
+                          {recorded?.distanceKm !== undefined && (
+                            <>
+                              <span aria-hidden>·</span>
+                              <span>
+                                {recorded.distanceKm.toLocaleString(locale(), { maximumFractionDigits: 1 })} {t('training.distanceUnit')}
+                              </span>
+                            </>
+                          )}
                         </span>
+                        {recorded?.notes && <span className="trn-log-note muted small">{recorded.notes}</span>}
                       </button>
 
                       <div className="trn-single-foot">
@@ -516,7 +525,16 @@ export function TrainingCarousel({
                           {renderPerson(log)}
                           <span aria-hidden>·</span>
                           <span>{t('training.minutes', { n: log.durationMin })}</span>
+                          {log.distanceKm !== undefined && (
+                            <>
+                              <span aria-hidden>·</span>
+                              <span>
+                                {log.distanceKm.toLocaleString(locale(), { maximumFractionDigits: 1 })} {t('training.distanceUnit')}
+                              </span>
+                            </>
+                          )}
                         </span>
+                        {log.notes && <span className="trn-log-note muted small">{log.notes}</span>}
                       </div>
                       <div className="trn-single-foot">
                         <button
@@ -586,6 +604,14 @@ export function TrainingCarousel({
                               {renderPerson(log)}
                               <span aria-hidden>·</span>
                               <span>{t('training.minutes', { n: log.durationMin })}</span>
+                              {log.distanceKm !== undefined && (
+                                <>
+                                  <span aria-hidden>·</span>
+                                  <span>
+                                    {log.distanceKm.toLocaleString(locale(), { maximumFractionDigits: 1 })} {t('training.distanceUnit')}
+                                  </span>
+                                </>
+                              )}
                             </small>
                           </span>
                         </div>

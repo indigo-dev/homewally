@@ -496,7 +496,7 @@ export function loadDemo(today = new Date()): { members: Member[]; photos: Promi
     if (addedKeys.length) marks.set((m) => ({ ...m, mealKeys: addedKeys }));
   }
 
-  // Demo training plan, logs & weight
+  // Demo training plan & logs
   if (parent1 && !trainingStore.get().plan.some((p) => isDemoId(p.id))) {
     const p1 = demoId();
     const p2 = demoId();
@@ -533,20 +533,13 @@ export function loadDemo(today = new Date()): { members: Member[]; photos: Promi
           title: isDe ? '5 km Lauf' : '5 km run',
           category: 'cardio',
           durationMin: 30,
+          distanceKm: 5.2,
           feeling: 'good',
+          notes: isDe ? 'Lockeres Tempo im Park' : 'Easy pace in the park',
           memberId: parent1.id,
           loggedAt: Date.now() - 172_800_000,
         },
       ],
-      weights: [
-        ...cur.weights,
-        { date: dayKey(addDays(todayStart, -14)), kg: 77.2, bodyFatPct: 19.1, memberId: parent1.id },
-        { date: todayStr, kg: 76.4, bodyFatPct: 18.4, memberId: parent1.id },
-      ],
-    }));
-    trainingSettingsStore.set((cur) => ({
-      ...cur,
-      goals: { [parent1.id]: { goalWeightKg: 76 }, ...cur.goals },
     }));
   }
 
@@ -1594,10 +1587,11 @@ export async function removeDemo(): Promise<void> {
     ...cur,
     plan: cur.plan.filter((p) => !isDemoId(p.id)),
     logs: cur.logs.filter((l) => !isDemoId(l.id)),
-    weights: cur.weights.filter((w) => !w.memberId || !isDemoId(w.memberId)),
   }));
   trainingSettingsStore.set((cur) =>
-    cur.goals ? { ...cur, goals: Object.fromEntries(Object.entries(cur.goals).filter(([id]) => !isDemoId(id))) } : cur,
+    cur.pausedMembers
+      ? { ...cur, pausedMembers: Object.fromEntries(Object.entries(cur.pausedMembers).filter(([id]) => !isDemoId(id))) }
+      : cur,
   );
   studyStore.set((cur) => ({
     ...cur,

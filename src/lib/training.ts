@@ -6,7 +6,6 @@ import type { CalEvent, DateRange, Member } from '../types';
 import { addDays, dayKey, startOfDay, startOfWeek } from './dates';
 import { uid } from './id';
 import { isRecord, persisted, usePersisted } from './persisted';
-import { normalizeFeatureEnabled, normalizeFeatureOrder, reorderFeatureBy, reorderFeatureToIndex } from './featureOrder';
 
 export type WorkoutCategory = 'strength' | 'cardio' | 'mobility' | 'sport' | 'hiit';
 export type WorkoutFeeling = 'great' | 'good' | 'tough';
@@ -43,6 +42,8 @@ export interface WorkoutLog {
   title: string;
   category: WorkoutCategory;
   durationMin: number;
+  /** Optional distance in kilometres (0.1..500) */
+  distanceKm?: number;
   feeling?: WorkoutFeeling;
   memberId?: string;
   notes?: string;
@@ -52,89 +53,41 @@ export interface WorkoutLog {
   loggedAt: number;
 }
 
-export interface WeightEntry {
-  /** YYYY-MM-DD */
-  date: string;
-  kg: number;
-  /** Optional body fat percentage (3..65 %) */
-  bodyFatPct?: number;
-  memberId?: string;
-}
-
 export interface TrainingState {
   plan: WorkoutPlanItem[];
   logs: WorkoutLog[];
-  weights: WeightEntry[];
-}
-
-export const TRAINING_FEATURES = ['plan', 'weight'] as const;
-export type TrainingFeatureId = (typeof TRAINING_FEATURES)[number];
-
-export const BASIC_TRAINING_FEATURES: readonly TrainingFeatureId[] = ['plan'];
-
-export const DEFAULT_TRAINING_ENABLED_FEATURES: Record<TrainingFeatureId, boolean> = {
-  plan: true,
-  weight: false,
-};
-
-export function isBasicTrainingFeature(id: TrainingFeatureId): boolean {
-  return id === 'plan';
 }
 
 export interface TrainingSettings {
-  goals?: Record<string, TrainingGoal>;
   showInCalendar: boolean;
-  goalWeightKg?: number;
-  /** Optional body fat tracking inside Weight feature (off by default) */
-  trackBodyFat: boolean;
-  goalBodyFatPct?: number;
-  featureOrder?: TrainingFeatureId[];
-  enabledFeatures?: Record<TrainingFeatureId, boolean>;
+  /** Per-member (or `'all'` for general plans) pause flags for illness / vacation without deleting the plan */
+  pausedMembers?: Record<string, boolean>;
 }
-export type TrainingGoal = Pick<TrainingSettings, 'goalWeightKg' | 'goalBodyFatPct'>;
 
 const YMD_RE = /^\d{4}-\d{2}-\d{2}$/;
 const CAT_SET = new Set<string>(WORKOUT_CATEGORIES);
 const FEEL_SET = new Set<string>(WORKOUT_FEELINGS);
 
-function normalizeTrainingFeatureOrder(raw: unknown): TrainingFeatureId[] {
-  return normalizeFeatureOrder(raw, TRAINING_FEATURES);
-}
-
-function normalizeTrainingEnabledFeatures(raw: unknown): Record<TrainingFeatureId, boolean> {
-  return normalizeFeatureEnabled(raw, TRAINING_FEATURES, DEFAULT_TRAINING_ENABLED_FEATURES, isBasicTrainingFeature);
-}
-
-export function trainingFeatureOrderOf(settings: TrainingSettings): TrainingFeatureId[] {
-  return normalizeTrainingFeatureOrder(settings.featureOrder);
-}
-
-export function isTrainingFeatureEnabled(settings: TrainingSettings, id: TrainingFeatureId): boolean {
-  if (isBasicTrainingFeature(id)) return true;
-  if (!settings.enabledFeatures) return DEFAULT_TRAINING_ENABLED_FEATURES[id];
-  return settings.enabledFeatures[id] === true;
-}
-
-export function visibleTrainingFeatures(settings: TrainingSettings): TrainingFeatureId[] {
-  const list = trainingFeatureOrderOf(settings).filter((id) => isTrainingFeatureEnabled(settings, id));
-  return list.length > 0 ? list : ['plan'];
-}
-
-export function defaultTrainingFeature(settings: TrainingSettings): TrainingFeatureId {
-  return visibleTrainingFeatures(settings)[0];
-}
-
 export function defaultTrainingState(): TrainingState {
-  return { plan: [], logs: [], weights: [] };
+  return { plan: [], logs: [] };
 }
 
 export function defaultTrainingSettings(): TrainingSettings {
   return {
     showInCalendar: true,
-    trackBodyFat: false,
-    featureOrder: [...TRAINING_FEATURES],
-    enabledFeatures: { ...DEFAULT_TRAINING_ENABLED_FEATURES },
+    pausedMembers: {},
   };
+}
+
+export function isTrainingPlanPaused(settings: TrainingSettings, memberId?: string): boolean {
+  const key = memberId || 'all';
+  return settings.pausedMembers?.[key] === true;
+}
+
+export function isPlanItemPaused(item: WorkoutPlanItem, settings?: TrainingSettings): boolean {
+  if (!item.active) return true;
+  if (!settings?.pausedMembers) return false;
+  return settings.pausedMembers[item.memberId || 'all'] === true;
 }
 
 function sanitizePlanItem(v: unknown): WorkoutPlanItem | null {
@@ -158,6 +111,11 @@ function sanitizePlanItem(v: unknown): WorkoutPlanItem | null {
   };
 }
 
+function sanitizeDistanceKm(v: unknown): number | undefined {
+  if (typeof v !== 'number' || !Number.isFinite(v) || v < 0.1 || v > 500) return undefined;
+  return Math.round(v * 10) / 10;
+}
+
 function sanitizeLog(v: unknown): WorkoutLog | null {
   if (!isRecord(v) || typeof v.id !== 'string' || typeof v.date !== 'string' || !YMD_RE.test(v.date) || typeof v.title !== 'string') {
     return null;
@@ -168,6 +126,7 @@ function sanitizeLog(v: unknown): WorkoutLog | null {
     typeof v.category === 'string' && CAT_SET.has(v.category) ? (v.category as WorkoutCategory) : 'strength';
   const durationMin =
     typeof v.durationMin === 'number' && Number.isFinite(v.durationMin) ? Math.max(5, Math.min(360, Math.round(v.durationMin))) : 30;
+  const distanceKm = sanitizeDistanceKm(v.distanceKm);
   const feeling = typeof v.feeling === 'string' && FEEL_SET.has(v.feeling) ? (v.feeling as WorkoutFeeling) : undefined;
   return {
     id: v.id,
@@ -176,29 +135,13 @@ function sanitizeLog(v: unknown): WorkoutLog | null {
     title,
     category,
     durationMin,
+    ...(distanceKm !== undefined ? { distanceKm } : {}),
     feeling,
     memberId: typeof v.memberId === 'string' && v.memberId ? v.memberId : undefined,
-    notes: typeof v.notes === 'string' && v.notes.trim() ? v.notes.trim() : undefined,
+    notes: typeof v.notes === 'string' && v.notes.trim() ? v.notes.trim().slice(0, 240) : undefined,
     ...(typeof v.source === 'string' && v.source.trim() ? { source: v.source.trim() } : {}),
     ...(typeof v.externalId === 'string' && v.externalId.trim() ? { externalId: v.externalId.trim() } : {}),
     loggedAt: typeof v.loggedAt === 'number' && Number.isFinite(v.loggedAt) ? v.loggedAt : Date.now(),
-  };
-}
-
-function sanitizeWeight(v: unknown): WeightEntry | null {
-  if (!isRecord(v) || typeof v.date !== 'string' || !YMD_RE.test(v.date) || typeof v.kg !== 'number' || !Number.isFinite(v.kg)) {
-    return null;
-  }
-  const kg = Math.round(Math.max(20, Math.min(300, v.kg)) * 10) / 10;
-  const bodyFatPct =
-    typeof v.bodyFatPct === 'number' && Number.isFinite(v.bodyFatPct) && v.bodyFatPct >= 3 && v.bodyFatPct <= 65
-      ? Math.round(v.bodyFatPct * 10) / 10
-      : undefined;
-  return {
-    date: v.date,
-    kg,
-    ...(bodyFatPct !== undefined ? { bodyFatPct } : {}),
-    memberId: typeof v.memberId === 'string' && v.memberId ? v.memberId : undefined,
   };
 }
 
@@ -206,40 +149,21 @@ export function sanitizeTrainingState(raw: unknown): TrainingState {
   if (!isRecord(raw)) return defaultTrainingState();
   const plan = Array.isArray(raw.plan) ? raw.plan.map(sanitizePlanItem).filter((x): x is WorkoutPlanItem => Boolean(x)) : [];
   const logs = Array.isArray(raw.logs) ? raw.logs.map(sanitizeLog).filter((x): x is WorkoutLog => Boolean(x)) : [];
-  const weights = Array.isArray(raw.weights)
-    ? raw.weights
-        .map(sanitizeWeight)
-        .filter((x): x is WeightEntry => Boolean(x))
-        .sort((a, b) => a.date.localeCompare(b.date))
-    : [];
-  return { plan, logs, weights };
-}
-
-function parseGoal(raw: Record<string, unknown>): TrainingGoal {
-  const goal =
-    typeof raw.goalWeightKg === 'number' && Number.isFinite(raw.goalWeightKg) && raw.goalWeightKg >= 20 && raw.goalWeightKg <= 300
-      ? Math.round(raw.goalWeightKg * 10) / 10
-      : undefined;
-  const goalBf =
-    typeof raw.goalBodyFatPct === 'number' && Number.isFinite(raw.goalBodyFatPct) && raw.goalBodyFatPct >= 3 && raw.goalBodyFatPct <= 65
-      ? Math.round(raw.goalBodyFatPct * 10) / 10
-      : undefined;
-  return { goalWeightKg: goal, goalBodyFatPct: goalBf };
+  return { plan, logs };
 }
 
 export function sanitizeTrainingSettings(raw: unknown): TrainingSettings {
   const def = defaultTrainingSettings();
   if (!isRecord(raw)) return def;
-  const goals = isRecord(raw.goals)
-    ? Object.fromEntries(Object.entries(raw.goals).flatMap(([id, value]) => (id && isRecord(value) ? [[id, parseGoal(value)]] : [])))
-    : undefined;
+  const pausedMembers: Record<string, boolean> = {};
+  if (isRecord(raw.pausedMembers)) {
+    for (const [id, flag] of Object.entries(raw.pausedMembers)) {
+      if (id && flag === true) pausedMembers[id] = true;
+    }
+  }
   return {
-    ...parseGoal(raw),
-    goals,
     showInCalendar: typeof raw.showInCalendar === 'boolean' ? raw.showInCalendar : def.showInCalendar,
-    trackBodyFat: typeof raw.trackBodyFat === 'boolean' ? raw.trackBodyFat : def.trackBodyFat,
-    featureOrder: normalizeTrainingFeatureOrder(raw.featureOrder),
-    enabledFeatures: normalizeTrainingEnabledFeatures(raw.enabledFeatures),
+    pausedMembers,
   };
 }
 
@@ -290,7 +214,6 @@ export function filterTrainingState(state: TrainingState, memberIds?: Set<string
   return {
     plan: state.plan.filter((p) => p.memberId && memberIds.has(p.memberId)),
     logs: state.logs.filter((l) => l.memberId && memberIds.has(l.memberId)),
-    weights: state.weights.filter((w) => w.memberId && memberIds.has(w.memberId)),
   };
 }
 
@@ -307,8 +230,25 @@ export function plannedLog(logs: WorkoutLog[], item: WorkoutPlanItem, date: stri
   return logs.find((l) => l.date === date && l.planId === item.id && l.memberId === item.memberId);
 }
 
-export function trainingFocus(state: TrainingState, today: Date) {
-  const active = state.plan.filter((p) => p.active);
+/** Finds the most recent previous log matching a planned workout (for "Last time" reference). */
+export function lastMatchingWorkoutLog(logs: WorkoutLog[], item: WorkoutPlanItem, beforeDate?: string): WorkoutLog | undefined {
+  const titleKey = item.title.trim().toLowerCase();
+  let best: WorkoutLog | undefined;
+  for (const l of logs) {
+    if (l.memberId !== item.memberId) continue;
+    if (beforeDate && l.date >= beforeDate) continue;
+    const matchesPlan = l.planId === item.id;
+    const matchesTitle = !l.planId && l.category === item.category && l.title.trim().toLowerCase() === titleKey;
+    if (!matchesPlan && !matchesTitle) continue;
+    if (!best || l.date > best.date || (l.date === best.date && l.loggedAt > best.loggedAt)) {
+      best = l;
+    }
+  }
+  return best;
+}
+
+export function trainingFocus(state: TrainingState, today: Date, settings?: TrainingSettings) {
+  const active = state.plan.filter((p) => !isPlanItemPaused(p, settings));
   const planned = active.filter((p) => p.weekday === today.getDay());
   const open = planned.filter((p) => !plannedLog(state.logs, p, dayKey(today)));
   for (let offset = 1; offset <= 7; offset++) {
@@ -319,13 +259,13 @@ export function trainingFocus(state: TrainingState, today: Date) {
   return { planned, open };
 }
 
-export function trainingWeek(state: TrainingState, today: Date) {
+export function trainingWeek(state: TrainingState, today: Date, settings?: TrainingSettings) {
   const start = startOfWeek(today, 1);
   const todayKey = dayKey(today);
   return Array.from({ length: 7 }, (_, i) => {
     const date = addDays(start, i);
     const ymd = dayKey(date);
-    const planned = state.plan.filter((p) => p.active && p.weekday === date.getDay());
+    const planned = state.plan.filter((p) => !isPlanItemPaused(p, settings) && p.weekday === date.getDay());
     const logs = state.logs.filter((l) => l.date === ymd);
     const adHoc = logs.filter((l) => !planned.some((p) => p.id === l.planId && p.memberId === l.memberId));
     const done = ymd > todayKey ? 0 : planned.filter((p) => plannedLog(logs, p, ymd)).length;
@@ -347,7 +287,13 @@ export interface TrainingRollingDay {
 }
 
 /** Builds a centered rolling day window around `today` (default 7 days back .. 7 days ahead) for the floating day carousel. */
-export function trainingRollingDays(state: TrainingState, today: Date, pastDays = 7, futureDays = 7): TrainingRollingDay[] {
+export function trainingRollingDays(
+  state: TrainingState,
+  today: Date,
+  pastDays = 7,
+  futureDays = 7,
+  settings?: TrainingSettings,
+): TrainingRollingDay[] {
   const todayStart = startOfDay(today);
   const todayKey = dayKey(todayStart);
   const total = pastDays + 1 + futureDays;
@@ -356,7 +302,7 @@ export function trainingRollingDays(state: TrainingState, today: Date, pastDays 
     const date = addDays(todayStart, offset);
     const ymd = dayKey(date);
     const isFuture = ymd > todayKey;
-    const planned = state.plan.filter((p) => p.active && p.weekday === date.getDay());
+    const planned = state.plan.filter((p) => !isPlanItemPaused(p, settings) && p.weekday === date.getDay());
     const logs = state.logs.filter((l) => l.date === ymd);
     const adHoc = isFuture ? [] : logs.filter((l) => !planned.some((p) => p.id === l.planId && p.memberId === l.memberId));
     const done = isFuture ? 0 : planned.filter((p) => plannedLog(logs, p, ymd)).length;
@@ -412,20 +358,14 @@ export interface TrainingStats {
   minutes28d: number;
   /** Minutes per category over the last 28 days */
   byCategory: { category: WorkoutCategory; minutes: number; count: number }[];
-  /** Latest weight & 30-day delta */
-  latestWeight: WeightEntry | null;
-  weightDelta30d: number | null;
-  /** Latest body fat % & 30-day delta */
-  latestBodyFat: { date: string; pct: number } | null;
-  bodyFatDelta30d: number | null;
 }
 
-export function computeTrainingStats(state: TrainingState, today: Date): TrainingStats {
+export function computeTrainingStats(state: TrainingState, today: Date, settings?: TrainingSettings): TrainingStats {
   const todayStart = startOfDay(today);
   const weekStart = startOfWeek(todayStart, 1);
   const todayKey = dayKey(todayStart);
 
-  const weekDays = trainingWeek(state, today);
+  const weekDays = trainingWeek(state, today, settings);
   const weekPlanned = weekDays.reduce((sum, d) => sum + d.planned.length, 0);
   const weekDone = weekDays.reduce((sum, d) => sum + d.done, 0);
   const weekLogs = state.logs.filter((l) => l.date <= todayKey && l.date >= weekDays[0].ymd);
@@ -505,31 +445,6 @@ export function computeTrainingStats(state: TrainingState, today: Date): Trainin
   }
   const byCategory = [...catMap.entries()].map(([category, v]) => ({ category, ...v })).sort((a, b) => b.minutes - a.minutes);
 
-  // Weight & optional body-fat trends
-  const sortedWeights = state.weights.every((w) => w.memberId === state.weights[0].memberId)
-    ? [...state.weights].sort((a, b) => a.date.localeCompare(b.date))
-    : [];
-  const latestWeight = sortedWeights[sortedWeights.length - 1] ?? null;
-  let weightDelta30d: number | null = null;
-  const cutoff30 = dayKey(addDays(todayStart, -30));
-  if (latestWeight && sortedWeights.length >= 2) {
-    const baseline = sortedWeights.find((w) => w.date >= cutoff30 && w.date < latestWeight.date) ?? sortedWeights[0];
-    if (baseline && baseline !== latestWeight) {
-      weightDelta30d = Math.round((latestWeight.kg - baseline.kg) * 10) / 10;
-    }
-  }
-
-  const bfEntries = sortedWeights.filter((w): w is WeightEntry & { bodyFatPct: number } => typeof w.bodyFatPct === 'number');
-  const lastBf = bfEntries[bfEntries.length - 1];
-  const latestBodyFat = lastBf ? { date: lastBf.date, pct: lastBf.bodyFatPct } : null;
-  let bodyFatDelta30d: number | null = null;
-  if (lastBf && bfEntries.length >= 2) {
-    const baseline = bfEntries.find((w) => w.date >= cutoff30 && w.date < lastBf.date) ?? bfEntries[0];
-    if (baseline && baseline !== lastBf) {
-      bodyFatDelta30d = Math.round((lastBf.bodyFatPct - baseline.bodyFatPct) * 10) / 10;
-    }
-  }
-
   return {
     weekDays,
     weekPlanned,
@@ -543,10 +458,6 @@ export function computeTrainingStats(state: TrainingState, today: Date): Trainin
     consistency12w,
     minutes28d,
     byCategory,
-    latestWeight,
-    weightDelta30d,
-    latestBodyFat,
-    bodyFatDelta30d,
   };
 }
 
@@ -556,29 +467,23 @@ export interface HealthConnectWorkoutInput {
   title: string;
   category: WorkoutCategory;
   durationMin: number;
+  distanceKm?: number;
   loggedAt?: number;
-}
-
-export interface HealthConnectWeightInput {
-  date: string;
-  kg: number;
-  bodyFatPct?: number;
 }
 
 export interface HealthConnectSyncPayload {
   workouts?: HealthConnectWorkoutInput[];
-  weights?: HealthConnectWeightInput[];
 }
 
 /**
- * Idempotently merges Android Health Connect workouts and weight/body-fat records into `TrainingState`.
+ * Idempotently merges Android Health Connect workouts into `TrainingState`.
  * Deduplicates by `externalId` (or `date|title|durationMin`) so repeated syncs never create duplicates.
  */
 export function mergeHealthConnectData(
   state: TrainingState,
   payload: HealthConnectSyncPayload,
   memberId?: string,
-): { next: TrainingState; workoutsAdded: number; weightsUpdated: number } {
+): { next: TrainingState; workoutsAdded: number } {
   const existingExternalIds = new Set(state.logs.map((l) => l.externalId).filter((x): x is string => Boolean(x)));
   const existingSignatures = new Set(
     state.logs.map((l) => `${l.date}|${l.title.trim().toLowerCase()}|${l.durationMin}|${l.memberId ?? ''}`),
@@ -590,6 +495,7 @@ export function mergeHealthConnectData(
     const extId = w.externalId?.trim() || undefined;
     const cat: WorkoutCategory = CAT_SET.has(w.category) ? w.category : 'sport';
     const dur = Math.max(1, Math.min(360, Math.round(w.durationMin || 30)));
+    const distanceKm = sanitizeDistanceKm(w.distanceKm);
     const sig = `${w.date}|${w.title.trim().toLowerCase()}|${dur}|${memberId ?? ''}`;
     if ((extId && existingExternalIds.has(extId)) || existingSignatures.has(sig)) continue;
     if (extId) existingExternalIds.add(extId);
@@ -600,6 +506,7 @@ export function mergeHealthConnectData(
       title: w.title.trim(),
       category: cat,
       durationMin: dur,
+      ...(distanceKm !== undefined ? { distanceKm } : {}),
       ...(memberId ? { memberId } : {}),
       source: 'health_connect',
       ...(extId ? { externalId: extId } : {}),
@@ -607,77 +514,64 @@ export function mergeHealthConnectData(
     });
   }
 
-  let weights = [...state.weights];
-  let weightsUpdated = 0;
-  for (const w of payload.weights ?? []) {
-    if (!YMD_RE.test(w.date) || typeof w.kg !== 'number' || !Number.isFinite(w.kg)) continue;
-    const kg = Math.round(Math.max(20, Math.min(300, w.kg)) * 10) / 10;
-    const bodyFatPct =
-      typeof w.bodyFatPct === 'number' && Number.isFinite(w.bodyFatPct) && w.bodyFatPct >= 3 && w.bodyFatPct <= 65
-        ? Math.round(w.bodyFatPct * 10) / 10
-        : undefined;
-    const idx = weights.findIndex((e) => e.date === w.date && (e.memberId ?? '') === (memberId ?? ''));
-    if (idx >= 0) {
-      const cur = weights[idx];
-      if (cur.kg === kg && (bodyFatPct === undefined || cur.bodyFatPct === bodyFatPct)) continue;
-      weights[idx] = { ...cur, kg, ...(bodyFatPct !== undefined ? { bodyFatPct } : {}) };
-      weightsUpdated += 1;
-    } else {
-      weights.push({ date: w.date, kg, ...(bodyFatPct !== undefined ? { bodyFatPct } : {}), ...(memberId ? { memberId } : {}) });
-      weightsUpdated += 1;
-    }
-  }
-  weights = weights.sort((a, b) => a.date.localeCompare(b.date));
-
   return {
     next: {
       ...state,
       logs: [...state.logs, ...addedLogs],
-      weights,
     },
     workoutsAdded: addedLogs.length,
-    weightsUpdated,
   };
 }
 
 export function pruneTrainingMember(memberId: string): void {
   trainingSettingsStore.set((cur) => {
-    if (!cur.goals?.[memberId]) return cur;
-    const goals = { ...cur.goals };
-    delete goals[memberId];
-    return { ...cur, goals };
+    if (!cur.pausedMembers?.[memberId]) return cur;
+    const pausedMembers = { ...cur.pausedMembers };
+    delete pausedMembers[memberId];
+    return { ...cur, pausedMembers };
   });
   trainingStore.set((cur) => {
-    const has =
-      cur.plan.some((p) => p.memberId === memberId) ||
-      cur.logs.some((l) => l.memberId === memberId) ||
-      cur.weights.some((w) => w.memberId === memberId);
+    const has = cur.plan.some((p) => p.memberId === memberId) || cur.logs.some((l) => l.memberId === memberId);
     if (!has) return cur;
     return {
       plan: cur.plan.map((p) => (p.memberId === memberId ? { ...p, memberId: undefined } : p)),
       logs: cur.logs.map((l) => (l.memberId === memberId ? { ...l, memberId: undefined } : l)),
-      weights: cur.weights.filter((w) => w.memberId !== memberId),
     };
   });
 }
 
 /* ------------------------------------------------------------------ React hook */
 
-export function completePlannedWorkout(item: WorkoutPlanItem, ymd: string): WorkoutLog | undefined {
+export interface WorkoutLogDetails {
+  durationMin?: number;
+  distanceKm?: number;
+  feeling?: WorkoutFeeling;
+  notes?: string;
+}
+
+export function completePlannedWorkout(item: WorkoutPlanItem, ymd: string, extra?: WorkoutLogDetails): WorkoutLog | undefined {
   let saved: WorkoutLog | undefined;
   trainingStore.set((cur) => {
     const visible = participantTraining(cur, miniAppsStore.get().builtInMembers?.training);
     const live = visible.plan.find((p) => p.id === item.id);
     if (!live || !live.active || ymd > dayKey(new Date()) || plannedLog(cur.logs, live, ymd)) return cur;
+    const distanceKm = sanitizeDistanceKm(extra?.distanceKm);
+    const notes = extra?.notes?.trim() ? extra.notes.trim().slice(0, 240) : undefined;
+    const durationMin =
+      typeof extra?.durationMin === 'number' && Number.isFinite(extra.durationMin)
+        ? Math.max(5, Math.min(360, Math.round(extra.durationMin)))
+        : live.durationMin;
     const log: WorkoutLog = {
       id: uid(),
       date: ymd,
       planId: live.id,
       title: live.title,
       category: live.category,
-      durationMin: live.durationMin,
-      feeling: 'good',
+      durationMin,
+      ...(distanceKm !== undefined ? { distanceKm } : {}),
+      feeling: extra?.feeling && FEEL_SET.has(extra.feeling) ? extra.feeling : 'good',
       memberId: live.memberId,
+      ...(notes ? { notes } : {}),
       loggedAt: Date.now(),
     };
     saved = log;
@@ -722,20 +616,28 @@ export function useTraining() {
     }));
   }, []);
 
-  const completeWorkout = useCallback((item: WorkoutPlanItem, ymd: string) => {
+  const completeWorkout = useCallback((item: WorkoutPlanItem, ymd: string, extra?: WorkoutLogDetails) => {
     let saved: WorkoutLog | undefined;
     trainingStore.set((cur) => {
       const visible = participantTraining(cur, miniAppsStore.get().builtInMembers?.training);
       if (!visible.plan.includes(item) || !item.active || ymd > dayKey(new Date()) || plannedLog(cur.logs, item, ymd)) return cur;
+      const distanceKm = sanitizeDistanceKm(extra?.distanceKm);
+      const notes = extra?.notes?.trim() ? extra.notes.trim().slice(0, 240) : undefined;
+      const durationMin =
+        typeof extra?.durationMin === 'number' && Number.isFinite(extra.durationMin)
+          ? Math.max(5, Math.min(360, Math.round(extra.durationMin)))
+          : item.durationMin;
       const log: WorkoutLog = {
         id: uid(),
         date: ymd,
         planId: item.id,
         title: item.title,
         category: item.category,
-        durationMin: item.durationMin,
-        feeling: 'good',
+        durationMin,
+        ...(distanceKm !== undefined ? { distanceKm } : {}),
+        feeling: extra?.feeling && FEEL_SET.has(extra.feeling) ? extra.feeling : 'good',
         memberId: item.memberId,
+        ...(notes ? { notes } : {}),
         loggedAt: Date.now(),
       };
       saved = log;
@@ -744,59 +646,31 @@ export function useTraining() {
     return saved;
   }, []);
 
-  const addQuickLog = useCallback((log: Omit<WorkoutLog, 'id' | 'loggedAt'>) => {
+  const addQuickLog = useCallback((log: Omit<WorkoutLog, 'id' | 'loggedAt'>): WorkoutLog | undefined => {
+    const clean = sanitizeLog({ ...log, id: uid(), loggedAt: Date.now() });
+    if (!clean) return undefined;
     trainingStore.set((cur) => ({
       ...cur,
-      logs: [...cur.logs, { ...log, id: uid(), loggedAt: Date.now() }],
+      logs: [...cur.logs, clean],
     }));
+    return clean;
   }, []);
 
   const removeLog = useCallback((id: string) => {
     trainingStore.set((cur) => ({ ...cur, logs: cur.logs.filter((l) => l.id !== id) }));
   }, []);
 
-  const upsertWeight = useCallback((entry: WeightEntry) => {
-    trainingStore.set((cur) => {
-      const clean = sanitizeWeight(entry);
-      if (!clean) return cur;
-      const rest = cur.weights.filter((w) => !(w.date === clean.date && (w.memberId ?? '') === (clean.memberId ?? '')));
-      const previous = cur.weights.find((w) => w.date === clean.date && w.memberId === clean.memberId);
-      return { ...cur, weights: [...rest, { ...previous, ...clean }].sort((a, b) => a.date.localeCompare(b.date)) };
-    });
-  }, []);
-
-  const removeWeight = useCallback((date: string, memberId?: string) => {
-    trainingStore.set((cur) => ({
-      ...cur,
-      weights: cur.weights.filter((w) => !(w.date === date && (w.memberId ?? '') === (memberId ?? ''))),
-    }));
-  }, []);
-
   const updateSettings = useCallback((patch: Partial<TrainingSettings>) => {
     trainingSettingsStore.set((cur) => sanitizeTrainingSettings({ ...cur, ...patch }));
   }, []);
 
-  const setFeatureEnabled = useCallback((id: TrainingFeatureId, enabled: boolean) => {
-    if (isBasicTrainingFeature(id)) return;
-    trainingSettingsStore.set((cur) =>
-      sanitizeTrainingSettings({
-        ...cur,
-        enabledFeatures: { ...normalizeTrainingEnabledFeatures(cur.enabledFeatures), [id]: enabled },
-      }),
-    );
-  }, []);
-
-  const moveFeatureInOrder = useCallback((id: TrainingFeatureId, by: -1 | 1) => {
+  const setPlanPaused = useCallback((memberId: string | undefined, paused: boolean) => {
+    const key = memberId || 'all';
     trainingSettingsStore.set((cur) => {
-      const next = reorderFeatureBy(trainingFeatureOrderOf(cur), id, by);
-      return next ? sanitizeTrainingSettings({ ...cur, featureOrder: next }) : cur;
-    });
-  }, []);
-
-  const moveFeatureToIndex = useCallback((id: TrainingFeatureId, toIndex: number) => {
-    trainingSettingsStore.set((cur) => {
-      const next = reorderFeatureToIndex(trainingFeatureOrderOf(cur), id, toIndex);
-      return next ? sanitizeTrainingSettings({ ...cur, featureOrder: next }) : cur;
+      const next = { ...cur.pausedMembers };
+      if (paused) next[key] = true;
+      else delete next[key];
+      return sanitizeTrainingSettings({ ...cur, pausedMembers: next });
     });
   }, []);
 
@@ -810,12 +684,8 @@ export function useTraining() {
     completeWorkout,
     addQuickLog,
     removeLog,
-    upsertWeight,
-    removeWeight,
     updateSettings,
-    setFeatureEnabled,
-    moveFeatureInOrder,
-    moveFeatureToIndex,
+    setPlanPaused,
   };
 }
 
@@ -823,7 +693,7 @@ export function useTraining() {
 
 export function expandTrainingEvents(state: TrainingState, settings: TrainingSettings, range: DateRange): CalEvent[] {
   if (!settings.showInCalendar) return [];
-  const active = state.plan.filter((p) => p.active);
+  const active = state.plan.filter((p) => !isPlanItemPaused(p, settings));
   if (active.length === 0) return [];
   const start = startOfDay(range.start);
   const end = startOfDay(range.end);

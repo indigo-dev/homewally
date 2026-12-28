@@ -1,6 +1,6 @@
 # Persona · Ausgaben
 
-> **ID:** `finance` · **Kategorie:** Familie · **Erstellt:** blind (rein aus Thema, Titel & Beschreibung)
+> **ID:** `finance` · **Kategorie:** Familie · **Erstellt:** blind, danach bewusst um optionales Bonus-Opt-in präzisiert
 
 ## 1. Thema & Versprechen
 Schluss mit Zettelwirtschaft, vagem Bauchgefühl („Wer hat eigentlich öfter eingekauft?“) und vergessenen Taschengeld-Runden. Die Wapp schafft eine faire, sofort verständliche Übersicht über gemeinsame Haushaltsausgaben und das Taschengeld der Kinder – so mühelos, dass Einträge im hektischen Alltag wirklich gemacht werden.
@@ -25,7 +25,7 @@ Schluss mit Zettelwirtschaft, vagem Bauchgefühl („Wer hat eigentlich öfter e
 ## 4. Kern-Erwartungen
 - **Minimaler Erfassungsaufwand:** Betrag, kurzer Zweck, zahlende Person und Aufteilung in wenigen Schritten; sinnvolle Voreinstellungen für den häufigsten Fall, flexibel anpassbar für Sonderfälle (gleichmäßig, prozentual, individuell).
 - **Glasklare, fehlerfreie Salden:** Jederzeit sofort ablesbar, wer im Plus oder Minus steht und wie ausgeglichen wird – inklusive lückenloser, verständlicher Historie aller Buchungen.
-- **Kindgerechter Taschengeld-Bereich:** Regelmäßige Raten (z. B. wöchentlich oder monatlich), einfaches Ein- und Auszahlen sowie klar erkennbarer aktueller Kontostand pro Kind.
+- **Kindgerechter Taschengeld-Bereich:** Laufendes Guthabenkonto pro Kind mit regelmäßigen Raten-Gutschriften (wöchentlich oder monatlich), einfachen freien Ein- und Auszahlungen (mit kurzem Zweck) sowie klar erkennbarem aktuellem Kontostand. Optional (standardmäßig aus in den Einstellungen) lassen sich zusätzlich kleine Bonus-Aufgaben freischalten.
 - **Sauberes Ausgleichen und Korrigieren:** Rückzahlungen setzen offene Salden nachvollziehbar auf Null; Tippfehler lassen sich korrigieren, ohne Rechenfehler oder unverständliche Storno-Konstrukte zu hinterlassen.
 - **Unaufdringliche Orientierung:** Grobe Einordnung (z. B. nach Zeitraum oder einfachen Kategorien) hilft beim Überblick, ohne Detailpflege zu erzwingen.
 - **Reale Haushaltsstrukturen abbilden:** Erwachsene Haushaltsausgaben und kindliches Taschengeld vermischen sich nicht versehentlich in denselben Ausgleichstopf.
@@ -34,12 +34,12 @@ Schluss mit Zettelwirtschaft, vagem Bauchgefühl („Wer hat eigentlich öfter e
 - **Kein Online-Banking und kein Zahlungsdienst:** Keine Bankkonto-Verknüpfung, keine echten Überweisungen, keine Kreditkarten-Abrechnung und keine Zahlungsabwicklung.
 - **Keine Buchhaltungs- oder Steuersoftware:** Keine doppelte Buchführung, keine Steuerbelege, keine Abschreibungen, kein Vermögens- oder Depot-Tracking.
 - **Kein Kassenbon-Mikromanagement:** Kein Zwang zur Einzelartikel-Erfassung oder fehleranfälligen Beleg-Scans für jeden Joghurt.
-- **Kein vorwurfsvoller Ton und kein Strafsystem:** Keine Bloßstellung als „Schuldner“ und keine pädagogischen Sanktions- oder Belohnungsspielchen im Taschengeld.
+- **Kein vorwurfsvoller Ton und keine aufgezwungenen Belohnungsspielchen:** Keine Bloßstellung als „Schuldner“ und kein Strafsystem; optionale Bonus-Aufgaben beim Taschengeld bleiben standardmäßig ausgeblendet und sind reines Opt-in.
 - **Keine überladene Finanz-Expertensprache:** Keine Pflicht zur Verwaltung von Fremdwährungskursen, Kostenstellen oder komplexen Budgetregeln im normalen Haushaltsalltag.
 
 ## 6. Vertrauen, Rollen & Diskretion
 - **Rechnerische Verlässlichkeit ist absolut:** Schon ein einziger unplausibler Rundungsfehler oder eine verschwundene Buchung zerstört bei Geld das Vertrauen. Jede Summe muss sich jederzeit nachvollziehen lassen.
-- **Schutz vor Manipulation und Fehlbedienung:** Kinder sollen ihr Taschengeld transparent sehen können, dürfen aber weder ihr Guthaben eigenständig erhöhen noch Haushaltsausgaben der Erwachsenen verändern.
+- **Schutz vor Fehlbedienung (ohne PIN-Zwang):** Kinder sollen ihr Taschengeld transparent sehen können; klare Trennung von Erwachsenen-Ausgaben und Taschengeld sowie Bestätigungsdialoge und Undo schützen vor versehentlichen Fehlbuchungen (bewusst ohne PIN-Sperre).
 - **Diskretion am gemeinsamen Bildschirm:** Haushaltsfinanzen sind sensibel – wenn Besuch im Haus ist oder Kinder am Wand-Tablet stehen, müssen Erwachsenen-Ausgaben bei Bedarf diskret geschützt bleiben können.
 
 ## 7. Prüfszenarien

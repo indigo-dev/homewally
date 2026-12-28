@@ -2,7 +2,16 @@ import { t } from '../../i18n';
 import { useToday } from '../../lib/clock';
 import { fmt } from '../../lib/dates';
 import { usePersisted } from '../../lib/persisted';
-import { computeTrainingStats, participantTraining, trainingFocus, trainingStore, type TrainingState } from '../../lib/training';
+import {
+  computeTrainingStats,
+  isTrainingPlanPaused,
+  participantTraining,
+  trainingFocus,
+  trainingSettingsStore,
+  trainingStore,
+  type TrainingSettings,
+  type TrainingState,
+} from '../../lib/training';
 import { requestTraining } from '../../lib/trainingNav';
 import { useMiniApps } from '../../modules/miniAppsStore';
 import { useStore } from '../../store';
@@ -17,6 +26,7 @@ function TrainingLive({ size }: WidgetProps) {
   const { deviceMemberId } = useStore();
   const allowed = useMiniApps().builtInMembers?.training;
   const state = participantTraining(usePersisted(trainingStore), allowed, deviceMemberId);
+  const settings = usePersisted(trainingSettingsStore);
   const today = useToday();
   if (deviceMemberId && allowed?.length && !allowed.includes(deviceMemberId)) {
     return (
@@ -26,15 +36,28 @@ function TrainingLive({ size }: WidgetProps) {
       </div>
     );
   }
-  return <TrainingView size={size} state={state} today={today} />;
+  return <TrainingView size={size} state={state} settings={settings} deviceMemberId={deviceMemberId ?? undefined} today={today} />;
 }
 
-function TrainingView({ size, state, today }: { size: WidgetProps['size']; state: TrainingState; today: Date }) {
+function TrainingView({
+  size,
+  state,
+  settings,
+  deviceMemberId,
+  today,
+}: {
+  size: WidgetProps['size'];
+  state: TrainingState;
+  settings?: TrainingSettings;
+  deviceMemberId?: string;
+  today: Date;
+}) {
   const { memberById, resetMemberFilter } = useStore();
   const { openModule } = useDash();
-  const { planned, open, next } = trainingFocus(state, today);
+  const paused = settings ? isTrainingPlanPaused(settings, deviceMemberId) : false;
+  const { planned, open, next } = trainingFocus(state, today, settings);
   const first = open[0];
-  const stats = computeTrainingStats({ ...state, weights: [] }, today);
+  const stats = computeTrainingStats(state, today, settings);
   const progress = stats.weekPlanned
     ? t('training.weekProgress', { done: stats.weekDone, total: stats.weekPlanned })
     : t('training.loggedCount', { n: stats.weekTotalLogged });
@@ -50,7 +73,11 @@ function TrainingView({ size, state, today }: { size: WidgetProps['size']; state
             {t('common.today')}
             {first && ` · ${name(first.memberId)}`}
           </div>
-          <strong>{first?.title ?? t(planned.length ? 'training.finished' : 'training.restDay')}</strong>
+          <strong>
+            {paused
+              ? `⏸ ${t('training.planPausedWidget')}`
+              : (first?.title ?? t(planned.length ? 'training.finished' : 'training.restDay'))}
+          </strong>
           {first && (
             <span>
               {t('training.minutes', { n: first.durationMin })} · {t('training.open')}

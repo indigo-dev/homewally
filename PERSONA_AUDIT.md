@@ -2,16 +2,25 @@
 
 Dieses Dokument hält die **qualitative Prüfung** aller 28 realen HomeWally-Bereiche gegen ihre unabhängig (blind) erstellten funktionalen Soll-Personas unter `specs/personas/<id>.md` fest. Grundlage und Bewertungsmaßstab stehen in [specs/personas.md](specs/personas.md); das Vorgehen ist im Skill [persona-audit](.agents/skills/persona-audit/SKILL.md) verankert.
 
-> **Stand:** **28 / 28 Bereiche qualitativ geprüft** · **Welle 1 umgesetzt & verifiziert** (klare Bugs & Quick-Wins inkl. bewusster Produktentscheidungen zu Einzel-Timer, Prepping ohne Notfallkontakte und Verzicht auf PIN-Schutz). Offene Produkt- & Scope-Entscheidungen stehen weiterhin zur gemeinsamen Klärung.
+> **Stand:** **28 / 28 Bereiche qualitativ geprüft** · **Welle 1 (Bugs & Quick-Wins)** und **Welle 2A (alle 8 strategischen Produktentscheidungen + 5 Umbauten)** umgesetzt & verifiziert. Weitere optionale Funktions-Verfeinerungen (Welle 2B) stehen nach Priorität bereit.
 
 ---
 
-## Bewusste Produktentscheidungen & Welle 1 (Umgesetzt)
+## Bewusste Produktentscheidungen & Wellen 1 + 2A (Umgesetzt)
 
 - **Bewusste Produktgrenzen (in Personas verankert):**
   - **Kein PIN-/Passwortschutz:** Bewusst ausgeklammert ([specs/personas.md](specs/personas.md)); stattdessen Fokus auf `<ConfirmDialog>`, Undo-Toasts, gerätelokale Profile (`deviceMemberId`) und ruhige visuelle Diskretion.
   - **Timer als Einzel-Timer (`timer`):** Bewusst genau ein aktiver Timer am Drehrad ([specs/personas/timer.md](specs/personas/timer.md) + Store-Taglines angepasst).
   - **Vorsorge ohne persönliche Notfallkontakte (`prepping`):** Persönliche Kontaktlisten bewusst gestrichen ([specs/personas/prepping.md](specs/personas/prepping.md)); offizielle Notrufnummern (112, 110, 116 117) und Hausinfos bleiben der Offline-Kern.
+  - **Android als voller Launcher (`apps`):** Bewusst als vollwertiger Android-Launcher inkl. System-Einstellungen, Hardware-Diagnose und Dashboard-App-Kacheln verankert ([specs/personas/apps.md](specs/personas/apps.md)).
+  - **Schule mit optionalen Noten (`timetable`):** Bewusst geöffnet für optionale Noten & Fächer (`grades`, ab Werk aus; [specs/personas/timetable.md](specs/personas/timetable.md)).
+  - **Einkauf „Vorrat“ als Schnellwahl-Katalog (`shopping`):** Arbeitsfläche in `ShoppingModule` bewusst unverändert (`AGENTS.md`-Ausnahme); Persona & Store-Tagline beschreiben „Vorrat“ ehrlich als Schnellwahl-Katalog ([specs/personas/shopping.md](specs/personas/shopping.md)).
+- **Umgesetzte Welle-2A-Umbauten:**
+  - **Training (`training`):** Gewicht & Körperfett komplett aus UI, Einstellungen, Sync, Health Connect & Demo-Daten entfernt (Abwärtskompatibilität für alte Backups bleibt erhalten); echtes Workout-Logging ergänzt (optional Distanz `km`, Gefühl, Notiz, Datum zum Nachtragen, „Letztes Mal“-Referenz im Detaildialog) sowie 1-Tipp-Planpause bei Krankheit/Urlaub (inkl. Widget & Kalender).
+  - **Abfahrten (`departures`):** Pendelstrecken, Live-Verkehrsanbieter (OSRM/TomTom/Google), API-Keys und Kartendesign hinter einem optionalen Master-Toggle (`commuteRoutesEnabled`, Standard aus; bei vorhandenen Routen automatisch an) gebündelt; deutliche Verspätungen (`>= 3 Min.`) in `StopCard` & `DeparturesWidget` farblich hervorgehoben; gleiche Haltestelle mehrfach mit eigenem Linien-/Richtungsfilter anlegbar (`stopId`).
+  - **WG (`flatshare`):** Als „WG-Tafel“ geschärft (inkl. Store-Tagline) mit smarten Live-Brücken zu **Putzplan** (fällige Aufgaben + 1-Tipp-Sprung) und **Ausgaben** (diskreter Ausgleichsstatus ohne Schulden-Bloßstellung + 1-Tipp-Sprung), wenn die jeweiligen Wapps aktiv sind; `lastBuyerId` beim Nachfüllen von WG-Basics befüllt und angezeigt.
+  - **Ausgaben (`finance`):** Echtes **Taschengeld-Guthabenkonto** je Kind (`allowanceTxs`, Gutschrift fälliger Raten aufs Guthaben + freie Ein-/Auszahlungen mit Notiz, Datum, laufendem Kontostand und Undo, voll im Backup & Familien-Sync); Aufgaben-Bonus (`choresEnabled`) hinter einem optionalen Master-Toggle in den Einstellungen (Standard aus).
+  - **Wetter (`weather`):** Ruhiges, API-Key-freies **Regenradar** (`RainRadar.tsx` + `src/lib/rainRadar.ts`) auf Basis von RainViewer + Leaflet mit gerundetem Zuhause-Marker (~1 km), Rückblick + Vorhersage, Play/Pause, Zeitleisten-Slider und sauberem Offline-Fallback.
 - **Umgesetzte Welle-1-Korrekturen:**
   - **Kalender (`calendar`):** `expandDavCalendarEvents` und `expandNativeCalendarEvents` setzen `sourceModuleId: 'calendar'`, und `Dashboard.tsx` zeigt sie im `EventsWidget` an (kein stilles Wegfiltern mehr).
   - **Müll (`waste`):** `defaultWasteSettings().showInCalendar` auf `false` umgestellt; Vorabend-Erinnerung in den Einstellungen unabhängig vom Kalender nutzbar; `localNotifications.ts` respektiert `remindEveningBefore: false`.

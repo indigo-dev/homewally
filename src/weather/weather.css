@@ -1896,4 +1896,133 @@
     margin-top: 0;
     font-size: clamp(0.85rem, 1.8vmin, 1.2rem);
   }
+
+  /* ---------------------------------------------------------------- Regenradar (RainViewer + Leaflet) */
+  .wx-radar-modal {
+    width: min(860px, 95vw);
+    max-height: 90dvh;
+    background: var(--sheet, var(--surface));
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+    padding: 16px 18px;
+  }
+  .wx-radar-head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+    flex-wrap: wrap;
+  }
+  .wx-radar-title {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    flex-wrap: wrap;
+    min-width: 0;
+  }
+  .wx-radar-title h2 {
+    margin: 0;
+    font-size: 1.08rem;
+  }
+  .wx-radar-head-actions {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    flex: none;
+  }
+  .wx-radar-head-actions button {
+    min-width: 44px;
+    min-height: 44px;
+  }
+  .wx-radar-badge {
+    display: inline-flex;
+    align-items: center;
+    padding: 3px 10px;
+    border-radius: 999px;
+    background: var(--surface-2);
+    border: 1px solid var(--line);
+    font-size: 0.78rem;
+    font-weight: 700;
+    white-space: nowrap;
+    flex-shrink: 0;
+    font-variant-numeric: tabular-nums;
+  }
+  .wx-radar-badge.is-forecast {
+    background: color-mix(in srgb, var(--accent) 16%, var(--surface-2));
+    border-color: color-mix(in srgb, var(--accent) 40%, var(--line));
+    color: var(--accent);
+  }
+  .wx-radar-stage {
+    position: relative;
+    width: 100%;
+    height: clamp(280px, 52vh, 480px);
+    border-radius: calc(var(--radius) * 0.9);
+    overflow: hidden;
+    border: 1px solid var(--line);
+    background: var(--surface-2);
+  }
+  .wx-radar-map {
+    width: 100%;
+    height: 100%;
+    background: var(--surface-2);
+  }
+  .wx-radar-map .leaflet-control-zoom a {
+    width: 44px;
+    height: 44px;
+    line-height: 44px;
+  }
+  [data-mode='dark'] .wx-radar-map[data-tile-filter='invert'] .leaflet-tile-pane {
+    filter: invert(0.84) hue-rotate(180deg) brightness(1.06) contrast(0.9) saturate(0.88);
+  }
+  [data-mode='dark'] .wx-radar-map .leaflet-control-zoom a {
+    background: var(--sheet, var(--surface));
+    color: var(--text);
+    border-color: var(--line);
+  }
+  [data-mode='dark'] .wx-radar-map .leaflet-control-attribution {
+    background: color-mix(in srgb, var(--sheet, var(--surface)) 86%, transparent);
+    color: var(--muted);
+  }
+  [data-mode='dark'] .wx-radar-map .leaflet-control-attribution a {
+    color: var(--accent);
+  }
+  .wx-radar-overlay {
+    position: absolute;
+    inset: 0;
+    z-index: 500;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 10px;
+    padding: 18px;
+    text-align: center;
+    background: color-mix(in srgb, var(--sheet, var(--surface)) 92%, transparent);
+  }
+  .wx-radar-overlay p {
+    margin: 0;
+  }
+  .wx-radar-controls {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    flex-wrap: wrap;
+  }
+  .wx-radar-controls button {
+    min-width: 44px;
+    min-height: 44px;
+    flex: none;
+  }
+  .wx-radar-play {
+    padding-inline: 14px;
+    white-space: nowrap;
+  }
+  .wx-radar-scrubber {
+    flex: 1 1 160px;
+    min-width: 120px;
+    min-height: 44px;
+    accent-color: var(--accent);
+    cursor: pointer;
+  }
 }

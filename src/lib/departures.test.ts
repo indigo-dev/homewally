@@ -24,6 +24,7 @@ import { parseApiDepartures, parseApiJourneys, parseTransitPlaces } from './tran
 import { departureFeed } from './departureFeed';
 import { isEmpty, parseCommand } from '../voice/command';
 import { resolveMapTileConfig } from '../departures/mapTiles';
+import { isNoticeableDelay } from '../departures/presentation';
 
 beforeEach(() => {
   departuresStore.set(defaultDeparturesState());
@@ -336,6 +337,38 @@ describe('departures parsing, walk-time check & filtering', () => {
     const legacy = sanitizeDeparturesState({ stops: [{ id: '1', name: 'Hbf', walkMin: 4, products: ['bus'], memberIds: [] }] });
     expect(legacy.stops).toHaveLength(1);
     expect(legacy.routes).toEqual([]);
+    expect(legacy.commuteRoutesEnabled).toBeUndefined();
+
+    // Existing backups with saved routes auto-enable commuteRoutesEnabled unless explicitly disabled
+    const withRoutes = sanitizeDeparturesState({
+      stops: [],
+      routes: [
+        {
+          id: 'r1',
+          label: 'Arbeit',
+          icon: '💼',
+          mode: 'car',
+          from: { name: 'A', lat: 52.5, lon: 13.3 },
+          to: { name: 'B', lat: 52.6, lon: 13.4 },
+          memberIds: [],
+        },
+      ],
+    });
+    expect(withRoutes.commuteRoutesEnabled).toBe(true);
+
+    // Multiple boards for the same station preserve stopId
+    const multiBoard = sanitizeDeparturesState({
+      stops: [
+        { id: 'de-VBB_1', name: 'Hbf', walkMin: 4, products: ['bus'], directionFilter: 'Nord', memberIds: [] },
+        { id: 'board-2', stopId: 'de-VBB_1', name: 'Hbf', walkMin: 4, products: ['bus'], directionFilter: 'Süd', memberIds: [] },
+      ],
+    });
+    expect(multiBoard.stops[1].stopId).toBe('de-VBB_1');
+
+    // Noticeable delay threshold (>= 3 min, not cancelled)
+    expect(isNoticeableDelay({ delayMin: 2, cancelled: false })).toBe(false);
+    expect(isNoticeableDelay({ delayMin: 3, cancelled: false })).toBe(true);
+    expect(isNoticeableDelay({ delayMin: 8, cancelled: true })).toBe(false);
   });
 
   it('parses askDepartures and askRoute voice intents', () => {

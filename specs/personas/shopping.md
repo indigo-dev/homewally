@@ -1,9 +1,9 @@
 # Persona · Einkauf
 
-> **ID:** `shopping` · **Kategorie:** Haushalt · **Erstellt:** blind (rein aus Thema, Titel & Beschreibung)
+> **ID:** `shopping` · **Kategorie:** Haushalt · **Erstellt:** blind, danach bewusst auf Schnellwahl-Katalog („Vorrat“) präzisiert
 
 ## 1. Thema & Versprechen
-Schluss mit vergessenen Grundzutaten, doppelt gekaufter Milch und verstreuten Zurufen über verschiedene Messenger. Die Wapp bündelt alles, was im Haushalt zur Neige geht, macht vorhandene Grundvorräte auf einen Blick prüfbar und sorgt dafür, dass Einkäufe schnell, abgestimmt und ohne unnötige Schleifen durch den Laden erledigt werden.
+Schluss mit vergessenen Grundzutaten, doppelt gekaufter Milch und verstreuten Zurufen über verschiedene Messenger. Die Wapp verbindet eine blitzschnelle gemeinsame Einkaufsliste mit einem persönlichen Schnellwahl-Katalog („Vorrat“ / Grundsortiment), sodass typische Haushaltsartikel mit einem Tipp auf der Liste landen und Einkäufe flüssig erledigt werden. *(Hinweis: Die bewährte Arbeitsfläche von `ShoppingModule` inkl. mobilem „Liste / Vorrat“-Umschalter bleibt geschützt.)*
 
 ## 2. Anwender & Haushaltstypen
 - **Familien mit Kindern:** Mehrere Personen verbrauchen gleichzeitig Vorräte; ältere Kinder sollen ebenfalls spontan ergänzen können, wenn der letzte Schluck Hafermilch leer ist.
@@ -13,7 +13,7 @@ Schluss mit vergessenen Grundzutaten, doppelt gekaufter Milch und verstreuten Zu
 
 ## 3. Typische Alltagssituationen
 - **Beim Kochen unter Zeitdruck:** Mit mehligen Händen fällt auf, dass Olivenöl und Knoblauch fast aufgebraucht sind – beide müssen in Sekunden notiert sein, bevor der Gedanke im Trubel untergeht.
-- **Kurzer Vorrats-Abgleich vor dem Wocheneinkauf:** Samstagmorgen in der Küche wird geprüft, welche Grundvorräte noch im Haus sind und was auf die Liste muss, statt blind auf Vorrat doppelt zu kaufen.
+- **Schneller Katalog-Abgleich vor dem Wocheneinkauf:** Samstagmorgen in der Küche wird im Grundsortiment („Vorrat“) per einem Tipp eingesammelt, was fehlt, statt dutzende Standardartikel neu abzutippen.
 - **Einhändig im vollen Supermarkt:** Eine Hand am Einkaufswagen, vielleicht ein Kind an der anderen – offene Posten sollen zügig und in sinnvoller Reihenfolge abgehakt werden, ohne quer durch die Gänge hin- und herzulaufen.
 - **Paralleler Einkauf an zwei Orten:** Eine Person steht im Drogeriemarkt, die andere gleichzeitig im Supermarkt oder trägt von zu Hause noch etwas nach; beide wollen ohne Rückruf wissen, was schon im Wagen liegt.
 
@@ -24,7 +24,7 @@ Schluss mit vergessenen Grundzutaten, doppelt gekaufter Milch und verstreuten Zu
 ## 4. Kern-Erwartungen
 - **Hürdenloses Erfassen:** Einzelne Artikel in wenigen Sekunden aufnehmen, optional mit knapper Menge oder Hinweis (z. B. „2x“, „ungesüßt“, „vom Markt“), ohne Pflichtfelder-Hürden.
 - **Orientierung beim Einkaufen:** Sinnvolle Bündelung nach typischen Ladenbereichen oder Einkaufsorten, damit der Weg durch den Markt flüssig bleibt.
-- **Pragmatischer Vorrats-Check:** Schnell sehen, welche Grundartikel im Haus, knapp oder leer sind – und fehlende Vorräte direkt auf die Einkaufsliste übernehmen, statt doppelt zu tippen.
+- **Schnellwahl-Katalog („Vorrat“) ohne Abtippen:** Wiederkehrende Grundartikel und häufig gekaufte Produkte lassen sich per einem Tipp aus dem Katalog auf die Einkaufsliste übernehmen, ohne eine Hausbestands-Inventur führen zu müssen.
 - **Verlässliches Abhaken und Rückgängigmachen:** Erledigtes tritt aus dem Weg, ein Fehltipp im Gedränge lässt sich sofort korrigieren, und wiederkehrende Standardartikel stehen schnell wieder bereit.
 - **Alltagstauglich im Funkloch:** Im Discounter ohne Mobilfunknetz muss das Abhaken und Ergänzen reibungslos weiterlaufen und sich danach verlustfrei mit den anderen Geräten abgleichen.
 
@@ -42,6 +42,6 @@ Schluss mit vergessenen Grundzutaten, doppelt gekaufter Milch und verstreuten Zu
 
 ## 7. Prüfszenarien
 1. **Spontane Notiz beim Kochen:** Während zwei Töpfe gleichzeitig kochen, werden „Hafermilch (2x)“ und „Knoblauch“ ergänzt. *Erfolg:* Beide Einträge sind in wenigen Sekunden ohne Umwege erfasst und kurz darauf auf allen Haushaltsgeräten sichtbar.
-2. **Vorrats-Check vor dem Großeinkauf:** Beim Prüfen der Grundvorräte fällt auf, dass Reis und Spülmaschinentabs knapp sind. *Erfolg:* Beide lassen sich direkt aus dem Vorratsüberblick auf die Einkaufsliste übernehmen, ohne neu abgetippt zu werden.
+2. **Grundsortiment vor dem Großeinkauf einsammeln:** Vor dem Wocheneinkauf werden Reis und Spülmaschinentabs aus dem Schnellwahl-Katalog („Vorrat“) ergänzt. *Erfolg:* Beide landen per einem Tipp ohne Abtippen auf der Einkaufsliste.
 3. **Einkauf im Supermarkt ohne Netz:** Im Laden ohne Empfang werden zehn Artikel zügig abgehakt; ein versehentlich angetippter Artikel wird sofort wiederhergestellt. *Erfolg:* Keine Verzögerung, kein Verlust beim späteren Abgleich mit zu Hause.
 4. **Geteilter Einkauf an zwei Orten:** Person A erledigt Drogerieartikel, während Person B Lebensmittel einsammelt und zu Hause noch Brot nachgetragen wird. *Erfolg:* Alle sehen nach dem Abgleich eindeutig, was bereits gekauft wurde und was noch offen ist.

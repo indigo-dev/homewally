@@ -1,6 +1,6 @@
 # Persona · Schule
 
-> **ID:** `timetable` · **Kategorie:** Fokus · **Erstellt:** blind (rein aus Thema, Titel & Beschreibung)
+> **ID:** `timetable` · **Kategorie:** Fokus · **Erstellt:** blind, danach bewusst um optionale Noten/Fächer erweitert
 
 ## 1. Thema & Versprechen
 „Schule“ hilft Haushalten dabei, den konkreten Schultag ohne morgendliche Hektik und abendliche Sucherei vorzubereiten. Es geht nicht um Schulverwaltung, sondern um das praktische Vorher und Nachher: Welche Fächer stehen heute und morgen an, wann ist Schulschluss, welches Material muss in den Ranzen und welche Aufgaben, Tests oder Besonderheiten dürfen nicht untergehen? Das Versprechen ist ein ruhiger, für Kinder wie Erwachsene sofort lesbarer Überblick über den nächsten Schultag.
@@ -25,12 +25,13 @@
 - **„Heute“ und „Morgen“ im direkten Zugriff:** Sobald der aktuelle Schultag vorbei ist, rückt automatisch der nächste Schultag für das Packen in den Vordergrund.
 - **Mehrere Kinder sauber trennbar und vergleichbar:** Jedes Kind findet seinen eigenen Plan sofort, und Eltern erkennen Endzeiten mehrerer Kinder ohne umständliche Suche.
 - **Wochenrhythmus plus Ausnahmen:** Regelmäßige Stundenpläne (auch mit A-/B-Wochen) bilden das stabile Fundament; einmalige Änderungen wie Ausflug, Ausfall oder Projekttag überschreiben nur diesen Tag.
-- **Praktische Vorbereitung statt bloßer Fachnamen:** Zu Fächern oder Tagen gehören konkrete Mitbringsel (Sportbeutel, Schwimmsachen, Geodreieck, Einverständniserklärung) sowie anstehende Aufgaben oder Klassenarbeiten mit Fälligkeit.
+- **Praktische Vorbereitung statt bloßer Fachnamen:** Zu Fächern oder Tagen gehören konkrete Mitbringsel (Sportbeutel, Schwimmsachen, Geodreieck, Einverständniserklärung) als abhakbare Vorabend-Checkliste sowie anstehende Aufgaben oder Klassenarbeiten mit Fälligkeit.
+- **Optionale Fächer- & Notenübersicht (Opt-in):** Für ältere Schüler und Familien, die Noten und Halbjahresstände bewusst mitpflegen möchten, bleibt die optionale Noten- & Fächeransicht (standardmäßig aus) sauber zuschaltbar.
 - **Kindgerecht ohne kindisch zu wirken:** Klar genug für Grundschulkinder beim selbstständigen Packen, sachlich genug für ältere Jugendliche.
 - **Wenig Pflegeaufwand:** Änderungen am Stundenplan sind rasch erledigt, ohne den gesamten Plan neu aufsetzen zu müssen.
 
 ## 5. Ausdrückliche Nicht-Erwartungen
-- **Kein Schulverwaltungs- oder Notensystem:** Keine gewichteten Zeugnisprognosen, keine Notenspiegel, keine Lehrer-Eltern-Kommunikation und keine Arbeitsblatt-Ablage.
+- **Kein aufgezwungenes Schulverwaltungs- oder Kommunikationsportal:** Keine Lehrer-Eltern-Chats, keine Arbeitsblatt-Ablage und kein Zwang zur Notenpflege – die Notenansicht bleibt freiwilliges Opt-in (standardmäßig aus).
 - **Kein Zwang zu externen Schulportalen:** Bundesland-spezifische Vertretungsplan-Schnittstellen brechen ständig; der Kernalltag muss auch vollständig ohne externe Konten und Zugänge rund laufen.
 - **Kein elterliches Kontroll- oder Belohnungssystem:** Keine minutiöse Hausaufgaben-Überwachung, kein Punktabzug und kein pädagogischer Zeigefinger.
 - **Keine überladene Jahres- oder Projektplanung:** Keine komplexen Lernpläne mit Abhängigkeiten oder Zeitauswertungen.

@@ -3,10 +3,14 @@ import { Avatar } from '../components/Avatar';
 import { ModuleHeader } from '../components/Header';
 import { GlyphIcon, Icon } from '../components/Icon';
 import { Modal, useModalClose } from '../components/Modal';
+import type { ModuleId } from '../components/ModuleNav';
 import { OverlayToast } from '../components/OverlayToast';
 import { PersonPicker } from '../components/PersonPicker';
 import { t, useLanguage } from '../i18n';
+import { useToday } from '../lib/clock';
+import { cleaningStore, computeCleaningMetrics, daysUntilDue } from '../lib/cleaning';
 import { fmt } from '../lib/dates';
+import { financeStore, groupLedgers } from '../lib/finance';
 import {
   FLATSHARE_PRESENCES,
   PRESENCE_EMOJI,
@@ -27,8 +31,9 @@ import { noteStyle } from '../pinboard/layout';
 import { onFlatshareViewRequest, type BoardView } from '../lib/flatshareNav';
 import { haptic } from '../lib/haptics';
 import { useSessionScroll } from '../lib/hooks';
+import { usePersisted } from '../lib/persisted';
 import { playSound } from '../lib/sounds';
-import { useMiniApps } from '../modules/miniAppsStore';
+import { isBuiltInMiniAppEnabled, useMiniApps } from '../modules/miniAppsStore';
 import { addToShoppingSink, useHasShoppingSink } from '../modules/shoppingProviders';
 import { useStore } from '../store';
 import type { Member } from '../types';
@@ -38,12 +43,38 @@ import './flatshare.css';
 type Panel = { kind: 'note'; note?: FlatshareNote } | { kind: 'presence'; member: Member } | { kind: BoardView };
 type Notice = { text: string; undo?: () => void };
 
-export function FlatshareModule({ onSettings }: { onSettings: () => void }) {
+export function FlatshareModule({ onSettings, onOpenModule }: { onSettings: () => void; onOpenModule?: (id: ModuleId) => void }) {
   const lang = useLanguage();
-  const { members, memberById } = useStore();
-  const allowed = useMiniApps().builtInMembers?.flatshare;
+  const { members, memberById, settings } = useStore();
+  const miniApps = useMiniApps();
+  const allowed = miniApps.builtInMembers?.flatshare;
   const residents = useMemo(() => flatshareResidents(members, allowed), [members, allowed]);
   const hasShopping = useHasShoppingSink(true);
+  const cleaningEnabled = Boolean(onOpenModule && isBuiltInMiniAppEnabled('cleaning', miniApps, settings.schoolEnabled, true));
+  const financeEnabled = Boolean(onOpenModule && isBuiltInMiniAppEnabled('finance', miniApps, settings.schoolEnabled, true));
+  const today = useToday();
+  const cleaningState = usePersisted(cleaningStore);
+  const financeState = usePersisted(financeStore);
+  const cleaningBridge = useMemo(() => {
+    if (!cleaningEnabled) return null;
+    const active = cleaningState.tasks.filter((task) => task.active);
+    const metrics = computeCleaningMetrics(
+      active,
+      residents.map((r) => r.id),
+      today,
+    );
+    const dueTasks = active
+      .filter((task) => daysUntilDue(task.dueDate, today) <= 0)
+      .sort((a, b) => a.dueDate.localeCompare(b.dueDate))
+      .slice(0, 2);
+    return { dueCount: metrics.overdueCount + metrics.dueTodayCount, total: metrics.total, dueTasks };
+  }, [cleaningEnabled, cleaningState.tasks, residents, today]);
+  const financeBridge = useMemo(() => {
+    if (!financeEnabled) return null;
+    const ledgers = groupLedgers(financeState);
+    const openTransfers = ledgers.reduce((sum, l) => sum + l.transfers.length, 0);
+    return { openTransfers, hasEntries: financeState.expenses.length > 0 };
+  }, [financeEnabled, financeState]);
   const { state, toggleNotePin } = useFlatshare();
   const notes = useMemo(() => boardNotes(state.notes), [state.notes]);
   const low = useMemo(() => state.supplies.filter((s) => s.status === 'low'), [state.supplies]);
@@ -219,6 +250,49 @@ export function FlatshareModule({ onSettings }: { onSettings: () => void }) {
                   <GlyphIcon name="wappRight" glyph="›" />
                 </button>
               </section>
+              {cleaningBridge && onOpenModule && (
+                <section className="wg-card wg-bridge">
+                  <h3>
+                    {t('nav.cleaning')}
+                    {cleaningBridge.dueCount > 0 && <small>{t('flatshare.bridgeCleaningDue', { n: cleaningBridge.dueCount })}</small>}
+                  </h3>
+                  {cleaningBridge.dueTasks.length > 0 ? (
+                    cleaningBridge.dueTasks.map((task) => (
+                      <div className="wg-extra-row" key={task.id}>
+                        <span aria-hidden>🧹</span>
+                        <strong>{task.title}</strong>
+                      </div>
+                    ))
+                  ) : (
+                    <span className="muted">
+                      {t(cleaningBridge.total > 0 ? 'flatshare.bridgeCleaningOk' : 'flatshare.bridgeCleaningEmpty')}
+                    </span>
+                  )}
+                  <button type="button" className="wg-all" onClick={() => onOpenModule('cleaning')}>
+                    {t('flatshare.bridgeOpenCleaning')}
+                    <GlyphIcon name="wappRight" glyph="›" />
+                  </button>
+                </section>
+              )}
+              {financeBridge && onOpenModule && (
+                <section className="wg-card wg-bridge">
+                  <h3>
+                    {t('nav.finance')}
+                    {financeBridge.openTransfers > 0 && (
+                      <small>{t('flatshare.bridgeFinanceOpen', { n: financeBridge.openTransfers })}</small>
+                    )}
+                  </h3>
+                  <span className="muted">
+                    {financeBridge.openTransfers > 0
+                      ? t('flatshare.bridgeFinanceHint')
+                      : t(financeBridge.hasEntries ? 'flatshare.bridgeFinanceSettled' : 'flatshare.bridgeFinanceEmpty')}
+                  </span>
+                  <button type="button" className="wg-all" onClick={() => onOpenModule('finance')}>
+                    {t('flatshare.bridgeOpenFinance')}
+                    <GlyphIcon name="wappRight" glyph="›" />
+                  </button>
+                </section>
+              )}
             </aside>
           </div>
         </div>

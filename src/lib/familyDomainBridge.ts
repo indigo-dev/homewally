@@ -1019,6 +1019,7 @@ const createFinanceAdapter = () =>
       readIdList(out, state.groups ?? [], { prefix: 'group:' });
       readIdList(out, state.chores, { prefix: 'chore:' });
       readIdList(out, state.choreLogs, { prefix: 'chorelog:' });
+      readIdList(out, state.allowanceTxs ?? [], { prefix: 'tx:' });
       return out;
     },
     merge(cur, activeRecords, removedSet) {
@@ -1053,6 +1054,7 @@ const createFinanceAdapter = () =>
         groups: mergeIdList(cur.groups ?? [], activeRecords, removedSet, { prefix: 'group:' }),
         chores: mergeIdList(cur.chores, activeRecords, removedSet, { prefix: 'chore:' }),
         choreLogs: mergeIdList(cur.choreLogs, activeRecords, removedSet, { prefix: 'chorelog:' }),
+        allowanceTxs: mergeIdList(cur.allowanceTxs ?? [], activeRecords, removedSet, { prefix: 'tx:' }),
       };
     },
   });
@@ -1080,31 +1082,12 @@ const createTrainingAdapter = () =>
       const out: Record<string, Record<string, unknown>> = {};
       readIdList(out, state.plan, { prefix: 'plan:', tagKey: 'kind', tagValue: 'plan' });
       readIdList(out, state.logs, { prefix: 'log:', tagKey: 'kind', tagValue: 'log' });
-      for (const w of state.weights) {
-        if (w.memberId && isDemoId(w.memberId)) continue;
-        out[safeRecordKey('weight', `${w.date}:${w.memberId ?? 'all'}`)] = { kind: 'weight', ...toRecord(w) };
-      }
       return out;
     },
     merge(cur, activeRecords, removedSet) {
-      const weights = new Map<string, Record<string, unknown>>();
-      for (const w of cur.weights) {
-        const key = `${w.date}:${w.memberId ?? 'all'}`;
-        if (removedSet.has(safeRecordKey('weight', key))) continue;
-        weights.set(key, { ...w });
-      }
-      for (const raw of Object.values(activeRecords)) {
-        const rec = asRecord(raw);
-        if (rec?.kind === 'weight' && typeof rec.date === 'string') {
-          const memberId = typeof rec.memberId === 'string' && rec.memberId ? rec.memberId : undefined;
-          if (memberId && isDemoId(memberId)) continue;
-          weights.set(`${rec.date}:${memberId ?? 'all'}`, omitKeys(rec, 'kind'));
-        }
-      }
       return {
         plan: mergeIdList(cur.plan, activeRecords, removedSet, { prefix: 'plan:', tagKey: 'kind', tagValue: 'plan' }),
         logs: mergeIdList(cur.logs, activeRecords, removedSet, { prefix: 'log:', tagKey: 'kind', tagValue: 'log' }),
-        weights: [...weights.values()],
       };
     },
   });
@@ -1268,9 +1251,9 @@ export function clearSyncedDomainStores(): void {
     departuresStore.set((cur) => ({ ...cur, stops: [], routes: [], home: undefined }));
     studyStore.restore({ courses: [], deadlines: [], sessions: [] });
     timerStore.set((cur) => ({ ...cur, sessions: [] }));
-    financeStore.restore({ plans: [], paid: [], expenses: [], groups: [], chores: [], choreLogs: [] });
+    financeStore.restore({ plans: [], paid: [], expenses: [], groups: [], chores: [], choreLogs: [], allowanceTxs: [] });
     medsStore.set((cur) => ({ ...cur, medications: [], logs: [] }));
-    trainingStore.restore({ plan: [], logs: [], weights: [] });
+    trainingStore.restore({ plan: [], logs: [] });
     myDayStore.set((cur) => ({ ...cur, tasks: [] }));
   });
 }

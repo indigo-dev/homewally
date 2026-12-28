@@ -73,6 +73,21 @@ export interface ExpenseGroup {
   splid?: { lastSync: string; skipped: number };
 }
 
+export type AllowanceTxKind = 'credit' | 'payout';
+export interface AllowanceTransaction {
+  id: string;
+  memberId: string;
+  /** YYYY-MM-DD */
+  date: string;
+  /** Positive cents amount; direction is determined by `kind` */
+  cents: number;
+  kind: AllowanceTxKind;
+  note?: string;
+  /** Optional linked allowance period when credited from a periodic payout */
+  period?: string;
+  createdAt: number;
+}
+
 export interface FinanceData {
   plans: AllowancePlan[];
   paid: AllowanceDue[];
@@ -80,6 +95,7 @@ export interface FinanceData {
   groups?: ExpenseGroup[];
   chores: ChoreTask[];
   choreLogs: ChoreCompletion[];
+  allowanceTxs?: AllowanceTransaction[];
 }
 
 const validCents = (value: unknown): value is number =>
@@ -221,6 +237,24 @@ export function parseFinance(raw: unknown): FinanceData {
     const matches = [...legacy].filter(([, name]) => name === item.group);
     item.groupId = matches.length === 1 && !groups.some((g) => !g.groupId && g.name === item.group) ? matches[0][0] : null;
   }
+  const allowanceTxs = parseList(obj.allowanceTxs, (row): AllowanceTransaction | null => {
+    if (!isRecord(row) || typeof row.id !== 'string' || !row.id || typeof row.memberId !== 'string' || !row.memberId) return null;
+    if (!validCents(row.cents) || !isYmd(row.date)) return null;
+    if (row.kind !== 'credit' && row.kind !== 'payout') return null;
+    const note = typeof row.note === 'string' && row.note.trim() ? row.note.trim().slice(0, 120) : undefined;
+    const period = typeof row.period === 'string' && row.period.trim() ? row.period.trim() : undefined;
+    const createdAt = typeof row.createdAt === 'number' && Number.isFinite(row.createdAt) ? row.createdAt : Date.now();
+    return {
+      id: row.id,
+      memberId: row.memberId,
+      date: row.date,
+      cents: row.cents,
+      kind: row.kind,
+      ...(note ? { note } : {}),
+      ...(period ? { period } : {}),
+      createdAt,
+    };
+  });
   return {
     plans: [...new Map(plans.map((plan) => [plan.memberId, plan])).values()],
     paid: [...new Map(paid.map((item) => [allowanceKey(item), item])).values()],
@@ -228,6 +262,9 @@ export function parseFinance(raw: unknown): FinanceData {
     groups: [...new Map(groups.map((g) => [g.id, g])).values()],
     chores: [...new Map(chores.map((chore) => [chore.id, chore])).values()],
     choreLogs: [...new Map(choreLogs.map((log) => [log.id, log])).values()],
+    allowanceTxs: [...new Map(allowanceTxs.map((tx) => [tx.id, tx])).values()].sort(
+      (a, b) => b.date.localeCompare(a.date) || b.createdAt - a.createdAt,
+    ),
   };
 }
 
@@ -275,6 +312,8 @@ export interface FinanceSettings {
   /** Legacy field kept for backward compatibility; start tab is derived from `featureOrder`. */
   defaultTab?: FinanceTab;
   showInCalendar: boolean;
+  /** Optional earnable chores / bonus payouts inside Allowance (off by default) */
+  choresEnabled?: boolean;
   featureOrder?: FinanceFeatureId[];
   enabledFeatures?: Record<FinanceFeatureId, boolean>;
 }
@@ -301,9 +340,10 @@ export function defaultFinanceFeature(settings: FinanceSettings): FinanceFeature
 function parseFinanceSettings(raw: unknown): FinanceSettings {
   const obj = isRecord(raw) ? raw : {};
   const showInCalendar = typeof obj.showInCalendar === 'boolean' ? obj.showInCalendar : true;
+  const choresEnabled = obj.choresEnabled === true;
   const featureOrder = normalizeFinanceFeatureOrder(obj.featureOrder, obj.defaultTab);
   const enabledFeatures = normalizeFinanceEnabledFeatures(obj.enabledFeatures);
-  return { showInCalendar, featureOrder, enabledFeatures };
+  return { showInCalendar, choresEnabled, featureOrder, enabledFeatures };
 }
 
 // Remove obsolete credentials in place while preserving even unknown or invalid historical fields.
@@ -611,6 +651,92 @@ export function recordPayout(expected: FinanceData, due: AllowanceDue | undefine
   };
 }
 
+/** Computes the current allowance account balance (in cents) for one child. */
+export function allowanceBalanceCents(txs: readonly AllowanceTransaction[] | undefined, memberId: string): number {
+  if (!txs?.length) return 0;
+  let total = 0;
+  for (const tx of txs) {
+    if (tx.memberId !== memberId) continue;
+    total += tx.kind === 'credit' ? tx.cents : -tx.cents;
+  }
+  return total;
+}
+
+export function addAllowanceTransaction(tx: Omit<AllowanceTransaction, 'id' | 'createdAt'>): AllowanceTransaction | undefined {
+  if (!tx.memberId || !validCents(tx.cents) || !isYmd(tx.date)) return undefined;
+  const entry: AllowanceTransaction = {
+    id: uid(),
+    memberId: tx.memberId,
+    date: tx.date,
+    cents: tx.cents,
+    kind: tx.kind,
+    ...(tx.note?.trim() ? { note: tx.note.trim().slice(0, 120) } : {}),
+    ...(tx.period ? { period: tx.period } : {}),
+    createdAt: Date.now(),
+  };
+  financeStore.set((cur) => ({
+    ...cur,
+    allowanceTxs: [entry, ...(cur.allowanceTxs ?? [])].sort((a, b) => b.date.localeCompare(a.date) || b.createdAt - a.createdAt),
+  }));
+  return entry;
+}
+
+export function removeAllowanceTransaction(id: string): AllowanceTransaction | undefined {
+  let removed: AllowanceTransaction | undefined;
+  financeStore.set((cur) => {
+    const list = cur.allowanceTxs ?? [];
+    removed = list.find((tx) => tx.id === id);
+    if (!removed) return cur;
+    return { ...cur, allowanceTxs: list.filter((tx) => tx.id !== id) };
+  });
+  return removed;
+}
+
+export function restoreAllowanceTransaction(tx: AllowanceTransaction): void {
+  financeStore.set((cur) => {
+    const list = cur.allowanceTxs ?? [];
+    if (list.some((item) => item.id === tx.id)) return cur;
+    return {
+      ...cur,
+      allowanceTxs: [tx, ...list].sort((a, b) => b.date.localeCompare(a.date) || b.createdAt - a.createdAt),
+    };
+  });
+}
+
+/** Credits a due periodic allowance (and optional open bonuses) straight onto the child's balance account with atomic Undo. */
+export function creditAllowanceToAccount(expected: FinanceData, due: AllowanceDue, logs: readonly ChoreCompletion[], note?: string) {
+  if (financeStore.get() !== expected) return;
+  const paidOn = dayKey(new Date());
+  const { paid, choreLogs } = expected;
+  const allowanceTxs = expected.allowanceTxs ?? [];
+  if (due.paidOn || paid.some((p) => allowanceKey(p) === allowanceKey(due))) return;
+  if (logs.some((log) => log.paidOn || !choreLogs.includes(log) || due.memberId !== log.memberId)) return;
+  const totalCents = due.cents + logs.reduce((sum, l) => sum + l.cents, 0);
+  const creditTx: AllowanceTransaction = {
+    id: uid(),
+    memberId: due.memberId,
+    date: paidOn,
+    cents: totalCents,
+    kind: 'credit',
+    note: note?.trim() ? note.trim().slice(0, 120) : undefined,
+    period: due.period,
+    createdAt: Date.now(),
+  };
+  const next: FinanceData = {
+    ...expected,
+    paid: [...paid, { memberId: due.memberId, period: due.period, date: due.date, cents: due.cents, paidOn }],
+    choreLogs: choreLogs.map((log) => (logs.includes(log) ? { ...log, paidOn } : log)),
+    allowanceTxs: [creditTx, ...allowanceTxs].sort((a, b) => b.date.localeCompare(a.date) || b.createdAt - a.createdAt),
+  };
+  financeStore.set(next);
+  return () => {
+    const current = financeStore.get();
+    if (current.paid !== next.paid || current.choreLogs !== next.choreLogs || current.allowanceTxs !== next.allowanceTxs) return false;
+    financeStore.set({ ...current, paid, choreLogs, allowanceTxs });
+    return true;
+  };
+}
+
 export function expenseGroupKey(item: Expense): string {
   return item.groupId ? 'group:' + item.groupId : 'local:' + item.group;
 }
@@ -783,6 +909,7 @@ export function pruneFinanceMember(memberId: string): void {
     groups: (cur.groups ?? []).map((g) => ({ ...g, memberIds: g.memberIds.filter((id) => id !== memberId) })),
     chores: cur.chores,
     choreLogs: cur.choreLogs.filter((log) => log.memberId !== memberId),
+    allowanceTxs: (cur.allowanceTxs ?? []).filter((tx) => tx.memberId !== memberId),
   }));
 }
 

@@ -215,11 +215,11 @@ describe('remove demo data', () => {
     const cal = s.config.newCalendar('Arbeit', 'https://example.org/a.ics', ['me']);
     s.config.configStore.set((c) => ({ ...c, members: [me], calendars: [cal] }));
     s.todos.set([{ id: 'own-todo', text: 'Mine', memberIds: ['me'], done: false, createdAt: 1 }]);
-    s.trainingSettings.set((cur) => ({ ...cur, goals: { me: { goalWeightKg: 68 } } }));
+    s.trainingSettings.set((cur) => ({ ...cur, pausedMembers: { me: true } }));
     s.shopping.set((st) => ({ ...st, list: [{ itemId: 'milk', qty: 3, addedAt: 1 }], bought: { milk: 2, flour: 1 } }));
 
     const { members } = s.loadDemo(TODAY);
-    expect(s.trainingSettings.get().goals?.[members[0].id]?.goalWeightKg).toBeDefined();
+    expect(s.training.get().plan.some((p) => p.memberId === members[0].id)).toBe(true);
     // the family assigns its calendar to a demo person too
     s.config.configStore.set((c) => ({ ...c, calendars: c.calendars.map((x) => ({ ...x, memberIds: [...x.memberIds, members[0].id] })) }));
     expect(s.hasDemoData(s.demoSummary())).toBe(true);
@@ -242,7 +242,7 @@ describe('remove demo data', () => {
     expect(s.cycle.get().logs).toEqual([]);
     expect(s.meals.get().plan).toEqual({});
     expect(s.training.get().plan).toEqual([]);
-    expect(s.trainingSettings.get().goals).toEqual({ me: { goalWeightKg: 68 } });
+    expect(s.trainingSettings.get().pausedMembers).toEqual({ me: true });
     expect(s.study.get().courses).toEqual([]);
     expect(s.departures.get().stops).toEqual([]);
     expect(s.schoolExtras.get().supplies).toEqual([]);

@@ -5,14 +5,18 @@ import { OverlayToast } from '../components/OverlayToast';
 import { t } from '../i18n';
 import { useToday } from '../lib/clock';
 import {
+  allowanceBalanceCents,
   allowanceTimeline,
+  creditAllowanceToAccount,
   financeStore,
   nextAllowanceForPlan,
   recordPayout,
+  restoreAllowanceTransaction,
   setAllowancePaid,
   type AllowanceDue,
   type AllowancePlan,
   type AllowanceTimelineItem,
+  type AllowanceTransaction,
   type ChoreCompletion,
   type ChoreTask,
   type FinanceData,
@@ -23,7 +27,7 @@ import { playSound } from '../lib/sounds';
 import { useCheckOff } from '../lib/useCheckOff';
 import { useStore } from '../store';
 import type { Member } from '../types';
-import { AllowanceHistoryModal, ChoreEditor, PlanEditor, SporadicChoreModal } from './FinanceAllowanceModals';
+import { AllowanceAccountModal, AllowanceHistoryModal, ChoreEditor, PlanEditor, SporadicChoreModal } from './FinanceAllowanceModals';
 import { compactDate, Empty, money, relativeDaysLabel, saved, todayDate } from './financeShared';
 
 export type AllowancePlanTarget = AllowancePlan | 'new' | { newForMemberId: string } | null;
@@ -39,11 +43,14 @@ interface ChildLane {
   bonuses: ChoreCompletion[];
   bonusCents: number;
   totalOpenCents: number;
+  balanceCents: number;
+  txCount: number;
 }
 
 export function Allowances({
   scopedMembers,
   filterMemberIds,
+  choresEnabled,
   historyOpen,
   setHistoryOpen,
   editingPlan,
@@ -53,6 +60,7 @@ export function Allowances({
 }: {
   scopedMembers: readonly Member[];
   filterMemberIds: readonly string[];
+  choresEnabled: boolean;
   historyOpen: boolean;
   setHistoryOpen: (open: boolean) => void;
   editingPlan: AllowancePlanTarget;
@@ -63,12 +71,18 @@ export function Allowances({
   const { memberById } = useStore();
   const data = usePersisted(financeStore);
   const { plans, paid, chores, choreLogs } = data;
+  const allowanceTxs = useMemo(() => data.allowanceTxs ?? [], [data.allowanceTxs]);
   const today = useToday();
   const { trigger: triggerCheckOff, isCompleting } = useCheckOff();
 
   const [editingChore, setEditingChore] = useState<{ chore: ChoreTask | 'new'; returnToMember: string } | null>(null);
-  const [undo, setUndo] = useState<{ due?: AllowanceDue; bonus: boolean; restore: () => boolean } | null>(null);
-  const [early, setEarly] = useState<{ due: AllowanceDue; logs: ChoreCompletion[]; snapshot: FinanceData } | null>(null);
+  const [accountMemberId, setAccountMemberId] = useState<string | null>(null);
+  const [undo, setUndo] = useState<{ kind: 'payout' | 'payoutBonus' | 'bonus' | 'credited' | 'txDeleted'; restore: () => boolean } | null>(
+    null,
+  );
+  const [early, setEarly] = useState<{ due: AllowanceDue; logs: ChoreCompletion[]; snapshot: FinanceData; toAccount: boolean } | null>(
+    null,
+  );
   const [remove, setRemove] = useState<ChoreCompletion | null>(null);
   const [changed, setChanged] = useState(false);
 
@@ -98,6 +112,9 @@ export function Allowances({
     for (const log of openChoreLogs) {
       if (filterSet.has(log.memberId)) activeIds.add(log.memberId);
     }
+    for (const tx of allowanceTxs) {
+      if (filterSet.has(tx.memberId)) activeIds.add(tx.memberId);
+    }
 
     const out: ChildLane[] = [];
     for (const memberId of activeIds) {
@@ -106,6 +123,8 @@ export function Allowances({
       const plan = planByMember.get(memberId);
       const bonuses = bonusesByMember.get(memberId) ?? [];
       const bonusCents = bonuses.reduce((sum, b) => sum + b.cents, 0);
+      const balanceCents = allowanceBalanceCents(allowanceTxs, memberId);
+      const txCount = allowanceTxs.filter((tx) => tx.memberId === memberId).length;
 
       if (plan) {
         const info = nextAllowanceForPlan(plan, today, paid);
@@ -125,6 +144,8 @@ export function Allowances({
           bonuses,
           bonusCents,
           totalOpenCents: currentDueCents + bonusCents,
+          balanceCents,
+          txCount,
         });
       } else {
         out.push({
@@ -134,6 +155,8 @@ export function Allowances({
           bonuses,
           bonusCents,
           totalOpenCents: bonusCents,
+          balanceCents,
+          txCount,
         });
       }
     }
@@ -142,20 +165,26 @@ export function Allowances({
       if (a.daysUntilNext !== b.daysUntilNext) return a.daysUntilNext - b.daysUntilNext;
       return a.member.name.localeCompare(b.member.name);
     });
-  }, [plans, paid, openChoreLogs, filterSet, memberById, today]);
+  }, [plans, paid, openChoreLogs, allowanceTxs, filterSet, memberById, today]);
 
-  const pay = (due: AllowanceDue | undefined, logs: ChoreCompletion[], snapshot = data) => {
-    const restore = recordPayout(snapshot, due, logs);
+  const pay = (due: AllowanceDue | undefined, logs: ChoreCompletion[], snapshot = data, toAccount = false) => {
+    const restore =
+      toAccount && due
+        ? creditAllowanceToAccount(snapshot, due, logs, t('finance.accountAllowanceNote'))
+        : recordPayout(snapshot, due, logs);
     if (!restore) {
       setChanged(true);
       return;
     }
-    setUndo({ due, bonus: !!logs.length, restore });
+    setUndo({
+      kind: toAccount ? 'credited' : due && logs.length ? 'payoutBonus' : due ? 'payout' : 'bonus',
+      restore,
+    });
     haptic('match');
     playSound('todoDone');
   };
 
-  const togglePaid = (due: AllowanceDue, withBonus = false) => {
+  const togglePaid = (due: AllowanceDue, withBonus = false, toAccount = false) => {
     if (due.paidOn) {
       setAllowancePaid(due, false);
       setUndo(null);
@@ -164,8 +193,18 @@ export function Allowances({
       return;
     }
     const logs = withBonus ? openChoreLogs.filter((log) => log.memberId === due.memberId) : [];
-    if (due.date > todayDate()) setEarly({ due, logs, snapshot: data });
-    else pay(due, logs);
+    if (due.date > todayDate()) setEarly({ due, logs, snapshot: data, toAccount });
+    else pay(due, logs, data, toAccount);
+  };
+
+  const handleTxDeleted = (tx: AllowanceTransaction) => {
+    setUndo({
+      kind: 'txDeleted',
+      restore: () => {
+        restoreAllowanceTransaction(tx);
+        return true;
+      },
+    });
   };
 
   const paySingleBonus = (log: ChoreCompletion) => {
@@ -191,10 +230,10 @@ export function Allowances({
       {early && (
         <ConfirmDialog
           title={t('finance.early')}
-          confirmLabel={t('finance.markPaid')}
+          confirmLabel={t(early.toAccount ? 'finance.creditToAccountBtn' : 'finance.markPaid')}
           onClose={() => setEarly(null)}
           onConfirm={() => {
-            if (filterSet.has(early.due.memberId)) pay(early.due, early.logs, early.snapshot);
+            if (filterSet.has(early.due.memberId)) pay(early.due, early.logs, early.snapshot, early.toAccount);
             else setChanged(true);
             setEarly(null);
           }}
@@ -224,7 +263,7 @@ export function Allowances({
       {lanes.length > 0 ? (
         <div className="fin-swimlanes" tabIndex={-1}>
           {lanes.map((lane) => {
-            const { member, plan, pastItem, currentItem, nextItem, progress, bonuses, bonusCents, totalOpenCents } = lane;
+            const { member, plan, pastItem, currentItem, nextItem, progress, bonuses, bonusCents, totalOpenCents, balanceCents } = lane;
             const currentOverdue = Boolean(currentItem && !currentItem.paidOn && currentItem.daysFromToday < 0);
             const currentToday = Boolean(currentItem && !currentItem.paidOn && currentItem.daysFromToday === 0);
             const currentTone = currentOverdue ? 'overdue' : currentToday ? 'today' : 'upcoming';
@@ -251,6 +290,10 @@ export function Allowances({
                   </div>
 
                   <div className="fin-lane-status">
+                    <div className="fin-lane-balance">
+                      <span className="muted small">{t('finance.accountBalanceLabel')}</span>
+                      <strong className={balanceCents < 0 ? 'neg' : ''}>{money(balanceCents)}</strong>
+                    </div>
                     <span className={`fin-lane-due ${totalOpenCents > 0 ? 'open' : 'clear'}`}>
                       {totalOpenCents > 0
                         ? t('finance.openTotalLabel', { amount: money(totalOpenCents) })
@@ -262,11 +305,23 @@ export function Allowances({
                         className="btn fin-btn-sm"
                         onClick={() => {
                           haptic('tap');
-                          setBookChoreFor(member.id);
+                          setAccountMemberId(member.id);
                         }}
                       >
-                        {t('finance.addBonusShort')}
+                        {t('finance.accountBtn')}
                       </button>
+                      {choresEnabled && (
+                        <button
+                          type="button"
+                          className="btn fin-btn-sm"
+                          onClick={() => {
+                            haptic('tap');
+                            setBookChoreFor(member.id);
+                          }}
+                        >
+                          {t('finance.addBonusShort')}
+                        </button>
+                      )}
                       {plan ? (
                         <button
                           type="button"
@@ -346,15 +401,24 @@ export function Allowances({
                         <i style={{ width: `${Math.round((currentOverdue ? 1 : progress) * 100)}%` }} />
                       </div>
 
-                      <button
-                        type="button"
-                        className={`btn fin-btn-sm fin-event-btn ${currentOverdue || currentToday ? 'primary' : ''}`}
-                        onClick={() => togglePaid(currentItem, bonusCents > 0)}
-                      >
-                        {bonusCents > 0
-                          ? t('finance.markPaidWithBonus', { amount: money(currentItem.cents + bonusCents) })
-                          : t('finance.markPaidShort')}
-                      </button>
+                      <div className="fin-event-actions">
+                        <button
+                          type="button"
+                          className={`btn fin-btn-sm fin-event-btn ${currentOverdue || currentToday ? 'primary' : ''}`}
+                          onClick={() => togglePaid(currentItem, bonusCents > 0, false)}
+                        >
+                          {bonusCents > 0
+                            ? t('finance.markPaidWithBonus', { amount: money(currentItem.cents + bonusCents) })
+                            : t('finance.markPaidShort')}
+                        </button>
+                        <button
+                          type="button"
+                          className="btn fin-btn-sm fin-event-btn"
+                          onClick={() => togglePaid(currentItem, bonusCents > 0, true)}
+                        >
+                          {t('finance.creditToAccountBtn')}
+                        </button>
+                      </div>
                     </article>
                   )}
 
@@ -419,7 +483,7 @@ export function Allowances({
         />
       )}
 
-      {undo && !changed && !historyOpen && !early && !remove && (
+      {undo && !changed && !historyOpen && !early && !remove && !accountMemberId && (
         <OverlayToast
           tone="ok"
           action={
@@ -436,9 +500,25 @@ export function Allowances({
           }
         >
           {t(
-            undo.due && undo.bonus ? 'finance.payoutWithBonusRecorded' : undo.due ? 'finance.payoutRecorded' : 'finance.bonusPaidRecorded',
+            undo.kind === 'credited'
+              ? 'finance.creditedToAccountToast'
+              : undo.kind === 'txDeleted'
+                ? 'finance.accountTxDeletedToast'
+                : undo.kind === 'payoutBonus'
+                  ? 'finance.payoutWithBonusRecorded'
+                  : undo.kind === 'payout'
+                    ? 'finance.payoutRecorded'
+                    : 'finance.bonusPaidRecorded',
           )}
         </OverlayToast>
+      )}
+
+      {accountMemberId && memberById.get(accountMemberId) && (
+        <AllowanceAccountModal
+          member={memberById.get(accountMemberId)!}
+          onDeleted={handleTxDeleted}
+          onClose={() => setAccountMemberId(null)}
+        />
       )}
 
       {historyOpen && !early && (

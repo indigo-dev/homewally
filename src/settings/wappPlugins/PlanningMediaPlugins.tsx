@@ -395,86 +395,98 @@ export function GamesSettingsPlugin() {
 }
 
 export function DeparturesSettingsPlugin() {
-  const { trafficProvider, setTrafficProvider, mapStyle, setMapStyle, home, setHome } = useDeparturesStore();
+  const { commuteRoutesEnabled, setCommuteRoutesEnabled, trafficProvider, setTrafficProvider, mapStyle, setMapStyle, home, setHome } =
+    useDeparturesStore();
   const [remove, setRemove] = useState(false);
   const { secrets, setSecrets } = useTrafficSecrets();
   const providers: readonly TrafficProvider[] = ['osrm', 'tomtom', 'google'];
   return (
     <div className="form">
-      {home && (
-        <Group title={t('departures.tabRoutes')} note={t('departures.homeHint')}>
-          <div className="set-card">
-            <Row label={t('departures.defaultStart', { name: home.name })}>
-              <button className="btn danger" onClick={() => setRemove(true)}>
-                {t('common.delete')}
-              </button>
-            </Row>
-          </div>
-        </Group>
-      )}
-      {remove && home && (
-        <ConfirmDialog
-          title={t('departures.forgetHome')}
-          confirmLabel={t('common.delete')}
-          onConfirm={() => {
-            setHome(undefined);
-            setRemove(false);
-          }}
-          onClose={() => setRemove(false)}
-        >
-          <p>{t('departures.forgetHint', { name: home.name })}</p>
-        </ConfirmDialog>
-      )}
-      <Group title={t('departures.trafficTitle')} note={t('departures.trafficIntro')}>
+      <Group title={t('departures.commuteToggleTitle')} note={t('departures.commuteToggleNote')}>
         <div className="set-card">
-          <Row label={t('departures.trafficTitle')}>
-            <OptionGroup
-              label={t('departures.trafficTitle')}
-              value={trafficProvider}
-              onChange={(p) => {
-                clearRoadCache();
-                setTrafficProvider(p);
-              }}
-              options={providers.map((p) => ({ value: p, label: t(`departures.providers.${p}.title`) }))}
-            />
+          <Row label={t('departures.commuteToggleLabel')} hint={t('departures.commuteToggleHint')}>
+            <Switch checked={commuteRoutesEnabled} onChange={setCommuteRoutesEnabled} label={t('departures.commuteToggleLabel')} />
           </Row>
-          {trafficProvider === 'tomtom' && (
-            <Row label={t('departures.tomtomKeyLabel')} hint={t('departures.tomtomKeyHint')}>
-              <input
-                type="password"
-                aria-label={t('departures.tomtomKeyLabel')}
-                value={secrets.tomtomKey}
-                placeholder="TomTom API Key"
-                autoComplete="off"
-                onChange={(e) => {
-                  clearRoadCache();
-                  setSecrets({ ...secrets, tomtomKey: e.target.value.trim() });
-                }}
-              />
-            </Row>
-          )}
-          {trafficProvider === 'google' && (
-            <Row label={t('departures.googleKeyLabel')} hint={t('departures.googleKeyHint')}>
-              <input
-                type="password"
-                aria-label={t('departures.googleKeyLabel')}
-                value={secrets.googleKey}
-                placeholder="Google Routes API Key"
-                autoComplete="off"
-                onChange={(e) => {
-                  clearRoadCache();
-                  setSecrets({ ...secrets, googleKey: e.target.value.trim() });
-                }}
-              />
-            </Row>
-          )}
         </div>
       </Group>
-      <Group title={t('departures.mapStyleTitle')} note={t('departures.mapStyleNote')}>
-        <div className="set-card">
-          <MapStylePicker value={mapStyle} onChange={setMapStyle} />
-        </div>
-      </Group>
+      {commuteRoutesEnabled && (
+        <>
+          {home && (
+            <Group title={t('departures.tabRoutes')} note={t('departures.homeHint')}>
+              <div className="set-card">
+                <Row label={t('departures.defaultStart', { name: home.name })}>
+                  <button className="btn danger" onClick={() => setRemove(true)}>
+                    {t('common.delete')}
+                  </button>
+                </Row>
+              </div>
+            </Group>
+          )}
+          {remove && home && (
+            <ConfirmDialog
+              title={t('departures.forgetHome')}
+              confirmLabel={t('common.delete')}
+              onConfirm={() => {
+                setHome(undefined);
+                setRemove(false);
+              }}
+              onClose={() => setRemove(false)}
+            >
+              <p>{t('departures.forgetHint', { name: home.name })}</p>
+            </ConfirmDialog>
+          )}
+          <Group title={t('departures.trafficTitle')} note={t('departures.trafficIntro')}>
+            <div className="set-card">
+              <Row label={t('departures.trafficTitle')}>
+                <OptionGroup
+                  label={t('departures.trafficTitle')}
+                  value={trafficProvider}
+                  onChange={(p) => {
+                    clearRoadCache();
+                    setTrafficProvider(p);
+                  }}
+                  options={providers.map((p) => ({ value: p, label: t(`departures.providers.${p}.title`) }))}
+                />
+              </Row>
+              {trafficProvider === 'tomtom' && (
+                <Row label={t('departures.tomtomKeyLabel')} hint={t('departures.tomtomKeyHint')}>
+                  <input
+                    type="password"
+                    aria-label={t('departures.tomtomKeyLabel')}
+                    value={secrets.tomtomKey}
+                    placeholder="TomTom API Key"
+                    autoComplete="off"
+                    onChange={(e) => {
+                      clearRoadCache();
+                      setSecrets({ ...secrets, tomtomKey: e.target.value.trim() });
+                    }}
+                  />
+                </Row>
+              )}
+              {trafficProvider === 'google' && (
+                <Row label={t('departures.googleKeyLabel')} hint={t('departures.googleKeyHint')}>
+                  <input
+                    type="password"
+                    aria-label={t('departures.googleKeyLabel')}
+                    value={secrets.googleKey}
+                    placeholder="Google Routes API Key"
+                    autoComplete="off"
+                    onChange={(e) => {
+                      clearRoadCache();
+                      setSecrets({ ...secrets, googleKey: e.target.value.trim() });
+                    }}
+                  />
+                </Row>
+              )}
+            </div>
+          </Group>
+          <Group title={t('departures.mapStyleTitle')} note={t('departures.mapStyleNote')}>
+            <div className="set-card">
+              <MapStylePicker value={mapStyle} onChange={setMapStyle} />
+            </div>
+          </Group>
+        </>
+      )}
     </div>
   );
 }
@@ -506,6 +518,13 @@ export function FinanceSettingsPlugin() {
           <MiniAppMembersPicker appId="finance" />
           <Group title={t('finance.settingsAllowanceTitle')}>
             <div className="set-card">
+              <Row label={t('finance.settingsChoresEnabled')} hint={t('finance.settingsChoresEnabledHint')}>
+                <Switch
+                  checked={Boolean(settings.choresEnabled)}
+                  onChange={(choresEnabled) => updateSettings({ choresEnabled })}
+                  label={t('finance.settingsChoresEnabled')}
+                />
+              </Row>
               <Row label={t('finance.settingsShowInCalendar')} hint={t('finance.settingsShowInCalendarHint')}>
                 <Switch
                   checked={settings.showInCalendar}

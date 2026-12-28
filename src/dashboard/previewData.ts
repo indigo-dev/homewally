@@ -467,7 +467,6 @@ export function buildPreviewDashData(members: Member[], lang: string): DashData 
         loggedAt: 2,
       },
     ],
-    weights: [],
   };
 
   const previewStudy: StudyState = {

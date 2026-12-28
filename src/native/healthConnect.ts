@@ -42,10 +42,9 @@ export function useHealthConnectSettings() {
 }
 
 export type HealthConnectSyncResult =
-  | { ok: true; workoutsAdded: number; weightsUpdated: number }
-  | { ok: false; reason: 'unsupported' | 'requires_android_14' | 'denied' | 'error' };
+  { ok: true; workoutsAdded: number } | { ok: false; reason: 'unsupported' | 'requires_android_14' | 'denied' | 'error' };
 
-/** Reads recent workouts & weight readings from Android Health Connect and merges them into trainingStore. */
+/** Reads recent workouts from Android Health Connect and merges them into trainingStore. */
 export async function syncHealthConnectTraining(days = 30): Promise<HealthConnectSyncResult> {
   if (!capabilities.healthConnect) return { ok: false, reason: 'unsupported' };
   const cfg = healthConnectStore.get();
@@ -58,11 +57,11 @@ export async function syncHealthConnectTraining(days = 30): Promise<HealthConnec
     const payload = await HealthConnectBridge.syncTraining({ days });
     if (!valid()) return { ok: false, reason: 'error' };
     const merged = mergeHealthConnectData(trainingStore.get(), payload, cfg.memberId);
-    if (merged.workoutsAdded > 0 || merged.weightsUpdated > 0) {
+    if (merged.workoutsAdded > 0) {
       trainingStore.set(merged.next);
     }
     healthConnectStore.set((cur) => ({ ...cur, lastSyncedAt: Date.now() }));
-    return { ok: true, workoutsAdded: merged.workoutsAdded, weightsUpdated: merged.weightsUpdated };
+    return { ok: true, workoutsAdded: merged.workoutsAdded };
   } catch (err) {
     const msg = err instanceof Error ? err.message.toLowerCase() : '';
     if (msg.includes('requires_android_14')) return { ok: false, reason: 'requires_android_14' };

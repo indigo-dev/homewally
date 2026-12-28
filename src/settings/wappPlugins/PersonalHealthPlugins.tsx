@@ -5,14 +5,7 @@ import { isBasicBirthdayFeature, isBirthdayFeatureEnabled, useBirthdaySettings, 
 import { useCycle } from '../../lib/cycle';
 import { healthFeatureOrderOf, isBasicHealthFeature, isHealthFeatureEnabled, useHealth, type HealthFeatureId } from '../../lib/health';
 import { isBasicMedFeature, isMedFeatureEnabled, medFeatureOrderOf, useMeds, type MedFeatureId } from '../../lib/meds';
-import {
-  isBasicTrainingFeature,
-  isTrainingFeatureEnabled,
-  trainingFeatureOrderOf,
-  trainingParticipants,
-  useTraining,
-  type TrainingFeatureId,
-} from '../../lib/training';
+import { trainingParticipants, useTraining } from '../../lib/training';
 import { useMiniApps } from '../../modules/miniAppsStore';
 import { syncHealthConnectTraining, useHealthConnectSettings } from '../../native/healthConnect';
 import { capabilities } from '../../native/platform';
@@ -140,32 +133,10 @@ export function CycleSettingsPlugin() {
 
 export function TrainingSettingsPlugin() {
   const members = trainingParticipants(useStore().members, useMiniApps().builtInMembers?.training);
-  const [chosen, setChosen] = useState<string | null>(null);
-  const person = members.find((m) => m.id === chosen);
-  const { settings, updateSettings, setFeatureEnabled, moveFeatureInOrder, moveFeatureToIndex } = useTraining();
+  const { settings, updateSettings } = useTraining();
   const { state: hc, update: updateHc } = useHealthConnectSettings();
   const [hcBusy, setHcBusy] = useState(false);
   const [hcStatus, setHcStatus] = useState<string | null>(null);
-  const weightEnabled = isTrainingFeatureEnabled(settings, 'weight');
-  const goal = person ? settings.goals?.[person.id] : undefined;
-  const goalInput = (key: 'goalWeightKg' | 'goalBodyFatPct', label: string, min: number, max: number) => (
-    <input
-      key={`${person?.id}:${key}:${goal?.[key]}`}
-      type="number"
-      aria-label={label}
-      step="0.1"
-      min={min}
-      max={max}
-      style={{ width: 96 }}
-      defaultValue={goal?.[key] ?? ''}
-      placeholder="–"
-      onBlur={(e) => {
-        if (!person || !e.currentTarget.reportValidity()) return;
-        const value = e.currentTarget.value;
-        updateSettings({ goals: { ...settings.goals, [person.id]: { ...goal, [key]: value ? Number(value) : undefined } } });
-      }}
-    />
-  );
 
   const syncHealthConnect = async () => {
     setHcBusy(true);
@@ -182,33 +153,16 @@ export function TrainingSettingsPlugin() {
         );
         return;
       }
-      setHcStatus(t('training.hcSynced', { workouts: res.workoutsAdded, weights: res.weightsUpdated }));
+      setHcStatus(t('training.hcSynced', { workouts: res.workoutsAdded }));
     } catch {
       setHcStatus(t('training.hcError'));
     } finally {
       setHcBusy(false);
     }
   };
-  const featureItems: FeatureOrderItem<TrainingFeatureId>[] = trainingFeatureOrderOf(settings).map((id) => ({
-    id,
-    label: t(`training.tabs.${id}`),
-    hint: t(`training.featureHints.${id}`),
-    icon: id === 'plan' ? '🏋️' : '⚖️',
-    basic: isBasicTrainingFeature(id),
-    enabled: isTrainingFeatureEnabled(settings, id),
-  }));
   return (
     <div className="form">
       <MiniAppMembersPicker appId="training" />
-      <Group title={t('settings.features.sectionTitle')} note={t('settings.features.orderNote')}>
-        <FeatureOrderList
-          items={featureItems}
-          ariaLabel={t('settings.features.sectionTitle')}
-          onToggle={setFeatureEnabled}
-          onMoveBy={moveFeatureInOrder}
-          onMoveTo={moveFeatureToIndex}
-        />
-      </Group>
       <Group title={t('training.settingsPlanTitle')} note={t('training.settingsPlanNote')}>
         <div className="set-card">
           <Row label={t('training.settingsShowInCalendar')} hint={t('training.settingsShowInCalendarHint')}>
@@ -220,38 +174,6 @@ export function TrainingSettingsPlugin() {
           </Row>
         </div>
       </Group>
-      {weightEnabled && (
-        <Group title={t('training.settingsWeightTitle')} note={t('training.settingsWeightNote')}>
-          <div className="set-card">
-            <Row label={t('training.settingsTrackBodyFat')} hint={t('training.settingsTrackBodyFatHint')}>
-              <Switch
-                checked={settings.trackBodyFat}
-                onChange={(v) => updateSettings({ trackBodyFat: v })}
-                label={t('training.settingsTrackBodyFat')}
-              />
-            </Row>
-            <Row label={t('training.choosePerson')}>
-              <PersonPicker
-                mode="single"
-                members={members}
-                value={person?.id ?? null}
-                onChange={setChosen}
-                label={t('training.personLabel')}
-              />
-            </Row>
-            {person && (
-              <Row label={t('training.settingsGoalWeight')} hint={t('training.settingsGoalWeightHint')}>
-                {goalInput('goalWeightKg', t('training.settingsGoalWeight'), 20, 300)}
-              </Row>
-            )}
-            {person && settings.trackBodyFat && (
-              <Row label={t('training.settingsGoalBodyFat')} hint={t('training.settingsGoalBodyFatHint')}>
-                {goalInput('goalBodyFatPct', t('training.settingsGoalBodyFat'), 3, 65)}
-              </Row>
-            )}
-          </div>
-        </Group>
-      )}
       {capabilities.healthConnect && (
         <Group title={t('training.hcTitle')} note={t('training.hcNote')}>
           <div className="set-card">

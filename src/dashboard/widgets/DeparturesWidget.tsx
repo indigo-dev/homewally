@@ -1,5 +1,15 @@
 import { lazy, Suspense, type ReactNode } from 'react';
-import { atTime, departureTime, feedNotice, journeyTime, leaveIn, requestBoard, roadEstimate } from '../../departures/presentation';
+import {
+  atTime,
+  departureBaseInfo,
+  departureDelayLabel,
+  feedNotice,
+  isNoticeableDelay,
+  journeyTime,
+  leaveIn,
+  requestBoard,
+  roadEstimate,
+} from '../../departures/presentation';
 import { t } from '../../i18n';
 import { useMinute } from '../../lib/clock';
 import { useDepartureFeed } from '../../lib/departureFeed';
@@ -97,7 +107,22 @@ function StopSummary({
             ) : (
               `${t('departures.leaveAt', { time: atTime(first.leave, now) })} · `
             )}
-            {size === 's' ? t('departures.departsAt', { time: atTime(new Date(first.dep.when), now) }) : departureTime(first.dep, now)}
+            {size === 's' ? (
+              <>
+                {t('departures.departsAt', { time: atTime(new Date(first.dep.when), now) })}
+                {isNoticeableDelay(first.dep) && <span className="w-dep-warning"> (+{first.dep.delayMin})</span>}
+              </>
+            ) : (
+              <>
+                {departureBaseInfo(first.dep, now)}
+                {departureDelayLabel(first.dep) && (
+                  <>
+                    {' · '}
+                    <span className={isNoticeableDelay(first.dep) ? 'w-dep-warning' : undefined}>{departureDelayLabel(first.dep)}</span>
+                  </>
+                )}
+              </>
+            )}
           </span>
           {size !== 's' && warning}
           {alternative && (size === 'l' || (size === 'm' && !warning)) && (

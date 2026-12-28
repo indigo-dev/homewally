@@ -1,8 +1,10 @@
 export type TransitProduct = 'suburban' | 'subway' | 'tram' | 'bus' | 'regional' | 'express' | 'ferry';
 
 export interface DepartureStop {
-  /** Transitous stop ID or the HAFAS ID from an older backup. */
+  /** Unique board ID (equals the Transitous stop ID for the first board, or a generated uid when the same station is added twice). */
   id: string;
+  /** Transitous stop ID when `id` is a generated board ID (for multiple filtered boards of the same station). */
+  stopId?: string;
   /** Official stop name */
   name: string;
   /** Optional custom short label (e.g. "Schulbus") */
@@ -66,6 +68,8 @@ export interface SavedRoute {
 export interface DeparturesState {
   stops: DepartureStop[];
   routes: SavedRoute[];
+  /** Optional Master-Toggle for commute routes, live traffic & map styles (off by default unless routes exist) */
+  commuteRoutesEnabled?: boolean;
   /** Optional saved Home origin reused as default start for new routes */
   home?: RoutePlace;
   /** Selected routing/traffic provider for car & bike routes */

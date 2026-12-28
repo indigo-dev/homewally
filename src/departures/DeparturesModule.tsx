@@ -29,7 +29,18 @@ import { TRANSIT_SOURCES } from '../lib/transitous';
 import { useStore } from '../store';
 import { RouteEditor } from './RouteEditor';
 import { StopEditor } from './StopEditor';
-import { atTime, departureTime, feedNotice, focusRequestedBoard, journeyInfo, journeyTime, leaveIn, roadEstimate } from './presentation';
+import {
+  atTime,
+  departureBaseInfo,
+  departureDelayLabel,
+  feedNotice,
+  focusRequestedBoard,
+  isNoticeableDelay,
+  journeyInfo,
+  journeyTime,
+  leaveIn,
+  roadEstimate,
+} from './presentation';
 import './departures.css';
 
 const RouteMapModal = lazy(() => import('./RouteMapModal'));
@@ -87,6 +98,23 @@ function BoardMessage({ children }: { children: ReactNode }) {
   );
 }
 
+function DepartureTimeMeta({ dep, now }: { dep: Parameters<typeof departureBaseInfo>[0]; now: Date }) {
+  const base = departureBaseInfo(dep, now);
+  const status = departureDelayLabel(dep);
+  const late = isNoticeableDelay(dep);
+  return (
+    <small>
+      {base}
+      {status && (
+        <>
+          {' · '}
+          <span className={late ? 'dep-delay late' : undefined}>{status}</span>
+        </>
+      )}
+    </small>
+  );
+}
+
 function StopCard({ stop, edit }: { stop: DepartureStop; edit: () => void }) {
   useMinute();
   const now = new Date();
@@ -110,7 +138,7 @@ function StopCard({ stop, edit }: { stop: DepartureStop; edit: () => void }) {
                 <b>
                   {first.dep.line} · {first.dep.direction}
                 </b>
-                <small>{departureTime(first.dep, now)}</small>
+                <DepartureTimeMeta dep={first.dep} now={now} />
               </div>
             </div>
           )}
@@ -124,7 +152,7 @@ function StopCard({ stop, edit }: { stop: DepartureStop; edit: () => void }) {
                 </span>
                 <div className="dep-row-main">
                   <b>{dep.direction}</b>
-                  <small>{departureTime(dep, now)}</small>
+                  <DepartureTimeMeta dep={dep} now={now} />
                   {dep.remark && <small>{dep.remark}</small>}
                 </div>
                 <b className="dep-state">
@@ -265,7 +293,7 @@ export function DeparturesModule() {
   const scrollRef = useSessionScroll<HTMLDivElement>(`departures:scroll:${person ?? 'all'}`);
   const selected = new Set(person ? [person] : []);
   const stops = scopedDepartures(store.stops, selected);
-  const routes = scopedDepartures(store.routes, selected);
+  const routes = store.commuteRoutesEnabled ? scopedDepartures(store.routes, selected) : [];
   const [editor, setEditor] = useState<
     { kind: 'stop'; item?: DepartureStop } | { kind: 'route'; item?: SavedRoute } | { kind: 'choose' }
   >();
@@ -315,7 +343,10 @@ export function DeparturesModule() {
               </button>
             )
           }
-          primary={{ label: t('common.add'), onClick: () => setEditor({ kind: 'choose' }) }}
+          primary={{
+            label: t('common.add'),
+            onClick: () => setEditor(store.commuteRoutesEnabled ? { kind: 'choose' } : { kind: 'stop' }),
+          }}
         />
       </div>
       <div className="dep-scroll" ref={scrollRef}>

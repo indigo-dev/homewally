@@ -188,6 +188,73 @@
     flex-direction: column;
     gap: 10px;
   }
+  .fin-lane-balance {
+    display: flex;
+    align-items: baseline;
+    justify-content: space-between;
+    gap: 8px;
+    padding: 8px 10px;
+    border-radius: calc(var(--radius) * 0.75);
+    background: var(--surface-2);
+    border: 1px solid var(--line);
+    font-variant-numeric: tabular-nums;
+  }
+  .fin-lane-balance strong {
+    font-size: 1.04rem;
+    font-weight: 800;
+    white-space: nowrap;
+  }
+  .fin-lane-balance strong.neg,
+  .fin-account-hero strong.neg {
+    color: var(--danger);
+  }
+  .fin-event-actions {
+    margin-top: auto;
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+  }
+  .fin-account-hero {
+    display: flex;
+    align-items: baseline;
+    justify-content: space-between;
+    gap: 12px;
+    padding: 14px 16px;
+    border-radius: calc(var(--radius) * 0.9);
+    background: var(--surface-2);
+    border: 1px solid var(--line);
+    font-variant-numeric: tabular-nums;
+  }
+  .fin-account-hero strong {
+    font-size: 1.55rem;
+    font-weight: 800;
+  }
+  .fin-account-form {
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+  }
+  .fin-account-seg {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 8px;
+  }
+  .fin-account-note-row {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+  }
+  .fin-account-note-row input {
+    flex: 1 1 200px;
+    min-height: 44px;
+    min-width: 0;
+  }
+  .fin-tx-amt.credit {
+    color: var(--ok);
+  }
+  .fin-tx-amt.payout {
+    color: var(--text);
+  }
   .fin-lane-due {
     font-size: 0.88rem;
     font-weight: 800;

@@ -83,6 +83,7 @@ function sanitizeStop(v: unknown): DepartureStop | null {
     : [];
   return {
     id,
+    ...(typeof v.stopId === 'string' && v.stopId.trim() && v.stopId.trim() !== id ? { stopId: v.stopId.trim() } : {}),
     name,
     label: typeof v.label === 'string' && v.label.trim() ? v.label.trim() : undefined,
     walkMin,
@@ -138,7 +139,16 @@ export function sanitizeDeparturesState(raw: unknown): DeparturesState {
   const trafficProvider: TrafficProvider =
     raw.trafficProvider === 'tomtom' || raw.trafficProvider === 'google' ? raw.trafficProvider : 'osrm';
   const mapStyle = isMapStyleId(raw.mapStyle) && raw.mapStyle !== 'auto' ? raw.mapStyle : undefined;
-  return mapStyle ? { stops, routes, home, trafficProvider, mapStyle } : { stops, routes, home, trafficProvider };
+  const commuteRoutesEnabled =
+    typeof raw.commuteRoutesEnabled === 'boolean' ? raw.commuteRoutesEnabled : routes.length > 0 ? true : undefined;
+  return {
+    stops,
+    routes,
+    ...(commuteRoutesEnabled !== undefined ? { commuteRoutesEnabled } : {}),
+    home,
+    trafficProvider,
+    ...(mapStyle ? { mapStyle } : {}),
+  };
 }
 
 export const departuresStore = persisted<DeparturesState>('fc.departures', sanitizeDeparturesState);
@@ -467,9 +477,10 @@ const CACHE_TTL_MS = 45_000;
 const JOURNEY_CACHE_TTL_MS = 90_000;
 
 // Old backups have numeric HAFAS IDs. Keep saved boards intact and only use an unambiguous name match.
-async function resolveStopId(stop: Pick<DepartureStop, 'id' | 'name'>): Promise<string> {
-  if (!/^\d+$/.test(stop.id)) return stop.id;
-  const cached = stopIdCache.get(stop.id);
+async function resolveStopId(stop: Pick<DepartureStop, 'id' | 'stopId' | 'name'>): Promise<string> {
+  const apiId = stop.stopId || stop.id;
+  if (!/^\d+$/.test(apiId)) return apiId;
+  const cached = stopIdCache.get(apiId);
   if (cached) return cached;
   const normalize = (name: string) =>
     name
@@ -480,12 +491,13 @@ async function resolveStopId(stop: Pick<DepartureStop, 'id' | 'name'>): Promise<
   const matches = (await searchTransitStops(stop.name)).filter((candidate) => normalize(candidate.name) === normalize(stop.name));
   if (matches.length !== 1) throw new Error('Legacy transit stop could not be matched');
   const resolved = matches[0].id;
-  stopIdCache.set(stop.id, resolved);
+  stopIdCache.set(apiId, resolved);
   return resolved;
 }
 
-export function stopFeed(stop: Pick<DepartureStop, 'id' | 'name'>) {
-  const key = JSON.stringify([stop.id, stop.name]);
+export function stopFeed(stop: Pick<DepartureStop, 'id' | 'stopId' | 'name'>) {
+  const apiId = stop.stopId || stop.id;
+  const key = JSON.stringify([apiId, stop.name]);
   const cached = depCache.get(key);
   if (cached) return cached;
   const feed = departureFeed(
@@ -503,7 +515,7 @@ export function stopFeed(stop: Pick<DepartureStop, 'id' | 'name'>) {
   return feed;
 }
 
-export function fetchStopDepartures(stop: Pick<DepartureStop, 'id' | 'name'>, force = false) {
+export function fetchStopDepartures(stop: Pick<DepartureStop, 'id' | 'stopId' | 'name'>, force = false) {
   return stopFeed(stop).fetchData(force);
 }
 
@@ -586,6 +598,10 @@ export function useDeparturesStore() {
     departuresStore.set((cur) => ({ ...cur, trafficProvider }));
   }, []);
 
+  const setCommuteRoutesEnabled = useCallback((commuteRoutesEnabled: boolean) => {
+    departuresStore.set((cur) => ({ ...cur, commuteRoutesEnabled }));
+  }, []);
+
   const setMapStyle = useCallback((mapStyle: MapStyleId) => {
     departuresStore.set((cur) => {
       if (mapStyle === 'auto') {
@@ -600,6 +616,7 @@ export function useDeparturesStore() {
   return {
     stops: state.stops,
     routes: state.routes,
+    commuteRoutesEnabled: state.commuteRoutesEnabled ?? state.routes.length > 0,
     home: state.home,
     trafficProvider: state.trafficProvider ?? 'osrm',
     mapStyle: state.mapStyle ?? 'auto',
@@ -610,6 +627,7 @@ export function useDeparturesStore() {
     removeRoute,
     setHome,
     setTrafficProvider,
+    setCommuteRoutesEnabled,
     setMapStyle,
   };
 }

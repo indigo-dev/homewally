@@ -243,6 +243,15 @@ describe('full backup export & import', () => {
     const choreLog = { id: 'l1', choreId: 'c1', title: 'Müll rausbringen', icon: '🗑️', memberId: 'child', cents: 100, date: '2026-12-06' };
     const splidGroup = { inviteCode: 'PWJE2BP7A', groupId: 'g1', groupName: 'Urlaub', lastSync: '2026-12-06T10:00:00.000Z' };
     const group = { id: 'grp-1', name: 'Haushalt', icon: '🏠', memberIds: ['child'] };
+    const allowanceTx = {
+      id: 'tx-1',
+      memberId: 'child',
+      date: '2026-12-06',
+      cents: 500,
+      kind: 'credit' as const,
+      note: 'Oma',
+      createdAt: 1000,
+    };
     financeStore.restore({
       plans: [plan],
       paid: [paid],
@@ -250,10 +259,12 @@ describe('full backup export & import', () => {
       groups: [{ ...group, splidInviteCode: splidGroup.inviteCode }],
       chores: [chore],
       choreLogs: [choreLog],
+      allowanceTxs: [allowanceTx],
       splidGroups: [splidGroup],
     });
     financeSettingsStore.set({
       showInCalendar: false,
+      choresEnabled: true,
       featureOrder: ['expenses', 'allowance'],
       enabledFeatures: { expenses: true, allowance: true },
     });
@@ -270,9 +281,11 @@ describe('full backup export & import', () => {
       groups: [group, { id: 'legacy:g1', groupId: 'g1', name: 'Urlaub', icon: '✈️', memberIds: [] }],
       chores: [chore],
       choreLogs: [choreLog],
+      allowanceTxs: [allowanceTx],
     });
     expect(financeSettingsStore.get()).toEqual({
       showInCalendar: false,
+      choresEnabled: true,
       featureOrder: ['expenses', 'allowance'],
       enabledFeatures: { expenses: true, allowance: true },
     });
@@ -821,17 +834,13 @@ describe('full backup export & import', () => {
     mealsSettingsStore.set({ showBreakfast: true, showInCalendar: true });
     trainingStore.set({
       plan: [{ id: 'tp1', title: 'Lauf', category: 'cardio', weekday: 1, durationMin: 30, active: true }],
-      logs: [],
-      weights: [{ date: '2026-12-06', kg: 72.5, bodyFatPct: 17.8 }],
+      logs: [
+        { id: 'tl1', date: '2026-12-06', planId: 'tp1', title: 'Lauf', category: 'cardio', durationMin: 32, distanceKm: 5.5, loggedAt: 1 },
+      ],
     });
     trainingSettingsStore.set({
-      goals: { m1: { goalWeightKg: 68, goalBodyFatPct: 18 } },
       showInCalendar: false,
-      goalWeightKg: 70,
-      trackBodyFat: true,
-      goalBodyFatPct: 15.5,
-      featureOrder: ['weight', 'plan'],
-      enabledFeatures: { plan: true, weight: true },
+      pausedMembers: { m1: true },
     });
     studyStore.set({
       courses: [
@@ -946,15 +955,10 @@ describe('full backup export & import', () => {
     expect(cycleSettingsStore.get().discreetMode).toBe(true);
     expect(mealsStore.get().favoriteIds).toEqual(['cat-curry']);
     expect(mealsSettingsStore.get().showBreakfast).toBe(true);
-    expect(trainingStore.get().weights[0]).toMatchObject({ kg: 72.5, bodyFatPct: 17.8 });
+    expect(trainingStore.get().logs[0]).toMatchObject({ title: 'Lauf', distanceKm: 5.5 });
     expect(trainingSettingsStore.get()).toMatchObject({
-      goals: { m1: { goalWeightKg: 68, goalBodyFatPct: 18 } },
       showInCalendar: false,
-      goalWeightKg: 70,
-      trackBodyFat: true,
-      goalBodyFatPct: 15.5,
-      featureOrder: ['weight', 'plan'],
-      enabledFeatures: { plan: true, weight: true },
+      pausedMembers: { m1: true },
     });
     expect(studyStore.get().courses[0]).toMatchObject({ short: 'INF', scheduleMode: 'dates', dates: ['2026-11-10', '2026-11-24'] });
     expect(studyStore.get().deadlines[0]).toMatchObject({ progress: 100, done: false, memberId: 'm1' });

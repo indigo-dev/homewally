@@ -454,9 +454,19 @@ describe('Live multi-domain sync bridge (all 6 extended family domains)', () => 
       settings: { showInCalendar: true, calendarMode: 'grouped' },
     });
     trainingStore.set({
-      plan: [{ id: 'wp-1', title: 'Laufen', category: 'cardio', weekday: 2, durationMin: 30 }],
-      logs: [],
-      weights: [{ date: '2026-12-18', kg: 72.5 }],
+      plan: [{ id: 'wp-1', title: 'Laufen', category: 'cardio', weekday: 2, durationMin: 30, active: true }],
+      logs: [
+        {
+          id: 'wl-1',
+          date: '2026-12-18',
+          planId: 'wp-1',
+          title: 'Laufen',
+          category: 'cardio',
+          durationMin: 32,
+          distanceKm: 5.4,
+          loggedAt: 100,
+        },
+      ],
     });
     petsStore.set({
       pets: [{ id: 'pet-1', name: 'Bello', species: 'dog', color: '#b45309', createdAt: 100 }],
@@ -517,7 +527,7 @@ describe('Live multi-domain sync bridge (all 6 extended family domains)', () => 
     expect(Object.keys(cloud.rowsByDomain.timer)).toEqual(['session:ts-1']);
     expect(Object.keys(cloud.rowsByDomain.finance)).toEqual(['expense:exp-1']);
     expect(Object.keys(cloud.rowsByDomain.meds)).toEqual(['med:med-1']);
-    expect(Object.keys(cloud.rowsByDomain.training).sort()).toEqual(['plan:wp-1', 'weight:2026-12-18:all']);
+    expect(Object.keys(cloud.rowsByDomain.training).sort()).toEqual(['log:wl-1', 'plan:wp-1']);
 
     // Verify lazy per-device domain discovery tracks enabled Wapps automatically
     const src = createActiveDomainsSource();

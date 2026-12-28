@@ -3,22 +3,22 @@ import { getCalendarProviders } from '../modules/calendarProviders';
 import { miniAppsStore } from '../modules/miniAppsStore';
 import {
   buildStarterPlan,
+  completePlannedWorkout,
   computeTrainingStats,
-  defaultTrainingFeature,
   defaultTrainingSettings,
   defaultTrainingState,
   expandTrainingEvents,
-  isBasicTrainingFeature,
-  isTrainingFeatureEnabled,
+  isTrainingPlanPaused,
+  lastMatchingWorkoutLog,
   mergeHealthConnectData,
   participantTraining,
-  trainingFocus,
-  trainingRollingDays,
   pruneTrainingMember,
   sanitizeTrainingSettings,
+  sanitizeTrainingState,
+  trainingFocus,
+  trainingRollingDays,
   trainingSettingsStore,
   trainingStore,
-  visibleTrainingFeatures,
   type TrainingState,
 } from './training';
 
@@ -28,7 +28,7 @@ beforeEach(() => {
 });
 
 describe('training analytics', () => {
-  it('calculates weekly progress, active days, streak, and 30-day weight delta', () => {
+  it('calculates weekly progress, active days, and streak', () => {
     // Wed 2026-06-17 (getDay() === 3)
     const today = new Date(2026, 5, 17);
     const state: TrainingState = {
@@ -38,13 +38,20 @@ describe('training analytics', () => {
       ],
       logs: [
         { id: 'l1', date: '2026-06-15', planId: 'p-mon', title: 'Kraft A', category: 'strength', durationMin: 45, loggedAt: 1 },
-        { id: 'l2', date: '2026-06-17', planId: 'p-wed', title: 'Lauf', category: 'cardio', durationMin: 30, loggedAt: 2 },
+        {
+          id: 'l2',
+          date: '2026-06-17',
+          planId: 'p-wed',
+          title: 'Lauf',
+          category: 'cardio',
+          durationMin: 30,
+          distanceKm: 5.4,
+          feeling: 'great',
+          notes: 'Lockeres Tempo',
+          loggedAt: 2,
+        },
         { id: 'l3', date: '2026-06-08', planId: 'p-mon', title: 'Kraft A', category: 'strength', durationMin: 45, loggedAt: 3 },
         { id: 'l4', date: '2026-06-10', planId: 'p-wed', title: 'Lauf', category: 'cardio', durationMin: 30, loggedAt: 4 },
-      ],
-      weights: [
-        { date: '2026-05-25', kg: 78.5, bodyFatPct: 19.6 },
-        { date: '2026-06-17', kg: 77.1, bodyFatPct: 18.4 },
       ],
     };
 
@@ -66,10 +73,6 @@ describe('training analytics', () => {
       avgDaysPerWeek: 0.3,
     });
     expect(stats.minutes28d).toBe(150);
-    expect(stats.latestWeight?.kg).toBe(77.1);
-    expect(stats.weightDelta30d).toBe(-1.4);
-    expect(stats.latestBodyFat).toEqual({ date: '2026-06-17', pct: 18.4 });
-    expect(stats.bodyFatDelta30d).toBe(-1.2);
   });
 
   it('builds a centered rolling day window and aggregates open + done + ad-hoc weekly categories', () => {
@@ -84,14 +87,13 @@ describe('training analytics', () => {
         { id: 'l1', date: '2026-06-15', planId: 'p-mon', title: 'Kraft A', category: 'strength', durationMin: 45, loggedAt: 1 },
         { id: 'l2', date: '2026-06-19', title: 'Spontan Yoga', category: 'mobility', durationMin: 20, loggedAt: 2 },
       ],
-      weights: [],
     };
     const rolling = trainingRollingDays(state, today, 5, 5);
     expect(rolling).toHaveLength(11);
     expect(rolling[5].isToday).toBe(true);
     expect(rolling[5].planned).toHaveLength(1);
     expect(rolling[6].isFuture).toBe(true);
-    expect(rolling[6].planned).toHaveLength(1); // Next Monday already visible on the right!
+    expect(rolling[6].planned).toHaveLength(1);
 
     const stats = computeTrainingStats(state, today);
     expect(stats.weekPlannedMinutes).toBe(105);
@@ -116,46 +118,78 @@ describe('training analytics', () => {
         { ...log, id: 'import', memberId: 'b', planId: undefined, source: 'health_connect' },
         { ...log, id: 'future', date: '2026-06-18', memberId: 'b', planId: 'later' },
       ],
-      weights: [
-        { kg: 71, date: '2026-06-16', memberId: 'a' },
-        { kg: 82, date: '2026-06-17', memberId: 'b' },
-      ],
     };
     expect(computeTrainingStats(state, today)).toMatchObject({
       weekDone: 1,
       weekTotalLogged: 3,
       activeDays: 1,
-      latestWeight: null,
-      weightDelta30d: null,
     });
     expect(trainingFocus(state, today).open).toEqual([second]);
     expect(trainingFocus(state, today).next?.item).toBe(later);
     expect(participantTraining(state, ['a'], 'b')).toEqual(defaultTrainingState());
   });
 
-  it('defaults weight & body fat off and enforces basic plan feature', () => {
-    const def = defaultTrainingSettings();
-    expect(isBasicTrainingFeature('plan')).toBe(true);
-    expect(isBasicTrainingFeature('weight')).toBe(false);
-    expect(isTrainingFeatureEnabled(def, 'plan')).toBe(true);
-    expect(isTrainingFeatureEnabled(def, 'weight')).toBe(false);
-    expect(def.trackBodyFat).toBe(false);
-    expect(visibleTrainingFeatures(def)).toEqual(['plan']);
-    expect(defaultTrainingFeature(def)).toBe('plan');
+  it('finds last matching workout log, saves distance/notes on completion, and respects plan pause', () => {
+    const item = {
+      id: 'p-run',
+      title: '5 km Lauf',
+      category: 'cardio' as const,
+      weekday: 3,
+      durationMin: 30,
+      active: true,
+      memberId: 'm1',
+    };
+    const prevLog = {
+      id: 'l-prev',
+      date: '2026-06-10',
+      planId: 'p-run',
+      title: '5 km Lauf',
+      category: 'cardio' as const,
+      durationMin: 32,
+      distanceKm: 5.1,
+      feeling: 'good' as const,
+      notes: 'Gute Beine',
+      memberId: 'm1',
+      loggedAt: 10,
+    };
+    trainingStore.set({ plan: [item], logs: [prevLog] });
+    expect(lastMatchingWorkoutLog([prevLog], item, '2026-06-17')?.id).toBe('l-prev');
+    expect(lastMatchingWorkoutLog([prevLog], item, '2026-06-10')).toBeUndefined();
 
-    // Plan cannot be turned off, weight can be enabled and moved first
-    const custom = sanitizeTrainingSettings({
-      enabledFeatures: { plan: false, weight: true },
-      featureOrder: ['weight', 'plan'],
-      trackBodyFat: true,
-      goalBodyFatPct: 16.5,
+    const saved = completePlannedWorkout(item, '2026-06-17', {
+      durationMin: 29,
+      distanceKm: 5.3,
+      feeling: 'great',
+      notes: 'Neuer Schnitt',
     });
-    expect(isTrainingFeatureEnabled(custom, 'plan')).toBe(true);
-    expect(isTrainingFeatureEnabled(custom, 'weight')).toBe(true);
-    expect(visibleTrainingFeatures(custom)).toEqual(['weight', 'plan']);
-    expect(defaultTrainingFeature(custom)).toBe('weight');
-    expect(custom.trackBodyFat).toBe(true);
-    expect(custom.goalBodyFatPct).toBe(16.5);
+    expect(saved).toMatchObject({ durationMin: 29, distanceKm: 5.3, feeling: 'great', notes: 'Neuer Schnitt' });
+
+    const pausedSettings = sanitizeTrainingSettings({ showInCalendar: true, pausedMembers: { m1: true } });
+    expect(isTrainingPlanPaused(pausedSettings, 'm1')).toBe(true);
+    expect(trainingFocus(trainingStore.get(), new Date(2026, 5, 17), pausedSettings).planned).toEqual([]);
+    expect(expandTrainingEvents(trainingStore.get(), pausedSettings, { start: new Date(2026, 5, 15), end: new Date(2026, 5, 22) })).toEqual(
+      [],
+    );
+  });
+
+  it('safely ignores legacy weight fields in older backups', () => {
+    const cleanState = sanitizeTrainingState({
+      plan: [{ id: 'p1', title: 'Lauf', category: 'cardio', weekday: 1, durationMin: 30, active: true }],
+      logs: [{ id: 'l1', date: '2026-06-15', title: 'Lauf', category: 'cardio', durationMin: 30, distanceKm: 6.25, loggedAt: 1 }],
+      weights: [{ date: '2026-06-15', kg: 75, bodyFatPct: 18 }],
+    });
+    expect(cleanState.plan).toHaveLength(1);
+    expect(cleanState.logs[0].distanceKm).toBe(6.3);
+    expect('weights' in cleanState).toBe(false);
+
+    const cleanSettings = sanitizeTrainingSettings({
+      showInCalendar: false,
+      goalWeightKg: 70,
+      trackBodyFat: true,
+      featureOrder: ['weight', 'plan'],
+      enabledFeatures: { plan: true, weight: true },
+    });
+    expect(cleanSettings).toEqual({ showInCalendar: false, pausedMembers: {} });
   });
 
   it('builds starter templates cleanly', () => {
@@ -185,44 +219,49 @@ describe('training calendar expansion & member pruning', () => {
       miniAppsStore.set(saved);
     }
   });
+
   it('emits planned sessions in calendar and prunes deleted members', () => {
     trainingStore.set({
       plan: [{ id: 'p1', title: 'Kraft', category: 'strength', weekday: 1, durationMin: 45, active: true, memberId: 'm-del' }],
       logs: [],
-      weights: [{ date: '2026-06-01', kg: 75, memberId: 'm-del' }],
     });
+    trainingSettingsStore.set({ showInCalendar: true, pausedMembers: { 'm-del': true } });
 
     const events = expandTrainingEvents(
       trainingStore.get(),
       { ...defaultTrainingSettings(), showInCalendar: true },
-      { start: new Date(2026, 5, 1), end: new Date(2026, 5, 15) }, // 2 Mondays: Jun 1, Jun 8
+      { start: new Date(2026, 5, 1), end: new Date(2026, 5, 15) },
     );
     expect(events).toHaveLength(2);
     expect(events[0].memberIds).toEqual(['m-del']);
 
     pruneTrainingMember('m-del');
     expect(trainingStore.get().plan[0].memberId).toBeUndefined();
-    expect(trainingStore.get().weights).toHaveLength(0);
+    expect(trainingSettingsStore.get().pausedMembers?.['m-del']).toBeUndefined();
   });
 
-  it('merges Android Health Connect workouts and weights idempotently with deduplication', () => {
+  it('merges Android Health Connect workouts idempotently with deduplication', () => {
     const payload = {
       workouts: [
-        { externalId: 'hc-1', date: '2026-06-15', title: 'Morning Run', category: 'cardio' as const, durationMin: 35, loggedAt: 100 },
+        {
+          externalId: 'hc-1',
+          date: '2026-06-15',
+          title: 'Morning Run',
+          category: 'cardio' as const,
+          durationMin: 35,
+          distanceKm: 6.4,
+          loggedAt: 100,
+        },
         { externalId: 'hc-2', date: '2026-06-16', title: 'Kraft', category: 'strength' as const, durationMin: 50, loggedAt: 200 },
       ],
-      weights: [{ date: '2026-06-15', kg: 76.4, bodyFatPct: 18.2 }],
     };
 
     const first = mergeHealthConnectData(defaultTrainingState(), payload, 'm1');
     expect(first.workoutsAdded).toBe(2);
-    expect(first.weightsUpdated).toBe(1);
-    expect(first.next.logs[0]).toMatchObject({ source: 'health_connect', externalId: 'hc-1', memberId: 'm1' });
-    expect(first.next.weights[0]).toEqual({ date: '2026-06-15', kg: 76.4, bodyFatPct: 18.2, memberId: 'm1' });
+    expect(first.next.logs[0]).toMatchObject({ source: 'health_connect', externalId: 'hc-1', memberId: 'm1', distanceKm: 6.4 });
 
     const second = mergeHealthConnectData(first.next, payload, 'm1');
     expect(second.workoutsAdded).toBe(0);
-    expect(second.weightsUpdated).toBe(0);
     expect(second.next.logs).toHaveLength(2);
   });
 });

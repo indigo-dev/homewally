@@ -3,6 +3,7 @@ import { PersonPicker } from '../components/PersonPicker';
 import { ConfirmDialog } from '../components/ConfirmDialog';
 import { Modal } from '../components/Modal';
 import { locale, t } from '../i18n';
+import { uid } from '../lib/id';
 import { LocateError, locate, weatherSettings } from '../lib/weather';
 import { openAndroidSettings } from '../native/launcher';
 import {
@@ -35,7 +36,7 @@ export function StopEditor({
 }) {
   const { members } = useStore();
   const [selectedStop, setSelectedStop] = useState<{ id: string; name: string } | null>(
-    initial ? { id: initial.id, name: initial.name } : null,
+    initial ? { id: initial.stopId || initial.id, name: initial.name } : null,
   );
   const [query, setQuery] = useState(initial?.name ?? '');
   const [results, setResults] = useState<StopSearchResult[]>([]);
@@ -122,13 +123,17 @@ export function StopEditor({
     setMemberIds((cur) => (cur.includes(id) ? cur.filter((x) => x !== id) : [...cur, id]));
   };
 
-  const isDuplicate = !!selectedStop && configuredStops.some((stop) => stop.id === selectedStop.id && stop.id !== initial?.id);
-  const canSave = Boolean(selectedStop) && !isDuplicate;
+  const sameStationExists =
+    !!selectedStop && configuredStops.some((stop) => (stop.stopId || stop.id) === selectedStop.id && stop.id !== initial?.id);
+  const canSave = Boolean(selectedStop);
 
   const save = () => {
     if (!selectedStop || !canSave) return;
+    const idTaken = configuredStops.some((stop) => stop.id === selectedStop.id && stop.id !== initial?.id);
+    const boardId = !isNew && initial ? initial.id : idTaken ? uid() : selectedStop.id;
     onSave({
-      id: selectedStop.id,
+      id: boardId,
+      ...(boardId !== selectedStop.id ? { stopId: selectedStop.id } : {}),
       name: selectedStop.name,
       label: label.trim() || undefined,
       walkMin: Math.max(0, Math.min(60, Math.round(Number(walkMin) || 0))),
@@ -221,10 +226,11 @@ export function StopEditor({
                 ))}
               </div>
             )}
-            {isDuplicate ? (
-              <small className="dep-err">{t('departures.stopAlreadyConfigured')}</small>
-            ) : (
-              selectedStop && <small className="dep-ok">✓ {selectedStop.name}</small>
+            {selectedStop && (
+              <small className="dep-ok">
+                ✓ {selectedStop.name}
+                {sameStationExists ? ` · ${t('departures.duplicateStationHint')}` : ''}
+              </small>
             )}
           </div>
 

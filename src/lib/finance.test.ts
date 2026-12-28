@@ -2,11 +2,14 @@ import { beforeEach, describe, expect, it } from 'vitest';
 import { configStore, defaultConfig } from './config';
 import { miniAppsStore, setBuiltInMiniAppMembers } from '../modules/miniAppsStore';
 import {
+  addAllowanceTransaction,
+  allowanceBalanceCents,
   allowanceEntries,
   allowanceTimeline,
   centsFromInput,
   completeAdHocChore,
   completeChore,
+  creditAllowanceToAccount,
   currentAllowance,
   daysBetweenYmd,
   defaultFinanceFeature,
@@ -16,6 +19,8 @@ import {
   groupLedgers,
   paymentPreview,
   recordPayout,
+  removeAllowanceTransaction,
+  restoreAllowanceTransaction,
   visibleTransfers,
   firstOpenSettlement,
   financeSettingsStore,
@@ -290,4 +295,38 @@ it('removes old access codes on disk without erasing unrecognized data', () => {
 it('settles a historical participant against the linked family member', () => {
   const debt = expense({ ...anna, id: 'old' }, [sam], 300);
   expect(suggestedSettlements(expenseBalances([debt, expense(sam, [anna], 300, true)]))).toEqual([]);
+});
+
+it('manages allowance balance accounts with credits, payouts, atomic undo, pruning and chores default off', () => {
+  expect(financeSettingsStore.get().choresEnabled).toBe(false);
+  financeStore.restore({ plans: [plan] });
+
+  const due = currentAllowance(plan, parseYmd('2026-02-28'), []);
+  const undoCredit = creditAllowanceToAccount(financeStore.get(), due, [], 'Taschengeld');
+  expect(undoCredit).toBeDefined();
+  expect(allowanceBalanceCents(financeStore.get().allowanceTxs, anna.id)).toBe(1000);
+  expect(financeStore.get().paid).toHaveLength(1);
+
+  const payoutTx = addAllowanceTransaction({ memberId: anna.id, date: '2026-03-01', cents: 400, kind: 'payout', note: 'Buch' });
+  expect(payoutTx).toBeDefined();
+  expect(allowanceBalanceCents(financeStore.get().allowanceTxs, anna.id)).toBe(600);
+
+  const removed = removeAllowanceTransaction(payoutTx!.id);
+  expect(removed?.id).toBe(payoutTx!.id);
+  expect(allowanceBalanceCents(financeStore.get().allowanceTxs, anna.id)).toBe(1000);
+
+  restoreAllowanceTransaction(removed!);
+  expect(allowanceBalanceCents(financeStore.get().allowanceTxs, anna.id)).toBe(600);
+
+  // Deleting member prunes their allowanceTxs as well
+  pruneFinanceMember(anna.id);
+  expect(financeStore.get().allowanceTxs).toEqual([]);
+
+  // Atomic undo of creditAllowanceToAccount restores both paid and allowanceTxs
+  financeStore.restore({ plans: [plan] });
+  const undoFresh = creditAllowanceToAccount(financeStore.get(), due, [], 'Taschengeld');
+  expect(allowanceBalanceCents(financeStore.get().allowanceTxs, anna.id)).toBe(1000);
+  expect(undoFresh?.()).toBe(true);
+  expect(allowanceBalanceCents(financeStore.get().allowanceTxs, anna.id)).toBe(0);
+  expect(financeStore.get().paid).toEqual([]);
 });

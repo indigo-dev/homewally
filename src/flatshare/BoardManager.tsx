@@ -13,6 +13,7 @@ import {
 import type { BoardView } from '../lib/flatshareNav';
 import { playSound } from '../lib/sounds';
 import { haptic } from '../lib/haptics';
+import { useStore } from '../store';
 
 type Shop = (item: FlatshareSupply) => void;
 interface Props {
@@ -44,6 +45,7 @@ type Edit = { kind: 'supplies'; item?: FlatshareSupply } | { kind: 'rules'; item
 
 export function BoardManager(props: Props) {
   const { kind, state, onClose, onShop, onDelete, onDialog } = props;
+  const { deviceMemberId, memberById } = useStore();
   const [edit, setEdit] = useState<Edit | null>(null);
   const title = edit
     ? t(
@@ -78,35 +80,44 @@ export function BoardManager(props: Props) {
                 <p className="muted">{t(kind === 'supplies' ? 'flatshare.emptySupplies' : 'flatshare.emptyRules')}</p>
               )}
               {kind === 'supplies'
-                ? state.supplies.map((s) => (
-                    <div className="wg-manager-row" key={s.id}>
-                      <button
-                        type="button"
-                        className="wg-supply-main"
-                        aria-pressed={s.status === 'low'}
-                        onClick={() => {
-                          toggleFlatshareSupply(s.id);
-                          playSound('shopPop');
-                          haptic('tap');
-                        }}
-                      >
-                        <span aria-hidden>{s.emoji}</span>
-                        <span>
-                          {s.name}
-                          <small>{t(s.status === 'low' ? 'flatshare.supplyLow' : 'flatshare.supplyOk')}</small>
-                        </span>
-                      </button>
-                      {s.status === 'low' && onShop && <ShoppingButton item={s} onShop={onShop} />}
-                      <button
-                        type="button"
-                        className="icon-btn"
-                        aria-label={t('common.edit') + ' · ' + s.name}
-                        onClick={() => setEdit({ kind, item: s })}
-                      >
-                        <GlyphIcon name="edit" glyph="✎" />
-                      </button>
-                    </div>
-                  ))
+                ? state.supplies.map((s) => {
+                    const buyerName = s.lastBuyerId ? memberById.get(s.lastBuyerId)?.name : undefined;
+                    return (
+                      <div className="wg-manager-row" key={s.id}>
+                        <button
+                          type="button"
+                          className="wg-supply-main"
+                          aria-pressed={s.status === 'low'}
+                          onClick={() => {
+                            toggleFlatshareSupply(s.id, deviceMemberId ?? undefined);
+                            playSound('shopPop');
+                            haptic('tap');
+                          }}
+                        >
+                          <span aria-hidden>{s.emoji}</span>
+                          <span>
+                            {s.name}
+                            <small>
+                              {s.status === 'low'
+                                ? t('flatshare.supplyLow')
+                                : buyerName
+                                  ? t('flatshare.supplyOkBy', { name: buyerName })
+                                  : t('flatshare.supplyOk')}
+                            </small>
+                          </span>
+                        </button>
+                        {s.status === 'low' && onShop && <ShoppingButton item={s} onShop={onShop} />}
+                        <button
+                          type="button"
+                          className="icon-btn"
+                          aria-label={t('common.edit') + ' · ' + s.name}
+                          onClick={() => setEdit({ kind, item: s })}
+                        >
+                          <GlyphIcon name="edit" glyph="✎" />
+                        </button>
+                      </div>
+                    );
+                  })
                 : state.rules.map((r) => (
                     <button type="button" className="wg-manager-row wg-rule-main" key={r.id} onClick={() => setEdit({ kind, item: r })}>
                       <span aria-hidden>{r.emoji}</span>

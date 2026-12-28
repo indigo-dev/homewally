@@ -1,6 +1,6 @@
 import { useStrip } from './useStrip';
 import { onWeatherDetailRequest, type WeatherDetail } from '../lib/weatherNav';
-import { useEffect, useState } from 'react';
+import { Suspense, lazy, useEffect, useState } from 'react';
 import { useSessionScroll } from '../lib/hooks';
 import { softly } from '../lib/transition';
 
@@ -24,6 +24,8 @@ import { useMinute } from '../lib/clock';
 import { t } from '../i18n';
 import { dayKey, fmt, fmtTime } from '../lib/dates';
 
+const RainRadar = lazy(() => import('./RainRadar'));
+
 function stamp(ms: number, now: Date) {
   if (!Number.isFinite(ms)) return '–';
   const date = new Date(ms);
@@ -38,6 +40,7 @@ export function WeatherModule() {
   const { data, loading, error } = useWeather(place);
   const [sheet, setSheet] = useState<'list' | 'manage' | null>(null);
   const [detail, setDetail] = useState<WeatherDetail | null>(null);
+  const [radarOpen, setRadarOpen] = useState(false);
   const { ref: placesRef } = useStrip(places.indexOf(place), 'places', places.length);
   const scrollRef = useSessionScroll<HTMLDivElement>(place ? `weather:scroll:${place.id}` : null);
   useEffect(() => onWeatherDetailRequest(setDetail), []);
@@ -82,6 +85,10 @@ export function WeatherModule() {
           <span aria-hidden>＋</span>
           <span className="wx-pill-add-t">{t('weather.places')}</span>
         </button>
+        <button type="button" className="wx-pill wx-pill-radar" aria-haspopup="dialog" onClick={() => setRadarOpen(true)}>
+          <span aria-hidden>🌧</span>
+          <span className="wx-pill-add-t">{t('weather.radar.title')}</span>
+        </button>
         <div className="wx-stamp">
           <span className="wx-freshness">
             {data && (
@@ -119,10 +126,18 @@ export function WeatherModule() {
           <a href="https://brightsky.dev/" target="_blank" rel="noreferrer">
             Bright Sky
           </a>{' '}
-          {t('weather.credit3')}
+          {t('weather.credit3')} ·{' '}
+          <a href="https://www.rainviewer.com/" target="_blank" rel="noreferrer">
+            RainViewer
+          </a>
         </p>
       </div>
       {sheet && <PlacesSheet picking={sheet === 'list'} onClose={() => setSheet(null)} />}
+      {radarOpen && (
+        <Suspense fallback={null}>
+          <RainRadar place={place} onClose={() => setRadarOpen(false)} />
+        </Suspense>
+      )}
     </div>
   );
 }

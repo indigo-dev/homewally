@@ -143,6 +143,7 @@ export function FinanceModule({ onSettings }: { onSettings: () => void }) {
           }
         : null;
 
+  const choresEnabled = Boolean(settings.choresEnabled);
   const secondaryActions =
     activeTab === 'allowance' ? (
       <>
@@ -156,17 +157,19 @@ export function FinanceModule({ onSettings }: { onSettings: () => void }) {
         >
           {t('finance.historyBtn')}
         </button>
-        <button
-          type="button"
-          className="btn"
-          disabled={!scopedMembers.length}
-          onClick={() => {
-            haptic('tap');
-            setBookChoreFor(effectiveFilterIds.length === 1 ? effectiveFilterIds[0] : '');
-          }}
-        >
-          {t('finance.addBonusBtn')}
-        </button>
+        {choresEnabled && (
+          <button
+            type="button"
+            className="btn"
+            disabled={!scopedMembers.length}
+            onClick={() => {
+              haptic('tap');
+              setBookChoreFor(effectiveFilterIds.length === 1 ? effectiveFilterIds[0] : '');
+            }}
+          >
+            {t('finance.addBonusBtn')}
+          </button>
+        )}
       </>
     ) : undefined;
 
@@ -213,6 +216,7 @@ export function FinanceModule({ onSettings }: { onSettings: () => void }) {
             <Allowances
               scopedMembers={scopedMembers}
               filterMemberIds={effectiveFilterIds}
+              choresEnabled={choresEnabled}
               historyOpen={allowanceHistoryOpen}
               setHistoryOpen={setAllowanceHistoryOpen}
               editingPlan={editingPlan}
