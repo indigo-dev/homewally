@@ -443,6 +443,9 @@
     .waste-focus {
       padding: 0 0 8px;
     }
+    .waste-stage {
+      padding-top: 48px;
+    }
     .waste-controls {
       gap: 6px;
       justify-content: space-between;
@@ -459,12 +462,9 @@
     }
     .waste-controls .waste-return {
       position: absolute;
-      bottom: calc(100% - 46px);
+      top: 0;
       right: 0;
       z-index: 2;
-    }
-    .waste-stage:has(.waste-return) {
-      padding-top: 48px;
     }
     .waste-dialog,
     .waste-editor {

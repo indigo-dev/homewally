@@ -151,12 +151,19 @@
 
   .myday-ring-center {
     position: absolute;
-    inset: 0;
+    inset: calc(var(--ring-stroke, 10px) + 6px);
     display: flex;
     flex-direction: column;
     align-items: center;
     justify-content: center;
     gap: 2px;
+    padding: 0 6px;
+    text-align: center;
+  }
+
+  .myday-ring.is-compact .myday-ring-center {
+    inset: calc(var(--ring-stroke, 6px) + 2px);
+    padding: 0;
   }
 
   .myday-ring-num {
@@ -178,7 +185,7 @@
   }
 
   .myday-ring-check {
-    font-size: 2rem;
+    font-size: 1.75rem;
     font-weight: 700;
     line-height: 1;
     color: var(--ok);
@@ -189,9 +196,12 @@
   }
 
   .myday-ring-sub {
-    font-size: 0.74rem;
+    max-width: 100%;
+    font-size: 0.72rem;
+    line-height: 1.15;
     color: var(--muted);
     letter-spacing: 0.01em;
+    text-wrap: balance;
   }
 
   .myday-checkin-cta {

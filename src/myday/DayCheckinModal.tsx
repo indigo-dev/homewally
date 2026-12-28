@@ -489,7 +489,7 @@ export function DayCheckinModal({
 
           {phase === 'summary' && (
             <div className="myday-checkin-summary">
-              <DayRing done={doneItems.length} total={totalToday} color={ringColor} size={112} strokeWidth={9} celebrate />
+              <DayRing done={doneItems.length} total={totalToday} color={ringColor} size={136} strokeWidth={10} celebrate />
               <div className="myday-summary-copy">
                 <strong>{t(`myday.checkin.summaryTitle.${mode}`)}</strong>
                 <p className="muted">

@@ -33,7 +33,12 @@ export function DayRing({
   return (
     <div
       className={`myday-ring ${allDone ? 'is-complete' : ''} ${celebrate && allDone ? 'is-celebrate' : ''} ${compact ? 'is-compact' : ''}`}
-      style={{ width: size, height: size, ['--ring-color' as string]: color }}
+      style={{
+        width: size,
+        height: size,
+        ['--ring-color' as string]: color,
+        ['--ring-stroke' as string]: `${strokeWidth}px`,
+      }}
       role="progressbar"
       aria-valuemin={0}
       aria-valuemax={Math.max(1, total)}
