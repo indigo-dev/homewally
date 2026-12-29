@@ -1,4 +1,6 @@
-import { useState } from 'react';
+import { useTestResult } from './useTestResult';
+import { useSettingsDraft } from './drafts';
+import { useState, useLayoutEffect, useRef } from 'react';
 import type { CalendarSource } from '../types';
 import { useStore } from '../store';
 import { linkHelp, newCalendar } from '../lib/config';
@@ -41,20 +43,23 @@ export function CalendarsTab({ initialSection = 'sources' }: { initialSection?: 
   const [section, setSection] = useState<CalendarSection>(initialSection);
   const { calendars, settings, updateSettings } = useStore();
   const { events: locals, clear: clearLocals } = useLocalEvents();
-  const [proxy, setProxy] = useState(settings.proxyUrl);
-  const [proxyKey, setProxyKey] = useState(settings.proxyKey);
-  const [proxyTest, setProxyTest] = useState<TestState | null>(null);
+  const [proxy, setProxy, clearProxy] = useSettingsDraft('proxy.url', settings.proxyUrl);
+  const [proxyKey, setProxyKey, clearKey] = useSettingsDraft('proxy.key', settings.proxyKey);
+  const [proxyTest, setProxyTest] = useTestResult<TestState>();
   const [askClearLocal, setAskClearLocal] = useState(false);
 
+  const proxyRevision = useRef(0);
   const saveProxy = async () => {
+    const req = ++proxyRevision.current;
     const url = proxy.trim().replace(/\/+$/, '');
     const key = proxyKey.trim();
-    setProxy(url);
-    setProxyKey(key);
+    clearProxy();
+    clearKey();
     updateSettings({ proxyUrl: url, proxyKey: key });
     if (!url) return setProxyTest(null);
     setProxyTest({ busy: true });
-    setProxyTest({ busy: false, ...(await checkProxy({ url, key })) });
+    const result = await checkProxy({ url, key });
+    if (proxyRevision.current === req) setProxyTest({ busy: false, ...result });
   };
 
   return (
@@ -116,7 +121,11 @@ export function CalendarsTab({ initialSection = 'sources' }: { initialSection?: 
                   className="copy-row-input"
                   value={proxy}
                   placeholder="https://homewally-ics-proxy.NAME.workers.dev"
-                  onChange={(e) => setProxy(e.target.value)}
+                  onChange={(e) => {
+                    proxyRevision.current++;
+                    setProxyTest(null);
+                    setProxy(e.target.value);
+                  }}
                   autoCapitalize="off"
                   autoCorrect="off"
                   spellCheck={false}
@@ -131,7 +140,11 @@ export function CalendarsTab({ initialSection = 'sources' }: { initialSection?: 
                 value={proxyKey}
                 placeholder={t('settings.calendars.keyPlaceholder')}
                 aria-label={t('settings.calendars.keyLabel')}
-                onChange={(e) => setProxyKey(e.target.value)}
+                onChange={(e) => {
+                  proxyRevision.current++;
+                  setProxyTest(null);
+                  setProxyKey(e.target.value);
+                }}
                 autoComplete="off"
                 autoCapitalize="off"
                 autoCorrect="off"
@@ -301,18 +314,19 @@ async function runDavAccountSync(acc: DavAccount): Promise<string> {
 
 function DavAccountsSection() {
   const { state, setEnabled, upsertAccount, removeAccount } = useDavAccounts();
-  const [label, setLabel] = useState('');
-  const [kind, setKind] = useState<DavAccountKind>('caldav');
-  const [url, setUrl] = useState('');
-  const [username, setUsername] = useState('');
-  const [password, setPassword] = useState('');
+  const [label, setLabel] = useSettingsDraft('dav.label');
+  const [draftKind, setKind] = useSettingsDraft('dav.kind', 'caldav');
+  const kind = draftKind as DavAccountKind;
+  const [url, setUrl] = useSettingsDraft('dav.url');
+  const [username, setUsername] = useSettingsDraft('dav.username');
+  const [password, setPassword] = useSettingsDraft('dav.password');
   const [busyId, setBusyId] = useState<string | null>(null);
-  const [status, setStatus] = useState<string | null>(null);
+  const [status, setStatus] = useTestResult<TestState>();
 
   const addAccount = () => {
     const cleanUrl = normalizeDavUrl(url);
     if (!cleanUrl) {
-      setStatus(t('settings.calendars.fullLink'));
+      setStatus({ busy: false, ok: false, text: t('settings.calendars.fullLink') });
       return;
     }
     upsertAccount({
@@ -324,20 +338,21 @@ function DavAccountsSection() {
       password,
       enabled: true,
     });
+    setKind('caldav');
     setLabel('');
     setUrl('');
     setUsername('');
     setPassword('');
-    setStatus(t('settings.calendars.davAdded'));
+    setStatus({ busy: false, ok: true, text: t('settings.calendars.davAdded') });
   };
 
   const syncAccount = async (acc: DavAccount) => {
     setBusyId(acc.id);
     setStatus(null);
     try {
-      setStatus(await runDavAccountSync(acc));
+      setStatus({ busy: false, ok: true, text: await runDavAccountSync(acc) });
     } catch (e) {
-      setStatus(e instanceof Error && e.message ? e.message : t('events.unreachable'));
+      setStatus({ busy: false, ok: false, text: e instanceof Error && e.message ? e.message : t('events.unreachable') });
     } finally {
       setBusyId(null);
     }
@@ -354,7 +369,7 @@ function DavAccountsSection() {
             {state.accounts.map((acc) => (
               <Row key={acc.id} label={`${acc.label} (${acc.kind.toUpperCase()})`} hint={acc.url}>
                 <div className="row-actions">
-                  <button type="button" className="btn" disabled={busyId === acc.id} onClick={() => void syncAccount(acc)}>
+                  <button type="button" className="btn" disabled={!!busyId} onClick={() => void syncAccount(acc)}>
                     {busyId === acc.id ? t('waste.icsSubLoading') : t('settings.calendars.davSyncBtn')}
                   </button>
                   <button type="button" className="btn danger" aria-label={t('common.remove')} onClick={() => removeAccount(acc.id)}>
@@ -401,10 +416,14 @@ function DavAccountsSection() {
                 </label>
               </div>
               <div className="row-actions">
-                <button type="button" className="btn primary" disabled={!url.trim()} onClick={addAccount}>
+                <button type="button" className="btn primary" disabled={!!busyId || !url.trim()} onClick={addAccount}>
                   {t('common.add')}
                 </button>
-                {status && <span className="muted small">{status}</span>}
+                {status && !status.busy && (
+                  <span role="status" className={status.ok ? 'success' : 'error'}>
+                    {status.text}
+                  </span>
+                )}
               </div>
             </div>
           </>
@@ -416,12 +435,20 @@ function DavAccountsSection() {
 
 function AddCalendar() {
   const { calendars, upsertCalendar, members, settings } = useStore();
-  const [name, setName] = useState('');
-  const [url, setUrl] = useState('');
-  const [adding, setAdding] = useState<TestState | null>(null);
+  const [name, setName] = useSettingsDraft('ics.name');
+  const [url, setUrl] = useSettingsDraft('ics.url');
+  const [adding, setAdding] = useTestResult<TestState>();
+  const revision = useRef(0);
+  useLayoutEffect(
+    () => () => {
+      revision.current++;
+    },
+    [url, name],
+  );
   const [showHelp, setShowHelp] = useState(() => calendars.length === 0);
 
   const add = async (force = false) => {
+    const request = ++revision.current;
     const link = url.trim();
     if (!/^(https?|webcals?):\/\//i.test(link)) {
       setAdding({ busy: false, ok: false, text: t('settings.calendars.fullLink') });
@@ -432,8 +459,10 @@ function AddCalendar() {
       setAdding({ busy: true });
       try {
         const res = await testCalendarLink(proxyOf(settings), link);
+        if (request !== revision.current) return;
         calName ||= res.name ?? '';
       } catch (e) {
+        if (request !== revision.current) return;
         setAdding({ busy: false, ok: false, text: e instanceof Error ? e.message : String(e) });
         return;
       }
@@ -469,14 +498,24 @@ function AddCalendar() {
       <div className="field-row">
         <label className="field">
           <span>{t('settings.calendars.nameOptional')}</span>
-          <input value={name} placeholder={t('settings.calendars.namePlaceholder')} onChange={(e) => setName(e.target.value)} />
+          <input
+            value={name}
+            placeholder={t('settings.calendars.namePlaceholder')}
+            onChange={(e) => {
+              setAdding(null);
+              setName(e.target.value);
+            }}
+          />
         </label>
         <label className="field">
           <span>{t('settings.calendars.link')}</span>
           <input
             value={url}
             placeholder="https://…/basic.ics"
-            onChange={(e) => setUrl(e.target.value)}
+            onChange={(e) => {
+              setAdding(null);
+              setUrl(e.target.value);
+            }}
             autoCapitalize="off"
             autoCorrect="off"
             spellCheck={false}
@@ -512,7 +551,7 @@ function hostOf(url: string): string {
 
 function CalendarRow({ cal }: { cal: CalendarSource }) {
   const { members, patchCalendar, removeCalendar, toggleCalendarMember, settings } = useStore();
-  const [test, setTest] = useState<TestState | null>(null);
+  const [test, setTest] = useTestResult<TestState>();
   const [askRemove, setAskRemove] = useState(false);
 
   const run = async () => {

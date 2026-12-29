@@ -67,7 +67,7 @@ describe('medications Mini-App logic', () => {
     expect(visibleMedications(meds, allowed)).toEqual([daily]);
     expect(visibleMedications(meds, allowed, new Set(['lina']))).toEqual([]);
     expect(visibleMedications(meds, allowed, new Set(['mia', 'lina']))).toEqual([daily]);
-    expect(visibleMedications(meds, [], new Set())).toEqual(meds);
+    expect(visibleMedications(meds, [], new Set())).toEqual([]);
     const calendar = getCalendarProviders().find((p) => p.moduleId === 'meds')!;
     const catalog = getShoppingCatalogProviders().find((p) => p.moduleId === 'meds')!;
     const range = { start: new Date(2026, 4, 10), end: new Date(2026, 4, 11) };
@@ -80,6 +80,9 @@ describe('medications Mini-App logic', () => {
     expect(medsStore.get().logs).toHaveLength(0);
     expect(medsStore.get().medications).toEqual(meds);
     setBuiltInMiniAppMembers('meds', []);
+    expect(calendar.expand(range)).toEqual([]);
+    expect(catalog.getItems()).toEqual([]);
+    setBuiltInMiniAppMembers('meds', undefined);
     expect(calendar.expand(range)).toHaveLength(3);
     expect(catalog.getItems()).toHaveLength(3);
   });

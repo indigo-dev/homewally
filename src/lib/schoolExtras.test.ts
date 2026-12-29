@@ -31,6 +31,7 @@ import {
   schoolShoppingItemId,
   setExamGrade,
   setPackHint,
+  setSchoolSubjectsEnabled,
   setSchoolFeatureEnabled,
   setSubjectTeacher,
   setSyncSuppliesToShopping,
@@ -236,6 +237,19 @@ describe('school extras (supplies, exams, study plan, homework, teachers & grade
     ]);
   });
 
+  it.each([
+    [true, true],
+    [false, true],
+    [true, false],
+  ])('restores subject choices %s / %s after reloading', (teachers, grades) => {
+    schoolSettingsStore.restore({ enabledFeatures: { teachers, grades } });
+    setSchoolSubjectsEnabled(false);
+    const saved = schoolSettingsStore.get();
+    expect(saved.enabledFeatures).toMatchObject({ teachers: false, grades: false });
+    schoolSettingsStore.restore(JSON.parse(JSON.stringify(saved)));
+    setSchoolSubjectsEnabled(true);
+    expect(schoolSettingsStore.get().enabledFeatures).toMatchObject({ teachers, grades });
+  });
   it('merges old tabs at the first enabled position and keeps that position across toggles', () => {
     schoolSettingsStore.restore({
       featureOrder: ['teachers', 'tasks', 'grades', 'timetable'],

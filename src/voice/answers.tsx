@@ -687,7 +687,7 @@ export function RemindersAnswer({ req, speak }: { req: ReminderQuestion; speak: 
   const raw = usePersisted(remindersStore);
   const state = useMemo(() => scopedReminders(raw, miniApps.builtInMembers?.reminders), [raw, miniApps]);
   const who = whoOf(members, req.members).filter(
-    (m) => !miniApps.builtInMembers?.reminders?.length || miniApps.builtInMembers.reminders.includes(m.id),
+    (m) => !miniApps.builtInMembers?.reminders || miniApps.builtInMembers.reminders.includes(m.id),
   );
   const forWho = who.length ? t('voice.forWhom', { names: joinAnd(who.map((m) => m.name)) }) : '';
 

@@ -42,7 +42,7 @@ describe('robot accent helpers', () => {
     expect(contrastInk(DEFAULT_ROBOT_ACCENT)).toBe('#091100');
     expect(contrastInk('#f5c400')).toBe('#091100');
     expect(contrastInk('#22d3ee')).toBe('#091100');
-    expect(contrastInk(DEFAULT_CONCEPT_ACCENT)).toBe('#ffffff');
+    expect(contrastInk(DEFAULT_CONCEPT_ACCENT)).toBe('#091100');
     expect(contrastInk(DEFAULT_MINIMUM_ACCENT)).toBe('#ffffff');
     expect(contrastInk('#2563eb')).toBe('#ffffff');
     expect(contrastInk('#000000')).toBe('#ffffff');
@@ -137,7 +137,10 @@ describe('accentInk (readable foreground accent on light & dark surfaces)', () =
       expect(contrastRatio(lightInk, '#ffffff'), `light on white ${hex} -> ${lightInk}`).toBeGreaterThanOrEqual(4.5);
       expect(contrastRatio(lightInk, '#edf0f5'), `light on surface-2 ${hex} -> ${lightInk}`).toBeGreaterThanOrEqual(4.5);
 
+      expect(contrastRatio(lightInk, '#e9e9ec')).toBeGreaterThanOrEqual(4.5);
       const darkInk = accentInk(hex, true);
+      expect(contrastRatio(darkInk, '#191c25')).toBeGreaterThanOrEqual(4.5);
+      expect(contrastRatio(darkInk, '#252731')).toBeGreaterThanOrEqual(4.5);
       expect(contrastRatio(darkInk, '#0c0e12'), `dark on surface ${hex} -> ${darkInk}`).toBeGreaterThanOrEqual(4.5);
       expect(contrastRatio(darkInk, '#151921'), `dark on surface-2 ${hex} -> ${darkInk}`).toBeGreaterThanOrEqual(4.5);
     }
@@ -149,4 +152,17 @@ describe('accentInk (readable foreground accent on light & dark surfaces)', () =
       expect(accentInk(bright, true)).toBe(bright);
     }
   });
+});
+
+it('keeps foreground ink readable for every preset and arbitrary RGB fills, including midtones', () => {
+  const colors = [...ROBOT_ACCENTS, ...CONCEPT_ACCENTS, ...MINIMUM_ACCENTS, '#777777', '#747474', '#797979'];
+  for (let i = 0; i < 4096; i++)
+    colors.push(
+      '#' +
+        i
+          .toString(16)
+          .padStart(3, '0')
+          .replace(/./g, (x) => x + x),
+    );
+  for (const hex of colors) expect(contrastRatio(contrastInk(hex), hex), hex).toBeGreaterThanOrEqual(4.5);
 });

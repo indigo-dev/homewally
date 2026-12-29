@@ -1,3 +1,5 @@
+import { useTestResult } from './useTestResult';
+import { useSettingsDraft } from './drafts';
 import { useEffect, useRef, useState } from 'react';
 import { Group, OptionGroup, Row, Switch } from './controls';
 import { liveVoices, activeApiKey, updateVoiceSettings, useVoiceSettings, type VoiceProviderId } from '../voice/settings';
@@ -452,19 +454,11 @@ export const VOICE_PROVIDER_LINKS: Record<VoiceProviderId, { consoleUrl: string;
   },
 };
 
-export function VoiceTab({
-  wakeWordTest,
-  guard,
-  onDirty,
-}: {
-  wakeWordTest: WakeWordTestControls;
-  guard: (action: () => void) => void;
-  onDirty: (dirty: boolean) => void;
-}) {
+export function VoiceTab({ wakeWordTest }: { wakeWordTest: WakeWordTestControls }) {
   const voice = useVoiceSettings();
   const [showCommands, setShowCommands] = useState(false);
-  const [key, setKey] = useState(() => activeApiKey(voice));
-  const [test, setTest] = useState<Test | null>(null);
+  const [key, setKey, clearKey] = useSettingsDraft('voice:' + voice.provider, activeApiKey(voice));
+  const [test, setTest] = useTestResult<Test>();
   const revision = useRef(0);
   const provider = voice.provider;
   const [voices, setVoices] = useState<SpeechVoice[]>([]);
@@ -501,20 +495,17 @@ export function VoiceTab({
 
   const switchProvider = (next: VoiceProviderId) => {
     if (next === provider) return;
-    guard(() => {
-      revision.current++;
-      updateVoiceSettings({ provider: next });
-      setKey(next === 'openai' ? voice.openaiApiKey : voice.apiKey);
-      setTest(null);
-    });
+    revision.current++;
+    updateVoiceSettings({ provider: next });
+    setTest(null);
   };
 
   const save = async () => {
     const request = ++revision.current;
     const apiKey = key.trim();
-    setKey(apiKey);
+    clearKey();
     updateVoiceSettings(provider === 'openai' ? { openaiApiKey: apiKey } : { apiKey });
-    onDirty(false);
+
     if (!apiKey) return setTest(null);
     setTest({ busy: true });
     try {
@@ -541,16 +532,13 @@ export function VoiceTab({
         <div className="set-card">
           <Row label={t('settings.voice.enable')} hint={t('settings.voice.enableHint')}>
             <Switch
-              checked={voice.enabled}
-              onChange={(enabled) =>
-                guard(() => {
-                  revision.current++;
-                  setTest(null);
-                  setKey(activeApiKey(voice));
-                  updateVoiceSettings({ enabled });
-                })
-              }
               label={t('settings.voice.enable')}
+              checked={voice.enabled}
+              onChange={(enabled) => {
+                revision.current++;
+                setTest(null);
+                updateVoiceSettings({ enabled });
+              }}
             />
           </Row>
         </div>
@@ -585,7 +573,6 @@ export function VoiceTab({
                   revision.current++;
                   setTest(null);
                   setKey(e.target.value);
-                  onDirty(e.target.value !== activeApiKey(voice));
                 }}
                 autoComplete="off"
                 autoCapitalize="off"

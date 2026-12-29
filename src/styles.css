@@ -7,15 +7,16 @@
     --line: #e4e1da;
     --line-strong: #d2cec5;
     --text: #22252b;
-    --muted: #7a7f88;
+    --muted: #656a74;
     --accent: #e8613c;
-    --accent-text: #ffffff;
+    --accent-text: #091100;
     --accent-ink: #c2411f;
     --tile-mono-bg: color-mix(in srgb, var(--accent) 11%, var(--surface-2));
     --tile-mono-border: color-mix(in srgb, var(--accent) 24%, var(--line));
     --tile-obj-bg: var(--surface-2);
     --tile-obj-border: var(--line);
     --today: #e8613c;
+    --today-text: var(--accent-text);
     --bday: #ec4899;
     --danger: #d03b3b;
     --ok: #1f8a5b;
@@ -3036,7 +3037,7 @@
     min-height: 44px;
     border: 1.5px solid var(--line-strong);
     border-radius: 10px;
-    padding: 10px 14px;
+    padding: 10px var(--field-inline, 14px);
     background: var(--surface);
     color: var(--text);
     font: inherit;
@@ -3067,13 +3068,17 @@
   }
   .field-row {
     display: grid;
-    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, 220px), 1fr));
     gap: 12px;
   }
-  @media (max-width: 520px) {
-    .field-row {
-      grid-template-columns: 1fr;
-    }
+  .field-row > *,
+  .field-row :is(input, select, textarea),
+  .add-box .field {
+    min-width: 0;
+    max-width: 100%;
+  }
+  .field-row :is(input:not([type='checkbox'], [type='radio']), select, textarea) {
+    width: 100%;
   }
   .row-actions {
     display: flex;
@@ -3472,8 +3477,8 @@
     padding: 12px 14px;
     border-top: 1px dashed var(--line-strong);
   }
-  .add-box .field-row {
-    grid-template-columns: 1fr 2fr;
+  .add-box {
+    min-width: 0;
   }
   .help {
     font-size: 0.82rem;
@@ -4350,6 +4355,7 @@
     gap: 10px;
   }
   .period-list {
+    container-type: inline-size;
     display: flex;
     flex-direction: column;
     gap: 6px;
@@ -4365,6 +4371,10 @@
     text-align: right;
   }
   .period-row input {
+    --field-inline: 5px;
+    min-width: 0;
+    flex: 1 1 102px;
+    max-width: 130px;
     min-height: 40px;
     border: 1px solid var(--line-strong);
     border-radius: 10px;
@@ -4372,6 +4382,27 @@
     background: var(--surface);
     color: var(--text);
     font-variant-numeric: tabular-nums;
+  }
+  @container (max-width: 300px) {
+    .period-row {
+      gap: 4px;
+    }
+    .period-row strong {
+      width: 21px;
+    }
+    .period-row input {
+      --field-inline: 3px;
+    }
+  }
+  @container (max-width: 247px) {
+    .period-row input {
+      flex-basis: calc(100% - 32px);
+      max-width: none;
+    }
+    .period-row input + span {
+      width: 21px;
+      text-align: right;
+    }
   }
   .period-gap {
     flex-basis: 100%;
@@ -6465,6 +6496,169 @@
     .wapps-sheet {
       transition: none;
       animation: none;
+    }
+  }
+}
+
+@layer app {
+  .participant-setup {
+    margin: auto;
+    padding: 1.25rem;
+    text-align: center;
+    max-width: 32rem;
+  }
+}
+
+@layer app {
+  .settings-step-host:empty {
+    display: none;
+  }
+  .settings-step-host,
+  .settings-step {
+    display: grid;
+    place-items: center;
+    min-width: 0;
+    min-height: 0;
+    width: 100%;
+    height: 100%;
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-rows: minmax(0, 1fr);
+  }
+  .settings-step-host,
+  .settings[inert] {
+    grid-area: 1/1;
+  }
+  .settings[inert] {
+    visibility: hidden;
+    pointer-events: none;
+  }
+  .settings-step:focus {
+    outline: none;
+  }
+  .modal:is(.event-editor, .todo-editor, .fact-editor) {
+    min-height: 0;
+    overflow: auto;
+  }
+  .event-editor-body,
+  .editor-scroll {
+    min-height: min(96px, 32dvh);
+    overflow-y: auto;
+    overscroll-behavior: contain;
+    scroll-padding: 8px;
+    min-width: 0;
+  }
+  .editor-scroll {
+    display: flex;
+    flex-direction: column;
+    gap: inherit;
+    padding: 3px;
+  }
+  .event-editor-body > *,
+  .editor-scroll > *,
+  .event-editor-foot,
+  .event-editor-head,
+  .todo-editor-actions,
+  .fact-editor-head {
+    flex-shrink: 0;
+  }
+  .todo-editor-paper textarea {
+    min-height: 3.9em;
+  }
+  @media (max-height: 480px) {
+    .modal-backdrop:has(> .modal:is(.event-editor, .todo-editor, .fact-editor)) {
+      padding: 4px;
+    }
+    .modal:is(.event-editor, .todo-editor, .fact-editor) {
+      padding: 10px 14px;
+      gap: 8px;
+      width: min(760px, 100%);
+      border-radius: 14px;
+    }
+  }
+  .modal-backdrop:has(> .modal:is(.event-editor, .todo-editor, .fact-editor)) {
+    height: var(--visible-height, 100%);
+    top: var(--visible-top, 0);
+    bottom: auto;
+    margin-block: 0;
+  }
+}
+
+@layer app {
+  :is(.opt-group, .pet-filter-bar):is([data-more-left], [data-more-right]) {
+    mask-image: linear-gradient(to right, var(--edge-left, black), black 12px, black calc(100% - 12px), var(--edge-right, black));
+  }
+  [data-more-left] {
+    --edge-left: transparent;
+  }
+  [data-more-right] {
+    --edge-right: transparent;
+  }
+  .settings .school-copy-times {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 10px;
+  }
+  .settings .school-copy-times .btn {
+    white-space: normal;
+    min-width: 0;
+    max-width: 100%;
+    overflow-wrap: anywhere;
+  }
+  .settings .set-row:has(.set-row-ctrl > .switch:only-child) {
+    cursor: pointer;
+    min-height: 44px;
+  }
+  .settings :is(.add-box .link, .help a, .fs-details summary, .fs-inline-details summary) {
+    display: inline-flex;
+    align-items: center;
+    min-height: 44px;
+    min-width: 44px;
+  }
+  .settings :is(.fs-details, .fs-inline-details) summary {
+    width: 100%;
+    cursor: pointer;
+  }
+}
+
+@layer app {
+  .topbar .header-actions {
+    flex: none;
+  }
+  .topbar:has(.header-actions) .topbar-left {
+    min-width: 0;
+  }
+  .cal-topbar[data-compact] .member-drop-label,
+  .topbar:has(.header-actions) .member-drop-label {
+    display: none;
+  }
+  .cal-topbar[data-compact] .member-drop-btn,
+  .topbar:has(.header-actions) .member-drop-btn {
+    padding-inline: 6px;
+    gap: 4px;
+  }
+  @media (max-width: 900px) {
+    .topbar .header-actions .wapp-primary-label {
+      display: none;
+    }
+    .topbar .header-actions .wapp-primary-btn {
+      padding: 0;
+      width: 44px;
+    }
+    .header-actions .wapp-toolbar-actions {
+      gap: 4px;
+    }
+  }
+  @media (max-width: 500px) {
+    .topbar:has(.header-actions),
+    .topbar:has(.header-actions) .topbar-right {
+      gap: 4px;
+    }
+    .topbar:has(.header-actions) .title {
+      font-size: 1rem;
+    }
+    .cal-toolbar .cal-today-btn {
+      padding-inline: 8px;
+      min-width: 62px;
     }
   }
 }

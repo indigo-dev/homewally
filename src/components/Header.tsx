@@ -42,6 +42,7 @@ export interface MemberScopeConfig {
 
 interface Props {
   title: string;
+  compactTitle: string;
   view: ViewMode;
   loading: boolean;
   /** day count of the 'days' view */
@@ -70,6 +71,7 @@ export function Header({
   onToday,
   onStep,
   onRefresh,
+  compactTitle,
   onSettings,
   onCreateEvent,
   memberIssues,
@@ -99,20 +101,24 @@ export function Header({
     label: v === 'days' ? t('calendar.nDays', { n: isDaysActive ? activeDays : multiDays }) : t(`calendar.views.${v}`),
   }));
 
-  const availableForMemberBar = headerWidth > 0 ? Math.max(1, headerWidth - 340) : 0;
+  // Reserve the longest period, never measure the currently scrolled date.
+  const compact = headerWidth > 0 && headerWidth < 500;
+  const availableForMemberBar = headerWidth > 0 ? Math.max(1, headerWidth - 540) : 0;
   const addLabel = t('calendar.local.addBtn').replace(/^\+\s*/, '');
 
   return (
     <>
-      <header ref={headerRef} className="topbar cal-topbar">
+      <header ref={headerRef} className="topbar cal-topbar" data-compact={compact || undefined}>
         <div className="topbar-left">
-          <Title full={title} />
+          <Title full={title} short={compact ? compactTitle : undefined} />
         </div>
         <div className="topbar-right">
           <MemberScopeBar scope={{ mode: 'family', issues: memberIssues, onIssue: onMemberIssue }} availableWidth={availableForMemberBar} />
-          <button type="button" className={`icon-btn ${loading ? 'spin' : ''}`} onClick={onRefresh} aria-label={t('common.refresh')}>
-            <GlyphIcon glyph="⟳" name="refresh" />
-          </button>
+          {!compact && (
+            <button type="button" className={`icon-btn ${loading ? 'spin' : ''}`} onClick={onRefresh} aria-label={t('common.refresh')}>
+              <GlyphIcon glyph="⟳" name="refresh" />
+            </button>
+          )}
           <button
             type="button"
             className="icon-btn"
@@ -132,21 +138,25 @@ export function Header({
         <div className="wapp-toolbar-actions">
           {phone ? (
             <>
-              {away && (
-                <button type="button" className="btn cal-today-btn" aria-pressed={false} onClick={onToday}>
-                  {t('common.today')}
-                </button>
-              )}
-              <ToolbarExtras key={`${activeTab}:${away ? 1 : 0}`}>
+              <button
+                type="button"
+                className={away ? 'btn cal-today-btn' : 'btn cal-today-btn today-active'}
+                aria-pressed={!away}
+                onClick={onToday}
+              >
+                {t('common.today')}
+              </button>
+              <ToolbarExtras key={activeTab} forceMenu>
+                {compact && (
+                  <button type="button" className="btn" onClick={onRefresh}>
+                    <GlyphIcon glyph="⟳" name="refresh" />
+                    {t('common.refresh')}
+                  </button>
+                )}
                 <div className="cal-more-step-row">
                   <button type="button" className="cal-step-btn" aria-label={t('calendar.previousPeriod')} onClick={() => onStep(-1)}>
                     ‹
                   </button>
-                  {!away && (
-                    <button type="button" className="btn cal-today-btn today-active" aria-pressed={true} onClick={onToday}>
-                      {t('common.today')}
-                    </button>
-                  )}
                   <button type="button" className="cal-step-btn" aria-label={t('calendar.nextPeriod')} onClick={() => onStep(1)}>
                     ›
                   </button>
@@ -229,9 +239,9 @@ export function Header({
 }
 
 /** "November 2026" -> month bold, year as its own span (some styles set it lighter). Stays single-line with a right fade when overflowing. */
-function Title({ full }: { full: string }) {
+function Title({ full, short }: { full: string; short?: string }) {
   const phone = useIsPhone();
-  const shown = phone ? full.replace(/\s*–\s*/g, '–') : full;
+  const shown = short ?? (phone ? full.replace(/\s*–\s*/g, '–') : full);
   const ref = useRef<HTMLHeadingElement>(null);
 
   useLayoutEffect(() => {
@@ -347,7 +357,7 @@ export function MemberScopeBar({
   const eligibleMembers = useMemo(() => {
     if (scope.mode === 'household') return [];
     if (scope.mode === 'family') return allMembers;
-    if (scope.allowedIds && scope.allowedIds.length > 0) {
+    if (scope.allowedIds) {
       const allowed = new Set(scope.allowedIds);
       return allMembers.filter((m) => allowed.has(m.id));
     }

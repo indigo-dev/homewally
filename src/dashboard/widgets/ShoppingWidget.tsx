@@ -2,8 +2,7 @@ import { Fragment, useLayoutEffect, useMemo, useRef, useState, type CSSPropertie
 import { softly, vtItem } from '../../lib/transition';
 import { useStore } from '../../store';
 import { shoppingSaved, BUILTIN, CATEGORIES, type ListEntry, type ShopItem } from '../../lib/shopping';
-import { haptic } from '../../lib/haptics';
-import { playSound, withSoundMuted } from '../../lib/sounds';
+import { useCheckOff, reportCheckFailure } from '../../lib/useCheckOff';
 import { useShoppingCatalogExtras, useShoppingCategoryExtras } from '../../modules/shoppingProviders';
 import { Head, stop, useDash, useUndo, type WidgetProps } from './shared';
 import { t } from '../../i18n';
@@ -17,7 +16,7 @@ function ShoppingContents({ size, widget }: WidgetProps) {
   const { shopping, preview } = useDash();
   const { paint } = useStore();
   const [setUndo, undoNode] = useUndo();
-  const [leaving, setLeaving] = useState<string[]>([]);
+  const { completing: leaving, trigger } = useCheckOff();
   const body = useRef<HTMLDivElement>(null);
   const [shown, setShown] = useState(0);
   const extraItems = useShoppingCatalogExtras();
@@ -66,20 +65,12 @@ function ShoppingContents({ size, widget }: WidgetProps) {
   }, [list, size]);
 
   const check = (entry: ListEntry, item: ShopItem) => {
-    if (preview || leaving.includes(entry.itemId)) return;
-    haptic('match');
-    playSound('todoDone');
-    setLeaving((l) => [...l, entry.itemId]);
-    setTimeout(async () => {
-      const saved = withSoundMuted(() => shopping.check(entry.itemId, entry)) && (await shoppingSaved());
-      softly(
-        () => {
-          if (saved) setUndo({ label: item.emoji + ' ' + item.name, fn: () => shopping.restore(entry) });
-          setLeaving((l) => l.filter((x) => x !== entry.itemId));
-        },
-        { items: true },
-      );
-    }, 440);
+    if (preview) return;
+    trigger(entry.itemId, async () => {
+      const saved = shopping.check(entry.itemId, entry) && (await shoppingSaved());
+      if (saved) softly(() => setUndo({ label: item.emoji + ' ' + item.name, fn: () => shopping.restore(entry) }), { items: true });
+      else reportCheckFailure();
+    });
   };
 
   const reader = shopping.family && !shopping.canWrite;
@@ -129,8 +120,8 @@ function ShoppingContents({ size, widget }: WidgetProps) {
                   <button
                     disabled={!shopping.canWrite || index >= shown}
                     aria-hidden={index >= shown}
-                    aria-disabled={leaving.includes(e.itemId) || !shopping.canWrite}
-                    className={`dw-shop-item vt-item ${leaving.includes(e.itemId) ? 'leaving' : ''}`}
+                    aria-disabled={leaving.has(e.itemId) || !shopping.canWrite}
+                    className={`dw-shop-item vt-item ${leaving.has(e.itemId) ? 'leaving' : ''}`}
                     style={{ '--cat': color, ...vtItem(`dw-shop-${widget?.id}-${e.itemId}`) } as CSSProperties}
                     onClick={(ev) => {
                       stop(ev);

@@ -1,3 +1,4 @@
+import { ModuleHeader } from '../components/Header';
 import { useCallback, useEffect, useMemo, useRef, useState, type FormEvent } from 'react';
 import { ConfirmDialog } from '../components/ConfirmDialog';
 import { Modal } from '../components/Modal';
@@ -58,7 +59,7 @@ function parseDistanceInput(raw: string): number | undefined {
   return Math.round(n * 10) / 10;
 }
 
-export function TrainingModule() {
+export function TrainingModule({ onSettings }: { onSettings: () => void }) {
   const {
     state,
     settings,
@@ -422,246 +423,115 @@ export function TrainingModule() {
   );
 
   return (
-    <div className="trn-mod">
-      <WappToolbar
-        tabs={[]}
-        value="plan"
-        ariaLabel={t('titles.training')}
-        onChange={() => {}}
-        secondary={
-          <>
-            {canTogglePlanPause && !isCurrentPlanPaused && (
-              <button
-                type="button"
-                className="btn"
-                onClick={() => {
-                  setPlanPaused(pauseTargetId, true);
-                  haptic('tap');
-                }}
-              >
-                ⏸ {t('training.pausePlanBtn')}
-              </button>
-            )}
-            <button
-              type="button"
-              className="btn"
-              aria-expanded={quickOpen}
-              onClick={() => {
-                setQuickOpen((o) => {
-                  if (!o) setQuickDate(rollingDays[activeDayIndex]?.isFuture ? todayKey : (rollingDays[activeDayIndex]?.ymd ?? todayKey));
-                  return !o;
-                });
-              }}
-            >
-              ⚡ {t('training.logAdHocBtn')}
-            </button>
-          </>
-        }
-        primary={{
-          label: t('training.addPlanBtn'),
-          icon: 'wappPlus',
-          onClick: () => {
-            haptic('tap');
-            setEditing({ item: newPlanItem(today.getDay(), defaultMemberId), isNew: true });
-          },
-        }}
-      />
-
-      <div className="trn-scroll" ref={scrollRef}>
-        {quickOpen && (
-          <form className="trn-card trn-quick-form" onSubmit={submitQuickWorkout}>
-            {picker}
-            <div className="trn-cat-pills">
-              {WORKOUT_CATEGORIES.map((c) => (
-                <button key={c} type="button" className={`chip small ${quickCat === c ? 'on' : ''}`} onClick={() => setQuickCat(c)}>
-                  {CATEGORY_META[c].icon} {t(`training.categories.${c}`)}
-                </button>
-              ))}
-            </div>
-            <div className="trn-quick-inputs">
-              <input
-                type="text"
-                aria-label={t('training.titleLabel')}
-                value={quickTitle}
-                onChange={(e) => setQuickTitle(e.target.value)}
-                placeholder={t('training.adHocPlaceholder')}
-                autoFocus
-              />
-              <input
-                type="date"
-                aria-label={t('training.dateLabel')}
-                className="trn-date-input"
-                max={todayKey}
-                value={quickDate}
-                onChange={(e) => setQuickDate(e.target.value)}
-              />
-              <input
-                type="number"
-                aria-label={t('training.durationLabel')}
-                className="trn-dur-input"
-                min={5}
-                max={360}
-                step={5}
-                value={quickMin}
-                onChange={(e) => setQuickMin(e.target.value)}
-              />
-              <input
-                type="number"
-                aria-label={t('training.distanceLabel')}
-                className="trn-dist-input"
-                min={0.1}
-                max={500}
-                step={0.1}
-                placeholder={t('training.distancePlaceholder')}
-                value={quickDist}
-                onChange={(e) => setQuickDist(e.target.value)}
-              />
-            </div>
-            <div className="trn-quick-extra">
-              <div className="trn-feeling-row" role="group" aria-label={t('training.feelingLabel')}>
-                {WORKOUT_FEELINGS.map((f) => (
+    <>
+      <ModuleHeader
+        title={t('titles.training')}
+        onSettings={onSettings}
+        memberScope={{ mode: 'participants', allowedIds: miniApps.builtInMembers?.training }}
+        actions={
+          <WappToolbar
+            inHeader
+            secondary={
+              <>
+                {canTogglePlanPause && !isCurrentPlanPaused && (
                   <button
-                    key={f}
                     type="button"
-                    className={`chip small ${quickFeeling === f ? 'on' : ''}`}
-                    aria-pressed={quickFeeling === f}
-                    onClick={() => setQuickFeeling(f)}
+                    className="btn"
+                    onClick={() => {
+                      setPlanPaused(pauseTargetId, true);
+                      haptic('tap');
+                    }}
                   >
-                    {FEELING_EMOJI[f]} {t(`training.feelings.${f}`)}
+                    ⏸ {t('training.pausePlanBtn')}
+                  </button>
+                )}
+                <button
+                  type="button"
+                  className="btn"
+                  aria-expanded={quickOpen}
+                  onClick={() => {
+                    setQuickOpen((o) => {
+                      if (!o)
+                        setQuickDate(rollingDays[activeDayIndex]?.isFuture ? todayKey : (rollingDays[activeDayIndex]?.ymd ?? todayKey));
+                      return !o;
+                    });
+                  }}
+                >
+                  ⚡ {t('training.logAdHocBtn')}
+                </button>
+              </>
+            }
+            primary={{
+              label: t('training.addPlanBtn'),
+              icon: 'wappPlus',
+              onClick: () => {
+                haptic('tap');
+                setEditing({ item: newPlanItem(today.getDay(), defaultMemberId), isNew: true });
+              },
+            }}
+          />
+        }
+      />
+      <div className="trn-mod">
+        <div className="trn-scroll" ref={scrollRef}>
+          {quickOpen && (
+            <form className="trn-card trn-quick-form" onSubmit={submitQuickWorkout}>
+              {picker}
+              <div className="trn-cat-pills">
+                {WORKOUT_CATEGORIES.map((c) => (
+                  <button key={c} type="button" className={`chip small ${quickCat === c ? 'on' : ''}`} onClick={() => setQuickCat(c)}>
+                    {CATEGORY_META[c].icon} {t(`training.categories.${c}`)}
                   </button>
                 ))}
               </div>
-              <input
-                type="text"
-                aria-label={t('training.notesLabel')}
-                className="trn-note-input"
-                maxLength={240}
-                placeholder={t('training.logNotesPlaceholder')}
-                value={quickNotes}
-                onChange={(e) => setQuickNotes(e.target.value)}
-              />
-              <button type="submit" className="btn primary" disabled={!quickTitle.trim() || !assigned}>
-                ✓ {t('training.logBtn')}
-              </button>
-            </div>
-          </form>
-        )}
-
-        {scoped.plan.length === 0 && scoped.logs.length === 0 ? (
-          <section className="trn-card trn-starter">
-            <h3>🚀 {t('training.starterTitle')}</h3>
-            <p className="muted">{t('training.starterHint')}</p>
-            {!quickOpen && picker}
-            <div className="trn-starter-grid">
-              {(['fullbody', 'runStrength', 'mobilityMix'] as const).map((tpl) => (
-                <button key={tpl} type="button" disabled={!assigned} className="trn-starter-card" onClick={() => applyQuickTemplate(tpl)}>
-                  <span className="trn-starter-icon" aria-hidden>
-                    {tpl === 'fullbody' ? '🏋️' : tpl === 'runStrength' ? '🏃' : '🧘'}
-                  </span>
-                  <strong>{t(`training.starterCards.${tpl}.title`)}</strong>
-                  <span className="muted small">{t(`training.starterCards.${tpl}.desc`)}</span>
-                </button>
-              ))}
-            </div>
-          </section>
-        ) : (
-          planContent
-        )}
-      </div>
-
-      {current && (
-        <Modal onClose={() => setDetail(undefined)} label={current.item.title}>
-          <div className="modal trn-detail">
-            <h2>
-              {CATEGORY_META[current.item.category].icon} {current.item.title}
-            </h2>
-            <p className="trn-detail-meta">
-              {person(current.item)}
-              <span className="trn-title-sep" aria-hidden>
-                ·
-              </span>
-              <span>{fmt(current.date, { weekday: 'long', day: 'numeric', month: 'long' })}</span>
-              <span className="trn-title-sep" aria-hidden>
-                ·
-              </span>
-              <span>{t('training.minutes', { n: recorded ? recorded.durationMin : current.item.durationMin })}</span>
-              {recorded?.distanceKm !== undefined && (
-                <>
-                  <span className="trn-title-sep" aria-hidden>
-                    ·
-                  </span>
-                  <span>
-                    {recorded.distanceKm.toLocaleString(locale(), { maximumFractionDigits: 1 })} {t('training.distanceUnit')}
-                  </span>
-                </>
-              )}
-              {recorded?.feeling && (
-                <>
-                  <span className="trn-title-sep" aria-hidden>
-                    ·
-                  </span>
-                  <span>
-                    {FEELING_EMOJI[recorded.feeling]} {t(`training.feelings.${recorded.feeling}`)}
-                  </span>
-                </>
-              )}
-            </p>
-            {current.item.notes && <p>{current.item.notes}</p>}
-            {recorded?.notes && (
-              <div className="trn-last-time">
-                <span className="trn-kicker">{t('training.notesLabel')}</span>
-                <p>{recorded.notes}</p>
+              <div className="trn-quick-inputs">
+                <input
+                  type="text"
+                  aria-label={t('training.titleLabel')}
+                  value={quickTitle}
+                  onChange={(e) => setQuickTitle(e.target.value)}
+                  placeholder={t('training.adHocPlaceholder')}
+                  autoFocus
+                />
+                <input
+                  type="date"
+                  aria-label={t('training.dateLabel')}
+                  className="trn-date-input"
+                  max={todayKey}
+                  value={quickDate}
+                  onChange={(e) => setQuickDate(e.target.value)}
+                />
+                <input
+                  type="number"
+                  aria-label={t('training.durationLabel')}
+                  className="trn-dur-input"
+                  min={5}
+                  max={360}
+                  step={5}
+                  value={quickMin}
+                  onChange={(e) => setQuickMin(e.target.value)}
+                />
+                <input
+                  type="number"
+                  aria-label={t('training.distanceLabel')}
+                  className="trn-dist-input"
+                  min={0.1}
+                  max={500}
+                  step={0.1}
+                  placeholder={t('training.distancePlaceholder')}
+                  value={quickDist}
+                  onChange={(e) => setQuickDist(e.target.value)}
+                />
               </div>
-            )}
-            {lastTime && (
-              <div className="trn-last-time">
-                <span className="trn-kicker">
-                  {t('training.lastTimeTitle')} · {fmt(new Date(`${lastTime.date}T12:00:00`), { day: 'numeric', month: 'short' })}
-                </span>
-                <div className="trn-last-time-meta">
-                  <span>{t('training.minutes', { n: lastTime.durationMin })}</span>
-                  {lastTime.distanceKm !== undefined && (
-                    <span>
-                      · {lastTime.distanceKm.toLocaleString(locale(), { maximumFractionDigits: 1 })} {t('training.distanceUnit')}
-                    </span>
-                  )}
-                  {lastTime.feeling && (
-                    <span>
-                      · {FEELING_EMOJI[lastTime.feeling]} {t(`training.feelings.${lastTime.feeling}`)}
-                    </span>
-                  )}
-                </div>
-                {lastTime.notes && <p className="muted small">{lastTime.notes}</p>}
-              </div>
-            )}
-            {!recorded && currentYmd <= todayKey && (
-              <div className="trn-detail-form">
-                <div className="trn-quick-inputs">
-                  <label className="trn-field">
-                    <span>{t('training.durationLabel')}</span>
-                    <input type="number" min={5} max={360} step={5} value={detailMin} onChange={(e) => setDetailMin(e.target.value)} />
-                  </label>
-                  <label className="trn-field">
-                    <span>{t('training.distanceLabel')}</span>
-                    <input
-                      type="number"
-                      min={0.1}
-                      max={500}
-                      step={0.1}
-                      placeholder={t('training.distancePlaceholder')}
-                      value={detailDist}
-                      onChange={(e) => setDetailDist(e.target.value)}
-                    />
-                  </label>
-                </div>
+              <div className="trn-quick-extra">
                 <div className="trn-feeling-row" role="group" aria-label={t('training.feelingLabel')}>
                   {WORKOUT_FEELINGS.map((f) => (
                     <button
                       key={f}
                       type="button"
-                      className={`chip small ${detailFeeling === f ? 'on' : ''}`}
-                      aria-pressed={detailFeeling === f}
-                      onClick={() => setDetailFeeling(f)}
+                      className={`chip small ${quickFeeling === f ? 'on' : ''}`}
+                      aria-pressed={quickFeeling === f}
+                      onClick={() => setQuickFeeling(f)}
                     >
                       {FEELING_EMOJI[f]} {t(`training.feelings.${f}`)}
                     </button>
@@ -673,120 +543,257 @@ export function TrainingModule() {
                   className="trn-note-input"
                   maxLength={240}
                   placeholder={t('training.logNotesPlaceholder')}
-                  value={detailNotes}
-                  onChange={(e) => setDetailNotes(e.target.value)}
+                  value={quickNotes}
+                  onChange={(e) => setQuickNotes(e.target.value)}
                 />
+                <button type="submit" className="btn primary" disabled={!quickTitle.trim() || !assigned}>
+                  ✓ {t('training.logBtn')}
+                </button>
               </div>
-            )}
-            <div className="modal-actions">
-              <button className="btn" onClick={() => setDetail(undefined)}>
-                {t('common.back')}
-              </button>
-              <button
-                className="btn"
-                onClick={() => {
-                  setEditing({ item: current.item, isNew: false });
-                  setDetail(undefined);
-                }}
-              >
-                {t('common.edit')}
-              </button>
-              {recorded ? (
+            </form>
+          )}
+
+          {scoped.plan.length === 0 && scoped.logs.length === 0 ? (
+            <section className="trn-card trn-starter">
+              <h3>🚀 {t('training.starterTitle')}</h3>
+              <p className="muted">{t('training.starterHint')}</p>
+              {!quickOpen && picker}
+              <div className="trn-starter-grid">
+                {(['fullbody', 'runStrength', 'mobilityMix'] as const).map((tpl) => (
+                  <button key={tpl} type="button" disabled={!assigned} className="trn-starter-card" onClick={() => applyQuickTemplate(tpl)}>
+                    <span className="trn-starter-icon" aria-hidden>
+                      {tpl === 'fullbody' ? '🏋️' : tpl === 'runStrength' ? '🏃' : '🧘'}
+                    </span>
+                    <strong>{t(`training.starterCards.${tpl}.title`)}</strong>
+                    <span className="muted small">{t(`training.starterCards.${tpl}.desc`)}</span>
+                  </button>
+                ))}
+              </div>
+            </section>
+          ) : (
+            planContent
+          )}
+        </div>
+
+        {current && (
+          <Modal onClose={() => setDetail(undefined)} label={current.item.title}>
+            <div className="modal trn-detail">
+              <h2>
+                {CATEGORY_META[current.item.category].icon} {current.item.title}
+              </h2>
+              <p className="trn-detail-meta">
+                {person(current.item)}
+                <span className="trn-title-sep" aria-hidden>
+                  ·
+                </span>
+                <span>{fmt(current.date, { weekday: 'long', day: 'numeric', month: 'long' })}</span>
+                <span className="trn-title-sep" aria-hidden>
+                  ·
+                </span>
+                <span>{t('training.minutes', { n: recorded ? recorded.durationMin : current.item.durationMin })}</span>
+                {recorded?.distanceKm !== undefined && (
+                  <>
+                    <span className="trn-title-sep" aria-hidden>
+                      ·
+                    </span>
+                    <span>
+                      {recorded.distanceKm.toLocaleString(locale(), { maximumFractionDigits: 1 })} {t('training.distanceUnit')}
+                    </span>
+                  </>
+                )}
+                {recorded?.feeling && (
+                  <>
+                    <span className="trn-title-sep" aria-hidden>
+                      ·
+                    </span>
+                    <span>
+                      {FEELING_EMOJI[recorded.feeling]} {t(`training.feelings.${recorded.feeling}`)}
+                    </span>
+                  </>
+                )}
+              </p>
+              {current.item.notes && <p>{current.item.notes}</p>}
+              {recorded?.notes && (
+                <div className="trn-last-time">
+                  <span className="trn-kicker">{t('training.notesLabel')}</span>
+                  <p>{recorded.notes}</p>
+                </div>
+              )}
+              {lastTime && (
+                <div className="trn-last-time">
+                  <span className="trn-kicker">
+                    {t('training.lastTimeTitle')} · {fmt(new Date(`${lastTime.date}T12:00:00`), { day: 'numeric', month: 'short' })}
+                  </span>
+                  <div className="trn-last-time-meta">
+                    <span>{t('training.minutes', { n: lastTime.durationMin })}</span>
+                    {lastTime.distanceKm !== undefined && (
+                      <span>
+                        · {lastTime.distanceKm.toLocaleString(locale(), { maximumFractionDigits: 1 })} {t('training.distanceUnit')}
+                      </span>
+                    )}
+                    {lastTime.feeling && (
+                      <span>
+                        · {FEELING_EMOJI[lastTime.feeling]} {t(`training.feelings.${lastTime.feeling}`)}
+                      </span>
+                    )}
+                  </div>
+                  {lastTime.notes && <p className="muted small">{lastTime.notes}</p>}
+                </div>
+              )}
+              {!recorded && currentYmd <= todayKey && (
+                <div className="trn-detail-form">
+                  <div className="trn-quick-inputs">
+                    <label className="trn-field">
+                      <span>{t('training.durationLabel')}</span>
+                      <input type="number" min={5} max={360} step={5} value={detailMin} onChange={(e) => setDetailMin(e.target.value)} />
+                    </label>
+                    <label className="trn-field">
+                      <span>{t('training.distanceLabel')}</span>
+                      <input
+                        type="number"
+                        min={0.1}
+                        max={500}
+                        step={0.1}
+                        placeholder={t('training.distancePlaceholder')}
+                        value={detailDist}
+                        onChange={(e) => setDetailDist(e.target.value)}
+                      />
+                    </label>
+                  </div>
+                  <div className="trn-feeling-row" role="group" aria-label={t('training.feelingLabel')}>
+                    {WORKOUT_FEELINGS.map((f) => (
+                      <button
+                        key={f}
+                        type="button"
+                        className={`chip small ${detailFeeling === f ? 'on' : ''}`}
+                        aria-pressed={detailFeeling === f}
+                        onClick={() => setDetailFeeling(f)}
+                      >
+                        {FEELING_EMOJI[f]} {t(`training.feelings.${f}`)}
+                      </button>
+                    ))}
+                  </div>
+                  <input
+                    type="text"
+                    aria-label={t('training.notesLabel')}
+                    className="trn-note-input"
+                    maxLength={240}
+                    placeholder={t('training.logNotesPlaceholder')}
+                    value={detailNotes}
+                    onChange={(e) => setDetailNotes(e.target.value)}
+                  />
+                </div>
+              )}
+              <div className="modal-actions">
+                <button className="btn" onClick={() => setDetail(undefined)}>
+                  {t('common.back')}
+                </button>
                 <button
                   className="btn"
                   onClick={() => {
-                    setDeleting(recorded);
+                    setEditing({ item: current.item, isNew: false });
                     setDetail(undefined);
                   }}
                 >
-                  {t('common.undo')}
+                  {t('common.edit')}
                 </button>
-              ) : (
-                currentYmd <= todayKey && (
+                {recorded ? (
                   <button
-                    className="btn primary"
+                    className="btn"
                     onClick={() => {
-                      const log = completeWorkout(current.item, currentYmd, {
-                        durationMin: Number(detailMin) || current.item.durationMin,
-                        distanceKm: parseDistanceInput(detailDist),
-                        feeling: detailFeeling,
-                        notes: detailNotes,
-                      });
+                      setDeleting(recorded);
                       setDetail(undefined);
-                      if (!log) {
-                        setError(true);
-                        return;
-                      }
-                      setUndo(log);
-                      playSound('todoDone');
-                      haptic('tap');
                     }}
                   >
-                    {t('training.markDoneBtn')}
+                    {t('common.undo')}
                   </button>
-                )
-              )}
+                ) : (
+                  currentYmd <= todayKey && (
+                    <button
+                      className="btn primary"
+                      onClick={() => {
+                        const log = completeWorkout(current.item, currentYmd, {
+                          durationMin: Number(detailMin) || current.item.durationMin,
+                          distanceKm: parseDistanceInput(detailDist),
+                          feeling: detailFeeling,
+                          notes: detailNotes,
+                        });
+                        setDetail(undefined);
+                        if (!log) {
+                          setError(true);
+                          return;
+                        }
+                        setUndo(log);
+                        playSound('todoDone');
+                        haptic('tap');
+                      }}
+                    >
+                      {t('training.markDoneBtn')}
+                    </button>
+                  )
+                )}
+              </div>
             </div>
-          </div>
-        </Modal>
-      )}
-      {deleting && scoped.logs.includes(deleting) && (
-        <ConfirmDialog
-          title={t('training.deleteLog')}
-          confirmLabel={t('common.delete')}
-          onClose={() => setDeleting(undefined)}
-          onConfirm={() => {
-            removeLog(deleting.id);
-            setDeleting(undefined);
-          }}
-        >
-          {person(deleting)} · {deleting.title} · {deleting.date}
-        </ConfirmDialog>
-      )}
-      {undo && scoped.logs.includes(undo) && (
-        <OverlayToast
-          onClose={() => setUndo(undefined)}
-          action={
-            <button
-              className="btn"
-              onClick={() => {
-                removeLog(undo.id);
-                setUndo(undefined);
-              }}
-            >
-              {t('common.undo')}
-            </button>
-          }
-        >
-          {undo.title} · {t('common.done')}
-        </OverlayToast>
-      )}
-      {error && (
-        <OverlayToast tone="warn" onClose={() => setError(false)}>
-          {t('training.changed')}
-        </OverlayToast>
-      )}
-      {editing && (editing.isNew || scoped.plan.includes(editing.item)) && (
-        <WorkoutEditor
-          initial={editing.item}
-          isNew={editing.isNew}
-          onSave={(item) => {
-            upsertPlanItem(item);
-            playSound('eventSaved');
-            haptic('tap');
-            setEditing(null);
-          }}
-          onDelete={
-            editing.isNew
-              ? undefined
-              : () => {
-                  removePlanItem(editing.item.id);
-                  setEditing(null);
-                }
-          }
-          onClose={() => setEditing(null)}
-        />
-      )}
-    </div>
+          </Modal>
+        )}
+        {deleting && scoped.logs.includes(deleting) && (
+          <ConfirmDialog
+            title={t('training.deleteLog')}
+            confirmLabel={t('common.delete')}
+            onClose={() => setDeleting(undefined)}
+            onConfirm={() => {
+              removeLog(deleting.id);
+              setDeleting(undefined);
+            }}
+          >
+            {person(deleting)} · {deleting.title} · {deleting.date}
+          </ConfirmDialog>
+        )}
+        {undo && scoped.logs.includes(undo) && (
+          <OverlayToast
+            onClose={() => setUndo(undefined)}
+            action={
+              <button
+                className="btn"
+                onClick={() => {
+                  removeLog(undo.id);
+                  setUndo(undefined);
+                }}
+              >
+                {t('common.undo')}
+              </button>
+            }
+          >
+            {undo.title} · {t('common.done')}
+          </OverlayToast>
+        )}
+        {error && (
+          <OverlayToast tone="warn" onClose={() => setError(false)}>
+            {t('training.changed')}
+          </OverlayToast>
+        )}
+        {editing && (editing.isNew || scoped.plan.includes(editing.item)) && (
+          <WorkoutEditor
+            initial={editing.item}
+            isNew={editing.isNew}
+            onSave={(item) => {
+              upsertPlanItem(item);
+              playSound('eventSaved');
+              haptic('tap');
+              setEditing(null);
+            }}
+            onDelete={
+              editing.isNew
+                ? undefined
+                : () => {
+                    removePlanItem(editing.item.id);
+                    setEditing(null);
+                  }
+            }
+            onClose={() => setEditing(null)}
+          />
+        )}
+      </div>
+    </>
   );
 }

@@ -73,127 +73,128 @@ export function FactEditor({
           <h2>{isNew ? t('pinboard.facts.newTitle') : t('pinboard.facts.editTitle')}</h2>
         </div>
 
-        <label className="fact-field">
-          <span className="muted small">{t('pinboard.facts.titleLabel')}</span>
-          <input
-            ref={titleRef}
-            type="text"
-            className="fact-input"
-            value={title}
-            maxLength={120}
-            placeholder={t('pinboard.facts.titlePlaceholder')}
-            onChange={(e) => setTitle(e.target.value)}
-            onKeyDown={(e) => {
-              if (e.key === 'Enter') {
-                e.preventDefault();
-                handleSave();
-              }
-            }}
-          />
-        </label>
-
-        <label className="fact-field">
-          <span className="muted small">{t('pinboard.facts.valueLabel')}</span>
-          <input
-            type="text"
-            className="fact-input fact-input-value"
-            value={value}
-            maxLength={200}
-            placeholder={t('pinboard.facts.valuePlaceholder')}
-            onChange={(e) => setValue(e.target.value)}
-            onKeyDown={(e) => {
-              if (e.key === 'Enter') {
-                e.preventDefault();
-                handleSave();
-              }
-            }}
-          />
-        </label>
-
-        <div className="todo-editor-section">
-          <div className="muted small">{t('pinboard.facts.categoryLabel')}</div>
-          <OptionGroup<PinboardCategory>
-            label={t('pinboard.facts.categoryLabel')}
-            value={category}
-            onChange={(next) => {
-              setCategory(next);
-              if (isNew && next === 'codes') setMasked(true);
-            }}
-            options={PINBOARD_CATEGORIES.map((id) => ({
-              value: id,
-              label: t(`pinboard.tabs.${id}`),
-            }))}
-          />
-        </div>
-
-        <label className="fact-field">
-          <span className="muted small">{t('pinboard.facts.noteLabel')}</span>
-          <textarea
-            className="fact-textarea"
-            value={note}
-            maxLength={400}
-            rows={2}
-            placeholder={t('pinboard.facts.notePlaceholder')}
-            onChange={(e) => setNote(e.target.value)}
-          />
-        </label>
-
-        {members.length > 0 && (
-          <div className="todo-editor-section">
-            <div className="muted small">{t('pinboard.forWhom')}</div>
-            <div className="todo-editor-members">
-              <button
-                type="button"
-                className={`chip ${isHousehold ? 'on' : 'off'}`}
-                aria-pressed={isHousehold}
-                onClick={() => setMemberIds([])}
-              >
-                {t('common.all')}
-              </button>
-              {members.map((m) => {
-                const on = memberIds.includes(m.id);
-                if (askDelete) {
-                  return (
-                    <ConfirmDialog
-                      title={t('pinboard.facts.deleteTitle')}
-                      confirmLabel={t('common.delete')}
-                      onConfirm={onDelete}
-                      onClose={() => setAskDelete(false)}
-                    >
-                      <p>{t('pinboard.facts.deleteConfirm', { title: title.trim() || fact.title })}</p>
-                    </ConfirmDialog>
-                  );
+        <div className="editor-scroll">
+          <label className="fact-field">
+            <span className="muted small">{t('pinboard.facts.titleLabel')}</span>
+            <input
+              ref={titleRef}
+              type="text"
+              className="fact-input"
+              value={title}
+              maxLength={120}
+              placeholder={t('pinboard.facts.titlePlaceholder')}
+              onChange={(e) => setTitle(e.target.value)}
+              onKeyDown={(e) => {
+                if (e.key === 'Enter') {
+                  e.preventDefault();
+                  handleSave();
                 }
+              }}
+            />
+          </label>
 
-                return (
-                  <button
-                    key={m.id}
-                    type="button"
-                    className={`chip ${on ? 'on' : 'off'}`}
-                    style={{
-                      borderColor: on ? m.color : undefined,
-                      background: on ? `color-mix(in srgb, ${m.color} 22%, var(--surface))` : undefined,
-                    }}
-                    aria-pressed={on}
-                    onClick={() => toggleMember(m.id)}
-                  >
-                    <Avatar member={m} size={30} ring={false} />
-                    {m.name}
-                  </button>
-                );
-              })}
+          <label className="fact-field">
+            <span className="muted small">{t('pinboard.facts.valueLabel')}</span>
+            <input
+              type="text"
+              className="fact-input fact-input-value"
+              value={value}
+              maxLength={200}
+              placeholder={t('pinboard.facts.valuePlaceholder')}
+              onChange={(e) => setValue(e.target.value)}
+              onKeyDown={(e) => {
+                if (e.key === 'Enter') {
+                  e.preventDefault();
+                  handleSave();
+                }
+              }}
+            />
+          </label>
+
+          <div className="todo-editor-section">
+            <div className="muted small">{t('pinboard.facts.categoryLabel')}</div>
+            <OptionGroup<PinboardCategory>
+              label={t('pinboard.facts.categoryLabel')}
+              value={category}
+              onChange={(next) => {
+                setCategory(next);
+                if (isNew && next === 'codes') setMasked(true);
+              }}
+              options={PINBOARD_CATEGORIES.map((id) => ({
+                value: id,
+                label: t(`pinboard.tabs.${id}`),
+              }))}
+            />
+          </div>
+
+          <label className="fact-field">
+            <span className="muted small">{t('pinboard.facts.noteLabel')}</span>
+            <textarea
+              className="fact-textarea"
+              value={note}
+              maxLength={400}
+              rows={2}
+              placeholder={t('pinboard.facts.notePlaceholder')}
+              onChange={(e) => setNote(e.target.value)}
+            />
+          </label>
+
+          {members.length > 0 && (
+            <div className="todo-editor-section">
+              <div className="muted small">{t('pinboard.forWhom')}</div>
+              <div className="todo-editor-members">
+                <button
+                  type="button"
+                  className={`chip ${isHousehold ? 'on' : 'off'}`}
+                  aria-pressed={isHousehold}
+                  onClick={() => setMemberIds([])}
+                >
+                  {t('common.all')}
+                </button>
+                {members.map((m) => {
+                  const on = memberIds.includes(m.id);
+                  if (askDelete) {
+                    return (
+                      <ConfirmDialog
+                        title={t('pinboard.facts.deleteTitle')}
+                        confirmLabel={t('common.delete')}
+                        onConfirm={onDelete}
+                        onClose={() => setAskDelete(false)}
+                      >
+                        <p>{t('pinboard.facts.deleteConfirm', { title: title.trim() || fact.title })}</p>
+                      </ConfirmDialog>
+                    );
+                  }
+
+                  return (
+                    <button
+                      key={m.id}
+                      type="button"
+                      className={`chip ${on ? 'on' : 'off'}`}
+                      style={{
+                        borderColor: on ? m.color : undefined,
+                        background: on ? `color-mix(in srgb, ${m.color} 22%, var(--surface))` : undefined,
+                      }}
+                      aria-pressed={on}
+                      onClick={() => toggleMember(m.id)}
+                    >
+                      <Avatar member={m} size={30} ring={false} />
+                      {m.name}
+                    </button>
+                  );
+                })}
+              </div>
             </div>
-          </div>
-        )}
+          )}
 
-        <div className="fact-mask-row">
-          <div className="fact-mask-copy">
-            <strong>{t('pinboard.facts.maskedLabel')}</strong>
-            <span className="muted small">{t('pinboard.facts.maskedHint')}</span>
+          <div className="fact-mask-row">
+            <div className="fact-mask-copy">
+              <strong>{t('pinboard.facts.maskedLabel')}</strong>
+              <span className="muted small">{t('pinboard.facts.maskedHint')}</span>
+            </div>
+            <Switch checked={masked} onChange={setMasked} label={t('pinboard.facts.maskedLabel')} />
           </div>
-          <Switch checked={masked} onChange={setMasked} label={t('pinboard.facts.maskedLabel')} />
         </div>
-
         <div className="modal-actions todo-editor-actions">
           {!isNew && (
             <button type="button" className="btn danger" onClick={() => setAskDelete(true)}>

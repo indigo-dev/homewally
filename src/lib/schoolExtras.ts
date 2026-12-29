@@ -37,6 +37,7 @@ export interface SchoolSettings {
   enabledFeatures: Record<SchoolFeatureId, boolean>;
   /** How subjects render inside timetable cells (`name` = full name, `short` = centered styled short code). */
   subjectDisplay: SubjectDisplayMode;
+  savedSubjects?: { teachers: boolean; grades: boolean };
 }
 
 export const DEFAULT_SCHOOL_ENABLED_FEATURES: Record<SchoolFeatureId, boolean> = {
@@ -71,6 +72,9 @@ export function parseSchoolSettings(raw: unknown): SchoolSettings {
     };
   }
   return {
+    ...(isRecord(raw.savedSubjects) && (raw.savedSubjects.teachers === true || raw.savedSubjects.grades === true)
+      ? { savedSubjects: { teachers: raw.savedSubjects.teachers === true, grades: raw.savedSubjects.grades === true } }
+      : {}),
     featureOrder: normalizeFeatureOrder(raw.featureOrder),
     enabledFeatures: normalizeEnabledFeatures(raw.enabledFeatures),
     subjectDisplay: raw.subjectDisplay === 'short' ? 'short' : 'name',
@@ -112,9 +116,21 @@ export function updateSchoolSettings(patch: Partial<SchoolSettings>): void {
       ...cur,
       featureOrder: expandTabOrder(schoolTabOrder(cur)),
       ...patch,
+      ...(patch.enabledFeatures &&
+      (cur.enabledFeatures.teachers || cur.enabledFeatures.grades) &&
+      !patch.enabledFeatures.teachers &&
+      !patch.enabledFeatures.grades
+        ? { savedSubjects: { teachers: cur.enabledFeatures.teachers, grades: cur.enabledFeatures.grades } }
+        : {}),
       enabledFeatures: patch.enabledFeatures ? { ...cur.enabledFeatures, ...patch.enabledFeatures } : cur.enabledFeatures,
     }),
   );
+}
+
+export function setSchoolSubjectsEnabled(on: boolean) {
+  const { enabledFeatures, savedSubjects } = schoolSettingsStore.get();
+  const next = on ? (savedSubjects ?? { teachers: true, grades: false }) : { teachers: false, grades: false };
+  updateSchoolSettings({ enabledFeatures: { ...enabledFeatures, ...next } });
 }
 
 export function setSchoolFeatureEnabled(id: SchoolFeatureId, enabled: boolean): void {

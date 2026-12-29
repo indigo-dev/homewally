@@ -1,3 +1,4 @@
+import { useVisibleChoice } from '../components/useVisibleChoice';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { Avatar } from '../components/Avatar';
 import { ModuleHeader } from '../components/Header';
@@ -98,6 +99,7 @@ export function PetsModule({ onSettings }: { onSettings: () => void }) {
   const personal = rows.filter((r) => matches(r.ownerId));
   const pets = state.pets.filter((p) => matches(p.memberId) || personal.some((r) => r.pet === p));
   const activePet = pets.find((p) => p.id === animal);
+  const petFilter = useVisibleChoice(activePet?.id, pets.length);
   const visible = personal.filter((r) => !activePet || r.pet === activePet);
   const profiles = activePet ? [activePet] : pets;
   const logs = state.logs
@@ -651,7 +653,7 @@ export function PetsModule({ onSettings }: { onSettings: () => void }) {
           ) : (
             <>
               {pets.length > 1 && (
-                <div className="pet-filter-bar" role="group" aria-label={t('pets.views.profiles')}>
+                <div ref={petFilter} className="pet-filter-bar" role="group" aria-label={t('pets.views.profiles')}>
                   <button className={`chip ${activePet ? 'off' : 'on'}`} aria-pressed={!activePet} onClick={() => choose(selected, null)}>
                     {t('common.all')}
                   </button>
@@ -662,7 +664,8 @@ export function PetsModule({ onSettings }: { onSettings: () => void }) {
                       aria-pressed={activePet === p}
                       onClick={() => choose(selected, activePet === p ? null : p.id)}
                     >
-                      {p.name}
+                      <PetIcon species={p.species} size={22} />
+                      <span>{p.name}</span>
                     </button>
                   ))}
                 </div>

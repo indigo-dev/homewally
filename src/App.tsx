@@ -54,7 +54,8 @@ import {
 } from './lib/colors';
 import { t, useLanguage } from './i18n';
 import { pickLocalized } from './modules/manifest';
-import { miniAppsStore, useMiniApps } from './modules/miniAppsStore';
+import { ParticipantSetup } from './components/ParticipantSetup';
+import { hasNoParticipants, miniAppsStore, useMiniApps } from './modules/miniAppsStore';
 import { ensureTimerWatcher, setTimerMemberNameResolver, timerStore } from './timer/store';
 import { isAnyModuleEnabled, isMiniAppModuleId, miniAppIdOf, settingsTabForModule, toMiniAppModuleId } from './modules/registry';
 
@@ -152,6 +153,12 @@ export function App() {
   const module = usePersisted(moduleStore);
   const [healthProfile, setHealthProfile] = useState<string | null>(null);
   const onboarding = useOnboardingOpen(config);
+  const [checkFailed, setCheckFailed] = useState(false);
+  useEffect(() => {
+    const show = () => setCheckFailed(true);
+    window.addEventListener('hw-check-failed', show);
+    return () => window.removeEventListener('hw-check-failed', show);
+  }, []);
   const [settingsOpen, setSettingsOpen] = useState<boolean>(() => members.length === 0 && !onboarding.open);
   const [wappStoreOpen, setWappStoreOpen] = useState(false);
   const storeBack = useRef<(() => boolean) | null>(null);
@@ -793,6 +800,8 @@ export function App() {
     setFrame(null);
   }, [wakeUp]);
 
+  const needsParticipants = module !== 'finance' && hasNoParticipants(miniApps, module, members);
+  const configureParticipants = () => openSettings(settingsTabForModule(module, miniApps));
   const activeExtApp = isMiniAppModuleId(module) ? miniApps.installed.find((m) => m.manifest.id === miniAppIdOf(module)) : undefined;
   const errorLabel = activeExtApp
     ? pickLocalized(activeExtApp.manifest.name, activeExtApp.manifest.id, lang)
@@ -800,187 +809,193 @@ export function App() {
 
   return (
     <div className="shell" data-module={module}>
+      {checkFailed && (
+        <OverlayToast tone="danger" onClose={() => setCheckFailed(false)}>
+          {t('common.checkFailed')}
+        </OverlayToast>
+      )}
       <ModuleNav active={module} onSelect={goModule} onPreload={preloadModule} onOpenStore={openWappStoreDefault} />
       <div className="app" ref={appRef}>
         <ErrorBoundary label={errorLabel} resetKey={module}>
           <Suspense fallback={<div className="module-loading" aria-busy="true" />}>
-            {module === 'dashboard' && (
+            {needsParticipants ? (
               <>
-                <ModuleHeader
-                  title={<Greeting />}
-                  clock={false}
-                  onSettings={() => openSettings()}
-                  actions={
-                    !dashEditing && (
-                      <button
-                        className="icon-btn"
-                        onClick={() => setDashEditing(true)}
-                        aria-label={t('app.editDashboard')}
-                        title={t('common.edit')}
-                      >
-                        <GlyphIcon glyph="✎" name="edit" />
-                      </button>
-                    )
-                  }
-                />
-                <Dashboard
-                  reloadKey={reloadKey}
-                  editing={dashEditing}
-                  onEditing={setDashEditing}
-                  openModule={goModule}
-                  startFrame={(startId) => setFrame({ mode: 'manual', startId })}
-                  // nothing to show yet (no photos, no clock face): open the photo frame to set it up
-                  startScreensaver={startScreensaver}
-                  openSettings={openSettings}
-                />
+                {' '}
+                <ModuleHeader title={errorLabel} onSettings={configureParticipants} />
+                <ParticipantSetup onSettings={configureParticipants} />
               </>
-            )}
-            {module === 'calendar' && (
-              <CalendarModule
-                reloadKey={reloadKey}
-                settingsOpen={settingsOpen}
-                onSettings={() => openSettings('calendars')}
-                onOpenTimetable={(memberId) => {
-                  requestTimetable([memberId]);
-                  goModule('timetable');
-                }}
-                onOpenModule={(id) => goModule(id as ModuleId)}
-              />
-            )}
-            {module === 'weather' && (
+            ) : (
               <>
-                <ModuleHeader title={t('titles.weather')} onSettings={() => openSettings(settingsTabForModule('weather', miniApps))} />
-                <WeatherModule />
-              </>
-            )}
-            {module === 'timetable' && (
-              <TimetableModule leaveRef={leaveTimetable} onSettings={() => openSettings(settingsTabForModule('timetable', miniApps))} />
-            )}
-            {module === 'myday' && (
-              <>
-                <ModuleHeader
-                  title={t('titles.myday')}
-                  memberScope={{ mode: 'family' }}
-                  onSettings={() => openSettings(settingsTabForModule('myday', miniApps))}
-                />
-                <MyDayModule onOpenModule={goModule} />
-              </>
-            )}
-            {module === 'pinboard' && (
-              <>
-                <ModuleHeader
-                  title={t('titles.pinboard')}
-                  memberScope={{ mode: 'family' }}
-                  onSettings={() => openSettings(settingsTabForModule('pinboard', miniApps))}
-                />
-                <PinboardModule />
-              </>
-            )}
-            {module === 'frame' && (
-              <>
-                <ModuleHeader title={t('titles.frame')} onSettings={() => openSettings(settingsTabForModule('frame', miniApps))} />
-                <FrameModule onStart={(startId) => setFrame({ mode: 'manual', startId })} />
-              </>
-            )}
-            {module === 'shopping' && (
-              <>
-                <ModuleHeader title={t('titles.shopping')} onSettings={() => openSettings(settingsTabForModule('shopping', miniApps))} />
-                <ShoppingModule />
-              </>
-            )}
-            {module === 'birthdays' && (
-              <>
-                <ModuleHeader title={t('titles.birthdays')} onSettings={() => openSettings(settingsTabForModule('birthdays', miniApps))} />
-                <BirthdaysModule />
-              </>
-            )}
-            {module === 'meds' && (
-              <>
-                <ModuleHeader
-                  title={t('titles.meds')}
-                  memberScope={{ mode: 'participants', allowedIds: miniApps.builtInMembers?.meds }}
-                  onSettings={() => openSettings(settingsTabForModule('meds', miniApps))}
-                />
-                <MedsModule initialSlot={medSlot} />
-              </>
-            )}
-            {module === 'waste' && (
-              <>
-                <ModuleHeader title={t('titles.waste')} onSettings={() => openSettings(settingsTabForModule('waste', miniApps))} />
-                <WasteModule />
-              </>
-            )}
-            {module === 'cycle' && <CycleModule onSettings={() => openSettings(settingsTabForModule('cycle', miniApps))} />}
-            {module === 'meals' && (
-              <>
-                <ModuleHeader title={t('titles.meals')} onSettings={() => openSettings(settingsTabForModule('meals', miniApps))} />
-                <MealsModule />
-              </>
-            )}
-            {module === 'training' && (
-              <>
-                <ModuleHeader
-                  title={t('titles.training')}
-                  memberScope={{ mode: 'participants', allowedIds: miniApps.builtInMembers?.training }}
-                  onSettings={() => openSettings(settingsTabForModule('training', miniApps))}
-                />
-                <TrainingModule />
-              </>
-            )}
-            {module === 'study' && (
-              <>
-                <ModuleHeader
-                  title={t('titles.study')}
-                  memberScope={{ mode: 'participants', allowedIds: miniApps.builtInMembers?.study }}
-                  onSettings={() => openSettings(settingsTabForModule('study', miniApps))}
-                />
-                <StudyModule />
-              </>
-            )}
-            {module === 'timer' && <TimerModule onSettings={() => openSettings(settingsTabForModule('timer', miniApps))} />}
-            {module === 'departures' && (
-              <>
-                <ModuleHeader
-                  title={t('titles.departures')}
-                  onSettings={() => openSettings(settingsTabForModule('departures', miniApps))}
-                />
-                <DeparturesModule />
-              </>
-            )}
-            {module === 'finance' && <FinanceModule onSettings={() => openSettings(settingsTabForModule('finance', miniApps))} />}
-            {module === 'prepping' && <PreppingModule onSettings={() => openSettings(settingsTabForModule('prepping', miniApps))} />}
-            {module === 'cleaning' && <CleaningModule onSettings={() => openSettings(settingsTabForModule('cleaning', miniApps))} />}
-            {module === 'reminders' && <RemindersModule onSettings={() => openSettings(settingsTabForModule('reminders', miniApps))} />}
-            {module === 'pets' && <PetsModule onSettings={() => openSettings(settingsTabForModule('pets', miniApps))} />}
-            {module === 'health' && (
-              <HealthModule onProfile={setHealthProfile} onSettings={() => openSettings(settingsTabForModule('health', miniApps))} />
-            )}
-            {module === 'flatshare' && (
-              <FlatshareModule onSettings={() => openSettings(settingsTabForModule('flatshare', miniApps))} onOpenModule={goModule} />
-            )}
-            {module === 'apps' && capabilities.appLauncher && (
-              <AppsModule backRef={appsBack} onSettings={() => openSettings(settingsTabForModule('apps', miniApps))} />
-            )}
-            {module === 'games' && (
-              <GamesModule
-                navigation={gameNavigation}
-                interrupted={effectiveAsleep || !!frame || settingsOpen || wappStoreOpen || voiceActive}
-                onOpenSettings={() => openSettings(settingsTabForModule('games', miniApps))}
-              />
-            )}
-            {activeExtApp && (
-              <>
-                <ModuleHeader
-                  title={pickLocalized(activeExtApp.manifest.name, activeExtApp.manifest.id, lang)}
-                  onSettings={() => openSettings(settingsTabForModule(toMiniAppModuleId(activeExtApp.manifest.id), miniApps))}
-                />
-                <MiniAppHost
-                  key={`${activeExtApp.manifest.id}:${activeExtApp.installedAt}`}
-                  app={activeExtApp}
-                  openSettingsPending={extSettingsTarget === activeExtApp.manifest.id}
-                  onSettingsConsumed={() => setExtSettingsTarget(null)}
-                  onOpenSettings={() => openSettings('miniApps')}
-                />
+                {module === 'dashboard' && (
+                  <>
+                    <ModuleHeader
+                      title={<Greeting />}
+                      clock={false}
+                      onSettings={() => openSettings()}
+                      actions={
+                        !dashEditing && (
+                          <button
+                            className="icon-btn"
+                            onClick={() => setDashEditing(true)}
+                            aria-label={t('app.editDashboard')}
+                            title={t('common.edit')}
+                          >
+                            <GlyphIcon glyph="✎" name="edit" />
+                          </button>
+                        )
+                      }
+                    />
+                    <Dashboard
+                      reloadKey={reloadKey}
+                      editing={dashEditing}
+                      onEditing={setDashEditing}
+                      openModule={goModule}
+                      startFrame={(startId) => setFrame({ mode: 'manual', startId })}
+                      // nothing to show yet (no photos, no clock face): open the photo frame to set it up
+                      startScreensaver={startScreensaver}
+                      openSettings={openSettings}
+                    />
+                  </>
+                )}
+                {module === 'calendar' && (
+                  <CalendarModule
+                    reloadKey={reloadKey}
+                    settingsOpen={settingsOpen}
+                    onSettings={() => openSettings('calendars')}
+                    onOpenTimetable={(memberId) => {
+                      requestTimetable([memberId]);
+                      goModule('timetable');
+                    }}
+                    onOpenModule={(id) => goModule(id as ModuleId)}
+                  />
+                )}
+                {module === 'weather' && (
+                  <>
+                    <ModuleHeader title={t('titles.weather')} onSettings={() => openSettings(settingsTabForModule('weather', miniApps))} />
+                    <WeatherModule />
+                  </>
+                )}
+                {module === 'timetable' && (
+                  <TimetableModule leaveRef={leaveTimetable} onSettings={() => openSettings(settingsTabForModule('timetable', miniApps))} />
+                )}
+                {module === 'myday' && (
+                  <>
+                    <ModuleHeader
+                      title={t('titles.myday')}
+                      memberScope={{ mode: 'family' }}
+                      onSettings={() => openSettings(settingsTabForModule('myday', miniApps))}
+                    />
+                    <MyDayModule onOpenModule={goModule} />
+                  </>
+                )}
+                {module === 'pinboard' && (
+                  <>
+                    <ModuleHeader
+                      title={t('titles.pinboard')}
+                      memberScope={{ mode: 'family' }}
+                      onSettings={() => openSettings(settingsTabForModule('pinboard', miniApps))}
+                    />
+                    <PinboardModule />
+                  </>
+                )}
+                {module === 'frame' && (
+                  <>
+                    <ModuleHeader title={t('titles.frame')} onSettings={() => openSettings(settingsTabForModule('frame', miniApps))} />
+                    <FrameModule onStart={(startId) => setFrame({ mode: 'manual', startId })} />
+                  </>
+                )}
+                {module === 'shopping' && (
+                  <>
+                    <ModuleHeader
+                      title={t('titles.shopping')}
+                      onSettings={() => openSettings(settingsTabForModule('shopping', miniApps))}
+                    />
+                    <ShoppingModule />
+                  </>
+                )}
+                {module === 'birthdays' && (
+                  <>
+                    <ModuleHeader
+                      title={t('titles.birthdays')}
+                      onSettings={() => openSettings(settingsTabForModule('birthdays', miniApps))}
+                    />
+                    <BirthdaysModule />
+                  </>
+                )}
+                {module === 'meds' && (
+                  <>
+                    <ModuleHeader
+                      title={t('titles.meds')}
+                      memberScope={{ mode: 'participants', allowedIds: miniApps.builtInMembers?.meds }}
+                      onSettings={() => openSettings(settingsTabForModule('meds', miniApps))}
+                    />
+                    <MedsModule initialSlot={medSlot} />
+                  </>
+                )}
+                {module === 'waste' && (
+                  <>
+                    <ModuleHeader title={t('titles.waste')} onSettings={() => openSettings(settingsTabForModule('waste', miniApps))} />
+                    <WasteModule />
+                  </>
+                )}
+                {module === 'cycle' && <CycleModule onSettings={() => openSettings(settingsTabForModule('cycle', miniApps))} />}
+                {module === 'meals' && (
+                  <>
+                    <ModuleHeader title={t('titles.meals')} onSettings={() => openSettings(settingsTabForModule('meals', miniApps))} />
+                    <MealsModule />
+                  </>
+                )}
+                {module === 'training' && <TrainingModule onSettings={() => openSettings(settingsTabForModule('training', miniApps))} />}
+                {module === 'study' && (
+                  <>
+                    <ModuleHeader
+                      title={t('titles.study')}
+                      memberScope={{ mode: 'participants', allowedIds: miniApps.builtInMembers?.study }}
+                      onSettings={() => openSettings(settingsTabForModule('study', miniApps))}
+                    />
+                    <StudyModule />
+                  </>
+                )}
+                {module === 'timer' && <TimerModule onSettings={() => openSettings(settingsTabForModule('timer', miniApps))} />}
+                {module === 'departures' && (
+                  <DeparturesModule onSettings={() => openSettings(settingsTabForModule('departures', miniApps))} />
+                )}
+                {module === 'finance' && <FinanceModule onSettings={() => openSettings(settingsTabForModule('finance', miniApps))} />}
+                {module === 'prepping' && <PreppingModule onSettings={() => openSettings(settingsTabForModule('prepping', miniApps))} />}
+                {module === 'cleaning' && <CleaningModule onSettings={() => openSettings(settingsTabForModule('cleaning', miniApps))} />}
+                {module === 'reminders' && <RemindersModule onSettings={() => openSettings(settingsTabForModule('reminders', miniApps))} />}
+                {module === 'pets' && <PetsModule onSettings={() => openSettings(settingsTabForModule('pets', miniApps))} />}
+                {module === 'health' && (
+                  <HealthModule onProfile={setHealthProfile} onSettings={() => openSettings(settingsTabForModule('health', miniApps))} />
+                )}
+                {module === 'flatshare' && (
+                  <FlatshareModule onSettings={() => openSettings(settingsTabForModule('flatshare', miniApps))} onOpenModule={goModule} />
+                )}
+                {module === 'apps' && capabilities.appLauncher && (
+                  <AppsModule backRef={appsBack} onSettings={() => openSettings(settingsTabForModule('apps', miniApps))} />
+                )}
+                {module === 'games' && (
+                  <GamesModule
+                    navigation={gameNavigation}
+                    interrupted={effectiveAsleep || !!frame || settingsOpen || wappStoreOpen || voiceActive}
+                    onOpenSettings={() => openSettings(settingsTabForModule('games', miniApps))}
+                  />
+                )}
+                {activeExtApp && (
+                  <>
+                    <ModuleHeader
+                      title={pickLocalized(activeExtApp.manifest.name, activeExtApp.manifest.id, lang)}
+                      onSettings={() => openSettings(settingsTabForModule(toMiniAppModuleId(activeExtApp.manifest.id), miniApps))}
+                    />
+                    <MiniAppHost
+                      key={`${activeExtApp.manifest.id}:${activeExtApp.installedAt}`}
+                      app={activeExtApp}
+                      openSettingsPending={extSettingsTarget === activeExtApp.manifest.id}
+                      onSettingsConsumed={() => setExtSettingsTarget(null)}
+                      onOpenSettings={() => openSettings('miniApps')}
+                    />
+                  </>
+                )}
               </>
             )}
           </Suspense>

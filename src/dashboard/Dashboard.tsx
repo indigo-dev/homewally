@@ -45,7 +45,7 @@ import { requestPetTask } from '../lib/petNav';
 import { petCareRows, petsStore, scopedPets } from '../lib/pets';
 import { remindersStore, reminderRows, scopedReminders } from '../lib/reminders';
 import { cleaningStore, orderedCleaningTasks } from '../lib/cleaning';
-import { useMiniApps } from '../modules/miniAppsStore';
+import { hasNoParticipants, useMiniApps } from '../modules/miniAppsStore';
 import { WIDGET_OWNER_MODULE, isAnyModuleEnabled, toMiniAppModuleId } from '../modules/registry';
 import { ViewTabs } from '../components/ViewTabs';
 import { GlyphIcon } from '../components/Icon';
@@ -211,9 +211,13 @@ export function Dashboard({ reloadKey, editing, onEditing, openModule, startFram
           );
         }
         const owner = WIDGET_OWNER_MODULE[w.type];
-        return !owner || isAnyModuleEnabled(owner, settings.schoolEnabled, gamesSettings.enabled, miniApps);
+        return (
+          !owner ||
+          (isAnyModuleEnabled(owner, settings.schoolEnabled, gamesSettings.enabled, miniApps) &&
+            (owner === 'finance' || !hasNoParticipants(miniApps, owner, members)))
+        );
       }),
-    [settings.schoolEnabled, gamesSettings.enabled, miniApps],
+    [settings.schoolEnabled, gamesSettings.enabled, miniApps, members],
   );
   const widgets = useMemo(() => filterEnabledWidgets(stored), [filterEnabledWidgets, stored]);
   const [stageRef, stageSize] = useSize<HTMLDivElement>();
@@ -257,7 +261,11 @@ export function Dashboard({ reloadKey, editing, onEditing, openModule, startFram
   const events = useMemo(() => {
     const ids = new Set(members.map((m) => m.id));
     return raw
-      .map((e) => ({ ...e, memberIds: e.memberIds.filter((id) => ids.has(id)) }))
+      .map((e) => ({
+        ...e,
+        ...(settings.wallDiscreet && e.sourceModuleId === 'meds' ? { title: t('meds.discreetDose'), notes: undefined } : {}),
+        memberIds: e.memberIds.filter((id) => ids.has(id)),
+      }))
       .filter(
         (e) =>
           e.sourceModuleId === 'cycle' ||
@@ -265,7 +273,7 @@ export function Dashboard({ reloadKey, editing, onEditing, openModule, startFram
           Boolean(e.birthdayId) ||
           (deviceMemberId ? e.memberIds.includes(deviceMemberId) : e.memberIds.length > 0),
       );
-  }, [raw, members, deviceMemberId]);
+  }, [raw, members, deviceMemberId, settings.wallDiscreet]);
 
   const pinboard = usePinboardNotes();
   const shopping = useShopping();
@@ -782,13 +790,13 @@ export function Dashboard({ reloadKey, editing, onEditing, openModule, startFram
     if (mod === 'games') requestGame('records');
     if (mod === 'study') {
       const allowed = miniApps.builtInMembers?.study;
-      if (deviceMemberId && allowed?.length && !allowed.includes(deviceMemberId)) return;
+      if (deviceMemberId && allowed && !allowed.includes(deviceMemberId)) return;
       resetMemberFilter();
       requestStudy('schedule');
     }
     if (mod === 'training') {
       const allowed = miniApps.builtInMembers?.training;
-      if (deviceMemberId && allowed?.length && !allowed.includes(deviceMemberId)) return;
+      if (deviceMemberId && allowed && !allowed.includes(deviceMemberId)) return;
       resetMemberFilter();
       requestTraining('next');
     }

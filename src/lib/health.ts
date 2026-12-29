@@ -717,7 +717,7 @@ export function useHealth() {
 /* ------------------------------------------------------------------ Calendar Integration */
 
 export function healthMembers(members: Member[], allowed?: readonly string[]) {
-  return allowed?.length ? members.filter((m) => allowed.includes(m.id)) : members;
+  return allowed ? members.filter((m) => allowed.includes(m.id)) : members;
 }
 
 export function expandHealthEvents(

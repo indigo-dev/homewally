@@ -25,6 +25,7 @@ export const GAME_IDS: GameId[] = [
 ];
 
 export interface GamesSettings {
+  savedLimits?: { dailyMinutes: number; from: number; to: number };
   enabled: boolean;
   /** minutes per day, 0 = no limit */
   dailyMinutes: number;
@@ -41,6 +42,15 @@ export function parseGamesSettings(raw: unknown): GamesSettings {
   const v = isRecord(raw) ? raw : {};
   return {
     enabled: v.enabled !== false,
+    ...(isRecord(v.savedLimits)
+      ? {
+          savedLimits: {
+            dailyMinutes: int(v.savedLimits.dailyMinutes, 0, 0, 240),
+            from: int(v.savedLimits.from, 0, 0, 23),
+            to: int(v.savedLimits.to, 24, 1, 24),
+          },
+        }
+      : {}),
     dailyMinutes: int(v.dailyMinutes, 0, 0, 240),
     from: int(v.from, 0, 0, 23),
     to: int(v.to, 24, 1, 24),

@@ -916,7 +916,7 @@ export function groupLedgers(data: Pick<FinanceData, 'groups' | 'expenses'>, lan
 
 // A stale non-empty selection must not expose every child's payouts.
 export function allowanceMembers<T extends { id: string }>(members: readonly T[], allowed: readonly string[] | undefined) {
-  return members.filter((m) => !allowed?.length || allowed.includes(m.id));
+  return members.filter((m) => !allowed || allowed.includes(m.id));
 }
 
 /** The dashboard shows one payment from a single group's ledger. */

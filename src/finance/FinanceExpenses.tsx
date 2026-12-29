@@ -345,13 +345,6 @@ export function Expenses({
         </div>
       ) : (
         <Empty
-          action={
-            !filterSet && (
-              <button className="btn primary" onClick={() => setGroupModal('new')}>
-                {t('finance.createGroupBtn')}
-              </button>
-            )
-          }
           title={filterSet ? t('finance.noGroupsForFilter') : t('finance.emptyExpenses')}
           hint={filterSet ? t('finance.noGroupsForFilterHint') : t('finance.emptyGroupsHint')}
         />

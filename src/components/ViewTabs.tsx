@@ -1,3 +1,4 @@
+import { useIsPhone } from '../lib/hooks';
 import { useLayoutEffect, useRef, useState, type ReactNode } from 'react';
 import { haptic } from '../lib/haptics';
 import { Icon, type IconName } from './Icon';
@@ -129,6 +130,7 @@ export interface WappPrimaryAction {
  * - Right: optional subtle secondary action + at most one highlighted primary action (icon + text on tablet, compact 44×44 icon button on phone).
  */
 export function WappToolbar<T extends string>({
+  inHeader = false,
   tabs,
   value,
   ariaLabel,
@@ -138,6 +140,7 @@ export function WappToolbar<T extends string>({
   primary,
   className = '',
 }: {
+  inHeader?: boolean;
   tabs?: readonly ViewTabOption<T>[];
   value?: T;
   ariaLabel?: string;
@@ -147,6 +150,7 @@ export function WappToolbar<T extends string>({
   primary?: WappPrimaryAction | null;
   className?: string;
 }) {
+  const narrowHeader = useIsPhone(1120);
   const showTabs = Boolean(tabs && tabs.length > 1 && value !== undefined && onChange);
   if (!showTabs && !secondary && !search && !primary) return null;
 
@@ -154,13 +158,17 @@ export function WappToolbar<T extends string>({
   const iconName = primary?.icon ?? 'wappPlus';
 
   return (
-    <div className={`wapp-toolbar ${className}`.trim()}>
+    <div className={inHeader ? 'header-actions' : `wapp-toolbar ${className}`.trim()}>
       {showTabs && tabs && value !== undefined && onChange && (
         <ViewTabs options={tabs} value={value} ariaLabel={ariaLabel} onChange={onChange} />
       )}
       <div className="wapp-toolbar-actions">
         {search}
-        {secondary && <ToolbarExtras key={value}>{secondary}</ToolbarExtras>}
+        {secondary && (
+          <ToolbarExtras key={value} forceMenu={inHeader && narrowHeader}>
+            {secondary}
+          </ToolbarExtras>
+        )}
         {primary && (
           <button
             type="button"

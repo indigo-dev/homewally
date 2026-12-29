@@ -26,7 +26,7 @@ export interface MultiPersonPickerProps extends BaseProps {
   selectedIds: readonly string[];
   onToggle: (member: Member, currentlySelected: boolean) => void;
   /** Optional "All" chip active when `selectedIds.length === 0`. */
-  allOption?: { label: ReactNode; onSelectAll: () => void };
+  allOption?: { label: ReactNode; active?: boolean; onSelectAll: () => void };
 }
 
 export type PersonPickerProps = SinglePersonPickerProps | MultiPersonPickerProps;
@@ -80,7 +80,7 @@ export function PersonPicker(props: PersonPickerProps) {
   }
 
   const { selectedIds, onToggle, allOption } = props;
-  const allOn = selectedIds.length === 0;
+  const allOn = allOption?.active ?? selectedIds.length === 0;
   return (
     <div className={className} role="group" aria-label={label}>
       {allOption && (

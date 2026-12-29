@@ -54,9 +54,7 @@ function focusAllowed(run: StudyFocus) {
   return (
     isBuiltInMiniAppEnabled('study', apps, false, false) &&
     isStudyFeatureEnabled(studySettingsStore.get(), 'focus') &&
-    (run.memberId
-      ? configStore.get().members.some((m) => m.id === run.memberId) && (!allowed?.length || allowed.includes(run.memberId))
-      : !allowed?.length)
+    (run.memberId ? configStore.get().members.some((m) => m.id === run.memberId) && (!allowed || allowed.includes(run.memberId)) : !allowed)
   );
 }
 

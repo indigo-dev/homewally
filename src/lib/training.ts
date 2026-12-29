@@ -218,11 +218,12 @@ export function filterTrainingState(state: TrainingState, memberIds?: Set<string
 }
 
 export function trainingParticipants(members: Member[], allowed?: string[]) {
-  return allowed?.length ? members.filter((m) => allowed.includes(m.id)) : members;
+  return allowed ? members.filter((m) => allowed.includes(m.id)) : members;
 }
 
 export function participantTraining(state: TrainingState, allowed?: string[], owner?: string | null) {
-  const shared = allowed?.length ? filterTrainingState(state, new Set(allowed)) : state;
+  if (allowed?.length === 0) return { plan: [], logs: [] };
+  const shared = allowed ? filterTrainingState(state, new Set(allowed)) : state;
   return owner ? filterTrainingState(shared, new Set([owner])) : shared;
 }
 

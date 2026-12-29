@@ -132,20 +132,22 @@ export function SoundsTab() {
                   }))}
                 />
               </Row>
-              <Row label={t('settings.device.remindersSound')} hint={t('settings.device.remindersSoundHint')}>
-                <div className="sound-vol-row">
-                  {s.reminderSound && (
-                    <button type="button" className="btn" onClick={() => playSound('reminder', { force: true })}>
-                      {t('settings.device.soundsTest')}
-                    </button>
-                  )}
-                  <Switch
-                    checked={s.reminderSound}
-                    onChange={(reminderSound) => updateSoundSettings({ reminderSound })}
-                    label={t('settings.device.remindersSound')}
-                  />
-                </div>
-              </Row>
+              {s.enabled && (
+                <Row label={t('settings.device.remindersSound')} hint={t('settings.device.remindersSoundHint')}>
+                  <div className="sound-vol-row">
+                    {s.reminderSound && (
+                      <button type="button" className="btn" onClick={() => playSound('reminder', { force: true })}>
+                        {t('settings.device.soundsTest')}
+                      </button>
+                    )}
+                    <Switch
+                      checked={s.reminderSound}
+                      onChange={(reminderSound) => updateSoundSettings({ reminderSound })}
+                      label={t('settings.device.remindersSound')}
+                    />
+                  </div>
+                </Row>
+              )}
               <Row label={t('settings.device.remindersSpeak')} hint={t('settings.device.remindersSpeakHint')}>
                 <Switch
                   checked={s.reminderSpeak}

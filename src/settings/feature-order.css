@@ -210,10 +210,14 @@
   }
 
   .set-person-tab {
+    max-width: 100%;
+    overflow-wrap: anywhere;
+    white-space: normal;
     display: inline-flex;
     align-items: center;
     gap: 0.45rem;
-    min-height: 40px;
+    min-height: 44px;
+    min-width: 44px;
     padding: 0.35rem 0.78rem;
     border: 1.5px solid transparent;
     border-radius: 0.68rem;
@@ -238,6 +242,8 @@
 
   .set-person-panel {
     display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    min-width: 0;
     gap: 0.9rem;
     padding: 0.9rem;
     border: 1px solid var(--line);

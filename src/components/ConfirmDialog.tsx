@@ -6,6 +6,7 @@ import { t } from '../i18n';
 export function ConfirmDialog({
   title,
   confirmLabel,
+  cancelLabel,
   onConfirm,
   onClose,
   busy = false,
@@ -14,6 +15,7 @@ export function ConfirmDialog({
 }: {
   title: string;
   confirmLabel: string;
+  cancelLabel?: string;
   onConfirm: () => void;
   onClose: () => void;
   /** the action is running: buttons disabled, the dialog stays open */
@@ -28,7 +30,7 @@ export function ConfirmDialog({
         <div className="confirm-body">{children}</div>
         <div className="modal-actions confirm-actions">
           <button className="btn" onClick={onClose} disabled={busy} autoFocus>
-            {t('common.cancel')}
+            {cancelLabel ?? t('common.cancel')}
           </button>
           <button className="btn danger" onClick={onConfirm} disabled={busy || confirmDisabled}>
             {confirmLabel}

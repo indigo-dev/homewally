@@ -249,8 +249,8 @@
   /* Reminder Cards */
   .rm-card-grid {
     display: grid;
-    grid-template-columns: repeat(auto-fill, minmax(min(100%, 310px), 1fr));
-    gap: 12px;
+    grid-template-columns: repeat(auto-fill, minmax(min(100%, 350px), 1fr));
+    gap: 16px;
   }
   .rm-card {
     position: relative;
@@ -258,14 +258,14 @@
     display: flex;
     flex-direction: column;
     gap: 10px;
-    padding: 12px 14px;
+    padding: clamp(14px, 2vw, 18px);
     border-radius: calc(var(--radius) * 1.08);
     background: var(--surface);
     border: 1px solid var(--line);
     box-shadow: var(--shadow);
   }
   .rm-card.compact {
-    padding: 12px 14px 11px 17px;
+    padding: clamp(14px, 2vw, 18px) clamp(14px, 2vw, 18px) clamp(14px, 2vw, 18px) 18px;
   }
   .rm-card-bar {
     position: absolute;
@@ -339,6 +339,10 @@
     gap: 6px;
     flex-wrap: wrap;
     margin-top: 2px;
+  }
+  .rm-pill {
+    white-space: nowrap;
+    flex-shrink: 0;
   }
   .rm-pill,
   .rm-tag {

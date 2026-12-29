@@ -643,18 +643,7 @@ export function TrainingCarousel({
 
       <div className="trn-dots" aria-hidden="true">
         {days.map((d, i) => (
-          <button
-            key={d.ymd}
-            type="button"
-            tabIndex={-1}
-            className={`trn-dot ${i === index ? 'is-active' : d.isToday ? 'is-today' : ''}`}
-            onClick={() => {
-              syncedIndex.current = i;
-              onSelectIndex(i);
-              scrollToCard(i, false);
-              haptic('tap');
-            }}
-          />
+          <span key={d.ymd} className={`trn-dot ${i === index ? 'is-active' : d.isToday ? 'is-today' : ''}`} />
         ))}
       </div>
     </section>

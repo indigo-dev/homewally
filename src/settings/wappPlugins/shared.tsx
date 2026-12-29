@@ -8,7 +8,8 @@ export function MiniAppMembersPicker({ appId }: { appId: ToggleableBuiltInId }) 
   const { members } = useStore();
   const miniApps = useMiniApps();
   if (members.length === 0) return null;
-  const selected = miniApps.builtInMembers?.[appId] ?? [];
+  const scope = miniApps.builtInMembers?.[appId];
+  const selected = scope?.filter((id) => members.some((m) => m.id === id)) ?? [];
   const toggle = (id: string) => {
     const next = selected.includes(id) ? selected.filter((x) => x !== id) : [...selected, id];
     setBuiltInMiniAppMembers(appId, next);
@@ -16,7 +17,13 @@ export function MiniAppMembersPicker({ appId }: { appId: ToggleableBuiltInId }) 
   return (
     <Group
       title={appId === 'finance' ? t('finance.allowancePeople') : t('settings.miniApps.participantsTitle')}
-      note={appId === 'finance' ? t('finance.allowanceScope') : t('settings.miniApps.participantsNote')}
+      note={
+        scope && !selected.length
+          ? t('settings.miniApps.noParticipants')
+          : appId === 'finance'
+            ? t('finance.allowanceScope')
+            : t('settings.miniApps.participantsNote')
+      }
     >
       <PersonPicker
         mode="multi"
@@ -24,7 +31,7 @@ export function MiniAppMembersPicker({ appId }: { appId: ToggleableBuiltInId }) 
         selectedIds={selected}
         avatarSize={24}
         label={t('settings.miniApps.participantsTitle')}
-        allOption={{ label: t('common.all'), onSelectAll: () => setBuiltInMiniAppMembers(appId, []) }}
+        allOption={{ label: t('common.all'), active: !scope, onSelectAll: () => setBuiltInMiniAppMembers(appId, undefined) }}
         onToggle={(m) => toggle(m.id)}
       />
     </Group>

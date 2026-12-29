@@ -1,3 +1,4 @@
+import { useSettingsDraft } from '../settings/drafts';
 import { useState, type CSSProperties } from 'react';
 import type { Member, Period, Subject } from '../types';
 import { useStore } from '../store';
@@ -21,6 +22,7 @@ import { useIsDarkMode } from '../lib/hooks';
 import {
   isBasicSchoolFeature,
   isSchoolFeatureEnabled,
+  setSchoolSubjectsEnabled,
   schoolTabOrder,
   useSchoolExtras,
   useSchoolSettings,
@@ -93,7 +95,7 @@ export function TimetableSettingsContent() {
     const meta = featureMeta(id);
     return {
       id,
-      label: meta.label,
+      label: combined(id) ? t('schoolExtras.tabGrades') : meta.label,
       hint: combined(id) ? t('schoolExtras.combinedHint') : meta.hint,
       icon: FEATURE_ICONS[id],
       basic: isBasicSchoolFeature(id),
@@ -130,7 +132,7 @@ export function TimetableSettingsContent() {
             items={featureItems}
             ariaLabel={t('settings.features.sectionTitle')}
             onToggle={(id, on) => {
-              if (combined(id) && !on) updateSchoolSettings({ enabledFeatures: { ...features, teachers: false, grades: false } });
+              if (combined(id)) setSchoolSubjectsEnabled(on);
               else setFeatureEnabled(id, on);
             }}
             onMoveBy={moveFeatureInOrder}
@@ -354,12 +356,24 @@ function PeriodEditor({ kid, others }: { kid: Member; others: Member[] }) {
         <button type="button" className="btn ghost" onClick={() => setAsk('defaults')}>
           {t('settings.school.defaults')}
         </button>
-        {others.map((o) => (
-          <button key={o.id} type="button" className="btn ghost" onClick={() => setPeriods(o.timetable!.periods.map((p) => ({ ...p })))}>
-            <Avatar member={o} size={22} ring={false} /> {t('settings.school.sameAs', { name: o.name })}
-          </button>
-        ))}
       </div>
+      {others.length > 0 && (
+        <div role="group" aria-label={t('settings.school.sameAsGroup')}>
+          <h4 className="set-group-title">{t('settings.school.sameAsGroup')}</h4>
+          <div className="row-actions school-copy-times">
+            {others.map((o) => (
+              <button
+                key={o.id}
+                type="button"
+                className="btn ghost"
+                onClick={() => setPeriods(o.timetable!.periods.map((p) => ({ ...p })))}
+              >
+                <Avatar member={o} size={22} ring={false} /> <span>{o.name}</span>
+              </button>
+            ))}
+          </div>
+        </div>
+      )}
       {ask === 'removeLast' && (
         <ConfirmDialog
           title={t('settings.school.removePeriod')}
@@ -393,7 +407,7 @@ function PeriodEditor({ kid, others }: { kid: Member; others: Member[] }) {
 function SubjectEditor() {
   const { school, updateSchool, members } = useStore();
   const { grades, reportCards, teachers, exams, homework, supplies, packHints } = useSchoolExtras();
-  const [name, setName] = useState('');
+  const [name, setName] = useSettingsDraft('school.newSubject');
   const [color, setColor] = useState(SUBJECT_COLORS[0]);
   const [confirmSubject, setConfirmSubject] = useState<Subject | null>(null);
 

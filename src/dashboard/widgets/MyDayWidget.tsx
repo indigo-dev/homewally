@@ -3,7 +3,7 @@ import { useMemo } from 'react';
 import { useStore } from '../../store';
 import { useToday } from '../../lib/clock';
 import { dayKey } from '../../lib/dates';
-import { useCheckOff } from '../../lib/useCheckOff';
+import { reportCheckFailure, useCheckOff } from '../../lib/useCheckOff';
 import { softly } from '../../lib/transition';
 import { isSourceEnabledForSelection, myDayScopeKey, shouldGroupMedsForSelection, useMyDay } from '../../lib/myday';
 import { useDayTaskItems, type DaySourceId, type DayTaskItem } from '../../modules/dayProviders';
@@ -44,7 +44,7 @@ function MiniRing({ done, total, color = 'var(--accent)', size = 56 }: { done: n
 export function MyDayWidget({ size }: WidgetProps) {
   const { preview } = useDash();
   const today = useToday();
-  const { members, memberById, deviceMemberId, paint } = useStore();
+  const { members, memberById, deviceMemberId, paint, settings: deviceSettings } = useStore();
   const { state, settings } = useMyDay();
   const [setUndo, undoNode] = useUndo();
   const { trigger: triggerCheckOff, isCompleting } = useCheckOff();
@@ -77,10 +77,14 @@ export function MyDayWidget({ size }: WidgetProps) {
       };
     }
     const visible = liveItems.filter((item) => item.done || !snoozedSet.has(item.id));
-    const openList = visible.filter((x) => !x.done);
+    const openList = visible
+      .filter((x) => !x.done)
+      .map((item) =>
+        deviceSettings.wallDiscreet && item.source === 'meds' ? { ...item, title: t('meds.discreetDose'), subtitle: undefined } : item,
+      );
     const done = visible.length - openList.length;
     return { open: openList, doneCount: done, totalCount: visible.length };
-  }, [preview, liveItems, snoozedSet]);
+  }, [preview, liveItems, snoozedSet, deviceSettings.wallDiscreet]);
 
   const ringColor = useMemo(() => {
     if (deviceMemberId) {
@@ -96,7 +100,8 @@ export function MyDayWidget({ size }: WidgetProps) {
       softly(
         () => {
           const undo = item.complete(deviceMemberId ?? members[0]?.id);
-          if (undo !== false) {
+          if (undo === false) reportCheckFailure();
+          else {
             setUndo({ label: t('myday.doneToast', { title: item.title }), fn: undo });
           }
         },

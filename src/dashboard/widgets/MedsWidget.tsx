@@ -136,7 +136,9 @@ function MedsView({
                     onDose?.(slot);
                   }}
                 >
-                  {first ? (
+                  {first && discreet ? (
+                    <GlyphIcon name="meds" glyph="💊" />
+                  ) : first ? (
                     <MedIcon icon={medIconOf(first.med)} color={medColorOf(first.med)} design={first.med.pillDesign} size={24} />
                   ) : completed ? (
                     <GlyphIcon name="wappCheck" glyph="✓" />
@@ -165,7 +167,7 @@ function MedsView({
             >
               <span className="dw-med-who">
                 {member && <Avatar member={member} size={22} ring={false} />}
-                <span>{member?.name}</span>
+                {!discreet && <span>{member?.name}</span>}
               </span>
               <span className="dw-med-info">
                 <strong>{discreet ? t('meds.discreetDose') : d.med.name}</strong>

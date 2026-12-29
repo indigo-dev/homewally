@@ -246,14 +246,18 @@ export function contrastRatio(fgHex: string, bgHex: string): number {
 }
 
 /** Picks crisp dark ink or pure white for text drawn on a solid hex fill (WCAG relative luminance). */
-export function contrastInk(hex: string): '#091100' | '#ffffff' {
-  return relativeLuminance(hex) > 0.38 ? '#091100' : '#ffffff';
+export function contrastInk(hex: string) {
+  const white = contrastRatio('#ffffff', hex);
+  const dark = contrastRatio('#091100', hex);
+  if (dark >= 4.5 && dark >= white) return '#091100';
+  return white >= 4.5 ? '#ffffff' : '#000000';
 }
 
 const DARK_SEG_INK = '#0f172a' as const;
 const LIGHT_SEG_INK = '#ffffff' as const;
-const LIGHT_SURFACE_REF = '#edf0f5' as const;
-const DARK_SURFACE_REF = '#151921' as const;
+// Cover Minimum's light secondary surface and Flow's dark sheet with a 5% white overlay.
+const LIGHT_SURFACE_REF = '#e9e9ec' as const;
+const DARK_SURFACE_REF = '#252731' as const;
 const MIN_SEG_CONTRAST = 4.5;
 const DARK_INK_LUMINANCE_THRESHOLD = 0.38;
 

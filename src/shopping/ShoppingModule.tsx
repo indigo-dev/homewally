@@ -1,6 +1,5 @@
 import { shoppingSaved } from '../lib/shopping';
-import { haptic } from '../lib/haptics';
-import { playSound, withSoundMuted } from '../lib/sounds';
+import { useCheckOff, reportCheckFailure } from '../lib/useCheckOff';
 
 import { useCallback, useEffect, useMemo, useRef, useState, type CSSProperties } from 'react';
 import {
@@ -32,7 +31,7 @@ import { getLanguage, t, locale } from '../i18n';
 type Pane = 'list' | 'pantry';
 
 /** how long the "abgehakt" animation runs before the item leaves the list */
-const CHECK_MS = 450;
+
 const UNDO_MS = 5000;
 const FREQUENT_MAX = 12;
 
@@ -124,7 +123,7 @@ function ShoppingView({ shop }: { shop: ReturnType<typeof useShopping> }) {
   /** pantry filter; empty = all departments */
   const cats = usePersisted(catsStore);
   const pantrySize = usePersisted(pantrySizeStore);
-  const [leaving, setLeaving] = useState<Set<string>>(new Set());
+  const { completing: leaving, trigger } = useCheckOff();
   const [fresh, setFresh] = useState<Set<string>>(new Set());
   const [undo, setUndo] = useState<UndoAction | null>(null);
   const [creating, setCreating] = useState<{ name: string; cat: CategoryId } | null>(null);
@@ -299,20 +298,17 @@ function ShoppingView({ shop }: { shop: ReturnType<typeof useShopping> }) {
   }, [items, shop.bought, q, editMode, catOk]);
   const exact = q && items.some((i) => norm(i.name) === q);
 
-  const checkOffTimers = useRef<Set<number>>(new Set());
   const mountedRef = useRef(true);
 
   useEffect(() => {
     mountedRef.current = true;
     const timers = freshTimers.current;
-    const checkTimers = checkOffTimers.current;
+
     return () => {
       mountedRef.current = false;
       window.clearTimeout(undoTimer.current);
       timers.forEach((id) => window.clearTimeout(id));
       timers.clear();
-      checkTimers.forEach((id) => window.clearTimeout(id));
-      checkTimers.clear();
     };
   }, []);
 
@@ -342,22 +338,11 @@ function ShoppingView({ shop }: { shop: ReturnType<typeof useShopping> }) {
   };
 
   const checkOff = (entry: ListEntry, item: ShopItem) => {
-    if (leaving.has(entry.itemId)) return;
-    haptic('match');
-    playSound('todoDone');
-    setLeaving((s) => new Set(s).add(entry.itemId));
-    const tid = window.setTimeout(async () => {
-      checkOffTimers.current.delete(tid);
-      const removed = withSoundMuted(() => shop.check(entry.itemId, entry)) && (await shoppingSaved());
-      if (!mountedRef.current) return;
-      setLeaving((s) => {
-        const n = new Set(s);
-        n.delete(entry.itemId);
-        return n;
-      });
+    trigger(entry.itemId, async () => {
+      const removed = shop.check(entry.itemId, entry) && (await shoppingSaved());
       if (removed) showUndo({ kind: 'one', entry, name: item.name });
-    }, CHECK_MS);
-    checkOffTimers.current.add(tid);
+      else reportCheckFailure();
+    });
   };
 
   const clearAll = async () => {

@@ -10,6 +10,7 @@ import {
   rollingFetchRange,
   rollingRange,
   rollingTitle,
+  compactRollingTitle,
   startOfDay,
   stepAnchor,
 } from './lib/dates';
@@ -273,6 +274,7 @@ export function CalendarModule({ reloadKey, settingsOpen, onSettings, onOpenTime
     <>
       <Header
         title={rollingTitle(activeView, anchor, settings.weekStartsOn, nDays)}
+        compactTitle={compactRollingTitle(activeView, anchor, settings.weekStartsOn, nDays)}
         view={activeView}
         multiDays={nDays}
         onMultiDays={(n) => setDayCount(n)}

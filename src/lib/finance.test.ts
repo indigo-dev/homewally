@@ -102,6 +102,8 @@ describe('family finances', () => {
       setBuiltInMiniAppMembers('finance', ['s']);
       expect(expandAllowanceCalendar(range)).toEqual([]);
       setBuiltInMiniAppMembers('finance', []);
+      expect(expandAllowanceCalendar(range)).toEqual([]);
+      setBuiltInMiniAppMembers('finance', undefined);
       expect(expandAllowanceCalendar(range)).toHaveLength(1);
       financeSettingsStore.restore({ enabledFeatures: { allowance: false }, showInCalendar: true });
       expect(expandAllowanceCalendar(range)).toEqual([]);

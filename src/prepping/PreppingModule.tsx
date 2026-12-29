@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState, type CSSProperties } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { BarcodeScanModal } from '../components/BarcodeScanModal';
 import { ConfirmDialog } from '../components/ConfirmDialog';
 import { ModuleHeader } from '../components/Header';
@@ -460,8 +460,10 @@ export function PreppingModule({ onSettings }: { onSettings: () => void }) {
   const checklistRatio = readiness.checklistTotal > 0 ? Math.min(1, readiness.checklistDone / readiness.checklistTotal) : 0;
   const expiringCount = readiness.expiredCount + readiness.soonCount;
   const attentionItemCount = attentionItems.length;
-  const attentionRatio =
-    state.items.length > 0 ? Math.min(1, (state.items.length - attentionItemCount) / state.items.length) : checklistRatio;
+  const emptyStock = state.items.length === 0;
+  const incomplete = openSlots.length > 0 || waterRatio < 1;
+  const attentionColor = attentionItemCount ? 'var(--danger)' : incomplete ? 'var(--accent)' : 'var(--ok)';
+  const attentionRatio = emptyStock ? 0 : Math.max(0, 1 - attentionItemCount / state.items.length);
 
   const houseItems = [
     { icon: '💧', label: t('prepping.waterShutoffLabel'), value: state.plan.waterShutoff },
@@ -685,8 +687,12 @@ export function PreppingModule({ onSettings }: { onSettings: () => void }) {
                 <button
                   type="button"
                   className="prep-band prep-kpi-card"
-                  disabled={!enabledFeatures.includes('checklist')}
-                  onClick={() => jumpToChecklist('attention')}
+                  disabled={!emptyStock && !enabledFeatures.includes('checklist')}
+                  onClick={() =>
+                    emptyStock
+                      ? setEditing({ item: newPrepItem('food', defaultSlotIdForCategory('food')), isNew: true })
+                      : jumpToChecklist('attention')
+                  }
                 >
                   <div className="prep-kpi-main">
                     <span className="prep-kpi-orb" aria-hidden>
@@ -701,19 +707,25 @@ export function PreppingModule({ onSettings }: { onSettings: () => void }) {
                           </span>
                         )}
                       </div>
-                      <strong className="prep-kpi-val">{attentionItemCount}</strong>
+                      <strong className={emptyStock ? 'prep-start-stock' : 'prep-kpi-val'}>
+                        {emptyStock ? t('prepping.startStock') : attentionItemCount}
+                      </strong>
                       <span className="prep-kpi-sub">
                         {attentionItemCount > 0
                           ? t('prepping.attentionKpiDetail', { expiring: expiringCount, low: readiness.lowCount })
-                          : state.items.length > 0
-                            ? t('prepping.attentionKpiTracked', { n: state.items.length })
-                            : t('prepping.attentionKpiAllGood')}
+                          : emptyStock
+                            ? t('prepping.emptyStock')
+                            : incomplete
+                              ? t('prepping.incompleteStock')
+                              : t('prepping.attentionKpiTracked', { n: state.items.length })}
                       </span>
                     </div>
                   </div>
-                  <div className="prep-meter thin" aria-hidden>
-                    <i style={{ width: `${Math.round(attentionRatio * 100)}%`, background: 'var(--accent)' }} />
-                  </div>
+                  {!emptyStock && (
+                    <div className="prep-meter thin" aria-hidden>
+                      <i style={{ width: `${Math.round(attentionRatio * 100)}%`, background: attentionColor }} />
+                    </div>
+                  )}
                 </button>
               </section>
 
@@ -747,13 +759,7 @@ export function PreppingModule({ onSettings }: { onSettings: () => void }) {
                       {scenarios.map((sc) => {
                         const count = sc.immediateSteps.filter((_, i) => state.scenarioChecked.includes(`${sc.id}:${i}`)).length;
                         return (
-                          <button
-                            key={sc.id}
-                            type="button"
-                            className="prep-sc-card"
-                            style={{ '--sc-c': sc.color } as CSSProperties}
-                            onClick={() => setOpenScenarioId(sc.id)}
-                          >
+                          <button key={sc.id} type="button" className="prep-sc-card" onClick={() => setOpenScenarioId(sc.id)}>
                             <ScenarioIcon scenario={sc.id} color={sc.color} size={26} />
                             <strong>
                               {sc.title}
@@ -1007,8 +1013,14 @@ export function PreppingModule({ onSettings }: { onSettings: () => void }) {
                       <span className="prep-allgood-badge" aria-hidden>
                         ✓
                       </span>
-                      <h3>{t('prepping.attentionAllGoodTitle')}</h3>
-                      <p className="muted">{t('prepping.attentionAllGoodHint')}</p>
+                      <h3>
+                        {emptyStock
+                          ? t('prepping.emptyStock')
+                          : incomplete
+                            ? t('prepping.incompleteStock')
+                            : t('prepping.attentionAllGoodTitle')}
+                      </h3>
+                      {!emptyStock && !incomplete && <p className="muted">{t('prepping.attentionAllGoodHint')}</p>}
                     </div>
                   ) : (
                     <div className="prep-inv-sections">

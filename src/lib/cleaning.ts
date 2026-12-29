@@ -154,7 +154,7 @@ export function validCleaningDate(value: string) {
 }
 
 export function cleaningMembers<T extends { id: string }>(members: readonly T[], allowed?: readonly string[]) {
-  return members.filter((m) => !allowed?.length || allowed.includes(m.id));
+  return members.filter((m) => !allowed || allowed.includes(m.id));
 }
 
 export function cleaningAssignee(task: CleaningTask) {
@@ -879,7 +879,7 @@ export function expandCleaningEvents(
   range: DateRange,
   allowed = miniAppsStore.get().builtInMembers?.cleaning,
 ): CalEvent[] {
-  if (!settings.showInCalendar) return [];
+  if (!settings.showInCalendar || allowed?.length === 0) return [];
   const startKey = dayKey(startOfDay(range.start));
   const endKey = dayKey(startOfDay(range.end));
   const calName = t('titles.cleaning');
@@ -898,7 +898,7 @@ export function expandCleaningEvents(
       notes: task.notes,
       calendarName: calName,
       sourceModuleId: 'cleaning',
-      memberIds: id && (!allowed?.length || allowed.includes(id)) ? [id] : [],
+      memberIds: id && (!allowed || allowed.includes(id)) ? [id] : [],
     });
   }
   return out;

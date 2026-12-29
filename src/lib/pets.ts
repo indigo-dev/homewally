@@ -266,7 +266,8 @@ export function validPetDate(value: string) {
 }
 
 export function scopedPets(state: PetsState, allowed?: readonly string[]): PetsState {
-  if (!allowed?.length) return state;
+  if (!allowed) return state;
+  if (!allowed.length) return { pets: [], tasks: [], logs: [] };
   const visible = (x: { memberId?: string }) => !x.memberId || allowed.includes(x.memberId);
   const pets = state.pets.filter(visible);
   const ids = new Set(pets.map((p) => p.id));

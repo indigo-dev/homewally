@@ -1,6 +1,6 @@
 import { useMemo } from 'react';
 import { AvatarStack } from '../../components/Avatar';
-import { useCheckOff } from '../../lib/useCheckOff';
+import { reportCheckFailure, useCheckOff } from '../../lib/useCheckOff';
 import { softly, vtItem } from '../../lib/transition';
 import { useStore } from '../../store';
 import { addDays, dayKey, fmt } from '../../lib/dates';
@@ -45,7 +45,7 @@ export function PinboardWidget({ size, widget }: WidgetProps) {
         () => {
           if (pinboard.setDone(note.id, true)) {
             setUndo({ label: t('dashboard.todoDone', { text: note.text }), fn: () => pinboard.setDone(note.id, false) });
-          }
+          } else reportCheckFailure();
         },
         { items: true },
       );

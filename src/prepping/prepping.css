@@ -33,7 +33,7 @@
   /* ---- Overview KPI Row & Balanced Two-Column Layout ---- */
   .prep-kpi-row {
     display: grid;
-    grid-template-columns: repeat(3, minmax(0, 1fr));
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, 250px), 1fr));
     gap: 14px;
   }
   .prep-kpi-card {
@@ -87,9 +87,7 @@
     font-weight: 700;
     color: var(--muted);
     min-width: 0;
-    overflow: hidden;
-    text-overflow: ellipsis;
-    white-space: nowrap;
+    overflow-wrap: anywhere;
   }
   .prep-kpi-chev {
     font-size: 1.15rem;
@@ -97,7 +95,12 @@
     color: var(--muted);
     flex: none;
   }
+  .prep-start-stock {
+    color: var(--accent-ink);
+    font-size: 1.05rem;
+  }
   .prep-kpi-val {
+    white-space: nowrap;
     font-family: var(--display, inherit);
     font-size: 1.55rem;
     line-height: 1.15;
@@ -494,22 +497,12 @@
       background-color 0.16s ease,
       transform 0.14s ease;
   }
-  .prep-sc-card::before {
-    content: '';
-    position: absolute;
-    left: 0;
-    top: 0;
-    bottom: 0;
-    width: 4px;
-    background: var(--sc-c, var(--accent));
-  }
   .prep-sc-card:hover {
-    border-color: color-mix(in srgb, var(--sc-c, var(--accent)) 55%, var(--line));
-    background: color-mix(in srgb, var(--sc-c, var(--accent)) 8%, var(--surface-2));
+    border-color: color-mix(in srgb, var(--accent) 55%, var(--line));
+    background: color-mix(in srgb, var(--accent) 8%, var(--surface-2));
   }
   .prep-sc-modal {
     width: min(760px, 100%);
-    border-top: 5px solid var(--sc-c, var(--accent));
   }
   .prep-sc-modal-body {
     gap: 16px;
@@ -588,8 +581,8 @@
     place-items: center;
     font-size: 0.8rem;
     font-weight: 800;
-    background: color-mix(in srgb, var(--sc-c, var(--accent)) 18%, var(--sheet, var(--surface)));
-    border: 1.5px solid color-mix(in srgb, var(--sc-c, var(--accent)) 45%, var(--line));
+    background: color-mix(in srgb, var(--accent) 18%, var(--sheet, var(--surface)));
+    border: 1.5px solid color-mix(in srgb, var(--accent) 45%, var(--line));
   }
   .prep-sc-step.done .prep-step-badge {
     background: var(--ok);

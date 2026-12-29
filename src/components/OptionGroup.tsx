@@ -1,4 +1,5 @@
-import { useCallback, useLayoutEffect, useRef, useState, type ReactNode } from 'react';
+import { useVisibleChoice } from './useVisibleChoice';
+import { useCallback, useLayoutEffect, useState, type ReactNode } from 'react';
 
 export interface OptionGroupItem<T extends string | number> {
   value: T;
@@ -26,7 +27,7 @@ export function OptionGroup<T extends string | number>({
   size?: 'default' | 'small';
   className?: string;
 }) {
-  const listRef = useRef<HTMLDivElement>(null);
+  const listRef = useVisibleChoice(value, options.length);
   const [thumb, setThumb] = useState<{ left: number; width: number } | null>(null);
   const [ready, setReady] = useState(false);
 
@@ -39,7 +40,7 @@ export function OptionGroup<T extends string | number>({
       return;
     }
     setThumb({ left: active.offsetLeft, width: active.offsetWidth });
-  }, []);
+  }, [listRef]);
 
   useLayoutEffect(() => {
     measure();
@@ -52,7 +53,7 @@ export function OptionGroup<T extends string | number>({
       cancelAnimationFrame(raf);
       ro.disconnect();
     };
-  }, [measure, value, options.length]);
+  }, [listRef, measure, value, options.length]);
 
   const cls = ['opt-group', size === 'small' ? 'small' : '', ready ? 'opt-group-ready' : '', className].filter(Boolean).join(' ');
   return (

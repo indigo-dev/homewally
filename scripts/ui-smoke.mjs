@@ -435,10 +435,12 @@ async function checkFrame(cdp, sessionId, cfg, mod) {
         throw new Error('Mobile calendar should hide Week tab');
       if (find('.agenda .agenda-date').offsetHeight < 44) throw new Error('Small agenda date target');
       if (find('.cal-toolbar').getBoundingClientRect().height > 64) throw new Error('Mobile calendar toolbar wrapped onto 2 rows');
+      const todayX=find('.cal-today-btn').getBoundingClientRect().x;
       if (document.querySelector('.cal-toolbar .wapp-more')) await click('.cal-toolbar .wapp-more');
       await click('.cal-toolbar .cal-step-btn[aria-label*="Nächster"], .cal-toolbar .cal-step-btn[aria-label*="Next"]');
+      if (find('.cal-today-btn').getAttribute('aria-pressed')!=='false'||Math.abs(find('.cal-today-btn').getBoundingClientRect().x-todayX)>1) throw new Error('Unstable calendar controls');
       await click('.cal-today-btn');
-      if (document.querySelector('.cal-toolbar .wapp-toolbar-actions > .cal-today-btn'))
+      if (find('.cal-today-btn').getAttribute('aria-pressed')!=='true')
         throw new Error('Calendar did not return to today');
       await click('.member-drop-btn');
       await click('.member-drop-row:last-child .member-drop-item');
@@ -490,6 +492,7 @@ async function checkFrame(cdp, sessionId, cfg, mod) {
       await click('.vtabs-btn:nth-of-type(2)');
       await paint();
       if (!find('.fact-board')) throw new Error('Pinboard category view missing');
+      if (find('.phone-nav-btn[data-module="myday"]').offsetWidth < 44) throw new Error('Missing direct My Day navigation');
       find('.phone-nav-wapps').focus();
       await click('.phone-nav-wapps');
       const close = find('.wapps-sheet-close');
@@ -928,6 +931,7 @@ async function main() {
             return { opened: false, reason: 'backup-not-at-start' };
           }
           const done = modal.querySelector('.settings-head .btn.primary');
+          if (${cfg.name === 'tablet-wally-light'}) (${auditPalette.toString()})(modal,done);
           done?.click();
           return { opened: true, alpha, overflow, smallNav };
         })()`,
@@ -1010,3 +1014,57 @@ main().catch((err) => {
   console.error(err);
   process.exit(1);
 });
+
+function auditPalette(modal, button) {
+  const document = modal.ownerDocument;
+  const getComputedStyle = (node) => document.defaultView.getComputedStyle(node);
+  const root = document.documentElement;
+  const before = { ...root.dataset };
+  const probe = document.createElement('span');
+  modal.append(probe);
+  const channel = (v) => (v <= 0.04045 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4);
+  const luminance = (rgb) => rgb.map((v) => channel(v / 255)).reduce((a, c, i) => a + c * [0.2126, 0.7152, 0.0722][i], 0.05);
+  const rgb = (color) => color.match(/\d+/g).slice(0, 3).map(Number);
+  const token = (name) => {
+    probe.style.color = 'var(--' + name + ')';
+    return rgb(getComputedStyle(probe).color);
+  };
+  const check = (name, a, b) => {
+    const x = luminance(a),
+      y = luminance(b);
+    const ratio = Math.max(x / y, y / x);
+    if (ratio < 4.5) throw new Error([root.dataset.style, root.dataset.mode, name, ratio, a, b].join(' '));
+  };
+  try {
+    for (const style of ['classic', 'wally', 'aurora', 'minimal', 'clear', 'flow', 'robot', 'minimum']) {
+      for (const mode of ['light', 'dark']) {
+        Object.assign(root.dataset, { style, mode, theme: mode });
+        const sheet = rgb(getComputedStyle(modal).backgroundColor);
+        check('muted', token('muted'), sheet);
+        check('accent ink', token('accent-ink'), sheet);
+        check('selection', token('accent-text'), token('accent'));
+        const css = getComputedStyle(button),
+          text = rgb(css.color);
+        if (css.backgroundImage === 'none') {
+          check('button', text, rgb(css.backgroundColor));
+          continue;
+        }
+        const stops = css.backgroundImage.match(/rgb\([^)]+\)/g)?.map(rgb);
+        if (!stops || stops.length < 2) throw new Error('Unknown gradient ' + css.backgroundImage);
+        for (let i = 1; i < stops.length; i++)
+          for (let j = 0; j <= 100; j++)
+            check(
+              'gradient',
+              text,
+              stops[i - 1].map((c, k) => c + ((stops[i][k] - c) * j) / 100),
+            );
+      }
+    }
+  } finally {
+    probe.remove();
+    for (const key of ['style', 'mode', 'theme']) {
+      if (before[key]) root.dataset[key] = before[key];
+      else delete root.dataset[key];
+    }
+  }
+}

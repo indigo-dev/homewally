@@ -117,10 +117,10 @@
     --text: #111827;
     --muted: #5d6475;
     --accent: #0a7cff;
-    --accent-text: #ffffff;
+    --accent-text: #091100;
     --accent-ink: #0062d6;
     --today: #ff3b30;
-    --today-text: #ffffff;
+    --today-text: #091100;
     --danger: #e5352b;
     --ok: #1f9d55;
     --radius: 26px;
@@ -156,10 +156,10 @@
     --text: #f4f6fb;
     --muted: #a2a9bc;
     --accent: #3b9bff;
-    --accent-text: #ffffff;
+    --accent-text: #091100;
     --accent-ink: #64b0ff;
     --today: #ff453a;
-    --today-text: #ffffff;
+    --today-text: #091100;
     --danger: #ff6159;
     --ok: #3ddc84;
     --shadow: inset 0 1px 0 rgba(255, 255, 255, 0.2), inset 0 -1px 0 rgba(255, 255, 255, 0.04), 0 10px 34px rgba(0, 0, 0, 0.35);
@@ -385,10 +385,10 @@
     --text: #161924;
     --muted: #646a7d;
     --accent: #ef5a43;
-    --accent-text: #ffffff;
+    --accent-text: #091100;
     --accent-ink: #c93722;
     --today: #ef5a43;
-    --today-text: #ffffff;
+    --today-text: #091100;
     --danger: #e5484d;
     --ok: #2f9e6e;
     --radius: 6px;
@@ -423,7 +423,7 @@
     --text: #eaecf2;
     --muted: #8b91a7;
     --accent: #ff6d5a;
-    --accent-text: #ffffff;
+    --accent-text: #091100;
     --accent-ink: #ff6d5a;
     --today: #ff6d5a;
     --today-text: #1a0b08;
@@ -704,6 +704,7 @@
     --muted: #5f638a;
     --accent: #6d4cff;
     --accent-2: #0ea5c6;
+    --aurora-gradient-ink: #000;
     --accent-text: #ffffff;
     --accent-ink: #5a38eb;
     --today: #6d4cff;
@@ -778,7 +779,7 @@
   [data-style='aurora'] .btn.primary {
     background: linear-gradient(135deg, #7c5cff, #22b8d8);
     border-color: transparent;
-    color: #fff;
+    color: var(--aurora-gradient-ink);
     box-shadow: 0 6px 20px rgba(124, 92, 255, 0.35);
   }
   [data-style='aurora'] .nav .btn.today-active {
@@ -1013,12 +1014,12 @@
     --line: #dcd9d1;
     --line-strong: #c4c0b6;
     --text: #1f1e1c;
-    --muted: #7c786f;
+    --muted: #68645c;
     --accent: #e5531a;
-    --accent-text: #ffffff;
+    --accent-text: #091100;
     --accent-ink: #bd400e;
     --today: #e5531a;
-    --today-text: #ffffff;
+    --today-text: #091100;
     --signal: #f2b705;
     --ok: #3e8e41;
     --danger: #c8381b;
@@ -1043,10 +1044,10 @@
     --text: #ecebe5;
     --muted: #a29e94;
     --accent: #ef6a2e;
-    --accent-text: #ffffff;
+    --accent-text: #091100;
     --accent-ink: #f4844e;
     --today: #ef6a2e;
-    --today-text: #ffffff;
+    --today-text: #091100;
     --signal: #f2c230;
     --ok: #6db36f;
     --danger: #ff6a4d;

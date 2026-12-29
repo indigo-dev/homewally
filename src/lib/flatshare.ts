@@ -210,7 +210,7 @@ export function setMemberPresence(memberId: string, status: FlatsharePresence | 
 }
 
 export function flatshareResidents<T extends { id: string }>(members: T[], allowed?: readonly string[]) {
-  return allowed?.length ? members.filter((m) => allowed.includes(m.id)) : members;
+  return allowed ? members.filter((m) => allowed.includes(m.id)) : members;
 }
 
 export function presenceSummary<T extends { id: string }>(members: readonly T[], presence: FlatshareState['presence']) {

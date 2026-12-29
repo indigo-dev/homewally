@@ -33,7 +33,8 @@ describe('flatshare (WG-Tafel)', () => {
   it('keeps missing and cleared reports distinct from being home, including on restore', () => {
     const group = flatshareResidents(residents, ['m1', 'm2', 'm3']);
     expect(flatshareResidents(residents, ['removed'])).toEqual([]);
-    expect(flatshareResidents(residents, [])).toEqual(residents);
+    expect(flatshareResidents(residents, [])).toEqual([]);
+    expect(flatshareResidents(residents)).toEqual(residents);
     expect(presenceSummary(group, {})).toEqual({ reported: 0, atHome: [] });
     flatshareStore.restore({ presence: { m1: 'home', m2: 'guests', m3: 'focus', m4: 'home', unknown: 'invalid' } });
     expect(presenceSummary(group, flatshareStore.get().presence)).toEqual({ reported: 3, atHome: group.slice(0, 2) });

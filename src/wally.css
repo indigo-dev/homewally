@@ -698,11 +698,7 @@
   [data-style='wally'] .dw-clock-day {
     font-family: var(--display);
     font-weight: 800;
-    background: var(--grad-text);
-    -webkit-background-clip: text;
-    background-clip: text;
-    color: transparent;
-    -webkit-text-fill-color: transparent;
+    color: var(--accent-ink);
     width: fit-content;
   }
   [data-style='wally'] .dw-clock-date {

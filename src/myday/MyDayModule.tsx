@@ -1,3 +1,4 @@
+import { useCheckOff, reportCheckFailure } from '../lib/useCheckOff';
 import '../modules/registerDayProviders';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { AvatarStack } from '../components/Avatar';
@@ -12,7 +13,7 @@ import { useMinute, useToday } from '../lib/clock';
 import { addDays, dayKey, fmt, fmtTime, overlaps, rangeFor, startOfDay } from '../lib/dates';
 import { proxyOf, useEvents } from '../lib/events';
 import { haptic } from '../lib/haptics';
-import { useSessionScroll, useSessionState, useSessionTab } from '../lib/hooks';
+import { useIsPhone, useSessionScroll, useSessionState, useSessionTab } from '../lib/hooks';
 import { playSound, withSoundMuted } from '../lib/sounds';
 import { softly, vtItem } from '../lib/transition';
 import { useHomeWeather } from '../lib/weather';
@@ -53,6 +54,7 @@ function timePhaseOf(now: Date): 'morning' | 'day' | 'evening' {
 export function MyDayModule({ onOpenModule }: { onOpenModule: (id: ModuleId) => void }) {
   const today = useToday();
   const nowMinute = useMinute();
+  const compactRing = useIsPhone(520);
   const lang = useLanguage();
   const { settings: appSettings, members, memberById, calendars, selectedIds, deviceMemberId, paint } = useStore();
   const miniApps = useMiniApps();
@@ -71,16 +73,13 @@ export function MyDayModule({ onOpenModule }: { onOpenModule: (id: ModuleId) => 
   const [checkinMode, setCheckinMode] = useState<DayCheckinMode | null>(null);
   const [selectedEvent, setSelectedEvent] = useState<CalEvent | null>(null);
   const [confirmClearDone, setConfirmClearDone] = useState(false);
-  const [completingIds, setCompletingIds] = useState<ReadonlySet<string>>(() => new Set());
-  const completingTimers = useRef<Map<string, number>>(new Map());
+  const { completing: completingIds, trigger } = useCheckOff();
   const [toast, setToast] = useState<{ text: string; undo?: () => void } | null>(null);
   const toastTimer = useRef<number | undefined>(undefined);
 
   useEffect(
     () => () => {
       window.clearTimeout(toastTimer.current);
-      for (const timer of completingTimers.current.values()) window.clearTimeout(timer);
-      completingTimers.current.clear();
     },
     [],
   );
@@ -221,88 +220,30 @@ export function MyDayModule({ onOpenModule }: { onOpenModule: (id: ModuleId) => 
 
   const handleComplete = useCallback(
     (item: DayTaskItem) => {
-      if (completingTimers.current.has(item.id)) return;
-      haptic('match');
-      playSound('todoDone');
-      const commit = () => {
-        completingTimers.current.delete(item.id);
-        setCompletingIds((cur) => {
-          if (!cur.has(item.id)) return cur;
-          const next = new Set(cur);
-          next.delete(item.id);
-          return next;
+      trigger(item.id, () => {
+        const undo = item.complete(actorMemberId);
+        if (undo === false) return reportCheckFailure();
+        if (openItems.length === 1 && dayOffset === 0) haptic('combo');
+        notify(t('myday.doneToast', { title: item.title }), () => {
+          playSound('shopPop');
+          softly(() => withSoundMuted(undo), { items: true });
         });
-        softly(
-          () => {
-            const undo = withSoundMuted(() => item.complete(actorMemberId));
-            if (undo === false) return;
-            if (openItems.length === 1 && dayOffset === 0) {
-              haptic('combo');
-            }
-            notify(t('myday.doneToast', { title: item.title }), () => {
-              playSound('shopPop');
-              softly(() => withSoundMuted(undo), { items: true });
-            });
-          },
-          { items: true },
-        );
-      };
-      const reduced = typeof window !== 'undefined' && window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
-      if (reduced) {
-        commit();
-        return;
-      }
-      setCompletingIds((cur) => {
-        const next = new Set(cur);
-        next.add(item.id);
-        return next;
       });
-      const timer = window.setTimeout(commit, 460);
-      completingTimers.current.set(item.id, timer);
     },
-    [actorMemberId, notify, openItems.length, dayOffset],
+    [trigger, actorMemberId, notify, openItems.length, dayOffset],
   );
 
   const handleCompleteInternal = useCallback(
     (task: MyDayTask) => {
-      const key = `task:${task.id}`;
-      if (completingTimers.current.has(key)) return;
-      haptic('match');
-      playSound('todoDone');
-      const commit = () => {
-        completingTimers.current.delete(key);
-        setCompletingIds((cur) => {
-          if (!cur.has(key)) return cur;
-          const next = new Set(cur);
-          next.delete(key);
-          return next;
+      trigger('task:' + task.id, () => {
+        if (!setTaskDone(task.id, true)) return reportCheckFailure();
+        notify(t('myday.doneToast', { title: task.text }), () => {
+          playSound('shopPop');
+          softly(() => withSoundMuted(() => setTaskDone(task.id, false)), { items: true });
         });
-        softly(
-          () => {
-            if (withSoundMuted(() => setTaskDone(task.id, true))) {
-              notify(t('myday.doneToast', { title: task.text }), () => {
-                playSound('shopPop');
-                softly(() => withSoundMuted(() => setTaskDone(task.id, false)), { items: true });
-              });
-            }
-          },
-          { items: true },
-        );
-      };
-      const reduced = typeof window !== 'undefined' && window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
-      if (reduced) {
-        commit();
-        return;
-      }
-      setCompletingIds((cur) => {
-        const next = new Set(cur);
-        next.add(key);
-        return next;
       });
-      const timer = window.setTimeout(commit, 460);
-      completingTimers.current.set(key, timer);
     },
-    [setTaskDone, notify],
+    [trigger, setTaskDone, notify],
   );
 
   const handleUndoDone = useCallback(
@@ -500,8 +441,9 @@ export function MyDayModule({ onOpenModule }: { onOpenModule: (id: ModuleId) => 
                     done={doneItems.length}
                     total={visibleItems.length}
                     color={ringColor}
-                    size={136}
-                    strokeWidth={10}
+                    size={compactRing ? 92 : 136}
+                    compact={compactRing}
+                    strokeWidth={compactRing ? 7 : 10}
                     celebrate={dayOffset === 0}
                   />
                   <div className="myday-hero-copy">

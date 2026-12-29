@@ -1,4 +1,4 @@
-import { useState, type CSSProperties } from 'react';
+import { useState } from 'react';
 import { Modal } from '../components/Modal';
 import { t } from '../i18n';
 import {
@@ -32,7 +32,7 @@ export function ScenarioDialog({
   const hasChecked = scenario.immediateSteps.some((_, i) => checkedKeys.includes(`${scenario.id}:${i}`));
   return (
     <Modal onClose={onClose} label={scenario.title}>
-      <div className="modal event-editor prep-modal-sheet prep-sc-modal" style={{ '--sc-c': scenario.color } as CSSProperties}>
+      <div className="modal event-editor prep-modal-sheet prep-sc-modal">
         <div className="event-editor-head">
           <div className="prep-sc-head">
             <ScenarioIcon scenario={scenario.id} color={scenario.color} size={40} />

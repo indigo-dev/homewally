@@ -301,17 +301,19 @@ export function HealthSettingsPlugin() {
           onMoveTo={moveFeatureToIndex}
         />
       </Group>
-      <Group title={t('titles.health')} note={t('settings.miniAppNotes.health')}>
-        <div className="set-card">
-          <Row label={t('health.settingsShowInCalendar')} hint={t('health.settingsShowInCalendarHint')}>
-            <Switch
-              checked={settings.showInCalendar}
-              onChange={(showInCalendar) => updateSettings({ showInCalendar })}
-              label={t('health.settingsShowInCalendar')}
-            />
-          </Row>
-        </div>
-      </Group>
+      {(settings.enabledFeatures.appointments || settings.enabledFeatures.vaccines) && (
+        <Group title={t('titles.health')} note={t('settings.miniAppNotes.health')}>
+          <div className="set-card">
+            <Row label={t('health.settingsShowInCalendar')} hint={t('health.settingsShowInCalendarHint')}>
+              <Switch
+                checked={settings.showInCalendar}
+                onChange={(showInCalendar) => updateSettings({ showInCalendar })}
+                label={t('health.settingsShowInCalendar')}
+              />
+            </Row>
+          </div>
+        </Group>
+      )}
     </div>
   );
 }

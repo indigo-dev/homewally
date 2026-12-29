@@ -78,7 +78,7 @@ export interface InstalledMiniApp {
 export interface MiniAppsState {
   /** Per-built-in-mini-app enable flags (`timetable` & `games` continue using `settings.schoolEnabled` & `fc.games.enabled`). */
   builtInEnabled: Partial<Record<ToggleableBuiltInId, boolean>>;
-  /** Optional per-built-in-mini-app member allowlist (empty/omitted = all household members). */
+  /** Optional per-built-in-mini-app member allowlist (omitted = all household members, [] = nobody). */
   builtInMembers?: Partial<Record<ToggleableBuiltInId, string[]>>;
   installed: InstalledMiniApp[];
 }
@@ -119,7 +119,7 @@ export function parseMiniAppsState(raw: unknown): MiniAppsState {
       const list = r.builtInMembers[id];
       if (Array.isArray(list)) {
         const clean = [...new Set(list.filter((x): x is string => typeof x === 'string' && x.length > 0))];
-        if (clean.length > 0) builtInMembers[id] = clean;
+        builtInMembers[id] = clean;
       }
     }
   }
@@ -150,7 +150,7 @@ export const useMiniApps = () => usePersisted(miniAppsStore);
 /** Intersects global `selectedIds` with a built-in Wapp's configured participant list (`builtInMembers[id]`). */
 export function effectiveMiniAppMemberIds(miniApps: MiniAppsState, id: ToggleableBuiltInId, selectedIds: Set<string>): Set<string> {
   const allowed = miniApps.builtInMembers?.[id];
-  if (!allowed || allowed.length === 0) return selectedIds;
+  if (!allowed) return selectedIds;
   const allowSet = new Set(allowed);
   if (selectedIds.size === 0) return allowSet;
   const both = [...selectedIds].filter((x) => allowSet.has(x));
@@ -164,10 +164,10 @@ export function scopedMiniAppMembers<T extends { id: string }>(
   members: readonly T[],
 ): T[] {
   const allowed = miniApps.builtInMembers?.[id];
-  if (!allowed || allowed.length === 0) return [...members];
+  if (!allowed) return [...members];
   const allowSet = new Set(allowed);
   const filtered = members.filter((m) => allowSet.has(m.id));
-  return filtered.length > 0 ? filtered : [...members];
+  return filtered;
 }
 
 export function setBuiltInMiniAppEnabled(id: ToggleableBuiltInId, enabled: boolean) {
@@ -177,11 +177,10 @@ export function setBuiltInMiniAppEnabled(id: ToggleableBuiltInId, enabled: boole
   }));
 }
 
-export function setBuiltInMiniAppMembers(id: ToggleableBuiltInId, memberIds: string[]) {
+export function setBuiltInMiniAppMembers(id: ToggleableBuiltInId, memberIds: string[] | undefined) {
   miniAppsStore.set((cur) => {
     const next = { ...(cur.builtInMembers ?? {}) };
-    const clean = [...new Set(memberIds.filter(Boolean))];
-    if (clean.length > 0) next[id] = clean;
+    if (memberIds !== undefined) next[id] = [...new Set(memberIds.filter(Boolean))];
     else delete next[id];
     return Object.keys(next).length > 0
       ? { ...cur, builtInMembers: next }
@@ -198,7 +197,7 @@ export function pruneMiniAppsMember(memberId: string) {
       if (!list) continue;
       const filtered = list.filter((id) => id !== memberId);
       if (filtered.length !== list.length) changed = true;
-      if (filtered.length > 0) next[k] = filtered;
+      next[k] = filtered;
     }
     if (!changed) return cur;
     return Object.keys(next).length > 0
@@ -397,4 +396,10 @@ export async function deleteMiniAppsDatabase(): Promise<void> {
     req.onerror = () => resolve();
     req.onblocked = () => resolve();
   });
+}
+
+/** A missing scope is the legacy household default. An explicit empty or stale scope never grants access. */
+export function hasNoParticipants(apps: MiniAppsState, moduleId: string, members: readonly { id: string }[]) {
+  const ids = apps.builtInMembers?.[moduleId as ToggleableBuiltInId];
+  return ids !== undefined && !members.some((m) => ids.includes(m.id));
 }

@@ -1,3 +1,4 @@
+import { createPortal } from 'react-dom';
 import { createContext, useCallback, useContext, useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react';
 
 const CLOSE_MS = 170;
@@ -27,7 +28,66 @@ interface Props {
  * makes the rest of the page inert, keeps the focus inside and gives it back when it closes.
  * The `<dialog>` itself is the full-screen layer; the content is its child.
  */
-export function Modal({ onClose, onBack, layerClass = 'modal-backdrop', label, dismissible = true, children }: Props) {
+export interface SettingsStepHost {
+  target: HTMLElement | null;
+  registerBack: (handler: () => void) => () => void;
+}
+export const SettingsStepContext = createContext<SettingsStepHost | null>(null);
+
+export function Modal(props: Props) {
+  const host = useContext(SettingsStepContext);
+  if (host) return host.target ? createPortal(<SettingsStep {...props} host={host} />, host.target) : null;
+  return <NativeModal {...props} />;
+}
+
+// Nested settings actions replace the current surface within its native dialog.
+// Leave the previous form mounted to preserve scroll, focus and unsaved state.
+function SettingsStep({ host, children, label, onClose, onBack }: Props & { host: SettingsStepHost }) {
+  const ref = useRef<HTMLDivElement>(null);
+  const { registerBack, target } = host;
+  const close = useRef(onClose);
+  useLayoutEffect(() => {
+    close.current = () => {
+      if (!onBack?.()) onClose();
+    };
+  });
+  useLayoutEffect(() => {
+    const step = ref.current!;
+    const dialog = step.closest('dialog')!;
+    const page = dialog.querySelector<HTMLElement>('.settings')!;
+    const original = dialog.getAttribute('aria-label');
+    const unregister = registerBack(() => close.current());
+    const focused = target?.ownerDocument.activeElement;
+    const restore =
+      page.contains(focused ?? null) && focused instanceof HTMLElement
+        ? focused
+        : target?.parentElement?.querySelector<HTMLElement>('[data-step-origin]');
+    page.inert = true;
+    if (label) dialog.setAttribute('aria-label', label);
+
+    (
+      step.querySelector<HTMLElement>('button[autofocus], .confirm-actions button, .wapp-manage-sheet-footer button:last-child') ?? step
+    ).focus({ preventScroll: true });
+    return () => {
+      unregister();
+      page.inert = false;
+      if (original) dialog.setAttribute('aria-label', original);
+      // Wait until React has removed the outgoing step and restored the page.
+      queueMicrotask(() => {
+        if (dialog.open && !page.inert && restore?.isConnected) restore.focus({ preventScroll: true });
+      });
+    };
+  }, [registerBack, target, label]);
+  return (
+    <ModalCloseCtx.Provider value={onClose}>
+      <div ref={ref} tabIndex={-1} className="settings-step">
+        {children}
+      </div>
+    </ModalCloseCtx.Provider>
+  );
+}
+
+function NativeModal({ onClose, onBack, layerClass = 'modal-backdrop', label, dismissible = true, children }: Props) {
   const ref = useRef<HTMLDialogElement>(null);
   // A tap closes only if it started directly on the backdrop layer (not a text selection dragged out of the content).
   const downOnLayer = useRef<{ id: number; x: number; y: number; pointerType: string } | null>(null);
@@ -38,6 +98,10 @@ export function Modal({ onClose, onBack, layerClass = 'modal-backdrop', label, d
 
   const requestClose = useCallback(() => {
     if (closeTimer.current !== undefined) return;
+    if (ref.current?.querySelector('.settings-step')) {
+      onBack?.();
+      return;
+    }
     const active = document.activeElement;
     if (active instanceof HTMLElement && ref.current?.contains(active)) {
       active.blur();
@@ -48,7 +112,7 @@ export function Modal({ onClose, onBack, layerClass = 'modal-backdrop', label, d
     }
     setClosing(true);
     closeTimer.current = window.setTimeout(onClose, CLOSE_MS);
-  }, [onClose]);
+  }, [onClose, onBack]);
 
   useLayoutEffect(() => {
     const dialog = ref.current;
@@ -64,7 +128,20 @@ export function Modal({ onClose, onBack, layerClass = 'modal-backdrop', label, d
         active instanceof HTMLInputElement || active instanceof HTMLTextAreaElement || active instanceof HTMLSelectElement;
       if (!isTextControl) dialog.focus({ preventScroll: true });
     }
-    return () => dialog.close();
+    const viewport = window.visualViewport;
+    const resize = () => {
+      if (!viewport || viewport.scale !== 1) return;
+      dialog.style.setProperty('--visible-height', viewport.height + 'px');
+      dialog.style.setProperty('--visible-top', viewport.offsetTop + 'px');
+    };
+    resize();
+    viewport?.addEventListener('resize', resize);
+    viewport?.addEventListener('scroll', resize);
+    return () => {
+      viewport?.removeEventListener('resize', resize);
+      viewport?.removeEventListener('scroll', resize);
+      dialog.close();
+    };
   }, []);
 
   return (

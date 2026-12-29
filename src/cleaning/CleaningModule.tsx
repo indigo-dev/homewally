@@ -294,10 +294,10 @@ export function CleaningModule({ onSettings }: { onSettings: () => void }) {
       )
     );
   }
-  function history(full: boolean) {
+  function history() {
     return (
       <ul className="cl-recent-list">
-        {(full ? logs : logs.slice(0, 3)).map((log) => (
+        {logs.map((log) => (
           <li key={log.id} className="cl-recent-item">
             <span style={{ color: 'var(--accent-ink, var(--accent))' }}>
               <CleaningIcon icon={log.icon} size={20} />
@@ -310,7 +310,7 @@ export function CleaningModule({ onSettings }: { onSettings: () => void }) {
                   .join(' · ')}
               </span>
             </div>
-            {full && canUndoCleaning(state, log) && (
+            {canUndoCleaning(state, log) && (
               <button
                 className="btn small"
                 onClick={() => {
@@ -556,32 +556,6 @@ export function CleaningModule({ onSettings }: { onSettings: () => void }) {
                     </strong>
                   </button>
                 )}
-                {!!logs.length && (
-                  <section className="cl-side-card">
-                    <div className="cl-side-head">
-                      <h4>{t('cleaning.recentTitle')}</h4>
-                      <button className="btn small" onClick={() => setPanel('log')}>
-                        {t('cleaning.logBtn')}
-                      </button>
-                    </div>
-                    {!settings.fairnessEnabled && people.length > 1 && fairness.totalCount > 0 && (
-                      <div className="cl-tally" aria-label={t('cleaning.factualTallyLabel')}>
-                        {fairness.rows.map((r) => {
-                          const member = byId.get(r.memberId);
-                          return (
-                            member && (
-                              <span key={r.memberId} className="cl-tally-chip">
-                                <Avatar member={member} size={18} ring={false} />
-                                {member.name}: <b>{r.count}×</b>
-                              </span>
-                            )
-                          );
-                        })}
-                      </div>
-                    )}
-                    {history(false)}
-                  </section>
-                )}
                 {pausedTasks.length > 0 && (
                   <details className="cl-side-card cl-paused">
                     <summary>{t('cleaning.pausedSectionTitle', { n: pausedTasks.length })}</summary>
@@ -671,7 +645,7 @@ export function CleaningModule({ onSettings }: { onSettings: () => void }) {
         {action && actionPanel(action)}
         {panel === 'log' && (
           <Panel title={t('cleaning.logBtn')} close={close}>
-            {!settings.fairnessEnabled && people.length > 1 && fairness.totalCount > 0 && (
+            {people.length > 1 && fairness.totalCount > 0 && (
               <div className="cl-tally" aria-label={t('cleaning.factualTallyLabel')}>
                 {fairness.rows.map((r) => {
                   const member = byId.get(r.memberId);
@@ -687,7 +661,8 @@ export function CleaningModule({ onSettings }: { onSettings: () => void }) {
               </div>
             )}
             <span className="muted small">{t('cleaning.undoHint')}</span>
-            {history(true)}
+            <h4>{t('cleaning.recentTitle')}</h4>
+            {history()}
           </Panel>
         )}
         {panel === 'fairness' && (

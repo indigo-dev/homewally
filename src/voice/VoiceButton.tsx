@@ -341,7 +341,7 @@ export function VoiceButton({
       cleaningEnabled: isAnyModuleEnabled('cleaning', settings.schoolEnabled, games.enabled, miniApps),
       cleaningTasks: cleaningStore.get().tasks,
       cleaningMembers: cleaningMembers(members, miniApps.builtInMembers?.cleaning),
-      cleaningScoped: !!miniApps.builtInMembers?.cleaning?.length,
+      cleaningScoped: !!miniApps.builtInMembers?.cleaning,
       completeCleaning: (taskId, byId) =>
         completeCleaningTask(
           taskId,

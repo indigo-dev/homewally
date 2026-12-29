@@ -1,8 +1,8 @@
+import { ModuleHeader } from '../components/Header';
 import { Suspense, lazy, useEffect, useState, type ReactNode } from 'react';
 import { AvatarStack } from '../components/Avatar';
 import { GlyphIcon } from '../components/Icon';
 import { Modal } from '../components/Modal';
-import { PersonPicker } from '../components/PersonPicker';
 import { WappToolbar } from '../components/ViewTabs';
 import { t } from '../i18n';
 import { useMinute } from '../lib/clock';
@@ -284,7 +284,7 @@ function RouteCard({
   );
 }
 
-export function DeparturesModule() {
+export function DeparturesModule({ onSettings }: { onSettings: () => void }) {
   const store = useDeparturesStore();
   const { secrets } = useTrafficSecrets();
   const { members, deviceMemberId } = useStore();
@@ -322,136 +322,139 @@ export function DeparturesModule() {
     }
   };
   return (
-    <div className="dep-mod">
-      <div className="dep-toolbar">
-        {members.length > 0 && (
-          <PersonPicker
-            mode="single"
-            members={members}
-            value={person}
-            onChange={setFilter}
-            label={t('calendar.memberFilter')}
-            allOption={{ label: t('common.all') }}
-            className="dep-people"
+    <>
+      <ModuleHeader
+        title={t('nav.departures')}
+        onSettings={onSettings}
+        memberScope={{
+          mode: 'family',
+          multiSelect: false,
+          selectedIds: selected,
+          onSelectOnly: setFilter,
+          onShowAll: () => setFilter(null),
+        }}
+        actions={
+          <WappToolbar
+            inHeader
+            secondary={
+              hasAny && (
+                <button type="button" className="icon-btn" aria-label={t('common.refresh')} disabled={refreshing} onClick={refresh}>
+                  <GlyphIcon glyph="⟳" name="refresh" />
+                </button>
+              )
+            }
+            primary={{
+              label: t('common.add'),
+              onClick: () => setEditor(store.commuteRoutesEnabled ? { kind: 'choose' } : { kind: 'stop' }),
+            }}
+          />
+        }
+      />
+      <div className="dep-mod">
+        <div className="dep-scroll" ref={scrollRef}>
+          {!hasAny ? (
+            <div className="dep-empty">
+              <div className="dep-empty-orb" aria-hidden>
+                🚆
+              </div>
+              <h3>{t(person ? 'departures.noneForMember' : 'departures.overviewEmptyTitle')}</h3>
+              <p className="muted">{t('departures.overviewEmptyHint')}</p>
+            </div>
+          ) : (
+            <div className={hasBoth ? 'dep-split' : 'dep-boards-grid'}>
+              {['stop', 'route'].map((kind) => {
+                const cards =
+                  kind === 'stop'
+                    ? stops.map((stop) => <StopCard key={stop.id} stop={stop} edit={() => setEditor({ kind: 'stop', item: stop })} />)
+                    : routes.map((route) => (
+                        <RouteCard
+                          key={route.id}
+                          route={route}
+                          edit={() => setEditor({ kind: 'route', item: route })}
+                          open={setMap}
+                          roadSource={route.mode !== 'transit' ? roadSource(route) : undefined}
+                          trafficProvider={store.trafficProvider}
+                          tomtomKey={secrets.tomtomKey}
+                          mapStyle={store.mapStyle}
+                        />
+                      ));
+                return hasBoth ? (
+                  <div className="dep-col-list" key={kind}>
+                    {cards}
+                  </div>
+                ) : (
+                  cards
+                );
+              })}
+            </div>
+          )}
+          <a className="dep-credit muted small" href={TRANSIT_SOURCES} target="_blank" rel="noreferrer">
+            {t('departures.dataSources')}
+          </a>
+        </div>
+        {editor?.kind === 'choose' && (
+          <Modal onClose={close} label={t('common.add')}>
+            <div className="modal dep-choose">
+              <button className="btn" onClick={() => setEditor({ kind: 'stop' })}>
+                {t('departures.addStopTitle')}
+              </button>
+              <button className="btn" onClick={() => setEditor({ kind: 'route' })}>
+                {t('departures.addRouteTitle')}
+              </button>
+              <button className="btn" onClick={close}>
+                {t('common.cancel')}
+              </button>
+            </div>
+          </Modal>
+        )}
+        {editor?.kind === 'stop' && (
+          <StopEditor
+            initial={editor.item}
+            isNew={!editor.item}
+            defaultMember={person}
+            configuredStops={store.stops}
+            onSave={(s) => {
+              store.upsertStop(s, editor.item?.id);
+              saved();
+            }}
+            onDelete={
+              editor.item
+                ? () => {
+                    if (editor.item) store.removeStop(editor.item.id);
+                    close();
+                  }
+                : undefined
+            }
+            onClose={close}
           />
         )}
-        <WappToolbar
-          secondary={
-            hasAny && (
-              <button type="button" className="icon-btn" aria-label={t('common.refresh')} disabled={refreshing} onClick={refresh}>
-                <GlyphIcon glyph="⟳" name="refresh" />
-              </button>
-            )
-          }
-          primary={{
-            label: t('common.add'),
-            onClick: () => setEditor(store.commuteRoutesEnabled ? { kind: 'choose' } : { kind: 'stop' }),
-          }}
-        />
-      </div>
-      <div className="dep-scroll" ref={scrollRef}>
-        {!hasAny ? (
-          <div className="dep-empty">
-            <div className="dep-empty-orb" aria-hidden>
-              🚆
-            </div>
-            <h3>{t(person ? 'departures.noneForMember' : 'departures.overviewEmptyTitle')}</h3>
-            <p className="muted">{t('departures.overviewEmptyHint')}</p>
-          </div>
-        ) : (
-          <div className={hasBoth ? 'dep-split' : 'dep-boards-grid'}>
-            {['stop', 'route'].map((kind) => {
-              const cards =
-                kind === 'stop'
-                  ? stops.map((stop) => <StopCard key={stop.id} stop={stop} edit={() => setEditor({ kind: 'stop', item: stop })} />)
-                  : routes.map((route) => (
-                      <RouteCard
-                        key={route.id}
-                        route={route}
-                        edit={() => setEditor({ kind: 'route', item: route })}
-                        open={setMap}
-                        roadSource={route.mode !== 'transit' ? roadSource(route) : undefined}
-                        trafficProvider={store.trafficProvider}
-                        tomtomKey={secrets.tomtomKey}
-                        mapStyle={store.mapStyle}
-                      />
-                    ));
-              return hasBoth ? (
-                <div className="dep-col-list" key={kind}>
-                  {cards}
-                </div>
-              ) : (
-                cards
-              );
-            })}
-          </div>
+        {editor?.kind === 'route' && (
+          <RouteEditor
+            initial={editor.item}
+            isNew={!editor.item}
+            defaultMember={person}
+            defaultHome={store.home}
+            onSave={(r, remember) => {
+              store.upsertRoute(r, remember);
+              saved();
+            }}
+            onDelete={
+              editor.item
+                ? () => {
+                    if (editor.item) store.removeRoute(editor.item.id);
+                    close();
+                  }
+                : undefined
+            }
+            onClose={close}
+          />
         )}
-        <a className="dep-credit muted small" href={TRANSIT_SOURCES} target="_blank" rel="noreferrer">
-          {t('departures.dataSources')}
-        </a>
+        {map && (
+          <Suspense fallback={null}>
+            <RouteMapModal {...map} onClose={() => setMap(undefined)} />
+          </Suspense>
+        )}
       </div>
-      {editor?.kind === 'choose' && (
-        <Modal onClose={close} label={t('common.add')}>
-          <div className="modal dep-choose">
-            <button className="btn" onClick={() => setEditor({ kind: 'stop' })}>
-              {t('departures.addStopTitle')}
-            </button>
-            <button className="btn" onClick={() => setEditor({ kind: 'route' })}>
-              {t('departures.addRouteTitle')}
-            </button>
-            <button className="btn" onClick={close}>
-              {t('common.cancel')}
-            </button>
-          </div>
-        </Modal>
-      )}
-      {editor?.kind === 'stop' && (
-        <StopEditor
-          initial={editor.item}
-          isNew={!editor.item}
-          defaultMember={person}
-          configuredStops={store.stops}
-          onSave={(s) => {
-            store.upsertStop(s, editor.item?.id);
-            saved();
-          }}
-          onDelete={
-            editor.item
-              ? () => {
-                  if (editor.item) store.removeStop(editor.item.id);
-                  close();
-                }
-              : undefined
-          }
-          onClose={close}
-        />
-      )}
-      {editor?.kind === 'route' && (
-        <RouteEditor
-          initial={editor.item}
-          isNew={!editor.item}
-          defaultMember={person}
-          defaultHome={store.home}
-          onSave={(r, remember) => {
-            store.upsertRoute(r, remember);
-            saved();
-          }}
-          onDelete={
-            editor.item
-              ? () => {
-                  if (editor.item) store.removeRoute(editor.item.id);
-                  close();
-                }
-              : undefined
-          }
-          onClose={close}
-        />
-      )}
-      {map && (
-        <Suspense fallback={null}>
-          <RouteMapModal {...map} onClose={() => setMap(undefined)} />
-        </Suspense>
-      )}
-    </div>
+    </>
   );
 }

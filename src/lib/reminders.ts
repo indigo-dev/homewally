@@ -256,7 +256,8 @@ export function validReminderDate(value: string) {
 }
 
 export function scopedReminders(state: RemindersState, allowed?: readonly string[]): RemindersState {
-  if (!allowed?.length) return state;
+  if (!allowed) return state;
+  if (!allowed.length) return { entities: [], items: [], logs: [] };
   const visible = (row: { memberId?: string }) => !row.memberId || allowed.includes(row.memberId);
   const entities = state.entities.filter(visible);
   const ids = new Set(entities.map((e) => e.id));

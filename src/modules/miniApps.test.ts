@@ -258,6 +258,11 @@ describe('Wapp stores, order, and registry helpers', () => {
     storeMod.pruneMiniAppsMember('m1');
     expect(storeMod.miniAppsStore.get().builtInMembers?.cycle).toEqual(['m2']);
     storeMod.pruneMiniAppsMember('m2');
+    expect(storeMod.miniAppsStore.get().builtInMembers?.cycle).toEqual([]);
+    const empty = storeMod.parseMiniAppsState(storeMod.miniAppsStore.get());
+    expect(storeMod.scopedMiniAppMembers(empty, 'cycle', [{ id: 'm3' }])).toEqual([]);
+    expect(storeMod.hasNoParticipants(empty, 'cycle', [{ id: 'm3' }])).toBe(true);
+    storeMod.setBuiltInMiniAppMembers('cycle', undefined);
     expect(storeMod.miniAppsStore.get().builtInMembers).toBeUndefined();
   });
 

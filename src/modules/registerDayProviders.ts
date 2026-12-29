@@ -8,7 +8,15 @@ import { playSound } from '../lib/sounds';
 import { miniAppsStore } from './miniAppsStore';
 import { registerDayTaskProvider, type DayTaskItem, type DayTimeBucket } from './dayProviders';
 import { movePinboardNoteDue, pinboardNotes, setPinboardNoteDone } from '../lib/pinboard';
-import { dueDosesForDay, medsStore, toggleDoseTaken, type MedSlot, type ScheduledDose } from '../lib/meds';
+import {
+  dueDosesForDay,
+  medsStore,
+  removeMedLog,
+  medParticipantAllowed,
+  toggleDoseTaken,
+  type MedSlot,
+  type ScheduledDose,
+} from '../lib/meds';
 import { completePlannedWorkout, participantTraining, plannedLog, removeWorkoutLog, trainingStore } from '../lib/training';
 import { canUndoCleaning, cleaningAssignee, cleaningStore, completeCleaningTask, undoCleaningLog } from '../lib/cleaning';
 import { completePetCareTask, petsStore, scopedPets, undoPetCareLog } from '../lib/pets';
@@ -92,6 +100,42 @@ registerDayTaskProvider({
 
 /* ----------------------------------------------------- 2. Medications */
 
+// A delayed check must never toggle a newer dose off or follow a reassigned medication.
+function recordDoses(doses: ScheduledDose[], ymd: string) {
+  const state = medsStore.get();
+  const allowed = miniAppsStore.get().builtInMembers?.meds;
+  const pending = doses.filter((d) => !d.log);
+  if (
+    !pending.length ||
+    pending.some(
+      (d) =>
+        !state.medications.some(
+          (m) =>
+            m.id === d.med.id &&
+            m.active &&
+            m.memberId === d.med.memberId &&
+            m.schedule === d.med.schedule &&
+            medParticipantAllowed(m.memberId, allowed),
+        ),
+    )
+  )
+    return false;
+  const recorded: string[] = [];
+  for (const d of pending) {
+    const same = (l: { medId: string; date: string; slot: string }) => l.medId === d.med.id && l.date === ymd && l.slot === d.slot;
+    if (medsStore.get().logs.some(same)) continue;
+    if (toggleDoseTaken(d.med.id, ymd, d.slot)) {
+      const log = medsStore.get().logs.find(same);
+      if (log) recorded.push(log.id);
+    }
+  }
+  if (!recorded.length) return false;
+  playSound('todoDone');
+  return () => {
+    for (const id of recorded) removeMedLog(id);
+  };
+}
+
 registerDayTaskProvider({
   source: 'meds',
   moduleId: 'meds',
@@ -100,7 +144,7 @@ registerDayTaskProvider({
   collect: ({ date, ymd, groupMeds, singlePersonSelected }) => {
     const state = medsStore.get();
     const allowed = miniAppsStore.get().builtInMembers?.meds;
-    const active = state.medications.filter((m) => m.active && (!allowed?.length || !m.memberId || allowed.includes(m.memberId)));
+    const active = state.medications.filter((m) => m.active && (!allowed || (!!m.memberId && allowed.includes(m.memberId))));
     const doses = dueDosesForDay(active, state.logs, date);
     if (doses.length === 0) return [];
     const discreet = singlePersonSelected !== true;
@@ -145,19 +189,9 @@ registerDayTaskProvider({
           done: allDone,
           doneAt: allDone ? Math.max(...list.map((d) => d.log?.takenAt ?? 0)) : undefined,
           memberIds,
-          complete: () => {
-            const toTake = list.filter((d) => !d.log);
-            if (toTake.length === 0) return false;
-            for (const d of toTake) toggleDoseTaken(d.med.id, ymd, d.slot);
-            playSound('todoDone');
-            return () => {
-              for (const d of toTake) toggleDoseTaken(d.med.id, ymd, d.slot);
-            };
-          },
+          complete: () => recordDoses(list, ymd),
           undo: () => {
-            for (const d of list) {
-              if (d.log) toggleDoseTaken(d.med.id, ymd, d.slot);
-            }
+            for (const d of list) if (d.log) removeMedLog(d.log.id);
           },
         });
       }
@@ -181,16 +215,9 @@ registerDayTaskProvider({
         done: Boolean(d.log),
         doneAt: d.log?.takenAt,
         memberIds: d.med.memberId ? [d.med.memberId] : [],
-        complete: () => {
-          if (d.log) return false;
-          toggleDoseTaken(d.med.id, ymd, d.slot);
-          playSound('todoDone');
-          return () => {
-            toggleDoseTaken(d.med.id, ymd, d.slot);
-          };
-        },
+        complete: () => recordDoses([d], ymd),
         undo: () => {
-          if (d.log) toggleDoseTaken(d.med.id, ymd, d.slot);
+          if (d.log) removeMedLog(d.log.id);
         },
       };
     });
@@ -257,7 +284,8 @@ registerDayTaskProvider({
   collect: ({ date, ymd, todayYmd, memberIds: allMemberIds }) => {
     const state = cleaningStore.get();
     const allowed = miniAppsStore.get().builtInMembers?.cleaning;
-    const activeMembers = allowed?.length ? allMemberIds.filter((id) => allowed.includes(id)) : [...allMemberIds];
+    if (allowed?.length === 0) return [];
+    const activeMembers = allowed ? allMemberIds.filter((id) => allowed.includes(id)) : [...allMemberIds];
     const out: DayTaskItem[] = [];
     const seenTaskIds = new Set<string>();
 
@@ -296,7 +324,7 @@ registerDayTaskProvider({
       if (!task.active || seenTaskIds.has(task.id)) continue;
       if (!matchesViewedDay(task.dueDate, ymd, todayYmd)) continue;
       const assignee = cleaningAssignee(task);
-      if (allowed?.length && assignee && !allowed.includes(assignee)) continue;
+      if (allowed && assignee && !allowed.includes(assignee)) continue;
       const stepsHint = task.steps.length > 0 ? `${task.stepsDone.length}/${task.steps.length}` : undefined;
       out.push({
         id: `cleaning:${task.id}:${task.dueDate}`,
@@ -585,7 +613,7 @@ registerDayTaskProvider({
     const out: DayTaskItem[] = [];
     for (const dl of state.deadlines) {
       if (!dl.title.trim()) continue;
-      if (allowed?.length && dl.memberId && !allowed.includes(dl.memberId)) continue;
+      if (allowed && (!dl.memberId || !allowed.includes(dl.memberId))) continue;
       if (dl.done) {
         if (dl.date !== ymd) continue;
       } else if (!matchesViewedDay(dl.date, ymd, todayYmd)) {
@@ -638,7 +666,7 @@ registerDayTaskProvider({
     const out: DayTaskItem[] = [];
 
     for (const apt of state.appointments) {
-      if (allowed?.length && !allowed.includes(apt.memberId)) continue;
+      if (allowed && !allowed.includes(apt.memberId)) continue;
       if (apt.done) {
         if (apt.date !== ymd) continue;
       } else if (!matchesViewedDay(apt.date, ymd, todayYmd)) {
@@ -676,7 +704,7 @@ registerDayTaskProvider({
     }
 
     for (const chk of state.checkups) {
-      if (allowed?.length && !allowed.includes(chk.memberId)) continue;
+      if (allowed && !allowed.includes(chk.memberId)) continue;
       if (!matchesViewedDay(chk.dueDate, ymd, todayYmd)) continue;
       const prevDue = chk.dueDate;
       out.push({

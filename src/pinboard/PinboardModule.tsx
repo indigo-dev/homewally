@@ -23,7 +23,7 @@ import {
 } from '../lib/pinboard';
 import { haptic } from '../lib/haptics';
 import { useSessionState, useSessionTab } from '../lib/hooks';
-import { useCheckOff } from '../lib/useCheckOff';
+import { reportCheckFailure, useCheckOff } from '../lib/useCheckOff';
 import './pinboard.css';
 import { noteStyle } from './layout';
 import { useBoard } from './useBoard';
@@ -110,7 +110,7 @@ export function PinboardModule() {
       triggerCheckOff(item.id, () => {
         softly(
           () => {
-            if (!setDone(item.id, true)) return;
+            if (!setDone(item.id, true)) return reportCheckFailure();
             notify(t('pinboard.doneToast', { text: item.text }), () => {
               if (setDone(item.id, false)) showNote(item);
             });

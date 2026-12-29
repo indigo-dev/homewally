@@ -81,7 +81,7 @@ Bei mehreren Funktionen steht links in der zweiten Zeile ein zusammenhängender 
 4. **Bei Enge.** Lange Namen zuerst auf Avatar und kurze Beschriftung verdichten. Der vollständige Name bleibt im Menü und für Screenreader verfügbar. Titel und Bedienelemente dürfen sich weder überlagern noch die Personenwahl in eine eigene Zeile drücken. Symboltasten erhalten eindeutige zugängliche Namen und mindestens 44 × 44 CSS-Pixel große Touch-Ziele.
 
 5. **Weitere Aktionen.** Tabs und Hauptaktion haben Vorrang. Passen die Nebenaktionen daneben, bleiben sie direkt erreichbar. Bei Platzmangel öffnet „…“ das lokale Menü „Weitere Aktionen“. Im To-do-Beispiel bleiben bei 360 px „Offen“ und „Erledigt“ samt Zählern und das Plus sichtbar. „Aufräumen“ und „Alle entfernen“ sind im Menü erreichbar. Eine bestehende Sicherheitsabfrage bleibt erhalten.
-6. **Kalender.** Der Zeitraum bleibt einschließlich Monat und Jahr lesbar. Bei sehr wenig Platz darf der Personenknopf nur Avatar und Pfeil zeigen. Das geöffnete Menü bleibt innerhalb der Bildschirmränder und zeigt auch lange Namen vollständig. Die Funktionszeile bleibt mobil einzeilig (Ansichtstabs, bei Bedarf direktes „Heute“ bei verlassenem heutigen Zeitraum, „…“ für Zeitraum-Pfeile/Tagesanzahl sowie „+“).
+6. **Kalender.** Der Zeitraum bleibt einschließlich Monat und Jahr lesbar. Bei sehr wenig Platz darf der Personenknopf nur Avatar und Pfeil zeigen. Das geöffnete Menü bleibt innerhalb der Bildschirmränder und zeigt auch lange Namen vollständig. Die Funktionszeile bleibt mobil einzeilig (Ansichtstabs, „Heute“ mit fester Breite in beiden Zuständen, „…“ für Zeitraum-Pfeile und Tagesanzahl sowie bei Enge für Aktualisieren sowie „+“).
 
 #### Feste Navigation am unteren Rand
 
@@ -92,13 +92,13 @@ Die Leiste bleibt beim Scrollen sichtbar. Reihenfolge und Anzahl der Ziele sind 
 | Übersicht | Haus | Dashboard öffnen |
 | Kalender | Kalenderblatt | Zentralen Kalender öffnen |
 | Android-Launcher | Vier Quadrate | Geräte-Apps öffnen, nur bei verfügbarem und aktiviertem Launcher |
-| Wapp hinzufügen | Plus | HomeWally Store öffnen |
+| Mein Tag | Tagesring | Persönliche Tagesübersicht öffnen |
 | Wapps | Neun Felder | Aktive Wapps in ihrer konfigurierten Reihenfolge zur Auswahl zeigen |
 
 - In der PWA und ohne Launcher verteilen sich die vier übrigen Ziele über die volle Breite. Es bleibt kein leerer Platz.
 - Die SVG-Symbole messen 22 × 22 CSS-Pixel. Die Höhe der Leiste bleibt gleich, einschließlich des Platzes für die Gestenzone.
 - Das aktive Ziel erhält eine abgerundete, getönte Fläche mit Symbol und Text. Die übrigen Ziele zeigen jeweils ein Symbol mit zugänglichem Namen. In einer geöffneten Wapp bleibt „Wapps“ hervorgehoben. Der Titel oben nennt die konkrete Wapp.
-- **Die beiden Pluszeichen haben verschiedene Aufgaben.** Oben entsteht ein Inhalt der aktuellen Wapp, unten wird eine Wapp hinzugefügt. Die zugänglichen Namen unterscheiden zum Beispiel „Neuer Zettel“ und „Wapp hinzufügen“.
+- „Wapp hinzufügen“ öffnet den Store in der Wapp-Auswahl. Das Plus im Kopf erstellt Inhalte der aktuellen Wapp.
 - „Wapps“ öffnet eine kompakte Auswahl von unten. Hier darf die Sammlung scrollen. Schließen ohne Wechsel stellt den vorherigen Fokus und die bisherige Ansicht wieder her. Systemränder und Gestenbereich freihalten. Der letzte Inhalt bleibt oberhalb der Leiste erreichbar. Für bewusstes Vollbild gilt Abschnitt 7.
 - Beim Öffnen erhält „Schließen“ den Fokus. Tab und Umschalt+Tab bleiben in der Auswahl. Escape oder Zurück führt wieder zur Taste „Wapps“. Beim Übergang zur Seitenleiste schließt die Auswahl und bleibt auch bei der Rückkehr geschlossen.
 
@@ -338,7 +338,7 @@ Prüftiefe nach Risiko wählen: Bei lokalen Änderungen die betroffenen Abläufe
 - [ ] Bei Änderungen am Tablet-Kopf gegen die [Tablet Design Patterns](#tablet-design-patterns) prüfen. „Alle“, helle und dunkle Personenfarben, Mehrfachauswahl und den Wechsel ins kompakte Menü prüfen. Beim Personenwechsel bleibt der aktive Tab neutral erhaben und die Hauptaktion im Stilakzent. Beim Tabwechsel bleibt die Personenauswahl erhalten.
 - [ ] Bei gemeinsamen Layout- oder Stiländerungen die [Ausnahme Einkauf](#ausnahme-einkauf) auf Tablet und Smartphone prüfen. Liste und Vorrat, Mengenänderung, Abhaken und Vollbild bleiben im gewohnten Arbeitsablauf erreichbar.
 - [ ] Bei Änderungen am mobilen Rahmen die [Mobile Design Patterns](#mobile-design-patterns) bei 360, 390 und 430 px Breite prüfen. Automatisierte Screenshot-Vergleiche mit freigegebenen App-Aufnahmen je Stil und Modus absichern. Der Original-Screenshot dient als Strukturvorlage. Die To-do-Liste im Bild ist keine Pixelvorlage für die Pinnwand.
-- [ ] Im Mobiltest mit zwei und zwanzig aktiven Wapps prüfen, dass alle vier bzw. fünf Navigationsziele sichtbar bleiben. Personenmenü geschlossen und geöffnet, „Alle“, Einzel- und Mehrfachauswahl, Haushaltsansicht ohne Filter, beide Plus-Aktionen und den Rückweg aus der Wapp-Auswahl prüfen.
+- [ ] Im Mobiltest mit zwei und zwanzig aktiven Wapps prüfen, dass alle vier bzw. fünf Navigationsziele sichtbar bleiben. Personenmenü geschlossen und geöffnet, „Alle“, Einzel- und Mehrfachauswahl, Haushaltsansicht ohne Filter, Inhalte erstellen und Store aus der Wapp-Auswahl öffnen und den Rückweg aus der Wapp-Auswahl prüfen.
 - [ ] Leerzustand, wenige und viele Einträge, Filter ohne Treffer, Laden, Fehler und Offline-Verhalten sind für die relevanten Ansichten geprüft.
 - [ ] Innenflächen separat prüfen: lange Namen, Titel, Listen, Widget-Inhalte und Dialoge bis zum letzten Eintrag. Auch bei störungsfreiem Seitenlayout dürfen keine wichtigen Inhalte abgeschnitten sein. Aktionen tatsächlich auslösen, nicht nur ihre Größe messen.
 - [ ] Bei zustandsabhängigen Abläufen Doppeltipp, Abbruch mit Entwurf, Personenwechsel, konkurrierende Meldungen und Rückkehr nach Standby prüfen. Ergebnis und gespeicherten Zustand vergleichen. Browser, Simulation und physische Geräteabnahme getrennt ausweisen.

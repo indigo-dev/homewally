@@ -351,7 +351,7 @@ function getCalendarSnapshot() {
   const { members } = configStore.get();
   const allowed = miniAppsStore.get().builtInMembers?.cycle;
   if (snapshot?.state !== state || snapshot.settings !== settings || snapshot.members !== members || snapshot.allowed !== allowed) {
-    const participants = new Set(members.filter((m) => !allowed?.length || allowed.includes(m.id)).map((m) => m.id));
+    const participants = new Set(members.filter((m) => !allowed || allowed.includes(m.id)).map((m) => m.id));
     snapshot = { state, settings, members, allowed, participants };
   }
   return snapshot;

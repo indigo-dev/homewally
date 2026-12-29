@@ -83,7 +83,7 @@
     }
   }
   .pet-card {
-    padding: 6px 12px;
+    padding: clamp(14px, 2vw, 18px);
     background: var(--surface);
     border: 1px solid var(--line);
     border-radius: var(--radius);
@@ -163,8 +163,9 @@
       padding-inline: 10px;
     }
     .pet-card .pet-dossier-badge {
-      width: 36px;
-      height: 36px;
+      width: 40px;
+      height: 40px;
+      border-radius: 12px;
     }
     .pet-card-top {
       gap: 7px;
@@ -244,33 +245,30 @@
     display: flex;
     align-items: center;
     gap: 8px;
-    flex-wrap: wrap;
+    flex: none;
     min-width: 0;
     max-width: 100%;
+    overflow-x: auto;
+    overscroll-behavior-x: contain;
+    scrollbar-width: none;
+    padding-block: 2px;
   }
-  @media (max-width: 640px) {
-    .pet-mod .pet-filter-bar {
-      flex-wrap: nowrap;
-      overflow-x: auto;
-      overscroll-behavior-x: contain;
-      scrollbar-width: none;
-      -webkit-overflow-scrolling: touch;
-      padding-bottom: 2px;
-      max-width: 100%;
-    }
-    .pet-mod .pet-filter-bar::-webkit-scrollbar {
-      display: none;
-    }
-    .pet-mod .pet-filter-bar .chip {
-      flex: none;
-      white-space: nowrap;
-    }
+  .pet-mod .pet-filter-bar .chip {
+    flex: none;
+    min-height: 44px;
+    min-width: 44px;
+    gap: 6px;
+    overflow-wrap: anywhere;
   }
-
+  .pet-mod .pet-filter-bar .chip.on {
+    background: var(--accent);
+    color: var(--accent-text);
+    border-color: var(--accent);
+  }
   .pet-group {
     display: flex;
     flex-direction: column;
-    gap: 10px;
+    gap: 16px;
   }
   .pet-group-head {
     display: flex;

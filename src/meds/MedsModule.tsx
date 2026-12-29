@@ -683,7 +683,12 @@ export function MedsModule({ initialSlot }: { initialSlot?: MedSlot }) {
                             </div>
                             <div className="med-dose-right">
                               {member && <Avatar member={member} size={26} ring={false} />}
-                              <button type="button" className="btn small primary" onClick={() => confirmPrnDose(med)}>
+                              <button
+                                type="button"
+                                className="btn small primary"
+                                disabled={doseToast?.kind === 'prn' && doseToast.medId === med.id}
+                                onClick={() => confirmPrnDose(med)}
+                              >
                                 {t('meds.takeNow')}
                               </button>
                             </div>

@@ -204,8 +204,8 @@
   /* Task Cards */
   .cl-card-grid {
     display: grid;
-    grid-template-columns: repeat(auto-fill, minmax(min(100%, 300px), 1fr));
-    gap: 12px;
+    grid-template-columns: repeat(auto-fill, minmax(min(100%, 350px), 1fr));
+    gap: 16px;
   }
   .cl-card {
     position: relative;
@@ -213,7 +213,7 @@
     display: flex;
     flex-direction: column;
     gap: 7px;
-    padding: 11px 14px;
+    padding: clamp(14px, 2vw, 18px);
     border-radius: calc(var(--radius) * 1.08);
     background: var(--surface);
     border: 1px solid var(--line);
@@ -299,6 +299,8 @@
   }
   .cl-due-pill,
   .cl-pts-pill {
+    white-space: nowrap;
+    flex-shrink: 0;
     font-size: 0.74rem;
     font-weight: 700;
     padding: 2px 8px;

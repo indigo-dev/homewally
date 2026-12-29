@@ -130,9 +130,9 @@ export interface Medication {
   scheduleFrom?: number;
 }
 
-/** An empty participant list means the whole household. Device and view filters may only narrow it. */
+/** Only an omitted participant list means the whole household. Device and view filters may only narrow it. */
 export function medParticipantAllowed(memberId: string | undefined, participants?: readonly string[]): boolean {
-  return !participants?.length || (!!memberId && participants.includes(memberId));
+  return !participants || (!!memberId && participants.includes(memberId));
 }
 
 export function visibleMedications(meds: Medication[], participants?: readonly string[], selected?: ReadonlySet<string>) {

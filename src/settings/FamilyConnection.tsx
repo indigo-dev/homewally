@@ -1,4 +1,5 @@
-import { useState } from 'react';
+import { useSettingsDraft } from './drafts';
+import { useEffect, useState } from 'react';
 import { GlyphIcon, Icon } from '../components/Icon';
 import { PersonPicker } from '../components/PersonPicker';
 import { t } from '../i18n';
@@ -63,7 +64,10 @@ export function FamilyConnection() {
   const [confirmId, setConfirmId] = useState('');
   const [rescan, setRescan] = useState(false);
   const [camera, setCamera] = useState(false);
-  const [project, setProject] = useState('');
+  const [project, setProject, clearProject] = useSettingsDraft('family.project');
+  useEffect(() => {
+    if (s.project && project) clearProject();
+  }, [s.project, project, clearProject]);
   const [copiedUid, setCopiedUid] = useState(false);
   const [exportedBeforeJoin, setExportedBeforeJoin] = useState(false);
   const [choices, setChoices] = useState<Record<string, string>>({});

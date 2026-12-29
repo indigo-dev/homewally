@@ -4,11 +4,12 @@ import { GlyphIcon } from './Icon';
 import { menuInset } from './frameLayout';
 
 /** Keep the original action buttons mounted, including their handlers and confirmation flows. */
-export function ToolbarExtras({ children }: { children: ReactNode }) {
+export function ToolbarExtras({ children, forceMenu = false }: { children: ReactNode; forceMenu?: boolean }) {
   const box = useRef<HTMLDivElement>(null);
   const items = useRef<HTMLDivElement>(null);
   const trigger = useRef<HTMLButtonElement>(null);
-  const [compact, setCompact] = useState(false);
+  const [measuredCompact, setCompact] = useState(false);
+  const compact = forceMenu || measuredCompact;
   const [open, setOpen] = useState(false);
   const id = useId();
 
@@ -16,7 +17,7 @@ export function ToolbarExtras({ children }: { children: ReactNode }) {
     const group = box.current?.parentElement;
     const row = group?.closest<HTMLElement>('.wapp-toolbar');
     const actions = items.current;
-    if (!row || !group || !actions || open) return;
+    if (forceMenu || !row || !group || !actions || open) return;
     const tabs = row.querySelector<HTMLElement>('.vtabs');
     const primary = row.querySelector<HTMLElement>('.wapp-primary-btn');
     const measure = () => {
@@ -37,7 +38,7 @@ export function ToolbarExtras({ children }: { children: ReactNode }) {
     if (primary) observer.observe(primary);
     tabs?.querySelectorAll('.vtabs-btn').forEach((tab) => observer.observe(tab));
     return () => observer.disconnect();
-  }, [children, open]);
+  }, [children, open, forceMenu]);
 
   useLayoutEffect(() => {
     const anchor = box.current;

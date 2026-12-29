@@ -384,9 +384,14 @@ export function GamesSettingsPlugin() {
   const toggleLimits = (on: boolean) => {
     setLimitsOpen(on);
     if (on) {
-      if (!hasLimits) updateGamesSettings({ dailyMinutes: 30 });
+      if (!hasLimits) updateGamesSettings(g.savedLimits ?? { dailyMinutes: 30 });
     } else {
-      updateGamesSettings({ dailyMinutes: 0, from: 0, to: 24 });
+      updateGamesSettings({
+        savedLimits: hasLimits ? { dailyMinutes: g.dailyMinutes, from: g.from, to: g.to } : g.savedLimits,
+        dailyMinutes: 0,
+        from: 0,
+        to: 24,
+      });
     }
   };
   return (

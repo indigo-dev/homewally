@@ -1,6 +1,6 @@
 import L from 'leaflet';
 import 'leaflet/dist/leaflet.css';
-import { useEffect, useMemo, useRef } from 'react';
+import { useLayoutEffect, useMemo, useRef } from 'react';
 import { Modal } from '../components/Modal';
 import { t, useLanguage } from '../i18n';
 import { fmtTime } from '../lib/dates';
@@ -35,7 +35,7 @@ export default function RouteMapModal({ route, journey, road, onClose }: Props) 
     [dark, lang, mapStyle, route.mode, secrets.tomtomKey, trafficProvider],
   );
 
-  useEffect(() => {
+  useLayoutEffect(() => {
     const el = mapElRef.current;
     if (!el) return;
 

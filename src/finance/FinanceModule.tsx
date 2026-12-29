@@ -1,3 +1,4 @@
+import { ParticipantSetup } from '../components/ParticipantSetup';
 import { useEffect, useMemo, useState } from 'react';
 import { ModuleHeader } from '../components/Header';
 import { OverlayToast } from '../components/OverlayToast';
@@ -212,19 +213,22 @@ export function FinanceModule({ onSettings }: { onSettings: () => void }) {
           {activeTab === 'expenses' && (
             <Expenses filterMemberIds={effectiveFilterIds} groupModal={groupModal} setGroupModal={setGroupModal} />
           )}
-          {activeTab === 'allowance' && (
-            <Allowances
-              scopedMembers={scopedMembers}
-              filterMemberIds={effectiveFilterIds}
-              choresEnabled={choresEnabled}
-              historyOpen={allowanceHistoryOpen}
-              setHistoryOpen={setAllowanceHistoryOpen}
-              editingPlan={editingPlan}
-              setEditingPlan={setEditingPlan}
-              bookChoreFor={bookChoreFor}
-              setBookChoreFor={setBookChoreFor}
-            />
-          )}
+          {activeTab === 'allowance' &&
+            (scopedIds && !scopedMembers.length ? (
+              <ParticipantSetup onSettings={onSettings} />
+            ) : (
+              <Allowances
+                scopedMembers={scopedMembers}
+                filterMemberIds={effectiveFilterIds}
+                choresEnabled={choresEnabled}
+                historyOpen={allowanceHistoryOpen}
+                setHistoryOpen={setAllowanceHistoryOpen}
+                editingPlan={editingPlan}
+                setEditingPlan={setEditingPlan}
+                bookChoreFor={bookChoreFor}
+                setBookChoreFor={setBookChoreFor}
+              />
+            ))}
         </div>
       </div>
     </>

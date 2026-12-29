@@ -1,6 +1,6 @@
 import L from 'leaflet';
 import 'leaflet/dist/leaflet.css';
-import { useEffect, useMemo, useRef } from 'react';
+import { useLayoutEffect, useMemo, useRef } from 'react';
 import { useLanguage } from '../i18n';
 import { PRODUCT_META, type LiveJourney, type MapStyleId, type SavedRoute } from '../lib/departures';
 import type { LiveRoadRoute, TrafficProvider } from '../lib/roadRouting';
@@ -35,7 +35,7 @@ export default function RouteMiniMap({ route, road, journey, trafficProvider, to
     [dark, lang, mapStyle, route.mode, tomtomKey, trafficProvider],
   );
 
-  useEffect(() => {
+  useLayoutEffect(() => {
     const el = elRef.current;
     if (!el) return;
 

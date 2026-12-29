@@ -482,6 +482,7 @@ export function filterStudyState(state: StudyState, memberIds?: Set<string>): St
 }
 
 export function visibleStudyState(state: StudyState, settings: StudySettings, allowed?: string[], selected?: Set<string>) {
+  if (allowed?.length === 0) return { courses: [], deadlines: [], sessions: [] };
   const scoped = filterStudyState(filterStudyState(state, new Set(allowed)), selected);
   return {
     courses: scoped.courses,

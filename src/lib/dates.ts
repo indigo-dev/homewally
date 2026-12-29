@@ -346,3 +346,11 @@ export function rollingTitle(view: ViewMode, anchor: Date, weekStartsOn: 0 | 1, 
     }
   }
 }
+
+export function compactRollingTitle(view: ViewMode, date: Date, weekStartsOn: 0 | 1, nDays: number) {
+  if (view === 'month' || view === 'year') return rollingTitle(view, date, weekStartsOn, nDays);
+  const count = view === 'agenda' ? AGENDA_DAYS : view === 'week' ? 7 : view === 'days' ? nDays : 1;
+  if (count === 1) return fmt(date, { weekday: 'short', day: 'numeric', month: 'short', year: 'numeric' });
+  const stamp = (d: Date) => fmt(d, { day: '2-digit', month: '2-digit', year: '2-digit' });
+  return stamp(date) + '–' + stamp(addDays(date, count - 1));
+}

@@ -319,7 +319,7 @@
   /* Plan & stock visual pharmacy cards */
   .med-plan-grid {
     display: grid;
-    grid-template-columns: repeat(auto-fill, minmax(min(100%, 290px), 1fr));
+    grid-template-columns: repeat(auto-fill, minmax(min(100%, 350px), 1fr));
     gap: 14px;
   }
   .med-plan-card {
@@ -342,13 +342,13 @@
   .med-plan-orb {
     width: 40px;
     height: 40px;
-    border-radius: 13px;
+    border-radius: 12px;
     display: grid;
     place-items: center;
     font-size: 1.25rem;
     flex: none;
-    background: color-mix(in srgb, var(--card-c) 16%, var(--surface-2));
-    border: 1px solid color-mix(in srgb, var(--card-c) 32%, var(--line));
+    background: var(--tile-obj-bg);
+    border: 1px solid var(--tile-obj-border);
   }
   .med-plan-title {
     flex: 1;
@@ -359,6 +359,8 @@
     gap: 3px;
   }
   .med-plan-person {
+    min-width: 0;
+    overflow-wrap: anywhere;
     display: flex;
     align-items: center;
     gap: 6px;
@@ -367,6 +369,7 @@
     font-weight: 700;
   }
   .med-plan-title strong {
+    overflow-wrap: anywhere;
     font-size: 1rem;
     font-weight: 800;
   }
@@ -376,6 +379,8 @@
     gap: 6px;
   }
   .med-slot-tag {
+    white-space: nowrap;
+    flex-shrink: 0;
     font-size: 0.76rem;
     font-weight: 700;
     font-variant-numeric: tabular-nums;
@@ -582,7 +587,15 @@
     gap: 8px;
     margin-top: 8px;
   }
+  .med-color-dot::after {
+    content: '';
+    position: absolute;
+    inset: -10px;
+  }
   .med-color-dot {
+    position: relative;
+    margin: 8px;
+    flex: none;
     width: 28px;
     height: 28px;
     border-radius: 50%;
@@ -597,7 +610,6 @@
     box-shadow:
       0 0 0 2px var(--sheet, var(--surface)),
       0 0 0 4px var(--accent);
-    transform: scale(1.12);
   }
   .med-color-dot.pill-swatch {
     border: 1.5px solid var(--line-strong);

@@ -43,6 +43,8 @@ export function BackupTab() {
 
   const onImport = async (f: File | undefined) => {
     if (!f) return;
+    setMsg(null);
+    setPendingImport(null);
     try {
       const backup = await readBackupFile(f);
       const calendars = t('settings.backup.calendars', { n: backup.config.calendars.length });
@@ -155,7 +157,14 @@ export function BackupTab() {
             <p className="muted">{t('settings.backup.demoNone')}</p>
           )}
           <div className="row-actions">
-            <button className="btn danger" disabled={busy || !hasDemoData(demo)} onClick={() => setAsk('demo')}>
+            <button
+              className="btn danger"
+              disabled={busy || !hasDemoData(demo)}
+              onClick={() => {
+                setMsg(null);
+                setAsk('demo');
+              }}
+            >
               {t('settings.backup.demoRemove')}
             </button>
             {demo.members === 0 && (
@@ -185,7 +194,14 @@ export function BackupTab() {
         <summary>{t('settings.backup.resetTitle')}</summary>
         <Group note={t('settings.backup.resetNote')}>
           <div className="row-actions">
-            <button className="btn danger" disabled={busy} onClick={() => setAsk('reset')}>
+            <button
+              className="btn danger"
+              disabled={busy}
+              onClick={() => {
+                setMsg(null);
+                setAsk('reset');
+              }}
+            >
               {t('settings.backup.resetAll')}
             </button>
           </div>

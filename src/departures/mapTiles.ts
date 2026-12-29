@@ -1,6 +1,6 @@
 import type L from 'leaflet';
 import { useEffect, useState } from 'react';
-import { getLanguage } from '../i18n';
+import { getLanguage, t } from '../i18n';
 import type { MapStyleId } from '../lib/departures';
 import type { TrafficLevel, TrafficProvider } from '../lib/roadRouting';
 
@@ -228,7 +228,22 @@ function attachRasterLayer(leaflet: typeof L, map: L.Map, cfg: MapTileConfig, co
       fellBack = true;
       map.removeLayer(base);
       if (containerEl) containerEl.dataset.tileFilter = 'invert';
-      leaflet.tileLayer(fallbackUrl, { attribution: OSM_ATTR, maxZoom: fallbackMaxZoom }).addTo(map);
+      const fallback = leaflet.tileLayer(fallbackUrl, { attribution: OSM_ATTR, maxZoom: fallbackMaxZoom });
+      const message = t('departures.mapUnavailable');
+      let shown = false;
+      fallback.on('tileerror', () => {
+        if (!shown) {
+          map.attributionControl?.addAttribution(message);
+          shown = true;
+        }
+      });
+      fallback.on('tileload', () => {
+        if (shown) {
+          map.attributionControl?.removeAttribution(message);
+          shown = false;
+        }
+      });
+      fallback.addTo(map);
     }
   });
 
@@ -295,6 +310,7 @@ export function attachMapTiles(leaflet: typeof L, map: L.Map, cfg: MapTileConfig
 
           let settled = false;
           const markLoaded = () => {
+            if (disposed || fellBack || settled) return;
             settled = true;
             window.clearTimeout(loadTimer);
             try {
@@ -312,10 +328,9 @@ export function attachMapTiles(leaflet: typeof L, map: L.Map, cfg: MapTileConfig
           if (glMap) {
             glMap.once('load', markLoaded);
             glMap.once('idle', markLoaded);
-            let errors = 0;
             glMap.on('error', () => {
-              errors++;
-              if (errors >= 2) triggerFallback();
+              // A failed style leaves no usable vector map. Avoid removing GL inside its own event dispatch.
+              if (!settled) queueMicrotask(triggerFallback);
             });
           }
         })
