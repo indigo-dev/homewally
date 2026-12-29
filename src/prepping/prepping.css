@@ -306,11 +306,15 @@
     padding: 28px 12px;
   }
 
-  /* ---- Inventory Tab ---- */
+  /* ---- Checklist & Storage Filter Bar ---- */
   .prep-filter-bar {
     display: flex;
-    flex-direction: column;
+    flex-direction: row;
+    flex-wrap: wrap;
+    align-items: center;
     gap: 8px;
+    min-width: 0;
+    max-width: 100%;
   }
   .prep-inv-sections {
     display: flex;
@@ -631,6 +635,7 @@
     display: flex;
     flex-direction: column;
     gap: 18px;
+    min-width: 0;
   }
   .prep-check-topbar {
     display: flex;
@@ -1316,6 +1321,7 @@
   }
   @media (max-width: 640px) {
     .prep-filter-bar {
+      flex-direction: row;
       flex-wrap: nowrap;
       overflow-x: auto;
       overscroll-behavior-x: contain;
@@ -1323,6 +1329,8 @@
       -webkit-overflow-scrolling: touch;
       padding: 2px 2px 4px;
       gap: 6px;
+      min-width: 0;
+      max-width: 100%;
     }
     .prep-filter-bar::-webkit-scrollbar {
       display: none;

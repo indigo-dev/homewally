@@ -179,22 +179,82 @@ export function App() {
   // selected photos that still exist, in the user's custom album order
   const frameIds = orderedSelectedIds(photos ?? [], frameCfg);
 
-  // Phone Headroom (DESIGN_SYSTEM §2): gently collapse `.topbar` while scrolling down to free vertical space,
-  // keeping `<WappToolbar>` (tabs + primary action) accessible and revealing `.topbar` on upward scroll or tab/module change.
+  // Phone Headroom (DESIGN_SYSTEM §2): GPU-composited FLIP slide for `.topbar` on scroll down/up
+  // (single layout commit + WAAPI transform/opacity in lockstep, avoiding per-frame flexbox reflow & overlap).
   useEffect(() => {
     const appEl = appRef.current;
     if (!appEl) return;
-    const reset = () => appEl.classList.remove('phone-topbar-hidden');
+    let runningAnims: Animation[] = [];
+    const cancelAnims = () => {
+      for (const a of runningAnims) a.cancel();
+      runningAnims = [];
+    };
+    const reset = () => {
+      cancelAnims();
+      appEl.classList.remove('phone-topbar-hidden');
+      appEl.style.removeProperty('--headroom-shift');
+    };
     reset();
     if (!isPhone || overlayOpen || !!frame || dashEditing || module === 'pinboard' || module === 'games') return;
 
     let state: PhoneHeadroomState = { hidden: false, lastTop: 0, accum: 0, lockedUntil: 0 };
     let activeScroller: HTMLElement | null = null;
+    let lastShift = 54;
 
-    const show = () => {
+    const applyHidden = (nextHidden: boolean, animate: boolean) => {
+      cancelAnims();
+      const topbar = appEl.querySelector<HTMLElement>(':scope > .topbar');
+      if (!topbar) {
+        appEl.classList.toggle('phone-topbar-hidden', nextHidden);
+        return;
+      }
+      if (nextHidden) {
+        const gap = parseFloat(getComputedStyle(appEl).rowGap) || 10;
+        const measured = Math.round(topbar.getBoundingClientRect().height + gap);
+        if (measured > 0) lastShift = measured;
+        appEl.style.setProperty('--headroom-shift', `${lastShift}px`);
+      }
+      appEl.classList.toggle('phone-topbar-hidden', nextHidden);
+
+      const reduced = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches === true;
+      if (!animate || reduced || typeof topbar.animate !== 'function') return;
+
+      const shift = lastShift;
+      const fromY = nextHidden ? shift : -shift;
+      const dur = nextHidden ? 240 : 220;
+      const easing = 'cubic-bezier(0.22, 1, 0.36, 1)';
+      runningAnims.push(
+        topbar.animate(
+          nextHidden
+            ? [
+                { transform: `translateY(${shift}px)`, opacity: 1, visibility: 'visible' },
+                { transform: `translateY(${Math.round(shift * 0.25)}px)`, opacity: 0, visibility: 'visible', offset: 0.72 },
+                { transform: 'translateY(0px)', opacity: 0, visibility: 'visible' },
+              ]
+            : [
+                { transform: `translateY(${-shift}px)`, opacity: 0, visibility: 'visible' },
+                { transform: `translateY(${Math.round(-shift * 0.65)}px)`, opacity: 0, visibility: 'visible', offset: 0.22 },
+                { transform: 'translateY(0px)', opacity: 1, visibility: 'visible' },
+              ],
+          { duration: dur, easing },
+        ),
+      );
+      for (const child of Array.from(appEl.children)) {
+        if (child instanceof HTMLElement && child !== topbar) {
+          runningAnims.push(
+            child.animate([{ transform: `translateY(${fromY}px)` }, { transform: 'translateY(0px)' }], {
+              duration: dur,
+              easing,
+            }),
+          );
+        }
+      }
+    };
+
+    const show = (animate = true) => {
       if (!state.hidden) return;
       state = { ...state, hidden: false, accum: 0, lockedUntil: performance.now() + 260 };
-      appEl.classList.remove('phone-topbar-hidden');
+      applyHidden(false, animate);
     };
 
     const onScroll = (e: Event) => {
@@ -215,7 +275,7 @@ export function App() {
       }
       const next = stepPhoneHeadroom(state, top, maxScroll, performance.now());
       if (next.hidden !== state.hidden) {
-        appEl.classList.toggle('phone-topbar-hidden', next.hidden);
+        applyHidden(next.hidden, true);
       }
       state = next;
     };

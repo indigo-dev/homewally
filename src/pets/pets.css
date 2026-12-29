@@ -245,6 +245,8 @@
     align-items: center;
     gap: 8px;
     flex-wrap: wrap;
+    min-width: 0;
+    max-width: 100%;
   }
   @media (max-width: 640px) {
     .pet-mod .pet-filter-bar {
