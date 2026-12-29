@@ -13,6 +13,7 @@ Die Einstellungen sind die ruhige, aufgeräumte Schaltzentrale im Hintergrund vo
 ## 3. Typische Alltagssituationen
 - **Ersteinrichtung am Wochenende:** In zehn Minuten alle Haushaltsmitglieder anlegen, den Stil fürs Wand-Tablet wählen und zwei Smartphones koppeln, ohne eine Anleitung studieren zu müssen.
 - **Haushalt verändert sich:** Ein neues Familienmitglied, ein neuer WG-Mitbewohner oder ein neues Smartphone kommt hinzu – das Ergänzen geht direkt und ohne alles neu einzurichten.
+- **Das eigene Handy kommt dazu:** Ein Mitglied lädt HomeWally aufs Handy, scannt die Einladung vom Wand-Tablet und wählt die eigene Person. Ab dann startet das Handy persönlich, das Tablet bleibt bei „Alle“.
 - **Abendliche Nachjustierung:** Im Flur wirkt die Darstellung nachts zu hell oder eine Wapp zeigt mehr Optionen als nötig; die passende Stellschraube ist in Sekunden gefunden und wirkt sofort.
 - **Gerätewechsel oder Sicherheitsgefühl:** Vor einem Tablet-Tausch wird ein vollständiges Backup erstellt, sicher abgelegt und auf dem neuen Gerät ohne Datenverlust wieder eingespielt.
 - **Sync-Check nach WLAN-Ausfall:** Jemand bemerkt, dass ein Eintrag vom Smartphone noch nicht an der Wand steht; die Einstellungen zeigen nüchtern und verständlich den aktuellen Stand und den nächsten sinnvollen Schritt.
@@ -25,6 +26,7 @@ Die Einstellungen sind die ruhige, aufgeräumte Schaltzentrale im Hintergrund vo
 - **Klare Struktur nach Alltagsthemen:** Eindeutige Trennung von Haushalt & Personen, Darstellung, Sync & Geräten, Backup sowie einzelnen Wapp-Optionen – statt endloser Schalterlisten.
 - **Sinnvolle Voreinstellungen:** HomeWally läuft sofort rund; fortgeschrittene oder optionale Funktionen bleiben verborgen, solange sie nicht bewusst eingeschaltet werden.
 - **Klarer Geltungsbereich:** Es ist jederzeit erkennbar, ob eine Einstellung den gesamten Haushalt, nur dieses eine Gerät oder nur eine einzelne Person betrifft.
+- **Verständliche Betriebsart:** Ohne Fachbegriffe ist erkennbar, ob die Daten nur auf diesem Gerät liegen oder mit dem Haushalt geteilt werden, wo sie dann gespeichert sind und was dafür einzurichten ist.
 - **Ehrlicher Status & Sicherheitsnetze:** Sichtbarer Zustand von Sync und letzter Datensicherung; folgenreiche Aktionen (Löschen, Zurücksetzen, Backup einspielen) erklären klar die Konsequenzen und verlangen bewusste Bestätigung.
 - **Kein doppeltes Pflegen:** Personen, Haushaltsname und Grundregeln werden einmal zentral gepflegt und gelten überall konsistent.
 
@@ -44,3 +46,4 @@ Die Einstellungen sind die ruhige, aufgeräumte Schaltzentrale im Hintergrund vo
 2. **Backup erstellen und wiederherstellen:** Eine Sicherung exportieren, den Wiederherstellungsablauf prüfen und sicherstellen, dass vor dem Überschreiben bestehender Daten eine eindeutige Warnung erscheint.
 3. **Gezielte Wapp-Option finden:** Für eine bestimmte Wapp eine einzelne Einstellung suchen, ändern und sofort in der Wapp überprüfen, dass genau diese Änderung greift.
 4. **Sync-Status prüfen & Gerät koppeln:** Den aktuellen Synchronisationszustand ohne Fachbegriffe ablesen und ein weiteres Gerät einbinden, ohne dass sensible Zugangsdaten danach offen am Wand-Tablet stehen bleiben.
+5. **Handy persönlich einrichten:** Ein Mitglied verbindet das eigene Handy und wählt sich als Person aus. *Erfolg:* Das Handy öffnet danach die eigene Sicht. Am Wand-Tablet ändert sich nichts.

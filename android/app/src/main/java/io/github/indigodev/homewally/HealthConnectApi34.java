@@ -6,11 +6,9 @@ import android.health.connect.HealthConnectManager;
 import android.health.connect.ReadRecordsRequestUsingFilters;
 import android.health.connect.ReadRecordsResponse;
 import android.health.connect.TimeInstantRangeFilter;
-import android.health.connect.datatypes.BodyFatRecord;
 import android.health.connect.datatypes.ExerciseSessionRecord;
 import android.health.connect.datatypes.ExerciseSessionType;
 import android.health.connect.datatypes.Record;
-import android.health.connect.datatypes.WeightRecord;
 import android.os.Build;
 import android.os.OutcomeReceiver;
 
@@ -24,8 +22,6 @@ import java.time.Duration;
 import java.time.Instant;
 import java.time.ZoneId;
 import java.time.format.DateTimeFormatter;
-import java.util.HashMap;
-import java.util.Map;
 import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.Executor;
 import java.util.concurrent.Executors;
@@ -83,37 +79,8 @@ final class HealthConnectApi34 {
                     }
                 }
 
-                Map<String, Double> weightByDay = new HashMap<>();
-                ReadRecordsResponse<WeightRecord> wRes = readSync(mgr, WeightRecord.class, range);
-                if (wRes != null) {
-                    for (WeightRecord rec : wRes.getRecords()) {
-                        String day = ymd.format(rec.getTime().atZone(zone));
-                        weightByDay.put(day, Math.round(rec.getWeight().getInGrams() / 100.0) / 10.0);
-                    }
-                }
-
-                Map<String, Double> bfByDay = new HashMap<>();
-                ReadRecordsResponse<BodyFatRecord> bfRes = readSync(mgr, BodyFatRecord.class, range);
-                if (bfRes != null) {
-                    for (BodyFatRecord rec : bfRes.getRecords()) {
-                        String day = ymd.format(rec.getTime().atZone(zone));
-                        bfByDay.put(day, Math.round(rec.getPercentage().getValue() * 10.0) / 10.0);
-                    }
-                }
-
-                JSArray weights = new JSArray();
-                for (Map.Entry<String, Double> entry : weightByDay.entrySet()) {
-                    JSObject w = new JSObject();
-                    w.put("date", entry.getKey());
-                    w.put("kg", entry.getValue());
-                    Double bf = bfByDay.get(entry.getKey());
-                    if (bf != null) w.put("bodyFatPct", bf);
-                    weights.put(w);
-                }
-
                 JSObject result = new JSObject();
                 result.put("workouts", workouts);
-                result.put("weights", weights);
                 call.resolve(result);
             } catch (Exception e) {
                 call.reject("health_connect_read_failed", e);

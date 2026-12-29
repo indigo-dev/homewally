@@ -22,6 +22,7 @@ interface CheckinSummary {
 }
 
 export function DayCheckinModal({
+  onReviewPet,
   initialMode,
   today,
   scopeKey,
@@ -40,6 +41,7 @@ export function DayCheckinModal({
   memberById,
   onClose,
 }: {
+  onReviewPet: (id: string) => void;
   initialMode: DayCheckinMode;
   today: Date;
   scopeKey: string;
@@ -154,6 +156,10 @@ export function DayCheckinModal({
   };
 
   const handleCompleteCard = (item: DayTaskItem) => {
+    if (item.reviewPetTaskId) {
+      onReviewPet(item.reviewPetTaskId);
+      return;
+    }
     if (exitDir) return;
     haptic('match');
     playSound('todoDone');

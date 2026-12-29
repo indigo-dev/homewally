@@ -3,7 +3,7 @@ import { useCleaning } from '../../lib/cleaning';
 import { reorderFeatureBy, reorderFeatureToIndex } from '../../lib/featureOrder';
 import { useMeals } from '../../lib/meals';
 import { NINA_REGION_PRESETS, normalizeNinaArs } from '../../lib/nina';
-import { usePets } from '../../lib/pets';
+import { petOrder, usePets } from '../../lib/pets';
 import { usePinboardSettings } from '../../lib/pinboard';
 import { isPreppingFeatureEnabled, usePrepping, type PreppingFeatureId } from '../../lib/prepping';
 import { useReminders } from '../../lib/reminders';
@@ -376,6 +376,23 @@ export function PetsSettingsPlugin() {
   return (
     <div className="form">
       <MiniAppMembersPicker appId="pets" />
+      <Group title={t('settings.features.sectionTitle')} note={t('settings.features.orderNote')}>
+        <FeatureOrderList
+          items={petOrder(settings).map((id) => ({
+            id,
+            label: t(`pets.views.${id}`),
+            icon: id === 'care' ? '🐾' : '📋',
+            basic: true,
+            enabled: true,
+          }))}
+          ariaLabel={t('settings.features.sectionTitle')}
+          onToggle={() => {}}
+          onMoveBy={(id, by) => updateSettings({ featureOrder: reorderFeatureBy(petOrder(settings), id, by) ?? petOrder(settings) })}
+          onMoveTo={(id, index) =>
+            updateSettings({ featureOrder: reorderFeatureToIndex(petOrder(settings), id, index) ?? petOrder(settings) })
+          }
+        />
+      </Group>
       <Group title={t('titles.pets')}>
         <div className="set-card">
           <Row label={t('pets.settingsShowInCalendar')} hint={t('pets.settingsShowInCalendarHint')}>

@@ -670,6 +670,8 @@ it('only accepts navigational training targets', () => {
 });
 
 it('allows only navigation to study views', () => {
+  expect(parseCommand({ show: { module: 'pets', petView: 'profiles' } }).show?.petView).toBe('profiles');
+  expect(parseCommand({ show: { module: 'study', petView: 'profiles' } }).show?.petView).toBeUndefined();
   expect(parseCommand({ show: { module: 'study', studyView: 'deadlines' } }).show?.studyView).toBe('deadlines');
   expect(parseCommand({ show: { module: 'study', studyView: 'start' } }).show?.studyView).toBeUndefined();
   expect(parseCommand({ show: { module: 'calendar', studyView: 'focus' } }).show?.studyView).toBeUndefined();

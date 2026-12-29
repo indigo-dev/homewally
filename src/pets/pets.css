@@ -1,4 +1,88 @@
 @layer modules {
+  .pet-slots {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 10px;
+    margin-top: 8px;
+  }
+  .pet-slots > div,
+  .pet-health,
+  .pet-handover {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+    min-width: 0;
+  }
+  .pet-slots > div {
+    padding: 10px;
+    background: var(--surface-2);
+    border-radius: 14px;
+    font-size: 0.88rem;
+    overflow-wrap: anywhere;
+  }
+  .pet-slots strong {
+    font-size: 1rem;
+  }
+  .pet-slots .recorded {
+    background: var(--tile-mono-bg);
+  }
+  .pet-slots .recorded strong {
+    color: var(--accent-ink);
+  }
+  .pet-slot-action {
+    flex: 1;
+  }
+  .pet-health:empty {
+    display: none;
+  }
+  .pet-health {
+    font-size: 0.92rem;
+  }
+  .pet-handover {
+    border-top: 1px solid var(--line);
+    padding-block: 12px;
+  }
+  .pet-dialog-body .event-field input {
+    min-height: 44px;
+    width: 100%;
+    min-width: 0;
+  }
+  .pet-dossier a.btn {
+    white-space: normal;
+    overflow-wrap: anywhere;
+    max-width: 100%;
+    color: var(--accent-ink);
+  }
+  .pet-ack {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    min-height: 44px;
+    font-weight: 700;
+    color: var(--danger);
+  }
+  .pet-ack input {
+    width: 24px;
+    height: 24px;
+    flex-shrink: 0;
+    accent-color: var(--accent);
+  }
+  .pet-dialog-body > .chip-row {
+    flex-wrap: wrap;
+  }
+  .pet-dialog-body > .btn {
+    white-space: normal;
+  }
+  .pet-dialog-wide .pet-actions .btn {
+    min-height: 44px;
+  }
+  .pet-card .pet-meta {
+    overflow-wrap: anywhere;
+  }
+  .pet-card .pet-actions .btn {
+    white-space: normal;
+  }
+
   .pet-mod button,
   .pet-editor button,
   .pet-wizard button,
@@ -413,13 +497,14 @@
   }
   /* Wizard, Editor & History Dialogs */
   .pet-wizard {
-    width: min(650px, 95vw);
+    width: min(650px, 100%);
   }
   .pet-editor {
-    width: min(560px, 95vw);
+    width: min(560px, 100%);
   }
   .pet-dialog-wide {
-    width: min(580px, 95vw);
+    width: min(580px, 100%);
+    min-width: 0;
     max-height: 86vh;
     background: var(--sheet, var(--surface));
     border: 1px solid var(--line);

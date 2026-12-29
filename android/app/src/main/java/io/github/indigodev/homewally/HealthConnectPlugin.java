@@ -11,9 +11,8 @@ import com.getcapacitor.annotation.Permission;
 import com.getcapacitor.annotation.PermissionCallback;
 
 /**
- * Reads workouts (ExerciseSessionRecord), weight (WeightRecord), and body fat (BodyFatRecord)
- * from Android 14+ platform Health Connect (covering Garmin, Samsung Health, Polar, Strava,
- * Google Fit, Withings, Renpho, etc. through one OS API).
+ * Reads workouts (ExerciseSessionRecord) from Android 14+ platform Health Connect (covering Garmin,
+ * Samsung Health, Polar, Strava, Google Fit, etc. through one OS API). Body values are never read.
  * Counterpart in web app: src/native/healthConnect.ts
  */
 @CapacitorPlugin(
@@ -21,9 +20,7 @@ import com.getcapacitor.annotation.PermissionCallback;
     permissions = {
         @Permission(
             strings = {
-                "android.permission.health.READ_EXERCISE",
-                "android.permission.health.READ_WEIGHT",
-                "android.permission.health.READ_BODY_FAT"
+                "android.permission.health.READ_EXERCISE"
             },
             alias = "health"
         )

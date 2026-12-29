@@ -1,10 +1,12 @@
 # HomeWally · Technische Roadmap
 
-Stand 21.12.2026 · [Plattformen](multiplatform.md) · [Backend](backend.md) · [Familienabgleich](family-sync.md) · [Integrationen](integrations.md)
+Stand 29.12.2026 · [Produktausrichtung](product.md) · [Plattformen](multiplatform.md) · [Backend](backend.md) · [Familienabgleich](family-sync.md) · [Integrationen](integrations.md)
 
 ## Ziel
 
-HomeWally bleibt ein nichtkommerzielles Projekt unter PolyForm Noncommercial 1.0.0 mit öffentlichem Quellcode. Die installierbare PWA und Android funktionieren ohne Einrichtung lokal. Familien sollen ihre Geräte über ein eigenes Firebase-Projekt verbinden können. Die [Demo](https://indigo-dev.github.io/homewally/demo/) bleibt davon getrennt.
+HomeWally ist die gemeinsame Übersicht für Familien und WGs auf dem Wand-Tablet, ergänzt durch das eigene Handy jedes Mitglieds ([Produktausrichtung](product.md)).
+
+HomeWally ist Open Source unter AGPL-3.0-or-later und bleibt als App kostenlos und werbefrei. Die installierbare PWA und Android funktionieren ohne Einrichtung lokal. Familien sollen ihre Geräte über ein eigenes Firebase-Projekt verbinden können. Die [Demo](https://indigo-dev.github.io/homewally/demo/) bleibt davon getrennt.
 
 ## Erreicht
 
@@ -57,6 +59,8 @@ Die folgenden vier Pakete ersetzen die kleinteilige Phasenplanung. Die bisherige
 
 ## Parallel offen
 
+- **Öffentliche Freigabe im Play Store:** Voraussetzungen und offene Lizenzfragen in der [Play-Store-Klärung](../docs/PLAY_STORE_READINESS.md).
+- **Eigener Server über Docker (in Planung):** Alternative zum Firebase-Projekt. Zuerst die [offenen Entscheidungen](product.md#eigener-server--rahmen-für-die-planung) klären, dann den Adapter nach Vertrag bauen.
 - Splid-Zugriff über Android-Build-Secrets und private Worker-Secrets. Der Client-Key bleibt aus Android extrahierbar. Anbieterfreigabe und Live-Test sind offen. Keine echten Gruppen für automatisierte Tests verwenden. Die [Datenschutzerklärung](https://homewally-privacy.web.app/) bleibt auf Firebase Hosting.
 - Regressionstests auf echten Geräten für Kalenderimport, Wapps, Wetter, Gruppen und Backup fortführen.
 - **On Hold (auf unbestimmte Zeit verschoben):** Native **iOS-/iPadOS-** und **Windows-WebView2-**Varianten sind pausiert. Die vorbereiteten Adapter und Vertragstests bleiben passiv im Repository; aktiv gepflegt und freigegeben werden aktuell nur **Web / PWA** und **Android**.

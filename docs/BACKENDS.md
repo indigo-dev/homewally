@@ -4,6 +4,8 @@ Mit HomeWally bleibt dein Haushalt standardmäßig **100 % lokal**. Wenn du dein
 
 Diese Anleitung führt dich **vom komplett leeren Firebase-Projekt bis zur Kopplung von zwei Geräten**, inklusive **Geräteverwaltung**, **Admin-Wiederherstellung**, **Regel-Upgrade**, **Bereinigung alter Löschmarkierungen (Epochen-Verdichtung)**, **Kosten- und Datenschutzhinweisen**, **Umzug** und **vollständigem Rückbau**.
 
+> **Neu bei HomeWally?** Das Zusammenspiel von Wand-Tablet und Handys erklärt [So funktioniert HomeWally zu Hause](GETTING_STARTED.de.md). Ein eigener Server über Docker ist [in Planung](../specs/product.md#eigener-server--rahmen-für-die-planung) und noch nicht nutzbar.
+
 ---
 
 ## Schnellstart: Vom leeren Projekt zu zwei gekoppelten Geräten

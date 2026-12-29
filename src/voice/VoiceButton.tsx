@@ -11,8 +11,8 @@ import { cleaningMembers, cleaningStore, completeCleaningTask, undoCleaningLog }
 import { completeReminderItem, remindersStore, scopedReminders, undoReminderLog } from '../lib/reminders';
 import { reviewReminderCommand, type ReminderDraft } from './reminderDraft';
 import { SNOOZE_MINUTES } from '../lib/reminderSnooze';
-import { completePetCareTask, findPetCareTaskByQuery, petsStore, scopedPets, undoPetCareLog } from '../lib/pets';
-import { requestPetTask } from '../lib/petNav';
+import { completePetCareTask, findPetCareTaskByQuery, petSlots, petsStore, scopedPets, undoPetCareLog } from '../lib/pets';
+import { requestPetTask, requestPetView } from '../lib/petNav';
 import { useWeatherSettings } from '../lib/weather';
 import { requestCalendar } from '../lib/calendarNav';
 import { requestTimetable } from '../lib/timetableNav';
@@ -355,7 +355,7 @@ export function VoiceButton({
       undoReminder: undoReminderLog,
       petsEnabled: isAnyModuleEnabled('pets', settings.schoolEnabled, games.enabled, miniApps),
       petsState: scopedPets(petsStore.get(), miniApps.builtInMembers?.pets),
-      completePetTask: (taskId) => completePetCareTask(taskId),
+      completePetTask: (taskId) => (deviceMemberId ? completePetCareTask(taskId, new Date(), deviceMemberId) : null),
       undoPetTask: undoPetCareLog,
       deviceMemberId,
     });
@@ -407,6 +407,7 @@ export function VoiceButton({
         // "Stundenplan von Jan": update person filter and explicitly target TimetableModule (never overwrite global filter for games)
         if (module !== 'games' && who.length) selectMembers(who.map((m) => m.id));
         if (module === 'training' && cmd.show.trainingView) requestTraining(cmd.show.trainingView);
+        if (module === 'pets' && cmd.show.petView) requestPetView(cmd.show.petView);
         if (module === 'study' && cmd.show.studyView) requestStudy(cmd.show.studyView);
         if (module === 'calendar') requestCalendar({ view, date: date ? fromYmd(date) : undefined });
         if (module === 'finance' && financeTab) requestFinanceTab(financeTab);
@@ -610,8 +611,18 @@ export function VoiceButton({
       for (const { query } of cmd.checkPets) {
         const match = findPetCareTaskByQuery(state, query);
         if (!match) return { clarify: t('voice.petNotFound', { query }) };
-        if (state.logs.some((l) => l.taskId === match.task.id && l.date === day)) return { error: t('pets.doneToday') };
-        if (match.task.interval === 'once' || match.task.dueDate > day) {
+        const slots = petSlots(state.logs, match.task.id, day);
+        if (match.task.interval === 'twiceDaily' && slots.ambiguous) return { error: t('pets.checkHistory') };
+        const count = slots.entries.length;
+        if (count >= (match.task.interval === 'twiceDaily' ? 2 : 1)) return { error: t('pets.doneToday') };
+        if (
+          !deviceMemberId ||
+          !memberById.has(deviceMemberId) ||
+          match.task.interval === 'twiceDaily' ||
+          match.task.endDate ||
+          match.task.interval === 'once' ||
+          match.task.dueDate > day
+        ) {
           requestPetTask(match.task.id);
           onOpenModule('pets');
           return { result: t('pets.reviewFirst', { name: match.pet.name, title: match.task.title }) };
@@ -716,7 +727,7 @@ export function VoiceButton({
                     const st = scopedPets(petsStore.get(), miniApps.builtInMembers?.pets);
                     const pm = new Map(st.pets.map((p) => [p.id, p.name]));
                     return st.tasks
-                      .filter((x) => x.active)
+                      .filter((x) => x.active && (!x.endDate || x.endDate >= dayKey(new Date())))
                       .slice(0, 40)
                       .map((x) => `${pm.get(x.petId) ?? ''}: ${x.title} (${x.dueDate})`);
                   })()

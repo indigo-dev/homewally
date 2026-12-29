@@ -19,7 +19,7 @@ import {
 } from '../lib/meds';
 import { completePlannedWorkout, participantTraining, plannedLog, removeWorkoutLog, trainingStore } from '../lib/training';
 import { canUndoCleaning, cleaningAssignee, cleaningStore, completeCleaningTask, undoCleaningLog } from '../lib/cleaning';
-import { completePetCareTask, petsStore, scopedPets, undoPetCareLog } from '../lib/pets';
+import { canUndoPetCare, petSlots, petsStore, scopedPets, undoPetCareLog } from '../lib/pets';
 import { completeReminderItem, remindersStore, scopedReminders, undoReminderLog } from '../lib/reminders';
 import { collectionsInRange, toggleWastePutOut, wasteStore } from '../lib/waste';
 import { schoolExtrasStore, toggleSchoolHomework } from '../lib/schoolExtras';
@@ -366,7 +366,7 @@ registerDayTaskProvider({
   moduleId: 'pets',
   subscribe: (fn) => petsStore.subscribe(fn),
   getSnapshot: () => petsStore.get(),
-  collect: ({ date, ymd, todayYmd }) => {
+  collect: ({ ymd, todayYmd }) => {
     const state = scopedPets(petsStore.get(), miniAppsStore.get().builtInMembers?.pets);
     const petById = new Map(state.pets.map((p) => [p.id, p]));
     const out: DayTaskItem[] = [];
@@ -380,7 +380,7 @@ registerDayTaskProvider({
         id: `pets:done:${log.id}`,
         source: 'pets',
         moduleId: 'pets',
-        title: log.title,
+        title: log.title + (log.slot ? ' · ' + t(`pets.${log.slot}`) : ''),
         subtitle: pet?.name ?? log.petName ?? t('nav.pets'),
         iconName: 'pets',
         emoji: '🐾',
@@ -389,24 +389,35 @@ registerDayTaskProvider({
         overdue: false,
         done: true,
         doneAt: log.completedAt,
-        memberIds: log.memberId ? [log.memberId] : [],
+        memberIds: log.confirmedActor && log.memberId ? [log.memberId] : [],
         complete: () => false,
-        undo: () => {
-          undoPetCareLog(log.id);
-        },
+        undo: canUndoPetCare(state, log)
+          ? () => {
+              undoPetCareLog(log.id);
+            }
+          : undefined,
       });
     }
 
     for (const task of state.tasks) {
-      if (!task.active || seenTaskIds.has(task.id)) continue;
+      if (!task.active || (task.endDate && task.endDate < ymd) || (task.interval !== 'twiceDaily' && seenTaskIds.has(task.id))) continue;
+      const slots = petSlots(state.logs, task.id, ymd);
+      const nextSlot = slots.ambiguous
+        ? t('pets.checkHistory')
+        : slots.morning
+          ? t('pets.evening')
+          : slots.evening
+            ? t('pets.morning')
+            : t('pets.intervals.twiceDaily');
       if (!matchesViewedDay(task.dueDate, ymd, todayYmd)) continue;
       const pet = petById.get(task.petId);
       const who = task.memberId ?? pet?.memberId;
       out.push({
-        id: `pets:${task.id}:${task.dueDate}`,
+        id: `pets:${task.id}:${task.dueDate}:${slots.entries.length}`,
+        reviewPetTaskId: task.id,
         source: 'pets',
         moduleId: 'pets',
-        title: task.title,
+        title: task.title + (task.interval === 'twiceDaily' ? ' · ' + nextSlot : ''),
         subtitle: pet ? pet.name : t('nav.pets'),
         iconName: 'pets',
         emoji: '🐾',
@@ -415,14 +426,7 @@ registerDayTaskProvider({
         overdue: task.dueDate < ymd,
         done: false,
         memberIds: who ? [who] : [],
-        complete: (actorMemberId) => {
-          const log = completePetCareTask(task.id, date, actorMemberId ?? who, task);
-          if (!log) return false;
-          playSound('todoDone');
-          return () => {
-            undoPetCareLog(log.id);
-          };
-        },
+        complete: () => false,
       });
     }
     return out;

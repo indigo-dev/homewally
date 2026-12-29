@@ -36,14 +36,7 @@ import {
 } from '../../lib/power';
 import { clearRoadCache, useTrafficSecrets, type TrafficProvider } from '../../lib/roadRouting';
 import { useSoundSettings } from '../../lib/sounds';
-import {
-  finishStudyTerm,
-  isBasicStudyFeature,
-  isStudyFeatureEnabled,
-  studyFeatureOrderOf,
-  useStudy,
-  type StudyFeatureId,
-} from '../../lib/study';
+import { isBasicStudyFeature, isStudyFeatureEnabled, studyFeatureOrderOf, useStudy, type StudyFeatureId } from '../../lib/study';
 import { syncWebDavPhotos, useWebDavPhotos } from '../../lib/webdavPhotos';
 import { pickLocalized } from '../../modules/manifest';
 import { missingWappPermissions, useMiniApps } from '../../modules/miniAppsStore';
@@ -68,17 +61,14 @@ import { MiniAppMembersPicker } from './shared';
 const FITS: FrameFit[] = ['cover', 'contain', 'mat'];
 
 export function StudySettingsPlugin() {
-  const { state, settings, updateSettings, setFeatureEnabled, moveFeatureInOrder, moveFeatureToIndex } = useStudy();
-  const [confirmFinish, setConfirmFinish] = useState(false);
-  const completedCount = state.deadlines.filter((d) => d.done).length;
-  const canFinishTerm = state.courses.length > 0 || completedCount > 0;
+  const { settings, updateSettings, setFeatureEnabled, moveFeatureInOrder, moveFeatureToIndex } = useStudy();
   const deadlinesEnabled = isStudyFeatureEnabled(settings, 'deadlines');
   const featureItems: FeatureOrderItem<StudyFeatureId>[] = studyFeatureOrderOf(settings).map((id) => ({
     id,
     label: t(`study.tabs.${id}`),
     hint: t(`study.featureHints.${id}`),
     icon: id === 'schedule' ? '🗓️' : id === 'deadlines' ? '📝' : '⏱️',
-    basic: isBasicStudyFeature(id),
+    basic: isBasicStudyFeature(id) && isStudyFeatureEnabled(settings, id),
     enabled: isStudyFeatureEnabled(settings, id),
   }));
   return (
@@ -131,31 +121,8 @@ export function StudySettingsPlugin() {
               onChange={(e) => e.target.value && updateSettings({ termEnd: e.target.value })}
             />
           </Row>
-          <Row label={t('study.settingsTargetCredits')}>
-            <Stepper value={settings.targetCredits} min={5} max={90} unit="ECTS" onChange={(v) => updateSettings({ targetCredits: v })} />
-          </Row>
-          {canFinishTerm && (
-            <Row label={t('study.finishTermBtn')} hint={t('study.finishTermSettingsHint')}>
-              <button type="button" className="btn" onClick={() => setConfirmFinish(true)}>
-                {t('study.finishTermBtn')}
-              </button>
-            </Row>
-          )}
         </div>
       </Group>
-      {confirmFinish && (
-        <ConfirmDialog
-          title={t('study.finishTermTitle')}
-          confirmLabel={t('study.finishTermConfirmBtn')}
-          onConfirm={() => {
-            finishStudyTerm();
-            setConfirmFinish(false);
-          }}
-          onClose={() => setConfirmFinish(false)}
-        >
-          <p>{t('study.finishTermConfirm', { courses: state.courses.length, deadlines: completedCount })}</p>
-        </ConfirmDialog>
-      )}
       {deadlinesEnabled && (
         <Group title={t('study.settingsDeadlinesTitle')} note={t('study.settingsDeadlinesNote')}>
           <div className="set-card">

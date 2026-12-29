@@ -14,7 +14,7 @@ import {
   startOfDay,
   stepAnchor,
 } from './lib/dates';
-import { proxyOf, useEvents } from './lib/events';
+import { filterCalendarEvents, proxyOf, useEvents } from './lib/events';
 import {
   addLocalEventException,
   newLocalEvent,
@@ -197,17 +197,7 @@ export function CalendarModule({ reloadKey, settingsOpen, onSettings, onOpenTime
     [phone, settings.weekStartsOn, setDate, setPicked, setView],
   );
 
-  const visible = useMemo(
-    () =>
-      events
-        .map((e) => ({ ...e, memberIds: e.memberIds.filter((id) => memberById.has(id)) }))
-        .filter(
-          (e) =>
-            Boolean((e.sourceModuleId && !e.calendarMemberScoped) || e.birthdayId) ||
-            (selectedIds.size > 0 ? e.memberIds.some((id) => selectedIds.has(id)) : e.memberIds.length > 0),
-        ),
-    [events, selectedIds, memberById],
-  );
+  const visible = useMemo(() => filterCalendarEvents(events, selectedIds, memberById), [events, selectedIds, memberById]);
 
   /** Pinch / stepper: 1 day = day view, 2–6 = N-days view, 7 = week view (desktop/tablet); `commit = false` previews without saving mid-gesture. */
   const setDayCount = useCallback(

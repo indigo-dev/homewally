@@ -6,6 +6,7 @@ The [HomeWally license](LICENSE) applies only to original HomeWally material. Th
 
 - @capacitor/android 8.6.2 — [MIT](public/notices/@capacitor-android.txt)
 - @capacitor/core 8.6.2 — [MIT](public/notices/@capacitor-core.txt)
+- @fontsource-variable/doto 5.3.1 — [OFL-1.1](public/notices/@fontsource-variable-doto.txt)
 - @fontsource-variable/geist 5.3.0 — [OFL-1.1](public/notices/@fontsource-variable-geist.txt)
 - @fontsource-variable/geist-mono 5.3.0 — [OFL-1.1](public/notices/@fontsource-variable-geist-mono.txt)
 - @fontsource-variable/inter 5.3.0 — [OFL-1.1](public/notices/@fontsource-variable-inter.txt)
@@ -16,7 +17,11 @@ The [HomeWally license](LICENSE) applies only to original HomeWally material. Th
 - @fontsource-variable/sora 5.3.0 — [OFL-1.1](public/notices/@fontsource-variable-sora.txt)
 - @fontsource-variable/space-grotesk 5.3.0 — [OFL-1.1](public/notices/@fontsource-variable-space-grotesk.txt)
 - @fontsource/ibm-plex-mono 5.3.0 — [OFL-1.1](public/notices/@fontsource-ibm-plex-mono.txt)
+- @maplibre/maplibre-gl-leaflet 0.1.4 — [ISC](public/notices/maplibre-gl-leaflet.txt)
+- firebase 13.5.1 — © Google LLC, [Apache-2.0](public/notices/firebase.txt), including idb 7.1.1 ([ISC](public/notices/idb.txt))
+- jsqr 1.4.0 — [Apache-2.0](public/notices/jsqr.txt)
 - leaflet 1.9.4 — [BSD-2-Clause](public/notices/leaflet.txt)
+- maplibre-gl 6.23.1 — [BSD-3-Clause](public/notices/maplibre-gl.txt) and [bundled dependencies](public/notices/maplibre-dependencies.txt)
 - qrcode-generator 2.0.4 — [MIT](public/notices/MIT.txt)
 - react 19.3.1 — [MIT](public/notices/react.txt)
 - react-dom 19.3.1 — [MIT](public/notices/react-dom.txt)
@@ -35,4 +40,4 @@ The [HomeWally license](LICENSE) applies only to original HomeWally material. Th
 
 ## Android wake word
 
-[sherpa-onnx](public/notices/sherpa-onnx.txt) and its separately downloaded [GigaSpeech KWS model](https://github.com/k2-fsa/sherpa-onnx/releases/tag/kws-models) are fetched by [the Android setup script](scripts/fetch-wakeword.mjs). No rights to external models or services are granted by the HomeWally license.
+[sherpa-onnx](public/notices/sherpa-onnx.txt) and its separately downloaded [GigaSpeech KWS model](https://github.com/k2-fsa/sherpa-onnx/releases/tag/kws-models) are fetched by [the Android setup script](scripts/fetch-wakeword.mjs). The sherpa-onnx package includes [ONNX Runtime](https://github.com/microsoft/onnxruntime/blob/main/LICENSE), © Microsoft Corporation, under the MIT license. The license of the wake-word model is [still being clarified](docs/PLAY_STORE_READINESS.md). No rights to external models or services are granted by the HomeWally license.

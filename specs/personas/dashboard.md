@@ -32,6 +32,7 @@ Die Übersicht ist der gemeinsame Orientierungspunkt des Haushalts. Sie bündelt
 - **Direkter Weg ins Detail und zurück:** Wer in einem Thema etwas klären oder ergänzen will, springt unmittelbar in den passenden Bereich und findet die Änderung sofort wieder auf der Übersicht.
 - **Gute Lesbarkeit zu jeder Tageszeit:** Morgens im hellen Flur ebenso angenehm erfassbar wie abends im gedimmten Raum, ohne zu blenden.
 - **Aufgeräumter Leerzustand:** Wenn heute nichts ansteht, wirkt die Übersicht entspannt und vollständig – nicht wie ein Fehler.
+- **Gemeinsam an der Wand, persönlich auf dem Handy:** Das Wand-Tablet zeigt den Haushalt. Das eigene Handy stellt die eigene Person in den Vordergrund, der gemeinsame Stand bleibt erreichbar. Beide Startseiten lassen sich unabhängig gestalten.
 
 ## 5. Ausdrückliche Nicht-Erwartungen
 

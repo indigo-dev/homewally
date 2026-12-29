@@ -131,6 +131,7 @@ export interface WappPrimaryAction {
  */
 export function WappToolbar<T extends string>({
   inHeader = false,
+  forceExtrasMenu = false,
   tabs,
   value,
   ariaLabel,
@@ -141,6 +142,7 @@ export function WappToolbar<T extends string>({
   className = '',
 }: {
   inHeader?: boolean;
+  forceExtrasMenu?: boolean;
   tabs?: readonly ViewTabOption<T>[];
   value?: T;
   ariaLabel?: string;
@@ -165,7 +167,7 @@ export function WappToolbar<T extends string>({
       <div className="wapp-toolbar-actions">
         {search}
         {secondary && (
-          <ToolbarExtras key={value} forceMenu={inHeader && narrowHeader}>
+          <ToolbarExtras key={value} forceMenu={forceExtrasMenu || (inHeader && narrowHeader)}>
             {secondary}
           </ToolbarExtras>
         )}

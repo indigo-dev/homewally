@@ -38,6 +38,7 @@ import {
 import type { CalEvent, Member } from '../types';
 import { DayRing } from './DayRing';
 import { MyDayTaskEditor } from './MyDayTaskEditor';
+import { requestPetTask } from '../lib/petNav';
 import { DayCheckinModal } from './DayCheckinModal';
 import { t, useLanguage } from '../i18n';
 import './myday.css';
@@ -220,6 +221,11 @@ export function MyDayModule({ onOpenModule }: { onOpenModule: (id: ModuleId) => 
 
   const handleComplete = useCallback(
     (item: DayTaskItem) => {
+      if (item.reviewPetTaskId) {
+        requestPetTask(item.reviewPetTaskId);
+        onOpenModule('pets');
+        return;
+      }
       trigger(item.id, () => {
         const undo = item.complete(actorMemberId);
         if (undo === false) return reportCheckFailure();
@@ -230,7 +236,7 @@ export function MyDayModule({ onOpenModule }: { onOpenModule: (id: ModuleId) => 
         });
       });
     },
-    [trigger, actorMemberId, notify, openItems.length, dayOffset],
+    [trigger, actorMemberId, notify, openItems.length, dayOffset, onOpenModule],
   );
 
   const handleCompleteInternal = useCallback(
@@ -827,6 +833,11 @@ export function MyDayModule({ onOpenModule }: { onOpenModule: (id: ModuleId) => 
 
       {checkinMode && (
         <DayCheckinModal
+          onReviewPet={(id) => {
+            setCheckinMode(null);
+            requestPetTask(id);
+            onOpenModule('pets');
+          }}
           initialMode={checkinMode}
           today={today}
           scopeKey={todayScopeKey}

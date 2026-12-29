@@ -3,7 +3,7 @@ import type { Member } from '../../types';
 import { Empty, Head, stop, useDash, type WidgetProps } from './shared';
 
 interface Props extends WidgetProps {
-  rows: { item: { id: string; title: string }; entity: { name: string }; ownerId?: string; days: number }[];
+  rows: { item: { id: string; title: string }; entity: { name: string }; ownerId?: string; days: number; status?: string }[];
   members: Member[];
   title: string;
   action: string;
@@ -27,7 +27,7 @@ export function DeadlineList({ size, rows, members, title, action, empty, open, 
             {empty}
           </Empty>
         )}
-        {rows.slice(0, limit).map(({ item, entity, ownerId, days }) => {
+        {rows.slice(0, limit).map(({ item, entity, ownerId, days, status }) => {
           const owner = members.find((m) => m.id === ownerId);
           return (
             <button
@@ -44,7 +44,7 @@ export function DeadlineList({ size, rows, members, title, action, empty, open, 
                 {owner && ` · ${owner.name}`}
               </span>
               <strong>{item.title}</strong>
-              <b className={days < 0 ? 'late' : ''}>{countdown(days)}</b>
+              <b className={days < 0 ? 'late' : ''}>{status ?? countdown(days)}</b>
             </button>
           );
         })}

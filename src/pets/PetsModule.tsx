@@ -8,17 +8,19 @@ import { PersonPicker } from '../components/PersonPicker';
 import { WappToolbar } from '../components/ViewTabs';
 import { t, useLanguage } from '../i18n';
 import { useToday } from '../lib/clock';
-import { addDays, dayKey, fmt, fmtTime } from '../lib/dates';
-import { haptic } from '../lib/haptics';
+import { dayKey, fmt, fmtTime } from '../lib/dates';
+
 import { useSessionScroll, useSessionState, useSessionTab } from '../lib/hooks';
-import { pendingPetTask, onPetTaskRequest } from '../lib/petNav';
+import { pendingPetTask, onPetTaskRequest, onPetView } from '../lib/petNav';
 import {
   canUndoPetCare,
   formatPetCountdown,
-  nextPetDueDate,
   parsePetYmd,
   petCareRows,
-  petTaskDailyLimit,
+  petOrder,
+  petSlots,
+  PET_SLOTS,
+  type PetSlot,
   scopedPets,
   seedPetsStarter,
   usePets,
@@ -38,19 +40,31 @@ type View = 'care' | 'profiles';
 type Row = ReturnType<typeof petCareRows>[number];
 type Panel =
   | { kind: 'wizard' | 'history' | 'sitter' }
-  | { kind: 'profile' | 'add'; pet: PetProfile }
+  | { kind: 'profile'; pet: PetProfile }
+  | { kind: 'add'; pet?: PetProfile }
   | { kind: 'edit'; row: Row }
-  | { kind: 'confirm'; row: Row; day: string; actorId?: string }
+  | { kind: 'confirm'; row: Row; day: string; actorId?: string; slot?: PetSlot; sitter?: boolean; fromSitter?: boolean; ack?: boolean }
   | { kind: 'assign'; pet: PetProfile; task?: PetCareTask; person?: string };
 type Notice = { message: string; undo?: string; error?: boolean };
 const dateLabel = (date: string) => fmt(parsePetYmd(date), { day: 'numeric', month: 'short', year: 'numeric' });
 
+function Emergency({ phone }: { phone: string }) {
+  const num = phone.replace(/[\s()./-]/g, '');
+  const text = t('pets.emergencyPhone') + ' · ' + phone;
+  return /^\+?\d+$/.test(num) ? (
+    <a className="btn" href={'tel:' + num}>
+      {text}
+    </a>
+  ) : (
+    <strong>{text}</strong>
+  );
+}
 function PetFacts({ pet: p }: { pet: PetProfile }) {
   const facts = [
-    [t('pets.chipLabel'), p.chipNumber],
+    [t('pets.sitterNotes'), p.sitterNotes],
     [p.species === 'horse' ? t('pets.equineIdLabel') : t('pets.ringLabel'), p.ringNumber],
     [t('pets.livingLabel'), p.livingMode && t(`pets.livingModes.${p.livingMode}`)],
-    [t('pets.weightLabel'), p.weight],
+    [t('pets.weights'), p.weightHistory?.map((x) => (x.date ? dateLabel(x.date) : t('pets.undated')) + ' · ' + x.weight).join(' / ')],
     [t('pets.birthDateLabel'), p.birthDate && dateLabel(p.birthDate)],
     [t('pets.insuranceLabel'), p.insuranceProvider],
     [t('pets.insurancePolicyLabel'), p.insurancePolicy],
@@ -81,13 +95,14 @@ export function PetsModule({ onSettings }: { onSettings: () => void }) {
   const day = dayKey(today);
   const { members, memberById, deviceMemberId } = useStore();
   const allowed = useMiniApps().builtInMembers?.pets;
-  const people = members.filter((m) => !allowed?.length || allowed.includes(m.id));
+  const people = members.filter((m) => !allowed || allowed.includes(m.id));
   const ids = people.map((m) => m.id);
-  const { state: raw, upsertPet, removePet, upsertTask, createPetWithTasks, removeTask, completeTask, undoLog } = usePets();
+  const { settings, state: raw, upsertPet, removePet, upsertTask, createPetWithTasks, removeTask, completeTask, undoLog } = usePets();
   const state = useMemo(() => scopedPets(raw, allowed), [raw, allowed]);
   const rows = useMemo(() => petCareRows(state, today), [state, today]);
   const [target] = useState(pendingPetTask);
-  const [view, setView] = useSessionTab<View>('pets', 'care', undefined, target ? 'care' : undefined);
+  const order = petOrder(settings);
+  const [view, setView] = useSessionTab<View>('pets', order[0], order, target ? 'care' : undefined);
   const [filter, setFilter] = useSessionState<string | null>(
     'pets:filter',
     () => (deviceMemberId && rows.some((r) => r.ownerId === deviceMemberId) ? deviceMemberId : null),
@@ -96,28 +111,36 @@ export function PetsModule({ onSettings }: { onSettings: () => void }) {
   const selected = filter && ids.includes(filter) ? filter : null;
   const [animal, setAnimal] = useSessionState<string | null>('pets:animal', null, target ? null : undefined);
   const matches = (id?: string) => !selected || !id || id === selected;
-  const personal = rows.filter((r) => matches(r.ownerId));
+  const todayLogs = state.logs.filter((l) => l.date === day);
+  const personal = rows.filter((r) => matches(r.ownerId) || r.days <= 0 || todayLogs.some((l) => l.taskId === r.task.id));
   const pets = state.pets.filter((p) => matches(p.memberId) || personal.some((r) => r.pet === p));
   const activePet = pets.find((p) => p.id === animal);
   const petFilter = useVisibleChoice(activePet?.id, pets.length);
   const visible = personal.filter((r) => !activePet || r.pet === activePet);
   const profiles = activePet ? [activePet] : pets;
   const logs = state.logs
-    .filter((l) => matches(l.memberId) && (!activePet || l.petId === activePet.id))
+    .filter((l) => (l.date === day || matches(l.memberId)) && (!activePet || l.petId === activePet.id))
     .sort((a, b) => b.completedAt - a.completedAt);
   const done = logs.filter((l) => l.date === day);
-  const doneCounts = useMemo(() => {
-    const counts = new Map<string, number>();
-    for (const l of raw.logs) {
-      if (l.date === day) counts.set(l.taskId, (counts.get(l.taskId) ?? 0) + 1);
-    }
-    return counts;
-  }, [raw.logs, day]);
+  const actorLabel = (l: PetCareLog) =>
+    l.sitter
+      ? [l.sitterName, t('pets.sitter')].filter(Boolean).join(' · ')
+      : l.confirmedActor && l.memberId
+        ? (memberById.get(l.memberId)?.name ?? t('pets.unknownActor'))
+        : t('pets.unknownActor');
+  const logText = (l: PetCareLog) => fmtTime(new Date(l.completedAt)) + ' · ' + actorLabel(l);
   const urgent = visible.filter((r) => r.days <= 0);
   const [expanded, setExpanded] = useSessionState<string | null | undefined>('pets:expanded', undefined, target);
   const open = expanded === undefined ? urgent[0]?.task.id : expanded;
+  const [sitterName, setSitterName] = useState('');
   const [panel, setPanel] = useState<Panel | null>(null);
-  const close = () => setPanel(null);
+  const close = () => {
+    if (panel?.kind === 'confirm' && panel.fromSitter) setPanel({ kind: 'sitter' });
+    else {
+      setSitterName('');
+      setPanel(null);
+    }
+  };
   const [notice, setNotice] = useState<Notice | null>(() =>
     target && !rows.some((r) => r.task.id === target) ? { message: t('pets.changed'), error: true } : null,
   );
@@ -129,6 +152,17 @@ export function PetsModule({ onSettings }: { onSettings: () => void }) {
     jump || profileTarget ? null : `pets:scroll:${view}:${selected ?? 'all'}:${animal ?? 'all'}`,
   );
   const profileFocus = useRef<HTMLElement>(null);
+  useEffect(
+    () =>
+      onPetView((next) => {
+        if (!panel) {
+          setView(next);
+          setJump(undefined);
+          setProfileTarget(undefined);
+        }
+      }),
+    [panel, setView],
+  );
   useEffect(
     () =>
       onPetTaskRequest((id) => {
@@ -182,17 +216,27 @@ export function PetsModule({ onSettings }: { onSettings: () => void }) {
     setNotice({ message: t(ok ? 'pets.restored' : 'pets.changed'), error: !ok });
     if (ok) playSound('shopPop');
   }
-  function finish({ task, pet }: Row, actorId?: string) {
-    const acting = actorId ?? selected ?? deviceMemberId ?? undefined;
-    const log = completeTask(task.id, today, acting, task);
-    close();
-    setExpanded(null);
+  function begin(row: Row, slot?: PetSlot, fromSitter = false) {
+    const actorId = deviceMemberId && ids.includes(deviceMemberId) ? deviceMemberId : undefined;
+    if (!slot && !fromSitter && actorId && row.days <= 0 && row.task.interval !== 'once' && !row.task.endDate) {
+      triggerCheckOff(row.task.id, () => finish(row, actorId));
+      return;
+    }
+    setPanel({ kind: 'confirm', row, day, slot, fromSitter, sitter: fromSitter, actorId: fromSitter ? undefined : actorId });
+  }
+  function finish({ task, pet }: Row, actorId?: string, slot?: PetSlot, sitter = false, fromSitter = false) {
+    const log =
+      day === dayKey(new Date()) && (sitter || (actorId && ids.includes(actorId)))
+        ? completeTask(task.id, today, actorId, task, slot, sitter ? sitterName : undefined)
+        : null;
+    if (!fromSitter) setSitterName('');
+    setPanel(fromSitter ? { kind: 'sitter' } : null);
+    setExpanded(task.interval === 'twiceDaily' ? task.id : null);
     if (!log) {
       setNotice({ message: t('pets.changed'), error: true });
       return;
     }
-    haptic('match');
-    playSound('todoDone');
+
     setNotice({ message: t('pets.completedToast', { pet: pet.name, title: task.title }), undo: log.id });
   }
   function portrait(p: PetProfile) {
@@ -209,9 +253,11 @@ export function PetsModule({ onSettings }: { onSettings: () => void }) {
     const { task, pet, days, ownerId } = row;
     const owner = ownerId ? memberById.get(ownerId) : undefined;
     const showing = open === task.id;
-    const dailyLimit = petTaskDailyLimit(task.interval);
-    const doneTodayCount = doneCounts.get(task.id) ?? 0;
-    const completed = doneTodayCount >= dailyLimit;
+    const twice = task.interval === 'twiceDaily';
+    const slots = petSlots(state.logs, task.id, day);
+    const completed = slots.entries.length >= (twice ? 2 : 1);
+    const latest = slots.entries.find((l) => canUndoPetCare(raw, l));
+    const showSlots = twice && (days <= 0 || slots.entries.length > 0);
     const completing = isCompleting(task.id);
     return (
       <article className={`pet-card ${days < 0 ? 'late' : ''} ${completing ? 'hw-completing' : ''}`} key={task.id}>
@@ -226,43 +272,78 @@ export function PetsModule({ onSettings }: { onSettings: () => void }) {
         >
           {portrait(pet)}
           <span className="pet-meta">
-            <span className="muted small">
-              {pet.name} · {owner?.name ?? t('pets.household')}
-            </span>
-            <strong>{task.title}</strong>
-            <span className="small">
-              <span className={days < 0 ? 'pet-late' : ''}>{formatPetCountdown(days)}</span>
-              {(showing || days > 1) && ` · ${dateLabel(task.dueDate)}`}
-            </span>
+            {showSlots && showing ? (
+              <strong>
+                {pet.name} · {task.title}
+              </strong>
+            ) : (
+              <>
+                <span className="muted small">
+                  {pet.name} · {owner?.name ?? t('pets.household')}
+                </span>
+                <strong>{task.title}</strong>
+              </>
+            )}
+            {showSlots && !showing ? (
+              <span className="small">
+                {slots.ambiguous
+                  ? t('pets.checkHistory')
+                  : PET_SLOTS.map((slot) => t(`pets.${slot}`) + ' ' + (slots[slot] ? logText(slots[slot]) : t('pets.open'))).join(' · ')}
+              </span>
+            ) : (
+              <span className="small">
+                <span className={days < 0 ? 'pet-late' : ''}>{formatPetCountdown(days)}</span>
+                {showSlots && showing && pet.foodNotes && /fütter|feed/i.test(task.title)
+                  ? ' · ' + pet.foodNotes
+                  : (showing || days > 1) && ' · ' + dateLabel(task.dueDate)}
+              </span>
+            )}
           </span>
           {owner && <Avatar member={owner} size={26} ring={false} />}
           <span aria-hidden>{showing ? '⌃' : '›'}</span>
         </button>
         {showing && (
           <>
-            <div className="pet-info small">
-              {t(`pets.intervals.${task.interval}`)}
-              {dailyLimit > 1 && ` · ${doneTodayCount}/${dailyLimit} ${t('common.today')}`}
-              {task.notes && <div>{task.notes}</div>}
-            </div>
+            {showSlots && !slots.ambiguous ? (
+              <div className="pet-slots">
+                {PET_SLOTS.map((slot) => (
+                  <div key={slot} className={slots[slot] ? 'recorded' : ''}>
+                    <b>{t(`pets.${slot}`)}</b>
+                    <strong>{slots[slot] ? '✓ ' + logText(slots[slot]) : t('pets.open')}</strong>
+                  </div>
+                ))}
+              </div>
+            ) : (
+              <div className="pet-info small">{showSlots ? t('pets.checkHistory') : t(`pets.intervals.${task.interval}`)}</div>
+            )}
+            {task.endDate && <div className="small">{t('pets.until', { date: dateLabel(task.endDate) })}</div>}
+            {task.notes && <div className="small">{task.notes}</div>}
             <div className="pet-actions">
-              {completed ? (
-                <strong>{t('pets.doneToday')}</strong>
-              ) : (
-                <button
-                  className={`btn primary pet-done-btn ${completing ? 'done' : ''}`}
-                  disabled={completing}
-                  onClick={() =>
-                    days > 0 || task.interval === 'once'
-                      ? setPanel({ kind: 'confirm', row, day, actorId: selected ?? deviceMemberId ?? ownerId })
-                      : triggerCheckOff(task.id, () => finish(row))
-                  }
-                >
-                  ✓ {t('pets.doneBtn')}
+              {latest && (
+                <button className="btn" onClick={() => undo(latest.id)}>
+                  {t('pets.correct')}
                 </button>
               )}
-              <button className="btn pet-edit-btn" onClick={() => setPanel({ kind: 'edit', row })}>
-                {t('common.edit')}
+              {showSlots ? (
+                !slots.ambiguous &&
+                PET_SLOTS.filter((slot) => !slots[slot]).map((slot) => (
+                  <button key={slot} className="btn pet-slot-action" disabled={completing} onClick={() => begin(row, slot)}>
+                    {t(`pets.${slot}`)} ›
+                  </button>
+                ))
+              ) : completed ? (
+                <strong>{t('pets.doneToday')}</strong>
+              ) : days <= 0 || !twice ? (
+                <button className="btn primary pet-done-btn" disabled={completing} onClick={() => begin(row)}>
+                  ✓ {t('pets.doneBtn')}
+                </button>
+              ) : null}
+              <button
+                aria-label={t('common.edit') + ' · ' + task.title}
+                className={showSlots ? 'icon-btn pet-edit-btn' : 'btn pet-edit-btn'}
+                onClick={() => setPanel({ kind: 'edit', row })}
+              >
+                {showSlots ? '✎' : t('common.edit')}
               </button>
             </div>
           </>
@@ -285,7 +366,7 @@ export function PetsModule({ onSettings }: { onSettings: () => void }) {
   }
   function logRow(l: PetCareLog) {
     const task = state.tasks.find((x) => x.id === l.taskId);
-    const owner = l.memberId ? memberById.get(l.memberId) : undefined;
+
     return (
       <div key={l.id} className="pet-log-row">
         <div className="pet-meta">
@@ -294,7 +375,7 @@ export function PetsModule({ onSettings }: { onSettings: () => void }) {
           </strong>
           <span className="small muted">
             {dateLabel(l.date)} · {fmtTime(new Date(l.completedAt))}
-            {owner && ` · ${t('pets.ownerLabel')}: ${owner.name}`}
+            {l.slot && ' · ' + t(`pets.${l.slot}`)} · {actorLabel(l)}
           </span>
           {l.date === day && task?.active && (
             <span className="small">
@@ -312,6 +393,9 @@ export function PetsModule({ onSettings }: { onSettings: () => void }) {
   }
   function profile(p: PetProfile) {
     const tasks = visible.filter((r) => r.pet === p);
+    const vaccineEntry = state.logs
+      .filter((l) => l.petId === p.id && /^(impfung|vaccination|vaccine)$/i.test(l.title))
+      .sort((a, b) => b.date.localeCompare(a.date))[0];
     const phone = p.vetPhone?.replace(/[\s()./-]/g, '');
     return (
       <section key={p.id} className="pet-dossier" tabIndex={-1} ref={profileTarget === p.id ? profileFocus : undefined}>
@@ -327,6 +411,35 @@ export function PetsModule({ onSettings }: { onSettings: () => void }) {
           <button className="icon-btn" aria-label={`${t('common.edit')}: ${p.name}`} onClick={() => setPanel({ kind: 'profile', pet: p })}>
             ✎
           </button>
+        </div>
+        <div className="pet-health">
+          {p.chipNumber && (
+            <span>
+              {t('pets.chipLabel')} · <b>{p.chipNumber}</b>
+            </span>
+          )}
+          {p.weight && (
+            <span>
+              {t('pets.weightLabel')} · <b>{p.weight}</b>{' '}
+              {p.weightHistory?.at(-1)?.date ? dateLabel(p.weightHistory[p.weightHistory.length - 1].date) : ''}
+            </span>
+          )}
+          {p.allergies && (
+            <strong>
+              {t('pets.allergies')} · {p.allergies}
+            </strong>
+          )}
+          {!p.lastVaccine && vaccineEntry && (
+            <span>
+              {t('pets.loggedTask', { title: vaccineEntry.title })} · {dateLabel(vaccineEntry.date)}
+            </span>
+          )}
+          {p.lastVaccine && (
+            <span>
+              {t('pets.lastVaccine')} · {dateLabel(p.lastVaccine)}
+            </span>
+          )}
+          {p.emergencyPhone && <Emergency phone={p.emergencyPhone} />}
         </div>
         {p.vetName && <strong>{p.vetName}</strong>}
         {p.vetPhone &&
@@ -365,9 +478,9 @@ export function PetsModule({ onSettings }: { onSettings: () => void }) {
     if (!panel) return null;
     const stale =
       ('row' in panel && (!state.tasks.includes(panel.row.task) || !state.pets.includes(panel.row.pet))) ||
-      ('pet' in panel && !raw.pets.includes(panel.pet)) ||
+      ('pet' in panel && !!panel.pet && !raw.pets.includes(panel.pet)) ||
       (panel.kind === 'assign' && (panel.task ? !excludedTasks.includes(panel.task) : !excludedPets.includes(panel.pet))) ||
-      (panel.kind !== 'assign' && 'pet' in panel && !state.pets.includes(panel.pet)) ||
+      (panel.kind !== 'assign' && 'pet' in panel && !!panel.pet && !state.pets.includes(panel.pet)) ||
       (panel.kind === 'confirm' && panel.day !== day);
     if (stale)
       return (
@@ -413,7 +526,7 @@ export function PetsModule({ onSettings }: { onSettings: () => void }) {
           initial={
             panel.kind === 'edit'
               ? panel.row.task
-              : { petId: panel.pet.id, title: '', dueDate: dayKey(addDays(today, 7)), interval: '1m', leadDays: 5, active: true }
+              : { petId: panel.pet?.id ?? '', title: '', dueDate: day, interval: 'daily', leadDays: 0, active: true }
           }
           isNew={panel.kind === 'add'}
           pets={state.pets}
@@ -423,6 +536,13 @@ export function PetsModule({ onSettings }: { onSettings: () => void }) {
           onClose={close}
         />
       );
+    const current = panel.kind === 'confirm' ? petSlots(state.logs, panel.row.task.id, day) : undefined;
+    const unusual =
+      panel.kind === 'confirm' &&
+      !!panel.slot &&
+      ((panel.slot === 'evening' && new Date().getHours() < 12) ||
+        (panel.slot === 'morning' && new Date().getHours() >= 12) ||
+        !!current?.entries.some((l) => Date.now() - l.completedAt < 3600000));
     const title =
       panel.kind === 'history'
         ? t('pets.logBtn')
@@ -466,11 +586,13 @@ export function PetsModule({ onSettings }: { onSettings: () => void }) {
                           <strong>{t('pets.foodNotesLabel')}:</strong> {p.foodNotes}
                         </div>
                       )}
-                      {p.notes && (
-                        <div>
-                          <strong>{t('calendar.local.notesLabel')}:</strong> {p.notes}
-                        </div>
+                      {p.allergies && (
+                        <strong>
+                          {t('pets.allergies')} · {p.allergies}
+                        </strong>
                       )}
+                      {p.sitterNotes && <p>{p.sitterNotes}</p>}
+                      {p.emergencyPhone && <Emergency phone={p.emergencyPhone} />}
                       {(p.chipNumber || p.ringNumber) && (
                         <div className="small muted">
                           {p.chipNumber ? `${t('pets.chipLabel')}: ${p.chipNumber}` : `${t('pets.ringLabel')}: ${p.ringNumber}`}
@@ -489,15 +611,44 @@ export function PetsModule({ onSettings }: { onSettings: () => void }) {
                             ))}
                         </div>
                       )}
-                      {petTasks.length > 0 && (
-                        <ul className="pet-facts">
-                          {petTasks.map(({ task }) => (
-                            <li key={task.id}>
-                              <strong>{task.title}</strong> · {t(`pets.intervals.${task.interval}`)} ({dateLabel(task.dueDate)})
-                            </li>
-                          ))}
-                        </ul>
-                      )}
+                      {todayLogs
+                        .filter((l) => l.petId === p.id)
+                        .map((l) => (
+                          <b key={l.id}>
+                            ✓ {l.title} · {l.slot && t(`pets.${l.slot}`)} {fmtTime(new Date(l.completedAt))}
+                          </b>
+                        ))}
+                      {petTasks.map((row) => {
+                        const { task, days } = row;
+                        const slots = petSlots(state.logs, task.id, day);
+                        return (
+                          <div key={task.id} className="pet-handover">
+                            <strong>
+                              {task.title} · {formatPetCountdown(days)}
+                            </strong>
+                            <span>
+                              {t(`pets.intervals.${task.interval}`)} · {dateLabel(task.dueDate)}
+                            </span>
+                            {task.notes && task.shareNotes && <span>{task.notes}</span>}
+                            {days <= 0 &&
+                              (task.interval === 'twiceDaily' ? (
+                                slots.ambiguous ? (
+                                  <strong>{t('pets.checkHistory')}</strong>
+                                ) : (
+                                  PET_SLOTS.filter((s) => !slots[s]).map((s) => (
+                                    <button key={s} className="btn" onClick={() => begin(row, s, true)}>
+                                      {t(`pets.${s}`)} · {t('pets.open')} ›
+                                    </button>
+                                  ))
+                                )
+                              ) : (
+                                <button className="btn" onClick={() => begin(row, undefined, true)}>
+                                  {t('pets.doneBtn')} ›
+                                </button>
+                              ))}
+                          </div>
+                        );
+                      })}
                     </section>
                   );
                 })}
@@ -537,25 +688,71 @@ export function PetsModule({ onSettings }: { onSettings: () => void }) {
                 <span>
                   {dateLabel(panel.row.task.dueDate)} · {formatPetCountdown(panel.row.days)}
                 </span>
-                <span>
-                  {panel.row.task.interval === 'once'
-                    ? t('pets.ends')
-                    : t('pets.nextAfter', { date: dateLabel(nextPetDueDate(panel.row.task.interval, today)!) })}
-                </span>
-                {people.length > 1 && (
+                {panel.slot && <strong>{t(`pets.${panel.slot}`)}</strong>}
+                {panel.row.task.notes && (!panel.fromSitter || panel.row.task.shareNotes) && <span>{panel.row.task.notes}</span>}
+                {current?.entries.map((l) => (
+                  <span key={l.id}>
+                    ✓ {l.slot && t(`pets.${l.slot}`)} · {panel.fromSitter ? fmtTime(new Date(l.completedAt)) : logText(l)}
+                  </span>
+                ))}
+                {panel.row.task.interval === 'once' && <span>{t('pets.ends')}</span>}
+                {panel.row.task.endDate && <span>{t('pets.until', { date: dateLabel(panel.row.task.endDate) })}</span>}
+                {unusual && (
+                  <label className="pet-ack">
+                    <input type="checkbox" checked={!!panel.ack} onChange={(e) => setPanel({ ...panel, ack: e.target.checked })} />
+                    {t('pets.verifySlot')}
+                  </label>
+                )}
+                <strong>{t('pets.doneByLabel')}</strong>
+                {!panel.fromSitter && people.length > 0 && (
                   <PersonPicker
                     mode="single"
                     label={t('pets.doneByLabel')}
                     members={people}
                     value={panel.actorId ?? null}
-                    onChange={(id) => setPanel({ ...panel, actorId: id ?? undefined })}
+                    onChange={(id) => setPanel({ ...panel, actorId: id ?? undefined, sitter: false })}
                   />
+                )}
+                {panel.fromSitter ? (
+                  <span>{t('pets.sitter')}</span>
+                ) : (
+                  <button
+                    className="btn"
+                    aria-pressed={!!panel.sitter}
+                    onClick={() => setPanel({ ...panel, sitter: true, actorId: undefined })}
+                  >
+                    {panel.sitter ? '✓ ' : ''}
+                    {t('pets.sitter')}
+                  </button>
+                )}
+                {panel.sitter && (
+                  <label className="event-field">
+                    <span>{t('pets.sitterName')}</span>
+                    <input
+                      type="text"
+                      maxLength={48}
+                      autoComplete="off"
+                      value={sitterName}
+                      onChange={(e) => setSitterName(e.target.value)}
+                    />
+                  </label>
                 )}
                 <div className="pet-actions">
                   <button className="btn" onClick={close}>
                     {t('common.cancel')}
                   </button>
-                  <button className="btn primary" onClick={() => finish(panel.row, panel.actorId)}>
+                  <button
+                    className="btn primary"
+                    disabled={
+                      (panel.sitter && !sitterName.trim()) ||
+                      (!panel.sitter && (!panel.actorId || !ids.includes(panel.actorId))) ||
+                      (unusual && !panel.ack) ||
+                      isCompleting(panel.row.task.id)
+                    }
+                    onClick={() =>
+                      triggerCheckOff(panel.row.task.id, () => finish(panel.row, panel.actorId, panel.slot, panel.sitter, panel.fromSitter))
+                    }
+                  >
                     {t('pets.doneBtn')}
                   </button>
                 </div>
@@ -589,10 +786,7 @@ export function PetsModule({ onSettings }: { onSettings: () => void }) {
         <WappToolbar<View>
           tabs={
             raw.pets.length
-              ? [
-                  { id: 'care', label: `${t('pets.views.care')} · ${urgent.length}` },
-                  { id: 'profiles', label: `${t('pets.views.profiles')} · ${profiles.length}` },
-                ]
+              ? order.map((id) => ({ id, label: t(`pets.views.${id}`) + ' · ' + (id === 'care' ? urgent.length : profiles.length) }))
               : undefined
           }
           value={view}
@@ -612,10 +806,19 @@ export function PetsModule({ onSettings }: { onSettings: () => void }) {
               )}
             </>
           }
-          primary={{ label: t('pets.addPetBtn'), icon: 'wappPlus', onClick: () => setPanel({ kind: 'wizard' }) }}
+          primary={
+            view === 'care' && state.pets.length
+              ? {
+                  label: t('pets.addTaskBtn'),
+                  icon: 'wappPlus',
+                  onClick: () => setPanel({ kind: 'add', pet: activePet ?? (state.pets.length === 1 ? state.pets[0] : undefined) }),
+                }
+              : { label: t('pets.addPetBtn'), icon: 'wappPlus', onClick: () => setPanel({ kind: 'wizard' }) }
+          }
         />
         {notice && (
           <OverlayToast
+            onClose={() => setNotice(null)}
             tone={notice.error ? 'danger' : 'ok'}
             action={
               notice.undo ? (
@@ -636,9 +839,6 @@ export function PetsModule({ onSettings }: { onSettings: () => void }) {
               </div>
               <h3>{t('pets.emptyTitle')}</h3>
               <p className="muted">{t('pets.emptyHint')}</p>
-              <button className="btn primary" onClick={() => setPanel({ kind: 'wizard' })}>
-                {t('pets.newPetTitle')}
-              </button>
               <button
                 className="btn"
                 onClick={() => {

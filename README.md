@@ -1,23 +1,49 @@
 # HomeWally
 
-HomeWally is source-available under [PolyForm Noncommercial 1.0.0](LICENSE). See [third-party notices](THIRD_PARTY_NOTICES.md), [contributing](CONTRIBUTING.md) and [security](SECURITY.md).
+HomeWally is free and open-source software under the [GNU Affero General Public License v3.0 or later](LICENSE). If you distribute a modified version or offer it over a network, you must make its source code available under the same license. The license does not grant trademark rights to the HomeWally name or logo. See [third-party notices](THIRD_PARTY_NOTICES.md), [contributing](CONTRIBUTING.md) and [security](SECURITY.md).
 
 > **HomeWally — The OS made for your wall.**  
 > *If walls could choose their OS, they'd run HomeWally.*
 
+**HomeWally is a shared overview for families and flatshares, made for a tablet on the wall.** It shows events, tasks, shopping and more at a glance. Every member can also use it on their own phone, set to their own person.
+
+![A wall tablet with the overview for everyone, and two phones showing one person's view](docs/images/wall-and-phones-en.png)
+
+- **On the wall:** one tablet for the whole household. It works on its own, without an account or any phones.
+- **On your phone:** the same app starts with you. Look things up, add entries and tick them off on the go.
+- **Together:** connect the devices once and they share the same data. This needs your family's own Firebase project.
+
+**New here?** Read [How HomeWally works at home](docs/GETTING_STARTED.md) · [Deutsche Anleitung](docs/GETTING_STARTED.de.md) · [Open the web app](https://indigo-dev.github.io/homewally/)
+
+The app speaks German and English (Settings → Device, or the device language).
+
+## Ways to run HomeWally
+
+![Two choices: Android app or web app, and data on the device, in your own Firebase project or, planned, on your own server](docs/images/operating-modes-en.png)
+
+You make two independent choices.
+
+| How you open it | Status | Good to know |
+|---|---|---|
+| **Android app** | Main focus, currently in Google Play internal testing | All features, optional home screen for the wall tablet. See [Android app](#android-app). |
+| **Web app (PWA)** | Available on [GitHub Pages](https://indigo-dev.github.io/homewally/) | Runs in any modern browser, including iPhone and iPad. [Some features are limited](#android-vs-pwa-feature-overview). |
+
+| Where the data lives | Status | Good to know |
+|---|---|---|
+| **On the device only** | Default | No account and no setup. Each device keeps its own data. |
+| **Your own Firebase project** | Available | Tablet and phones share the same data. It is stored in your project at Google without end-to-end encryption. [Setup guide (German)](docs/BACKENDS.md) |
+| **Your own server with Docker** | **Planned, not usable yet** | The same sync on your own hardware. [Planning notes (German)](specs/product.md#eigener-server--rahmen-für-die-planung) |
+
+There is no central HomeWally server in any of these setups.
+
+## Demo and family sync
+
 [Try the demo](https://indigo-dev.github.io/homewally/demo/) with a sample family. Edits and photos live in memory until reload. The demo has no family sync, external accounts, backup or voice controls. Open the regular app to keep your own data.
 
-In regular HTTPS and Android builds, open **Settings → Device & Data → Family sync** to connect a [self-hosted private Firebase Spark project](docs/BACKENDS.md) or accept a trusted QR invitation. The guided CLI (`npm run backend:setup`) checks your project before every change, deploys versioned rules (`v1.9`), verifies access denial, exports the safe 3-field web config, and supports rules upgrades, tombstone compaction, admin recovery and controlled teardown. All 23 family domains active on a connected device automatically share the same household state (cycle tracking, photos & photo avatars, app launcher, reminder snoozes, device settings, external calendar links, and API keys stay strictly local). Family members and the project owner can read synced items (no end-to-end encryption). The demo stays disconnected.
+In regular HTTPS and Android builds, open **Settings → Device & Data → Family sync** to connect [your own private Firebase Spark project](docs/BACKENDS.md) or accept a trusted QR invitation. The guided CLI (`npm run backend:setup`) checks your project before every change, deploys versioned rules (`v1.9`), verifies access denial, exports the safe 3-field web config, and supports rules upgrades, tombstone compaction, admin recovery and controlled teardown. All 23 family domains active on a connected device automatically share the same household state (cycle tracking, photos & photo avatars, app launcher, reminder snoozes, device settings, external calendar links, and API keys stay strictly local). Family members and the project owner can read synced items (no end-to-end encryption). The demo stays disconnected.
 
 Developers can [simulate a read-only Firebase inventory check](docs/BACKENDS.md#cloud-bestand-lokal-prüfen) without credentials or [check a dedicated Firebase project](docs/BACKENDS.md#firebase-projekt-lesend-prüfen) with the local Firebase CLI. They can also [prepare and verify the local Firebase template](docs/BACKENDS.md#lokale-vorlage-und-geprüfte-einrichtung) and try the [local family connection](backends/firebase/README.md#familienverbindung-in-den-einstellungen-testen) in Settings → Device & Data → Family sync with two browser profiles and the Firebase emulators. This test mode is excluded from normal builds.
 
-Your shared living wall calendar: a digital family hub for a tablet on the wall. It runs entirely in the browser, with
-no sign-in and no server of your own. Website: <https://indigo-dev.github.io/homewally/>
-
-The same code also ships as the Android app and home-screen launcher **HomeWally** (see [Android app](#android-app) and [Android vs. PWA feature overview](#android-vs-pwa-feature-overview)).
-The app speaks German and English (Settings → Device, or the device language).
-
-<img width="1501" height="892" alt="image" src="https://github.com/user-attachments/assets/bc3116d1-fa53-48ef-b988-11b33ce20410" />
 
 ## Android vs. PWA feature overview
 
@@ -122,7 +148,7 @@ The app speaks German and English (Settings → Device, or the device language).
     horizontally scrolling bin calendar (Settings → Waste Calendar), ICS import & live subscriptions, calendar sync and evening-before reminders.
   - **Cycle:** 100% local cycle tracking with 4-phase SVG wheel and a discreet wall-tablet mode.
   - **Meal Plan:** weekly planner with a 24-recipe starter repository, recipe URL import, recipe forking/variants and automatic Shopping pantry sync.
-  - **Training:** workout plans, 12-week consistency heatmap, weight trend chart and Android Health Connect sync.
+  - **Training:** workout plans, 12-week consistency heatmap and Android Health Connect workout import.
   - **Study:** semester timetable, ECTS progress ring, exam countdowns and Pomodoro focus timer.
   - **Expenses:** track allowances (weekly/monthly plans with payout timeline), earnable household chores with bonus
     payouts, and shared euro expenses per group — including live **Splid** group sync (native on Android, via the
@@ -188,13 +214,14 @@ npm run dev        # http://localhost:5173 (also reachable on the local network,
 npm run build      # production build to dist/
 npm run check      # typecheck, ESLint, Prettier and tests (also runs before every deploy)
 npm run format     # format the code with Prettier
+npm run images:explain  # re-create docs/images from the built demo (needs Edge or Chrome)
 ```
 
 ## Proxy (Cloudflare Worker, one-time, free)
 
 ### Why is Cloudflare needed?
 
-HomeWally has no backend server and no user accounts – everything runs directly on your device. When you run HomeWally
+HomeWally has no central server and no user accounts – the app runs directly on your device. When you run HomeWally
 as a **website or PWA in the browser** and subscribe to external `.ics` calendars (Google, Outlook.com, Microsoft 365,
 iCloud), browsers block direct requests to those calendar servers because of **CORS** (the providers do not send
 `Access-Control-Allow-Origin` headers on calendar subscription feeds).
@@ -337,7 +364,7 @@ See [platform support](specs/multiplatform.md) and the [technical roadmap](specs
 ## Configuration & privacy
 
 - Everything (people, calendar links, local events, birthdays, settings, event cache, pinboard notes, shopping list, weather
-  places, games, Wapp data, sounds, battery history) is stored only on the device, in `localStorage`. Photos are stored
+  places, games, Wapp data, sounds, battery history) is stored on the device, in `localStorage`. If you turn on family sync, shared areas are also stored in your own Firebase project. Photos are stored
   in IndexedDB. Wapp packages are included with the app. There is no server of ours.
 - The JSON backup contains secret calendar links – don't share it. Voice API keys, proxy access keys, and optional
   live-traffic API keys (TomTom / Google Routes) stay strictly on this device and are never exported.
@@ -346,7 +373,7 @@ See [platform support](specs/multiplatform.md) and the [technical roadmap](specs
   - Weather, places, pollen and UV: [Open-Meteo](https://open-meteo.com); weather warnings of the DWD via
     [Bright Sky](https://brightsky.dev).
   - Departure & commute monitor (only when used): [Transitous](https://transitous.org/sources/) (stop searches by name or
-    coordinates, public transit departures and journeys), [OSRM](https://project-osrm.org) (base car/bike routes), CARTO / OpenStreetMap tiles
+    coordinates, public transit departures and journeys), [OSRM](https://project-osrm.org) (base car/bike routes), OpenFreeMap / OpenStreetMap-based tiles
     (interactive route map), and optionally TomTom Routing API or Google Routes API (live traffic with your own key).
   - Voice control (only when switched on with your own key): Google Gemini API or OpenAI API.
   - Splid groups are read-only. Android fetches them directly and the PWA uses your configured Cloudflare Worker. Invitation codes stay on this device. Reconnect after restoring a backup on a different device. Groups with unsupported transactions show a warning instead of partial balances.
@@ -376,10 +403,10 @@ src/
   native/               platform bridge (Android launcher, battery, system bars, direct HTTP, speech, wake word, Health Connect, Windows WebView2)
 public/                 icons, manifest, service worker, privacy policy, bundled symbols and weather icons
 wapps/                  store catalog & 3:2 cover art (`wapps/_covers/*.jpg`)
-backends/firebase/      optional self-hosted Family Sync Firebase setup CLI, rules (`v1.9`), sync journals & tests
+backends/firebase/      optional Family Sync setup CLI for your own Firebase project, rules (`v1.9`), sync journals & tests
 worker/                 Cloudflare Worker (ICS & Splid proxy), wrangler.toml, tests
-specs/                  architecture, engineering, backend, family-sync, multiplatform & integrations specs
-docs/                   developer guides (`WAPPS.md`, `BACKENDS.md`, `RELEASE_CHECKLIST.md`) & AI setup prompts
+specs/                  product direction & operating modes (`product.md`), personas, architecture, engineering, backend, family-sync, multiplatform & integrations specs
+docs/                   user guide (`GETTING_STARTED.md`), explainer images, Play Store review, developer guides (`WAPPS.md`, `BACKENDS.md`, `RELEASE_CHECKLIST.md`) & AI setup prompts
 android/                Android project (Capacitor, HomeWally)
 windows/                Windows WebView2 host project (currently on hold)
 scripts/                contract tests, symbol/icon fetchers, catalog builder & `.wapp` packer (`pack-wapp.mjs`)

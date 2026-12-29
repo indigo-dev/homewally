@@ -140,8 +140,6 @@
     <!-- optional two-way Android CalendarContract bridge -->
     <uses-permission android:name="android.permission.READ_CALENDAR" />
     <uses-permission android:name="android.permission.WRITE_CALENDAR" />
-    <!-- optional Android Health Connect read access for Training (workouts, weight, body fat) -->
+    <!-- optional Android Health Connect read access for Training (workouts only) -->
     <uses-permission android:name="android.permission.health.READ_EXERCISE" />
-    <uses-permission android:name="android.permission.health.READ_WEIGHT" />
-    <uses-permission android:name="android.permission.health.READ_BODY_FAT" />
 </manifest>

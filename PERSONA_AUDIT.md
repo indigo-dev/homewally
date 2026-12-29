@@ -2,7 +2,59 @@
 
 Dieses Dokument hält die **qualitative Prüfung** aller 28 realen HomeWally-Bereiche gegen ihre unabhängig (blind) erstellten funktionalen Soll-Personas unter `specs/personas/<id>.md` fest. Grundlage und Bewertungsmaßstab stehen in [specs/personas.md](specs/personas.md); das Vorgehen ist im Skill [persona-audit](.agents/skills/persona-audit/SKILL.md) verankert.
 
-> **Stand:** **28 / 28 Bereiche qualitativ geprüft** · **Alle Wellen (1, 2A, 2B & 3) sowie alle bewussten Produktentscheidungen vollständig umgesetzt & verifiziert.**
+> **Stand:** **28 / 28 Bereiche qualitativ geprüft** · Nach den Wellen 1, 2A, 2B und 3 sind für Studium und Haustiere erneut Punkte offen. Die Nachprüfung hat für diese beiden Wapps Vorrang vor den historischen Einzelbefunden.
+
+## Nachprüfung Studium und Haustiere
+
+**29.12.2026 · Analyse, keine Produktänderung.** [Tab-Empfehlungen, Bilder und Abnahmekriterien ST8–ST11 und HT7–HT10](DESIGN_REVIEW.md#studium-und-haustiere-im-alltag). Lokaler Edge-Browser, Wally hell, 1280 × 800 und 390 × 844, fiktive Daten im isolierten Profil, Berliner Zeit. Geprüft wurden sichtbare Ergebnisse und gespeicherte Daten. Die Zeiten im Szenario sind simuliert. Automatisierte Eingaben belegen keine menschliche Bearbeitungsdauer.
+
+### Studium nach den Umsetzungswellen
+
+**Urteil zur [Persona Studium](specs/personas/study.md)** · Der Tagesplan ist gut. Die Fristenübersicht kann eine arbeitsreiche Woche verschleiern. Der Semesterabschluss in den Einstellungen gefährdet Daten anderer Studierender.
+
+| Kern-Erwartung | Ergebnis und Beobachtung |
+| --- | --- |
+| Termine und Fristen | **Trifft** · Auf einen Blick sind Kurs und Abgabe im Plan erkennbar. Im Familienkalender stehen die Fristen. Die Veranstaltung selbst bleibt im Studienplan. |
+| Mehrwöchiger Horizont | **Teilweise** · Gruppiert, aber die benannten Wochen entsprechen rollierenden Zeiträumen. „Später“ fasst ab Tag 15 alles zusammen. |
+| Zuordnung | **Teilweise** · Nur passende Kurse der Person werden angeboten. Die offene Abgabe bleibt beim Abschluss erhalten, verliert aber den Kursverweis. |
+| Wechselnder Rhythmus | **Teilweise** · 14-tägig und Blockdaten sind vorhanden. Einzelne Ausfälle, Raumwechsel und Pausen in laufenden Serien fehlen. |
+| Genaue Frist und Status | **Trifft** · Uhrzeit und Zuordnung gespeichert. Bei 25 % Vorbereitung ließen sich Erledigung und Rücknahme unabhängig davon ausführen, auch mit reduzierter Bewegung. |
+| Semesterwechsel | **Verfehlt** · Die beiden Zugänge wirken unterschiedlich. Der Abschluss löscht Kurse im jeweiligen Personenkreis ohne Semestergrenze. Termineinstellungen sind weiter gemeinsam, auch wenn sie jetzt im [Sync-Adapter](src/lib/familyDomainBridge.ts) enthalten sind. |
+
+| Prüfszenario | Beobachteter Ablauf |
+| --- | --- |
+| 1 · Aufbruch | **Trifft** · Dienstag 08:15, ohne weiteren Tipp „Algorithmen“, 09:00–10:30, H 3 und Übungsblatt um 12:00. |
+| 2 · Seminar | **Teilweise** · Am Telefon über Fristen, Plus, Typ, Titel, Datum, Uhrzeit, Person, Kurs und Speichern. „Hausarbeit“ am 19.01. um 18:00 für Lea und AuD war nach Neuladen vorhanden. Das Ziel unter 30 Sekunden bleibt im Nutzertest zu prüfen. |
+| 3 · Ballung | **Verfehlt** · Drei Abgaben und eine Klausur vom 4. bis 7. Januar 2027 wurden am 29.12. als zwei Gruppen mit je zwei Einträgen angezeigt. |
+| 4 · Semesterwechsel | **Teilweise** · Bei Lea im Plan blieb Bens Statistik erhalten. Anschließend ließ sich ein 14-tägiges Tutorium ab 05.01. speichern. In einem separaten Test mit nur Lea als Teilnehmerin entfernte der Abschluss über Einstellungen beide Kurse und Bens erledigtes Protokoll. Die Bestätigung nannte Anzahlen, keine Personen. |
+
+**Nicht-Erwartungen.** Hochschulverwaltung **Verletzt** wegen automatischer ECTS-Kalkulation mit Neuanlagewert 5. Wissensverwaltung **Eingehalten** durch knappe Notizen. Lernzeitkontrolle **Eingehalten** bei freiwilligem Fokus ohne Zielzwang. Campuspflicht **Eingehalten** durch lokale Eingabe. Schullogik **Eingehalten** durch freie Zeiten.
+
+**Vertrauen und Priorität.** Zuerst ST8 gegen personenübergreifendes Löschen, dann ST9 und ST10 für planbare Kalenderwochen und Ausfälle. ST11 entlastet den Einstieg. Konflikthinweise **Übernehmen**, ICS-Vorschau und Fokus **Behalten (optional)**, automatische ECTS-Vorgabe **Zurückbauen**. Prüfungsnoten gehören weiterhin auf keine Gemeinschaftsfläche.
+
+### Haustiere nach den Umsetzungswellen
+
+**Urteil zur [Persona Haustiere](specs/personas/pets.md)** · Gut für Tierakten und wiederkehrende Pflege. Für die verlässliche Übergabe bei mehreren täglichen Gaben fehlen die Zuordnung zum Tagesabschnitt, eine sichere Korrektur und das Ende einer befristeten Routine.
+
+| Kern-Erwartung | Ergebnis und Beobachtung |
+| --- | --- |
+| Individuelle Profile | **Trifft** · Luna und Milo mit unterschiedlichen Mengen und Hinweisen. Der Assistent bietet artspezifische Felder und Vorschläge. |
+| Tagesstatus | **Verfehlt** · Der Tageszähler unterscheidet keine Morgen- und Abendgabe. Zuständigkeit, ausgewählter Filter und tatsächlich handelnde Person können auseinanderfallen. |
+| Gesundheit und Stammdaten | **Teilweise** · Tierarzt, Chip und Gewicht auffindbar. Letzte Impfung nur bei vorhandener Buchung im Verlauf. Keine eigene Notdienstnummer oder strukturierte Unverträglichkeit. |
+| Seltene Intervalle | **Trifft** für die Planung · Die jährliche Impfung am 12.01. erschien im Ausblick. Vorlauf und Wiederholung sind konfigurierbar. Zustellung auf einem Gerät bleibt offen. |
+| Sitter-Übersicht | **Teilweise** · Mengen, Tabus aus Notizen und Kontakt sind pro Tier gebündelt. Die konkrete Aufgabenanweisung, Tagesbuchungen und direkte Rückmeldung fehlen im Dialog. |
+| Einfache Bedienung | **Teilweise** · Aufgeklappt genügt ein Tipp, sonst zwei. Große Ziele helfen. Ein erneuter Haken kann die andere Tagesgabe verbuchen. |
+
+| Prüfszenario | Beobachteter Ablauf |
+| --- | --- |
+| 1 · Fütterung | **Teilweise** · Doppelklick um 07:00 ergab eine Buchung. Um 07:45 zeigte die aufgeklappte Karte nach Neuladen „1/2 Heute“ und „Erledigt“. Die Uhrzeit stand unter den vier Aufgaben außerhalb des ersten Blickfelds. Bei „Alle“ wurde die Zuständige Lea ohne Nachfrage eingetragen. Mit Filter Ben fehlte der Eintrag. |
+| 2 · Fünf Tage | **Verfehlt** · Morgens Lea, abends Ben über die Personenauswahl. Nach zehn Buchungen vom 29.12. bis 02.01. war die Aufgabe [am sechsten Tag wieder fällig](docs/design/studium-haustiere-2026-12-29/day6.png). „Fünf Tage“ war nur als Notiz erfassbar. Im separaten Fehlversuch wurden zwei einzelne Abschlüsse um 08:15 und 08:16 ohne Person gespeichert. Die Rücknahme des zweiten scheiterte auch nach Prüfung des Speichers. |
+| 3 · Tierarzt | **Teilweise** · Tierakten und „Weitere Angaben“ zeigen Chip und Gewicht. 16,4 kg ersetzten 16 kg. Die letzte Impfung vom 12.01.2026 musste separat über „…“ und „Verlauf“ gesucht werden. Das Datum in der Akte ist die nächste Fälligkeit. |
+| 4 · Vertretung | **Teilweise** · „…“ und „Sitter-Info“ zeigten getrennt 120 g für Luna und 70 g für Milo. Zur Buchung muss die Betreuung in die normale Wapp zurück. Die Ansicht ist keine isolierte Freigabe. |
+
+**Nicht-Erwartungen.** Jeweils **Eingehalten** für Hardwarezwang, Diagnosen oder Therapieempfehlungen, soziale Netzwerke, verpflichtende Mikrodokumentation und überladene Finanzverwaltung. Die optionalen Versicherungsfelder verdrängen die Tagesaufgaben nicht.
+
+**Vertrauen und Priorität.** Zuerst HT7 zur Korrektur und eindeutigen Buchung. Danach HT8 und HT9 für die Übergabe, zuletzt HT10 für Tab-Reihenfolge und Plus. Artspezifische Felder und Praxisanruf **Übernehmen**, Kalender und Vorlauf **Behalten (optional)**. Der [Sprachabschluss](src/voice/VoiceButton.tsx) übergibt im Code nur die Aufgaben-ID. Für die Urheberzuordnung darf auch dort eine Zuständigkeit nicht als Bestätigung dienen. Eine leere Teilnehmerliste führte in beiden Wapps zur Einrichtung.
 
 ---
 
@@ -117,13 +169,13 @@ Die blinde Persona-Prüfung deckt fünf klare Muster auf, die in klassischen Des
 | [Spiele (`games`)](#spiele-games) | [games.md](specs/personas/games.md) | Geprüft | `Gut mit gezielten Lücken` | 12 starke, werbefreie Offline-Spiele mit toller Pause-Logik, aber In-Game-Mute, Rekord-Reset und Gast-Schutz fehlen. |
 | [Medikamente (`meds`)](#medikamente-meds) | [meds.md](specs/personas/meds.md) | Geprüft | `Gut mit gezielten Lücken` | Starke Pillen-Box & BMP-Scan, aber fehlende Kuren-Enddaten, Haltbarkeit, PRN-Undo und echte Wand-Tablet-Diskretion. |
 | [Gesundheit (`health`)](#gesundheit-health) | [health.md](specs/personas/health.md) | Geprüft | `Gut mit gezielten Lücken` | Vorbildliche Außen-Diskretion & Gesundheitspass, aber starre Datumsfelder, fehlender PIN- & Löschschutz, versteckte Notizen. |
-| [Studium (`study`)](#studium-study) | [study.md](specs/personas/study.md) | Geprüft | `Gut mit gezielten Lücken` | Starker Alltag mit Fristen & Konflikten; Semesterwechsel, 14-Tage-Takt, Fristengruppen & Semester-Sync fehlen; ECTS-Ballast. |
+| [Studium (`study`)](#studium-nach-den-umsetzungswellen) | [study.md](specs/personas/study.md) | Nachgeprüft | `Nachschärfen nötig` | Guter Tagesplan. Kalenderwochen und Umfang des Semesterabschlusses korrigieren. |
 | [Einkauf (`shopping`)](#einkauf-shopping) | [shopping.md](specs/personas/shopping.md) | Geprüft | `Spannungsfeld / Nachschärfen nötig` | Blitzschnelle Kachel-Liste und Top-Offline-Sync, aber „Vorrat“ ist nur ein Katalog und Familien-Sync beschneidet Komfort. |
 | [Schule (`timetable`)](#schule-timetable) | [timetable.md](specs/personas/timetable.md) | Geprüft | `Spannungsfeld / Nachschärfen nötig` | Starker Plan & Widget, aber ohne A-/B-Wochen, manuelle Tagesausnahmen & abhakbare Packliste – dafür mit Notensystem. |
 | [Zyklus (`cycle`)](#zyklus-cycle) | [cycle.md](specs/personas/cycle.md) | Geprüft | `Spannungsfeld / Nachschärfen nötig` | Lokal & diskret gedacht, aber ohne PIN-Schutz, ohne Freitext-Notizen und mit aktivem Fruchtbarkeits-Default. |
 | [Training (`training`)](#training-training) | [training.md](specs/personas/training.md) | Geprüft | `Spannungsfeld / Nachschärfen nötig` | Starkes Wochenplan-Karussell & Heatmap, aber kein echtes Kraft-/Lauf-Logbuch und heikler Gewicht-/Körperfett-Tab im Sync. |
 | [Ausgaben (`finance`)](#ausgaben-finance) | [finance.md](specs/personas/finance.md) | Geprüft | `Spannungsfeld / Nachschärfen nötig` | Rechnerisch saubere Gruppen-Ausgaben, aber kein Taschengeld-Guthabenkonto, kein Kinderschutz, nur Gleichsplit & Bonus-System. |
-| [Haustiere (`pets`)](#haustiere-pets) | [pets.md](specs/personas/pets.md) | Geprüft | `Spannungsfeld / Nachschärfen nötig` | Stark als artgerechter Pflegekalender, aber tägliche Fütterung, Gassi, Medikation, Urheber und Sitter-Übersicht fehlen. |
+| [Haustiere (`pets`)](#haustiere-nach-den-umsetzungswellen) | [pets.md](specs/personas/pets.md) | Nachgeprüft | `Nachschärfen nötig` | Gute Tierakten. Zweite Gabe, Korrektur und Übergabe noch unzuverlässig. |
 | [WG (`flatshare`)](#wg-flatshare) | [flatshare.md](specs/personas/flatshare.md) | Geprüft | `Spannungsfeld / Nachschärfen nötig` | Starkes WG-Brett für Präsenz, Zettel, Basics und Regeln – aber Putzplan und WG-Kasse liegen unverbunden in anderen Wapps. |
 | [Standby (`frame`)](#standby-frame) | [frame.md](specs/personas/frame.md) | Geprüft | `Spannungsfeld / Nachschärfen nötig` | Wohnliche Bühne & tolle Uhren, aber Ruhezeit-WakeLock-Bug, Porträt-Beschnitt im Default, kein Pause-Knopf & kein Foto-Sync. |
 | [Wetter (`weather`)](#wetter-weather) | [weather.md](specs/personas/weather.md) | Geprüft | `Spannungsfeld / Nachschärfen nötig` | Top lesbar mit 2h-Nowcast & DWD-Warnungen, doch das im Store und der Persona versprochene Regenradar fehlt komplett. |
@@ -834,6 +886,8 @@ Nach außen hin setzt „Gesundheit“ den Goldstandard in HomeWally: Das `Healt
 
 ### Studium (`study`)
 
+> Historischer Erstbefund vor den Umsetzungswellen. [Aktuelle Nachprüfung](#studium-nach-den-umsetzungswellen).
+
 **Gesamturteil:** `Gut mit gezielten Lücken` — Tagesüberblick, Live-Status, Konflikterkennung, genaue Fristzeiten und die saubere Trennung mehrerer Studierender sitzen auf hohem Niveau. Klare Schwachstellen sind der fehlende Semesterwechsel-Abschluss, fehlende 14-tägige Rhythmen bzw. Einzelausfälle bei wöchentlichen Kursen, die ungruppierte Fristenliste sowie ECTS-/SWS-Ballast gegen die Persona.
 
 **Kern-Erwartungen:**
@@ -1081,6 +1135,8 @@ Rechnerisch absolut integer (Ganzzahl-Cents, Stale-Schutz, Backup & `SYNC_DOMAIN
 ---
 
 ### Haustiere (`pets`)
+
+> Historischer Erstbefund vor den Umsetzungswellen. [Aktuelle Nachprüfung](#haustiere-nach-den-umsetzungswellen).
 
 **Gesamturteil:** `Spannungsfeld / Nachschärfen nötig` — Die Wapp glänzt als artgerechter Vorsorge- und Pflegekalender (Wurmkur, Impfung, Käfig, Aquarium, Terrarium) mit starken Tier-Steckbriefen. Ihr fehlt jedoch das zentrale Tages-Versprechen der Persona: schnelle Koordination mehrmaliger täglicher Routinen (Füttern morgens/abends, Gassi, mehrtägige Medikamentengabe mit echtem Urheber) sowie eine kompakte Sitter- und Notfall-Übersicht.
 

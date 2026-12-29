@@ -1,3 +1,4 @@
+import { Switch } from '../settings/controls';
 import { useState } from 'react';
 import { PersonPicker } from '../components/PersonPicker';
 import { ConfirmDialog } from '../components/ConfirmDialog';
@@ -45,6 +46,24 @@ function defaultPresetsFor(species: PetSpecies, lang: 'de' | 'en', today: Date):
   }));
 }
 
+type HealthFields = Pick<PetProfile, 'allergies' | 'lastVaccine' | 'emergencyPhone' | 'sitterNotes'>;
+function HealthInputs({ value, onChange }: { value: HealthFields; onChange: (v: HealthFields) => void }) {
+  return (
+    <>
+      {(['allergies', 'emergencyPhone', 'lastVaccine', 'sitterNotes'] as const).map((key) => (
+        <label key={key} className="event-field">
+          <span>{t(`pets.${key}`)}</span>
+          <input
+            type={key === 'lastVaccine' ? 'date' : key === 'emergencyPhone' ? 'tel' : 'text'}
+            maxLength={key === 'emergencyPhone' ? 50 : key === 'sitterNotes' ? 400 : 240}
+            value={value[key] ?? ''}
+            onChange={(e) => onChange({ ...value, [key]: e.target.value || undefined })}
+          />
+        </label>
+      ))}
+    </>
+  );
+}
 export function PetWizard({
   members,
   today,
@@ -78,6 +97,7 @@ export function PetWizard({
   const [uvLampType, setUvLampType] = useState('');
   const [foodNotes, setFoodNotes] = useState('');
   const [memberId, setMemberId] = useState('');
+  const [health, setHealth] = useState<HealthFields>({});
   const [showMore, setShowMore] = useState(false);
   const [presets, setPresets] = useState<PresetRow[]>(() => defaultPresetsFor('dog', lang, today));
 
@@ -108,6 +128,7 @@ export function PetWizard({
     e.preventDefault();
     if (!canSave) return;
     const petDraft: Omit<PetProfile, 'id' | 'createdAt'> = {
+      ...health,
       name: name.trim(),
       species,
       color: PET_SPECIES_COLOR[species],
@@ -327,6 +348,7 @@ export function PetWizard({
                       </label>
                     </div>
                   )}
+                  <HealthInputs value={health} onChange={setHealth} />
                   {fields.insurance && (
                     <label className="event-field">
                       <span>{t('pets.insurancePolicyLabel')}</span>
@@ -435,6 +457,12 @@ export function PetProfileEditor({
   const [chipNumber, setChipNumber] = useState(pet.chipNumber ?? '');
   const [ringNumber, setRingNumber] = useState(pet.ringNumber ?? '');
   const [livingMode, setLivingMode] = useState<PetLivingMode>(pet.livingMode ?? 'indoor');
+  const [health, setHealth] = useState<HealthFields>({
+    allergies: pet.allergies,
+    lastVaccine: pet.lastVaccine,
+    emergencyPhone: pet.emergencyPhone,
+    sitterNotes: pet.sitterNotes,
+  });
   const [weight, setWeight] = useState(pet.weight ?? '');
   const [vetName, setVetName] = useState(pet.vetName ?? '');
   const [vetPhone, setVetPhone] = useState(pet.vetPhone ?? '');
@@ -454,6 +482,7 @@ export function PetProfileEditor({
     e.preventDefault();
     if (!name.trim()) return;
     onSave({
+      ...health,
       id: pet.id,
       createdAt: pet.createdAt,
       name: name.trim(),
@@ -605,6 +634,7 @@ export function PetProfileEditor({
                 </div>
               )}
 
+              <HealthInputs value={health} onChange={setHealth} />
               {fields.insurance && (
                 <div className="field-row">
                   <label className="event-field">
@@ -699,6 +729,8 @@ export function PetCareTaskEditor({
   const [petId, setPetId] = useState(initial.petId);
   const [title, setTitle] = useState(initial.title);
   const [dueDate, setDueDate] = useState(initial.dueDate);
+  const [endDate, setEndDate] = useState(initial.endDate ?? '');
+  const [shareNotes, setShareNotes] = useState(initial.shareNotes ?? false);
   const [interval, setInterval] = useState<PetCareInterval>(initial.interval);
   const [leadDays, setLeadDays] = useState(initial.leadDays);
   const [memberId, setMemberId] = useState(initial.memberId ?? '');
@@ -707,12 +739,19 @@ export function PetCareTaskEditor({
   const pet = pets.find((p) => p.id === petId);
   const inherited = members.find((m) => m.id === pet?.memberId);
   const [confirmDelete, setConfirmDelete] = useState(false);
-  const canSave = !!title.trim() && !!pet && validPetDate(dueDate) && (!memberId || members.some((m) => m.id === memberId));
+  const canSave =
+    !!title.trim() &&
+    !!pet &&
+    validPetDate(dueDate) &&
+    (interval === 'once' || !endDate || (validPetDate(endDate) && endDate >= dueDate)) &&
+    (!memberId || members.some((m) => m.id === memberId));
 
   const submit = (e: React.FormEvent) => {
     e.preventDefault();
     if (!canSave) return;
     onSave({
+      endDate: interval !== 'once' && endDate ? endDate : undefined,
+      shareNotes: !!notes.trim() && shareNotes,
       id: initial.id,
       createdAt: initial.createdAt,
       petId,
@@ -814,6 +853,12 @@ export function PetCareTaskEditor({
             </label>
           </div>
 
+          {interval !== 'once' && (
+            <label className="event-field">
+              <span>{t('pets.endDate')}</span>
+              <input type="date" min={dueDate} value={endDate} onChange={(e) => setEndDate(e.target.value)} />
+            </label>
+          )}
           <label className="event-field">
             <span>{t('pets.leadDaysLabel')}</span>
             <input
@@ -841,8 +886,14 @@ export function PetCareTaskEditor({
 
           <label className="event-field">
             <span>{t('calendar.local.notesLabel')}</span>
-            <textarea rows={2} value={notes} onChange={(e) => setNotes(e.target.value)} />
+            <textarea rows={2} maxLength={300} value={notes} onChange={(e) => setNotes(e.target.value)} />
           </label>
+          {notes.trim() && (
+            <div className="pet-actions">
+              <span>{t('pets.shareNotes')}</span>
+              <Switch checked={shareNotes} onChange={setShareNotes} label={t('pets.shareNotes')} />
+            </div>
+          )}
         </div>
 
         <div className="event-editor-foot">

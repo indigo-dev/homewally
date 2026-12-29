@@ -27,7 +27,7 @@ export const DEFAULT_STUDY_ENABLED_FEATURES: Record<StudyFeatureId, boolean> = {
 };
 
 export function isBasicStudyFeature(id: StudyFeatureId): boolean {
-  return id === 'schedule';
+  return id !== 'focus';
 }
 
 export const STUDY_COLORS = ['#2563eb', '#7c3aed', '#0d9488', '#ea580c', '#db2777', '#16a34a', '#ca8a04', '#4f46e5'];
@@ -39,7 +39,14 @@ export const DEADLINE_META: Record<DeadlineKind, { icon: string; color: string }
   project: { icon: '💻', color: '#10b981' },
 };
 
+export interface StudyException {
+  from: string;
+  through: string;
+  // No replacement means cancellation (possibly a whole break).
+  replacement?: { date: string; start: string; end: string; room?: string };
+}
 export interface StudyCourse {
+  exceptions?: StudyException[];
   id: string;
   title: string;
   short: string;
@@ -68,6 +75,7 @@ export interface StudyCourse {
 }
 
 export interface StudyDeadline {
+  formerCourse?: string;
   id: string;
   title: string;
   kind: DeadlineKind;
@@ -120,7 +128,8 @@ function normalizeStudyFeatureOrder(raw: unknown): StudyFeatureId[] {
 }
 
 function normalizeStudyEnabledFeatures(raw: unknown): Record<StudyFeatureId, boolean> {
-  return normalizeFeatureEnabled(raw, STUDY_FEATURES, DEFAULT_STUDY_ENABLED_FEATURES, isBasicStudyFeature);
+  // Preserve an explicit legacy opt-out until the household re-enables deadlines.
+  return normalizeFeatureEnabled(raw, STUDY_FEATURES, DEFAULT_STUDY_ENABLED_FEATURES, (id) => id === 'schedule');
 }
 
 export function studyFeatureOrderOf(settings: StudySettings): StudyFeatureId[] {
@@ -128,6 +137,7 @@ export function studyFeatureOrderOf(settings: StudySettings): StudyFeatureId[] {
 }
 
 export function isStudyFeatureEnabled(settings: StudySettings, id: StudyFeatureId): boolean {
+  if (id === 'deadlines') return settings.enabledFeatures?.deadlines !== false;
   if (isBasicStudyFeature(id)) return true;
   if (!settings.enabledFeatures) return DEFAULT_STUDY_ENABLED_FEATURES[id];
   return settings.enabledFeatures[id] === true;
@@ -194,6 +204,37 @@ function sanitizeCourse(v: unknown): StudyCourse | null {
   const weekday = typeof v.weekday === 'number' && Number.isInteger(v.weekday) && v.weekday >= 0 && v.weekday <= 6 ? v.weekday : 1;
   const start = typeof v.start === 'string' && HM_RE.test(v.start) ? v.start : '10:00';
   const end = typeof v.end === 'string' && HM_RE.test(v.end) ? v.end : '11:30';
+  const exceptions: StudyException[] = [];
+  if (Array.isArray(v.exceptions))
+    for (const ex of v.exceptions) {
+      if (
+        !isRecord(ex) ||
+        typeof ex.from !== 'string' ||
+        typeof ex.through !== 'string' ||
+        !YMD_RE.test(ex.from) ||
+        !YMD_RE.test(ex.through) ||
+        ex.from > ex.through
+      )
+        continue;
+      const r = ex.replacement;
+      if (r === undefined) exceptions.push({ from: ex.from, through: ex.through });
+      else if (
+        isRecord(r) &&
+        ex.from === ex.through &&
+        typeof r.date === 'string' &&
+        YMD_RE.test(r.date) &&
+        typeof r.start === 'string' &&
+        typeof r.end === 'string' &&
+        HM_RE.test(r.start) &&
+        HM_RE.test(r.end) &&
+        r.start < r.end
+      )
+        exceptions.push({
+          from: ex.from,
+          through: ex.through,
+          replacement: { date: r.date, start: r.start, end: r.end, room: typeof r.room === 'string' ? r.room : undefined },
+        });
+    }
   const credits =
     typeof v.credits === 'number' && Number.isFinite(v.credits) && v.credits > 0 ? Math.min(30, Math.round(v.credits * 2) / 2) : undefined;
   const dates = sanitizeDatesList(v.dates);
@@ -210,6 +251,7 @@ function sanitizeCourse(v: unknown): StudyCourse | null {
     id: v.id,
     title,
     short,
+    ...(exceptions.length ? { exceptions } : {}),
     kind,
     color,
     ...(scheduleMode === 'dates' ? { scheduleMode: 'dates' as const, dates } : {}),
@@ -239,6 +281,7 @@ function sanitizeDeadline(v: unknown): StudyDeadline | null {
     title,
     kind,
     courseId: typeof v.courseId === 'string' && v.courseId ? v.courseId : undefined,
+    ...(typeof v.formerCourse === 'string' && v.formerCourse ? { formerCourse: v.formerCourse } : {}),
     date: v.date,
     time: typeof v.time === 'string' && HM_RE.test(v.time) ? v.time : undefined,
     progress,
@@ -310,7 +353,6 @@ export function newCourse(weekday = 1, memberId?: string, initialDate?: string):
     ...(initialDate ? { dates: [initialDate] } : {}),
     start: '10:00',
     end: '11:30',
-    credits: 5,
     memberId,
   };
 }
@@ -342,18 +384,24 @@ export function courseDurationMinutes(course: Pick<StudyCourse, 'start' | 'end'>
 }
 
 /** Returns true if a course occurs on a specific calendar date (YYYY-MM-DD + JS weekday 0..6). */
-export function courseOccursOnDate(
-  course: StudyCourse,
-  ymd: string,
-  weekday: number,
-  bounds?: { termStart?: string; termEnd?: string },
-): boolean {
+type Bounds = { termStart?: string; termEnd?: string };
+export function courseOnDate(course: StudyCourse, ymd: string, weekday: number, bounds?: Bounds): StudyCourse | undefined {
+  const moved = course.exceptions?.find((e) => e.replacement?.date === ymd)?.replacement;
+  if (moved) return { ...course, start: moved.start, end: moved.end, room: moved.room };
+  if (course.exceptions?.some((e) => e.from <= ymd && ymd <= e.through)) return;
+  return baseCourseOccurs(course, ymd, weekday, bounds) ? course : undefined;
+}
+export function courseOccursOnDate(course: StudyCourse, ymd: string, weekday: number, bounds?: Bounds) {
+  return !!courseOnDate(course, ymd, weekday, bounds);
+}
+function baseCourseOccurs(course: StudyCourse, ymd: string, weekday: number, bounds?: { termStart?: string; termEnd?: string }): boolean {
   if (course.scheduleMode === 'dates') {
     return Boolean(course.dates?.includes(ymd));
   }
   if (course.weekday !== weekday) return false;
   const effStart = course.startDate ?? bounds?.termStart;
-  const effEnd = course.endDate ?? bounds?.termEnd;
+  // A prepared follow-up course can start beyond the still-active term.
+  const effEnd = course.endDate ?? (course.startDate && bounds?.termEnd && course.startDate > bounds.termEnd ? undefined : bounds?.termEnd);
   if (effStart && ymd < effStart) return false;
   if (effEnd && ymd > effEnd) return false;
   if (course.intervalWeeks === 2) {
@@ -381,8 +429,9 @@ export function computeWeeklySws(
     const ymd = dayKey(d);
     const wd = d.getDay();
     for (const c of courses) {
-      if (courseOccursOnDate(c, ymd, wd, bounds)) {
-        minutes += courseDurationMinutes(c);
+      const actual = courseOnDate(c, ymd, wd, bounds);
+      if (actual) {
+        minutes += courseDurationMinutes(actual);
         count += 1;
       }
     }
@@ -501,7 +550,8 @@ export function isOverdue(dl: StudyDeadline, now: Date) {
 export function studyDay(state: StudyState, date: Date, settings?: StudySettings) {
   const key = dayKey(date);
   const courses = state.courses
-    .filter((c) => courseOccursOnDate(c, key, date.getDay(), settings))
+    .map((c) => courseOnDate(c, key, date.getDay(), settings))
+    .filter((c): c is StudyCourse => !!c)
     .sort((a, b) => a.start.localeCompare(b.start));
   const deadlines = state.deadlines.filter((d) => !d.done && d.date === key);
   const entries = [...courses, ...deadlines];
@@ -545,38 +595,53 @@ export function unlinkStudyCourse(state: StudyState, id: string): StudyState {
   };
 }
 
-/**
- * Wraps up a completed term: removes courses and completed deadlines (scoped to `memberIds` when provided)
- * while keeping open deadlines and study session logs intact (unlinking removed course references).
- */
-export function finishStudyTerm(memberIds?: ReadonlySet<string>): { removedCourses: number; removedDeadlines: number } {
-  const scoped = memberIds && memberIds.size > 0;
-  const inScope = (memberId?: string) => !scoped || (Boolean(memberId) && memberIds.has(memberId!));
-  let removedCourses = 0;
-  let removedDeadlines = 0;
-  studyStore.set((cur) => {
-    const removedCourseIds = new Set<string>();
-    const courses = cur.courses.filter((c) => {
-      if (inScope(c.memberId)) {
-        removedCourseIds.add(c.id);
-        return false;
-      }
-      return true;
+export function deadlineWeeks(deadlines: StudyDeadline[], today: Date) {
+  const groups = new Map<string, StudyDeadline[]>();
+  for (const d of openDeadlines(deadlines)) {
+    if (d.date <= dayKey(today)) continue;
+    const monday = dayKey(startOfWeek(parseStudyYmd(d.date), 1));
+    const week = groups.get(monday) ?? [];
+    week.push(d);
+    groups.set(monday, week);
+  }
+  return [...groups].map(([key, items]) => ({ key, items, exams: items.filter((d) => d.kind === 'exam').length }));
+}
+
+export function previewStudyTerm(state: StudyState, settings: StudySettings, memberId: string) {
+  const { termStart, termEnd } = settings;
+  const within = (date: string) => date >= termStart && date <= termEnd;
+  const courses = state.courses.filter(
+    (c) =>
+      c.memberId === memberId &&
+      (c.scheduleMode === 'dates'
+        ? !!c.dates?.length && c.dates.every(within)
+        : within(c.startDate ?? termStart) && within(c.endDate ?? termEnd)) &&
+      !c.exceptions?.some((e) => e.replacement && !within(e.replacement.date)),
+  );
+  const courseIds = new Set(courses.map((c) => c.id));
+  const deadlines = isStudyFeatureEnabled(settings, 'deadlines')
+    ? state.deadlines.filter((d) => d.memberId === memberId && d.done && within(d.date) && (!d.courseId || courseIds.has(d.courseId)))
+    : [];
+  return { state, settings, memberId, courses, deadlines };
+}
+export function finishStudyTerm(preview: ReturnType<typeof previewStudyTerm>) {
+  const cur = studyStore.get();
+  const { settings, memberId } = preview;
+  const allowed = miniAppsStore.get().builtInMembers?.study;
+  if (!memberId || cur !== preview.state || settings !== studySettingsStore.get() || (allowed && !allowed.includes(memberId))) return null;
+  const { courses, deadlines } = previewStudyTerm(cur, settings, memberId);
+  const removed = new Map(courses.map((c) => [c.id, c.title]));
+  const unlink = <T extends StudyDeadline | StudySession>(item: T): T => {
+    if (item.memberId !== memberId || !item.courseId || !removed.has(item.courseId)) return item;
+    return { ...item, courseId: undefined, ...('done' in item ? { formerCourse: removed.get(item.courseId) } : {}) };
+  };
+  if (courses.length || deadlines.length)
+    studyStore.set({
+      courses: cur.courses.filter((c) => !removed.has(c.id)),
+      deadlines: cur.deadlines.filter((d) => !deadlines.includes(d)).map(unlink),
+      sessions: cur.sessions.map(unlink),
     });
-    const deadlines: StudyDeadline[] = [];
-    for (const d of cur.deadlines) {
-      if (d.done && inScope(d.memberId)) {
-        removedDeadlines += 1;
-        continue;
-      }
-      deadlines.push(d.courseId && removedCourseIds.has(d.courseId) ? { ...d, courseId: undefined } : d);
-    }
-    const sessions = cur.sessions.map((s) => (s.courseId && removedCourseIds.has(s.courseId) ? { ...s, courseId: undefined } : s));
-    removedCourses = removedCourseIds.size;
-    if (removedCourses === 0 && removedDeadlines === 0) return cur;
-    return { courses, deadlines, sessions };
-  });
-  return { removedCourses, removedDeadlines };
+  return { removedCourses: courses.length, removedDeadlines: deadlines.length };
 }
 
 export function pruneStudyMember(memberId: string): void {
@@ -650,7 +715,7 @@ export function useStudy() {
   }, []);
 
   const setFeatureEnabled = useCallback((id: StudyFeatureId, enabled: boolean) => {
-    if (isBasicStudyFeature(id)) return;
+    if (isBasicStudyFeature(id) && !(id === 'deadlines' && enabled)) return;
     studySettingsStore.set((cur) =>
       sanitizeStudySettings({
         ...cur,

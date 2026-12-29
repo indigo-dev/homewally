@@ -1,6 +1,11 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { createDomainStoreAdapters } from './familyDomainBridge';
 import { fakeStorage } from '../test/fakeStorage';
 import {
+  canUndoPetCare,
+  petOrder,
+  petSlots,
+  upsertPet,
   buildDemoPets,
   completePetCareTask,
   createPetWithTasks,
@@ -165,17 +170,83 @@ describe('Pets Wapp library (src/lib/pets.ts)', () => {
     expect(expandPetEvents(demo, { showInCalendar: false }, range)).toEqual([]);
   });
 
+  it('requires an explicit actor and slot, undoes only the latest entry and stops after five days', () => {
+    createPetWithTasks(cat, [{ ...food, interval: 'twiceDaily', endDate: '2026-11-27' }]);
+    const id = petsStore.get().tasks[0].id;
+    for (let i = 0; i < 5; i++) {
+      const d = new Date(2026, 10, 23 + i);
+      expect(completePetCareTask(id, d, 'ben')).toBeNull();
+      expect(completePetCareTask(id, d, undefined, undefined, 'morning')).toBeNull();
+      const m = completePetCareTask(id, d, 'ben', undefined, 'morning')!;
+      expect(completePetCareTask(id, d, 'lea', undefined, 'morning')).toBeNull();
+      const e = completePetCareTask(id, d, 'lea', undefined, 'evening')!;
+      petsStore.restore(JSON.parse(JSON.stringify(petsStore.get())));
+      expect(canUndoPetCare(petsStore.get(), m)).toBe(false);
+      expect(undoPetCareLog(e.id)).toBe(true);
+      expect(petsStore.get().logs[0].id).toBe(m.id);
+      expect(petsStore.get().tasks[0]).toMatchObject({ active: true, dueDate: m.date });
+      expect(completePetCareTask(id, d, 'lea', undefined, 'evening')?.slot).toBe('evening');
+    }
+    expect(petsStore.get().logs).toHaveLength(10);
+    expect(petCareRows(petsStore.get(), new Date(2026, 10, 28))).toEqual([]);
+    expect(completePetCareTask(id, new Date(2026, 10, 28), 'ben', undefined, 'morning')).toBeNull();
+  });
+  it('merges offline slots once, can undo the latest and flags conflicting bookings', () => {
+    createPetWithTasks(cat, [{ ...food, interval: 'twiceDaily' }]);
+    const initial = petsStore.get();
+    const id = initial.tasks[0].id;
+    const adapter = createDomainStoreAdapters().pets;
+    const morning = completePetCareTask(id, TODAY, 'ben', undefined, 'morning')!;
+    const remote = adapter.read();
+    remote['log:' + morning.id].completedAt = 1;
+    petsStore.restore(initial);
+    const evening = completePetCareTask(id, TODAY, 'lea', undefined, 'evening')!;
+    adapter.apply(remote, []);
+    const merged = petsStore.get();
+    expect(merged.tasks[0].dueDate).toBe('2026-11-24');
+    expect(merged.logs).toHaveLength(2);
+    const filtered = scopedPets(merged, ['ben']);
+    expect(petSlots(filtered.logs, id, morning.date).evening).toMatchObject({ confirmedActor: false, memberId: undefined });
+    expect(undoPetCareLog(evening.id)).toBe(true);
+    expect(petsStore.get().tasks[0]).toMatchObject({ dueDate: morning.date, undoLogId: morning.id });
+    petsStore.restore(initial);
+    completePetCareTask(id, TODAY, 'lea', undefined, 'morning');
+    adapter.apply(remote, []);
+    expect(petSlots(petsStore.get().logs, id, morning.date).ambiguous).toBe(true);
+    expect(completePetCareTask(id, TODAY, 'lea', undefined, 'evening')).toBeNull();
+  });
+  it('records a named sitter separately from the assignee and rejects empty or conflicting actors', () => {
+    createPetWithTasks(cat, [{ ...food, interval: 'twiceDaily' }]);
+    const task = petsStore.get().tasks[0];
+    expect(completePetCareTask(task.id, TODAY, undefined, task, 'morning', '  ')).toBeNull();
+    expect(completePetCareTask(task.id, TODAY, 'ben', task, 'morning', 'Sam')).toBeNull();
+    completePetCareTask(task.id, TODAY, undefined, task, 'morning', ' Sam ');
+    const [log] = parsePetsState(petsStore.get()).logs;
+    expect(log).toMatchObject({ sitter: true, confirmedActor: true, sitterName: 'Sam' });
+    expect(log.memberId).toBeUndefined();
+  });
+  it('keeps explicit sitter notes and dated weight history, without treating legacy records as verified', () => {
+    const p = createPetWithTasks({ ...cat, weight: '5 kg', allergies: 'Fish', sitterNotes: 'No treats' }, [food]);
+    upsertPet({ ...p, weight: '6 kg' });
+    const log = completePetCareTask(petsStore.get().tasks[0].id, TODAY)!;
+    const restored = parsePetsState(JSON.parse(JSON.stringify(petsStore.get())));
+    expect(restored.pets[0].weightHistory?.map((x) => x.weight)).toEqual(['5 kg', '6 kg']);
+    expect(restored.pets[0].sitterNotes).toBe('No treats');
+    expect(log.memberId).toBeUndefined();
+    expect(petSlots(restored.logs, log.taskId, log.date).ambiguous).toBe(true);
+    expect(petOrder(parsePetsSettings({ featureOrder: ['profiles', 'care', 'profiles'] }))).toEqual(['profiles', 'care']);
+  });
   it('allows twice-daily routines to be logged twice per day with real caregiver attribution', () => {
     const pet = createPetWithTasks({ name: 'Bello', species: 'dog', color: '#d97706', memberId: 'm1' }, [
       { title: 'Füttern', dueDate: '2026-11-23', interval: 'twiceDaily', leadDays: 0 },
     ]);
     const task = petsStore.get().tasks[0];
-    const morning = completePetCareTask(task.id, TODAY, 'm2');
+    const morning = completePetCareTask(task.id, TODAY, 'm2', undefined, 'morning');
     expect(morning?.memberId).toBe('m2');
     // Still due today after 1st feeding
     expect(petsStore.get().tasks[0].dueDate).toBe('2026-11-23');
 
-    const evening = completePetCareTask(task.id, TODAY, 'm1');
+    const evening = completePetCareTask(task.id, TODAY, 'm1', undefined, 'evening');
     expect(evening?.memberId).toBe('m1');
     // Advances to tomorrow after 2nd feeding
     expect(petsStore.get().tasks[0].dueDate).toBe('2026-11-24');

@@ -33,6 +33,7 @@ Der Kalender ist das gemeinsame Zeitgedächtnis des Haushalts. Er macht sichtbar
 - **Echter Familienalltag statt Idealwelt:** Ganztägige und mehrtägige Einträge, wiederkehrende Serien sowie saubere Einzelausnahmen (z. B. Ausfall in den Ferien) funktionieren verlässlich.
 - **Sichtbare Konflikte:** Gleichzeitige Termine verschiedener Haushaltsmitglieder bleiben lesbar nebeneinander erkennbar, statt sich gegenseitig zu verdecken.
 - **Brücke zu bestehenden Kalendern:** Bereits vorhandene berufliche oder private Kalender lassen sich sinnvoll einbeziehen, ohne alles doppelt pflegen zu müssen.
+- **Mein Kalender auf meinem Handy:** Ist eine Person gewählt, stehen ihre eigenen und die gemeinsamen Einträge im Blick. Termine und Aufgaben, die nur andere betreffen, erscheinen erst wieder unter „Alle“.
 
 ## 5. Ausdrückliche Nicht-Erwartungen
 

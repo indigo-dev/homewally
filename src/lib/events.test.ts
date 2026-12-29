@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from 'vitest';
 import type { CalEvent, CalendarSource } from '../types';
-import { fetchIcs, cachedEventsOf, calendarRefreshFallback, merge, readOverlappingCache, writeCache } from './events';
+import { fetchIcs, cachedEventsOf, calendarRefreshFallback, filterCalendarEvents, merge, readOverlappingCache, writeCache } from './events';
 
 const cal = (id: string, name: string, memberIds: string[]): CalendarSource => ({
   id,
@@ -25,6 +25,47 @@ describe('merge', () => {
     const [e] = merge([[ev('a', 'c1', 'Papa', ['papa'])], [ev('a', 'c2', 'Mama', ['mama'])]]);
     expect(e.memberIds).toEqual(['papa', 'mama']);
     expect(e.calendarIds).toEqual(['c1', 'c2']);
+  });
+});
+
+describe('calendar person filter', () => {
+  const known = new Map([
+    ['lena', 1],
+    ['max', 1],
+  ]);
+  const wapp = (key: string, sourceModuleId: string, memberIds: string[], extra: Partial<CalEvent> = {}): CalEvent => ({
+    ...ev(key, 'c1', 'Wapp', memberIds),
+    sourceModuleId,
+    ...extra,
+  });
+  const all = [
+    ev('lena-date', 'c1', 'Lena', ['lena']),
+    ev('max-date', 'c1', 'Max', ['max']),
+    ev('both', 'c1', 'Both', ['lena', 'max']),
+    ev('nobody', 'c1', 'Unassigned calendar', []),
+    wapp('pin-lena', 'pinboard', ['lena']),
+    wapp('pin-max', 'pinboard', ['max']),
+    wapp('pin-shared', 'pinboard', []),
+    wapp('day-max', 'myday', ['max']),
+    wapp('clean-max', 'cleaning', ['max']),
+    wapp('pin-removed', 'pinboard', ['gone']),
+    wapp('dinner', 'meals', ['max']),
+    wapp('birthday', 'birthdays', [], { birthdayId: 'b1' }),
+    wapp('money-max', 'finance', ['max'], { calendarMemberScoped: true }),
+  ];
+  const keys = (...selected: string[]) => filterCalendarEvents(all, new Set(selected), known).map((e) => e.key);
+
+  it('hides entries of other people but keeps shared ones for a selected person', () => {
+    expect(keys('lena')).toEqual(['lena-date', 'both', 'pin-lena', 'pin-shared', 'dinner', 'birthday']);
+  });
+
+  it('combines several selected people', () => {
+    expect(keys('lena', 'max')).toEqual(all.map((e) => e.key).filter((k) => k !== 'nobody' && k !== 'pin-removed'));
+  });
+
+  it('shows every Wapp entry under "All" and drops unknown people from the assignment', () => {
+    expect(keys()).toEqual(all.map((e) => e.key).filter((k) => k !== 'nobody'));
+    expect(filterCalendarEvents(all, new Set(), known).find((e) => e.key === 'pin-removed')?.memberIds).toEqual([]);
   });
 });
 

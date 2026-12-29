@@ -78,6 +78,7 @@ export interface DayTaskItem {
   shiftBucket?: (bucket: DayTimeBucket) => void;
   /** Internal My Day task ID (for inline edit) */
   internalTaskId?: string;
+  reviewPetTaskId?: string;
 }
 
 export interface DayCollectContext {

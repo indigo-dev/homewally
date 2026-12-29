@@ -10,6 +10,8 @@ export const ABOUT_LINKS = {
   issues: 'https://github.com/indigo-dev/homewally/issues',
   miniApps: 'https://github.com/indigo-dev/homewally/blob/main/docs/WAPPS.md',
   privacy: './privacy.html',
+  license: 'https://github.com/indigo-dev/homewally/blob/main/LICENSE',
+  thirdParty: 'https://github.com/indigo-dev/homewally/blob/main/THIRD_PARTY_NOTICES.md',
 } as const;
 
 export const APP_VERSION = pkg.version;
@@ -150,6 +152,32 @@ export function AboutTab() {
             <span className="about-link-body">
               <strong>{t('settings.about.links.privacyTitle')}</strong>
               <small>{t('settings.about.links.privacyHint')}</small>
+            </span>
+            <span className="about-link-arrow" aria-hidden>
+              ↗
+            </span>
+          </a>
+
+          <a className="about-link-card" href={ABOUT_LINKS.license} target="_blank" rel="noreferrer">
+            <span className="about-link-icon" aria-hidden>
+              📄
+            </span>
+            <span className="about-link-body">
+              <strong>{t('settings.about.links.licenseTitle')}</strong>
+              <small>{t('settings.about.links.licenseHint')}</small>
+            </span>
+            <span className="about-link-arrow" aria-hidden>
+              ↗
+            </span>
+          </a>
+
+          <a className="about-link-card" href={ABOUT_LINKS.thirdParty} target="_blank" rel="noreferrer">
+            <span className="about-link-icon" aria-hidden>
+              📚
+            </span>
+            <span className="about-link-body">
+              <strong>{t('settings.about.links.thirdPartyTitle')}</strong>
+              <small>{t('settings.about.links.thirdPartyHint')}</small>
             </span>
             <span className="about-link-arrow" aria-hidden>
               ↗

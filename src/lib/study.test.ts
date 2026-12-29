@@ -1,6 +1,8 @@
 import { beforeEach, describe, expect, it } from 'vitest';
 import { dayKey } from './dates';
 import {
+  deadlineWeeks,
+  sanitizeStudyState,
   computeLiveCourseStatus,
   computeTermProgress,
   computeWeeklySws,
@@ -10,6 +12,7 @@ import {
   defaultStudyState,
   expandStudyEvents,
   finishStudyTerm,
+  previewStudyTerm,
   isBasicStudyFeature,
   isStudyFeatureEnabled,
   pruneStudyMember,
@@ -35,6 +38,7 @@ import { configStore, newMember } from './config';
 import { createDomainStoreAdapters } from './familyDomainBridge';
 
 beforeEach(() => {
+  miniAppsStore.set((cur) => ({ ...cur, builtInMembers: {} }));
   studyStore.set(defaultStudyState());
   studySettingsStore.set(defaultStudySettings());
 });
@@ -307,7 +311,8 @@ describe('study calendar expansion & member pruning', () => {
       sessions: [{ id: 's1', date: '2026-10-10', minutes: 45, courseId: 'bw1', memberId: 'lea' }],
     });
 
-    const res = finishStudyTerm(new Set(['lea']));
+    studySettingsStore.set({ ...defaultStudySettings(), ...bounds });
+    const res = finishStudyTerm(previewStudyTerm(studyStore.get(), studySettingsStore.get(), 'lea'));
     expect(res).toEqual({ removedCourses: 1, removedDeadlines: 1 });
     const after = studyStore.get();
     expect(after.courses.map((c) => c.id)).toEqual(['c-ben']);
@@ -318,6 +323,61 @@ describe('study calendar expansion & member pruning', () => {
     expect(after.sessions[0].courseId).toBeUndefined();
   });
 
+  it('uses Monday weeks across years and keeps later deadlines grouped', () => {
+    const list = [4, 5, 6, 7, 19].map((date, i) => ({
+      ...newDeadline(),
+      date: '2027-01-' + String(date).padStart(2, '0'),
+      kind: i === 3 ? ('exam' as const) : ('paper' as const),
+    }));
+    const weeks = deadlineWeeks(list, new Date(2026, 11, 29));
+    expect(weeks.map((w) => [w.key, w.items.length, w.exams])).toEqual([
+      ['2027-01-04', 4, 1],
+      ['2027-01-18', 1, 0],
+    ]);
+    expect(newCourse().credits).toBeUndefined();
+    expect(isBasicStudyFeature('deadlines')).toBe(true);
+    expect(visibleStudyFeatures(sanitizeStudySettings({ enabledFeatures: { deadlines: false } }))).toEqual(['schedule']);
+  });
+  it('keeps moved classes and breaks after restore without shifting the biweekly anchor', () => {
+    const course = {
+      ...newCourse(2),
+      title: 'Lab',
+      room: 'H3',
+      intervalWeeks: 2,
+      startDate: '2027-01-05',
+      exceptions: [
+        { from: '2027-01-05', through: '2027-01-05', replacement: { date: '2027-01-06', start: '15:00', end: '16:00', room: 'Online' } },
+        { from: '2027-01-18', through: '2027-01-25' },
+      ],
+    };
+    const state = sanitizeStudyState({ courses: [course] });
+    const day = (month: number, date: number) => studyDay(state, new Date(2027, month, date)).courses;
+    expect(day(0, 5)).toHaveLength(0);
+    expect(day(0, 6)[0]).toMatchObject({ room: 'Online', start: '15:00' });
+    expect(day(0, 19)).toHaveLength(0);
+    expect(day(0, 26)).toHaveLength(0);
+    expect(day(1, 2)[0].room).toBe('H3');
+  });
+  it('rejects stale or revoked term confirmations and preserves future courses, hidden deadlines and subject names', () => {
+    const s = sanitizeStudySettings({ termStart: '2026-10-01', termEnd: '2027-03-31', enabledFeatures: { deadlines: false } });
+    studySettingsStore.set(s);
+    const c = { ...newCourse(2, 'lea'), title: 'Math' };
+    studyStore.set({
+      courses: [c, { ...c, id: 'future', startDate: '2027-04-01' }],
+      deadlines: [{ ...newDeadline(undefined, 'lea'), title: 'Exam', date: '2027-01-04', courseId: c.id, done: true }],
+      sessions: [],
+    });
+    const preview = previewStudyTerm(studyStore.get(), s, 'lea');
+    miniAppsStore.set((cur) => ({ ...cur, builtInMembers: { study: [] } }));
+    expect(finishStudyTerm(preview)).toBeNull();
+    miniAppsStore.set((cur) => ({ ...cur, builtInMembers: { study: ['lea'] } }));
+    studyStore.set((cur) => ({ ...cur }));
+    expect(finishStudyTerm(preview)).toBeNull();
+    expect(finishStudyTerm(previewStudyTerm(studyStore.get(), s, 'lea'))).toEqual({ removedCourses: 1, removedDeadlines: 0 });
+    expect(studyStore.get().courses.map((x) => x.id)).toEqual(['future']);
+    expect(studyDay(studyStore.get(), new Date(2027, 3, 6), s).courses.map((c) => c.id)).toEqual(['future']);
+    expect(studyStore.get().deadlines[0].formerCourse).toBe('Math');
+  });
   it('syncs custom term bounds via study domain adapter while preserving local UI preferences', () => {
     const adapter = createDomainStoreAdapters().study;
     // Default term metadata does not emit an unnecessary record

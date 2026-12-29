@@ -180,6 +180,7 @@ export interface ShowRequest {
   prepView?: 'blackout' | 'inventory';
   schoolView?: 'subjects' | 'tasks' | 'pack' | 'supplies' | 'timetable';
   trainingView?: 'plan' | 'next';
+  petView?: 'care' | 'profiles';
   studyView?: 'schedule' | 'deadlines' | 'focus';
 }
 
@@ -414,6 +415,7 @@ export const ACTION_ARGUMENTS = {
       },
       financeTab: { type: 'string', enum: ['allowance', 'chores', 'expenses'], description: 'Expenses module only: tab to open' },
       prepView: { type: 'string', enum: ['blackout', 'inventory'], description: 'Emergency prep only: guide or supplies' },
+      petView: { type: 'string', enum: ['care', 'profiles'], description: 'Pets only. Open today’s care or pet records.' },
       studyView: {
         type: 'string',
         enum: ['schedule', 'deadlines', 'focus'],
@@ -565,7 +567,7 @@ function germanPrompt(ctx: VoiceContext): string {
     '  „Öffne Mein Tag“, „Zeig meinen Tag“, „Zeig Mias Tag“ → show.module "myday" (mit members falls eine Person genannt wird).',
     '  „Zeig den Putzplan“, „Öffne den Putzplan“ → show.module "cleaning".',
     '  „Zeig meine Reminder“, „Öffne die Reminder“, „Zeig Verträge & Fristen“ → show.module "reminders".',
-    '  „Zeig die Haustiere“, „Öffne Haustiere“ → show.module "pets".',
+    '  „Zeig die Haustiere“, „Öffne Haustiere“ → show.module "pets". Für „Zeige die Tierakten“ petView "profiles", für die Tagespflege "care".',
     '  „Zeig die Gesundheit“, „Öffne den Impfpass“, „Zeig die Arzttermine“ → show.module "health".',
     '  „Öffne die WG-Tafel“, „Zeig die WG“ → show.module "flatshare".',
     '  „Zeig die nächste Müllabholung / alle Abholtermine / den Müllmonat / meine Tonnen / den Müllimport / Mülltermin verschieben“ → show.module "waste", wasteView "upcoming" / "list" / "month" / "bins" / "import" / "shift". Nur öffnen, nie selbst verschieben oder importieren.',
@@ -674,7 +676,7 @@ function englishPrompt(ctx: VoiceContext): string {
     '  “Open My Day”, “Show my day”, “Show Mia’s day” → show.module "myday" (with members if a person is named).',
     '  “Show the cleaning schedule”, “Open cleaning” → show.module "cleaning".',
     '  “Show my reminders”, “Open reminders” → show.module "reminders".',
-    '  “Show my pets”, “Open pets” → show.module "pets".',
+    '  “Show my pets”, “Open pets” → show.module "pets". Set petView to "profiles" for pet records or "care" for today.',
     '  “Show health”, “Open vaccination records”, “Show doctor appointments” → show.module "health".',
     '  “Open flatshare”, “Show the flatshare board” → show.module "flatshare".',
     '  “Show next bin collection / all collection dates / waste month / my bins / waste import / move bin collection” → show.module "waste", wasteView "upcoming" / "list" / "month" / "bins" / "import" / "shift". Navigation only, never change dates or import automatically.',
@@ -764,6 +766,7 @@ function parseShow(raw: unknown): ShowRequest | undefined {
       module === 'meds' && (raw.medView === 'today' || raw.medView === 'plan' || raw.medView === 'history') ? raw.medView : undefined,
     prepView: module === 'prepping' && (raw.prepView === 'blackout' || raw.prepView === 'inventory') ? raw.prepView : undefined,
     trainingView: module === 'training' && (raw.trainingView === 'plan' || raw.trainingView === 'next') ? raw.trainingView : undefined,
+    petView: module === 'pets' && (raw.petView === 'care' || raw.petView === 'profiles') ? raw.petView : undefined,
     studyView:
       module === 'study' && (raw.studyView === 'schedule' || raw.studyView === 'deadlines' || raw.studyView === 'focus')
         ? raw.studyView

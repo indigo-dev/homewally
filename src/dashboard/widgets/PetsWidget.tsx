@@ -4,7 +4,8 @@ import { useToday } from '../../lib/clock';
 import { writeSessionTab } from '../../lib/hooks';
 import { usePersisted } from '../../lib/persisted';
 import { requestPetTask } from '../../lib/petNav';
-import { formatPetCountdown, petCareRows, petsStore, scopedPets, type PetsState } from '../../lib/pets';
+import { dayKey, fmtTime } from '../../lib/dates';
+import { petSlots, formatPetCountdown, petCareRows, petsStore, scopedPets, type PetsState } from '../../lib/pets';
 import { useMiniApps } from '../../modules/miniAppsStore';
 import { useStore } from '../../store';
 import type { Member } from '../../types';
@@ -26,8 +27,31 @@ function Live({ size }: WidgetProps) {
 function PetsView({ size, state, members, today }: WidgetProps & { state: PetsState; members: Member[]; today: Date }) {
   const { openModule } = useDash();
   const rows = useMemo(
-    () => petCareRows(state, today).map(({ task, pet, days, ownerId }) => ({ item: task, entity: pet, days, ownerId })),
-    [state, today],
+    () =>
+      petCareRows(state, today).map(({ task, pet, days, ownerId }) => {
+        const slots = petSlots(state.logs, task.id, dayKey(today));
+        const last = slots.entries[0];
+        const actor = last?.sitter
+          ? (last.sitterName ?? t('pets.sitter'))
+          : last?.confirmedActor
+            ? members.find((m) => m.id === last.memberId)?.name
+            : undefined;
+        const status = last
+          ? task.interval === 'twiceDaily' && slots.ambiguous
+            ? t('pets.checkHistory')
+            : '✓ ' + fmtTime(new Date(last.completedAt)) + (task.interval === 'twiceDaily' ? ' · ' + slots.entries.length + '/2' : '')
+          : undefined;
+        return {
+          item: task,
+          entity: {
+            name: pet.name + (last?.slot && !slots.ambiguous ? ' · ' + t(`pets.${last.slot}`) : '') + (actor ? ' · ' + actor : ''),
+          },
+          days,
+          ownerId: last ? undefined : ownerId,
+          status,
+        };
+      }),
+    [state, today, members],
   );
   return (
     <DeadlineList

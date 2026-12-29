@@ -1,4 +1,5 @@
 import '../../modules/registerDayProviders';
+import { requestPetTask } from '../../lib/petNav';
 import { useMemo } from 'react';
 import { useStore } from '../../store';
 import { useToday } from '../../lib/clock';
@@ -42,7 +43,7 @@ function MiniRing({ done, total, color = 'var(--accent)', size = 56 }: { done: n
 }
 
 export function MyDayWidget({ size }: WidgetProps) {
-  const { preview } = useDash();
+  const { preview, openModule } = useDash();
   const today = useToday();
   const { members, memberById, deviceMemberId, paint, settings: deviceSettings } = useStore();
   const { state, settings } = useMyDay();
@@ -96,6 +97,11 @@ export function MyDayWidget({ size }: WidgetProps) {
 
   const checkItem = (item: DayTaskItem) => {
     if (preview) return;
+    if (item.reviewPetTaskId) {
+      requestPetTask(item.reviewPetTaskId);
+      openModule('pets');
+      return;
+    }
     triggerCheckOff(item.id, () => {
       softly(
         () => {

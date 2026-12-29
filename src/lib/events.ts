@@ -237,6 +237,28 @@ function calendarEvents(text: string, cal: CalendarSource, range: DateRange): Ca
 }
 
 /** Merges the same meeting appearing in several family members' calendars into one event. */
+/** Entries that concern the whole household even when one person is named (the cook of a meal, a birthday). */
+const isHouseholdEvent = (e: CalEvent) => Boolean(e.birthdayId) || e.sourceModuleId === 'meals';
+
+/**
+ * Applies the calendar's person filter. With a selection, entries that only concern other people are hidden;
+ * unassigned Wapp entries belong to everyone and stay visible. Without a selection, all Wapp entries are shown.
+ */
+export function filterCalendarEvents(
+  events: readonly CalEvent[],
+  selectedIds: ReadonlySet<string>,
+  memberById: ReadonlyMap<string, unknown>,
+): CalEvent[] {
+  return events
+    .filter((e) => {
+      if (isHouseholdEvent(e)) return true;
+      if (selectedIds.size > 0 && e.memberIds.length > 0) return e.memberIds.some((id) => memberById.has(id) && selectedIds.has(id));
+      if (e.sourceModuleId && !e.calendarMemberScoped) return true;
+      return selectedIds.size === 0 && e.memberIds.some((id) => memberById.has(id));
+    })
+    .map((e) => ({ ...e, memberIds: e.memberIds.filter((id) => memberById.has(id)) }));
+}
+
 export function merge(lists: CalEvent[][]): CalEvent[] {
   const map = new Map<string, CalEvent>();
   for (const list of lists) {

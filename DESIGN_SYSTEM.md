@@ -2,7 +2,7 @@
 
 > Jede Wapp soll sich vertraut bedienen lassen und gleichzeitig etwas Eigenes zu entdecken bieten.
 
-HomeWally hilft Familien und WGs, ihren Alltag auf einen Blick zu organisieren. Am Wand-Tablet soll man im Vorbeigehen erkennen, was ansteht, für wen es gilt und was man als Nächstes tun kann.
+HomeWally hilft Familien und WGs, ihren Alltag auf einen Blick zu organisieren. Am Wand-Tablet soll man im Vorbeigehen erkennen, was ansteht, für wen es gilt und was man als Nächstes tun kann. Das eigene Handy ergänzt die Wand. Dort beginnt HomeWally bei der eigenen Person ([Produktausrichtung](specs/product.md)).
 
 **Geltung.** Diese Richtlinie gilt für neue und überarbeitete Ansichten im Kern, in integrierten und externen Wapps, Widgets und Einstellungen, in der PWA und unter Android. Sie beschreibt das Zielbild. Bestehende Abweichungen werden bei der Überarbeitung des jeweiligen Bereichs berücksichtigt. Verbindliche Bildreferenzen gibt es für [große Layouts](#tablet-design-patterns) und [Smartphones](#mobile-design-patterns). Weitere Studien und Screenshots dienen der Anschauung, sofern sie hier nicht ausdrücklich als verbindlich gekennzeichnet sind. Für die technische Umsetzung und Tests gilt ergänzend [AGENTS.md](AGENTS.md). Externe Wapps nutzen die verfügbaren [SDK-Schnittstellen](docs/WAPPS.md).
 

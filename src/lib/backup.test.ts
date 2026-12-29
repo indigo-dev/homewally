@@ -846,6 +846,7 @@ describe('full backup export & import', () => {
       courses: [
         {
           id: 'sc1',
+          exceptions: [{ from: '2026-11-10', through: '2026-11-10' }],
           title: 'Info',
           short: 'INF',
           kind: 'lecture',
@@ -878,8 +879,32 @@ describe('full backup export & import', () => {
     });
     appsSettingsStore.set({ defaultView: 'categories' });
     petsStore.set({
-      pets: [{ id: 'p1', name: 'Bello', species: 'dog', color: '#b45309', chipNumber: '276098106543210', createdAt: 1 }],
-      tasks: [{ id: 'pt1', petId: 'p1', title: 'Wurmkur', dueDate: '2027-01-10', interval: '3m', leadDays: 7, active: true, createdAt: 2 }],
+      pets: [
+        {
+          id: 'p1',
+          name: 'Bello',
+          species: 'dog',
+          color: '#b45309',
+          chipNumber: '276098106543210',
+          allergies: 'Fish',
+          lastVaccine: '2026-10-10',
+          createdAt: 1,
+        },
+      ],
+      tasks: [
+        {
+          id: 'pt1',
+          petId: 'p1',
+          title: 'Wurmkur',
+          endDate: '2027-04-10',
+          shareNotes: true,
+          dueDate: '2027-01-10',
+          interval: '3m',
+          leadDays: 7,
+          active: true,
+          createdAt: 2,
+        },
+      ],
       logs: [],
     });
     petsSettingsStore.set({ showInCalendar: false });
@@ -960,7 +985,12 @@ describe('full backup export & import', () => {
       showInCalendar: false,
       pausedMembers: { m1: true },
     });
-    expect(studyStore.get().courses[0]).toMatchObject({ short: 'INF', scheduleMode: 'dates', dates: ['2026-11-10', '2026-11-24'] });
+    expect(studyStore.get().courses[0]).toMatchObject({
+      exceptions: [{ from: '2026-11-10', through: '2026-11-10' }],
+      short: 'INF',
+      scheduleMode: 'dates',
+      dates: ['2026-11-10', '2026-11-24'],
+    });
     expect(studyStore.get().deadlines[0]).toMatchObject({ progress: 100, done: false, memberId: 'm1' });
     expect(studyStore.get().sessions[0]).toMatchObject({ minutes: 25, memberId: 'm1' });
     expect(JSON.stringify(raw)).not.toContain('transient-focus');
@@ -974,8 +1004,14 @@ describe('full backup export & import', () => {
     });
     expect(departuresStore.get().stops[0].name).toBe('Hbf');
     expect(appsSettingsStore.get()).toEqual({ defaultView: 'categories' });
-    expect(petsStore.get().pets[0]).toMatchObject({ name: 'Bello', species: 'dog', chipNumber: '276098106543210' });
-    expect(petsStore.get().tasks[0].title).toBe('Wurmkur');
+    expect(petsStore.get().pets[0]).toMatchObject({
+      name: 'Bello',
+      species: 'dog',
+      chipNumber: '276098106543210',
+      allergies: 'Fish',
+      lastVaccine: '2026-10-10',
+    });
+    expect(petsStore.get().tasks[0]).toMatchObject({ title: 'Wurmkur', endDate: '2027-04-10', shareNotes: true });
     expect(petsSettingsStore.get()).toEqual({ showInCalendar: false });
     expect(healthStore.get().profiles.m1.bloodType).toBe('A+');
     expect(healthStore.get().vaccines[0].name).toBe('Tetanus');

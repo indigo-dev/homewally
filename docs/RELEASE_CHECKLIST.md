@@ -25,6 +25,8 @@ npm.cmd audit --omit=dev
 
 ## 2. Datenschutzseite & Store-Angaben
 
+- [ ] Vor einer Freigabe außerhalb des internen Tests: offene Punkte P1–P6 der [Play-Store-Klärung](PLAY_STORE_READINESS.md) erledigt.
+- [ ] Aussagen zum Abgleich im Store-Text stimmen mit `SYNC_DOMAINS` überein. Gesundheit, Medikamente, Training und Finanzen werden bei aktiver Familienverbindung geteilt.
 - [ ] [`public/privacy.html`](../public/privacy.html) und `hosting/privacy/index.html` sind byte-identisch (`node scripts/prepare-privacy.mjs`) und enthalten in **DE & EN**: lokale Speicherung, optionale externe Dienste, optionale Familienverbindung (eigenes Firebase-Projekt, keine E2EE, `EXCLUDED_LOCAL_DOMAINS` lokal), Mikrofon/Standort/Kamera (`CAMERA` optional, nur im RAM).
 - [ ] [`play/listings/de-DE/full-description.txt`](../play/listings/de-DE/full-description.txt) und [`play/listings/en-US/full-description.txt`](../play/listings/en-US/full-description.txt) stimmen mit App-Funktionsumfang und Datenschutzerklärung überein (≤ 4.000 Zeichen).
 - [ ] [`android/app/src/main/AndroidManifest.xml`](../android/app/src/main/AndroidManifest.xml) markiert Kamera, Mikrofon und GPS mit `android:required="false"`, damit Wand-Tablets ohne Kamera im Play Store kompatibel bleiben.

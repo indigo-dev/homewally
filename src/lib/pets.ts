@@ -1,3 +1,4 @@
+import { normalizeFeatureOrder } from './featureOrder';
 import { t } from '../i18n';
 import { registerCalendarProvider } from '../modules/calendarProviders';
 import { registerPetLookup, type PetLookupEntry } from '../modules/petLookup';
@@ -32,6 +33,11 @@ export interface PetProfile {
   livingMode?: PetLivingMode;
   /** Optional weight note, e.g. "14,5 kg" or "42 g" */
   weight?: string;
+  weightHistory?: { date: string; weight: string }[];
+  allergies?: string;
+  emergencyPhone?: string;
+  lastVaccine?: string;
+  sitterNotes?: string;
   /** Vet / specialist clinic name */
   vetName?: string;
   /** Vet phone number */
@@ -57,6 +63,8 @@ export interface PetProfile {
 
 export interface PetCareTask {
   undoLogId?: string;
+  endDate?: string;
+  shareNotes?: boolean;
   id: string;
   petId: string;
   title: string;
@@ -71,7 +79,14 @@ export interface PetCareTask {
   createdAt: number;
 }
 
+export type PetSlot = 'morning' | 'evening';
+export const PET_SLOTS: readonly PetSlot[] = ['morning', 'evening'];
 export interface PetCareLog {
+  slot?: PetSlot;
+  confirmedActor?: boolean;
+  previousLogId?: string;
+  sitter?: boolean;
+  sitterName?: string;
   id: string;
   taskId: string;
   petId: string;
@@ -93,7 +108,13 @@ export interface PetsState {
   logs: PetCareLog[];
 }
 
+export const PET_VIEWS = ['care', 'profiles'] as const;
+export type PetView = (typeof PET_VIEWS)[number];
+export function petOrder(settings: PetsSettings) {
+  return normalizeFeatureOrder(settings.featureOrder, PET_VIEWS);
+}
 export interface PetsSettings {
+  featureOrder?: PetView[];
   showInCalendar: boolean;
 }
 
@@ -122,6 +143,7 @@ export const PET_COLORS = ['#d97706', '#8b5cf6', '#0ea5e9', '#16a34a', '#ec4899'
 export const PET_SPECIES_PRESETS: Record<PetSpecies, readonly PetCarePreset[]> = {
   dog: [
     { id: 'feed', de: 'Füttern (morgens & abends)', en: 'Feeding (morning & evening)', interval: 'twiceDaily', leadDays: 0 },
+    { id: 'walk', de: 'Gassi', en: 'Walk', interval: 'daily', leadDays: 0 },
     { id: 'deworm', de: 'Wurmkur', en: 'Deworming', interval: '3m', leadDays: 7, selectedByDefault: true },
     {
       id: 'vaccine',
@@ -272,8 +294,16 @@ export function scopedPets(state: PetsState, allowed?: readonly string[]): PetsS
   const pets = state.pets.filter(visible);
   const ids = new Set(pets.map((p) => p.id));
   const tasks = state.tasks.filter((x) => ids.has(x.petId) && visible(x));
+  const sharedTasks = new Set(tasks.map((x) => x.id));
   const hidden = new Set(state.tasks.filter((x) => !visible(x)).map((x) => x.id));
-  return { pets, tasks, logs: state.logs.filter((x) => ids.has(x.petId) && visible(x) && !hidden.has(x.taskId)) };
+  // A shared routine must not look unrecorded just because the actor left the scope.
+  const logs = state.logs.flatMap((x): PetCareLog[] => {
+    if (!ids.has(x.petId) || hidden.has(x.taskId)) return [];
+    if (visible(x)) return [x];
+    if (!sharedTasks.has(x.taskId)) return [];
+    return [{ ...x, memberId: undefined, confirmedActor: false, prevDueDate: undefined, previousLogId: undefined }];
+  });
+  return { pets, tasks, logs };
 }
 
 export function petCareRows(state: PetsState, today: Date) {
@@ -281,7 +311,7 @@ export function petCareRows(state: PetsState, today: Date) {
   return state.tasks
     .flatMap((task) => {
       const pet = pets.get(task.petId);
-      if (!pet || !task.active) return [];
+      if (!pet || !task.active || (task.endDate && task.endDate < dayKey(today))) return [];
       return [
         {
           task,
@@ -371,6 +401,19 @@ function parsePet(raw: unknown): PetProfile | null {
     ...(cleanStr(raw.chipNumber, 60) ? { chipNumber: cleanStr(raw.chipNumber, 60) } : {}),
     ...(cleanStr(raw.ringNumber, 60) ? { ringNumber: cleanStr(raw.ringNumber, 60) } : {}),
     ...(livingMode ? { livingMode } : {}),
+    ...(Array.isArray(raw.weightHistory)
+      ? {
+          weightHistory: raw.weightHistory.flatMap((v) =>
+            isRecord(v) && typeof v.date === 'string' && (v.date === '' || validPetDate(v.date)) && cleanStr(v.weight, 40)
+              ? [{ date: v.date, weight: cleanStr(v.weight, 40)! }]
+              : [],
+          ),
+        }
+      : {}),
+    ...(typeof raw.lastVaccine === 'string' && validPetDate(raw.lastVaccine) ? { lastVaccine: raw.lastVaccine } : {}),
+    ...(cleanStr(raw.emergencyPhone, 50) ? { emergencyPhone: cleanStr(raw.emergencyPhone, 50) } : {}),
+    ...(cleanStr(raw.allergies, 240) ? { allergies: cleanStr(raw.allergies, 240) } : {}),
+    ...(cleanStr(raw.sitterNotes, 400) ? { sitterNotes: cleanStr(raw.sitterNotes, 400) } : {}),
     ...(cleanStr(raw.weight, 40) ? { weight: cleanStr(raw.weight, 40) } : {}),
     ...(cleanStr(raw.vetName, 100) ? { vetName: cleanStr(raw.vetName, 100) } : {}),
     ...(cleanStr(raw.vetPhone, 50) ? { vetPhone: cleanStr(raw.vetPhone, 50) } : {}),
@@ -398,6 +441,8 @@ function parseTask(raw: unknown): PetCareTask | null {
     id: raw.id,
     petId: raw.petId,
     undoLogId: cleanStr(raw.undoLogId),
+    ...(typeof raw.endDate === 'string' && validPetDate(raw.endDate) ? { endDate: raw.endDate } : {}),
+    ...(raw.shareNotes === true ? { shareNotes: true } : {}),
     title,
     dueDate: raw.dueDate,
     interval,
@@ -417,6 +462,10 @@ function parseLog(raw: unknown): PetCareLog | null {
   const color = typeof raw.color === 'string' && COLOR_RE.test(raw.color) ? raw.color : PET_SPECIES_COLOR[species];
   return {
     id: raw.id,
+    ...(raw.slot === 'morning' || raw.slot === 'evening' ? { slot: raw.slot } : {}),
+    ...(raw.confirmedActor === true ? { confirmedActor: true } : {}),
+    ...(raw.sitter === true ? { sitter: true, sitterName: cleanStr(raw.sitterName, 48) } : {}),
+    ...(cleanStr(raw.previousLogId) ? { previousLogId: cleanStr(raw.previousLogId) } : {}),
     taskId: typeof raw.taskId === 'string' ? raw.taskId : '',
     petId: typeof raw.petId === 'string' ? raw.petId : '',
     petName: cleanStr(raw.petName, 80) ?? '',
@@ -442,12 +491,25 @@ export function parsePetsState(raw: unknown): PetsState {
         .filter((x): x is PetCareLog => x !== null)
         .slice(0, 150)
     : [];
+  // Two offline devices may each have recorded one slot and left the same day due.
+  // Never advance an edited routine, erase a conflict or guess a slot for old data.
+  for (const task of tasks) {
+    if (!task.active || task.interval !== 'twiceDaily' || !task.undoLogId) continue;
+    const { entries, morning, evening, ambiguous } = petSlots(logs, task.id, task.dueDate);
+    if (!entries.some((l) => l.id === task.undoLogId) || entries.length < 2) continue;
+    const latest = entries.reduce((a, b) => (a.completedAt > b.completedAt || (a.completedAt === b.completedAt && a.id > b.id) ? a : b));
+    task.undoLogId = latest.id;
+    if (ambiguous || !morning || !evening) continue;
+    task.dueDate = dayKey(addDays(parsePetYmd(task.dueDate), 1));
+    task.active = !task.endDate || task.dueDate <= task.endDate;
+  }
   return { pets, tasks, logs };
 }
 
 export function parsePetsSettings(raw: unknown): PetsSettings {
   const r = isRecord(raw) ? raw : {};
   return {
+    ...(Array.isArray(r.featureOrder) ? { featureOrder: normalizeFeatureOrder(r.featureOrder, PET_VIEWS) } : {}),
     showInCalendar: typeof r.showInCalendar === 'boolean' ? r.showInCalendar : true,
   };
 }
@@ -460,6 +522,7 @@ export function updatePetsSettings(patch: Partial<PetsSettings>): void {
 }
 
 export function upsertPet(draft: Omit<PetProfile, 'id' | 'createdAt'> & { id?: string; createdAt?: number }): PetProfile {
+  const before = petsStore.get().pets.find((p) => p.id === draft.id);
   const saved: PetProfile = {
     ...draft,
     id: draft.id ?? uid(),
@@ -467,6 +530,10 @@ export function upsertPet(draft: Omit<PetProfile, 'id' | 'createdAt'> & { id?: s
     createdAt: draft.createdAt ?? Date.now(),
   };
   petsStore.set((cur) => {
+    if (before?.weightHistory?.length) saved.weightHistory = before.weightHistory;
+    else if (before?.weight) saved.weightHistory = [{ date: '', weight: before.weight }];
+    if (saved.weight && saved.weight !== before?.weight)
+      saved.weightHistory = [...(saved.weightHistory ?? []), { date: dayKey(new Date()), weight: saved.weight }];
     const exists = cur.pets.some((p) => p.id === saved.id);
     return {
       ...cur,
@@ -485,7 +552,12 @@ export function removePet(petId: string): void {
 }
 
 export function upsertPetCareTask(draft: Omit<PetCareTask, 'id' | 'createdAt'> & { id?: string; createdAt?: number }): PetCareTask {
-  if (!draft.title.trim() || !validPetDate(draft.dueDate)) throw new Error('Invalid pet care task');
+  if (
+    !draft.title.trim() ||
+    !validPetDate(draft.dueDate) ||
+    (draft.endDate && (!validPetDate(draft.endDate) || draft.endDate < draft.dueDate))
+  )
+    throw new Error('Invalid pet care task');
   const saved: PetCareTask = {
     ...draft,
     undoLogId: undefined,
@@ -511,6 +583,7 @@ export function createPetWithTasks(
     throw new Error('Invalid pet care draft');
   const pet: PetProfile = {
     ...petDraft,
+    ...(petDraft.weight ? { weightHistory: [{ date: dayKey(new Date()), weight: petDraft.weight }] } : {}),
     id: uid(),
     name: petDraft.name.trim().slice(0, 80),
     createdAt: Date.now(),
@@ -543,18 +616,51 @@ export function petTaskDailyLimit(interval: PetCareInterval): number {
   return interval === 'twiceDaily' ? 2 : 1;
 }
 
-export function completePetCareTask(taskId: string, today = new Date(), memberId?: string, expected?: PetCareTask): PetCareLog | null {
+export function petSlots(logs: readonly PetCareLog[], taskId: string, date: string) {
+  const entries = logs.filter((l) => l.taskId === taskId && l.date === date);
+  const morning = entries.find((l) => l.slot === 'morning');
+  const evening = entries.find((l) => l.slot === 'evening');
+  const ambiguous = entries.length > Number(!!morning) + Number(!!evening);
+  return { entries, morning, evening, ambiguous };
+}
+export function completePetCareTask(
+  taskId: string,
+  today = new Date(),
+  memberId?: string,
+  expected?: PetCareTask,
+  slot?: PetSlot,
+  sitterName?: string,
+): PetCareLog | null {
+  const sitter = cleanStr(sitterName, 48);
+  if (sitterName !== undefined && (!sitter || memberId)) return null;
   const cur = petsStore.get();
-  const task = scopedPets(cur, miniAppsStore.get().builtInMembers?.pets).tasks.find((x) => x.id === taskId);
-  const todayStr = dayKey(startOfDay(today));
-  const doneTodayCount = cur.logs.filter((x) => x.taskId === taskId && x.date === todayStr).length;
-  if (!task?.active || !validPetDate(task.dueDate) || (expected && expected !== task) || doneTodayCount >= petTaskDailyLimit(task.interval))
+  const allowed = miniAppsStore.get().builtInMembers?.pets;
+  const task = scopedPets(cur, allowed).tasks.find((x) => x.id === taskId);
+  const todayStr = dayKey(today);
+  const slots = petSlots(cur.logs, taskId, todayStr);
+  const doneTodayCount = slots.entries.length;
+  if (
+    !task?.active ||
+    !validPetDate(task.dueDate) ||
+    (expected && task !== expected) ||
+    (task.endDate && todayStr > task.endDate) ||
+    (allowed && memberId && !allowed.includes(memberId)) ||
+    doneTodayCount >= petTaskDailyLimit(task.interval)
+  )
     return null;
+  if (task.interval === 'twiceDaily') {
+    if (!slot || !PET_SLOTS.includes(slot) || slots[slot] || slots.ambiguous || (!memberId && !sitter) || todayStr < task.dueDate)
+      return null;
+  } else if (slot) return null;
   const pet = cur.pets.find((p) => p.id === task.petId);
   if (!pet) return null;
   const remainingAfterThis = petTaskDailyLimit(task.interval) - (doneTodayCount + 1);
   const nextDue = remainingAfterThis > 0 ? todayStr : nextPetDueDate(task.interval, today);
   const log: PetCareLog = {
+    ...(slot ? { slot } : {}),
+    ...(sitter ? { sitter: true, sitterName: sitter } : {}),
+    confirmedActor: !!memberId || !!sitter,
+    previousLogId: task.undoLogId,
     id: uid(),
     taskId: task.id,
     petId: task.petId,
@@ -564,13 +670,17 @@ export function completePetCareTask(taskId: string, today = new Date(), memberId
     title: task.title,
     date: todayStr,
     completedAt: Date.now(),
-    memberId: memberId ?? task.memberId ?? pet.memberId,
+    memberId: sitter ? undefined : memberId,
     prevDueDate: task.dueDate,
     prevActive: task.active,
   };
   petsStore.set((state) => ({
     ...state,
-    tasks: state.tasks.map((x) => (x.id === taskId ? { ...x, undoLogId: log.id, dueDate: nextDue ?? x.dueDate, active: !!nextDue } : x)),
+    tasks: state.tasks.map((x) =>
+      x.id === taskId
+        ? { ...x, undoLogId: log.id, dueDate: nextDue ?? x.dueDate, active: !!nextDue && (!task.endDate || nextDue <= task.endDate) }
+        : x,
+    ),
     logs: [log, ...state.logs].slice(0, 150),
   }));
   return log;
@@ -581,7 +691,9 @@ export function canUndoPetCare(state: PetsState, log: PetCareLog) {
     !!log.prevDueDate &&
     validPetDate(log.prevDueDate) &&
     state.tasks.some((x) => x.id === log.taskId && x.petId === log.petId && x.undoLogId === log.id) &&
-    !state.logs.some((x) => x.taskId === log.taskId && x.id !== log.id && (x.date >= log.date || x.completedAt >= log.completedAt))
+    !state.logs.some(
+      (x) => x.taskId === log.taskId && x.id !== log.id && (x.date > log.date || (x.date === log.date && x.completedAt > log.completedAt)),
+    )
   );
 }
 
@@ -589,14 +701,15 @@ export function undoPetCareLog(logId: string): boolean {
   const cur = petsStore.get();
   const entry = scopedPets(cur, miniAppsStore.get().builtInMembers?.pets).logs.find((l) => l.id === logId);
   if (!entry || !canUndoPetCare(cur, entry)) return false;
+  const otherSlot = entry.slot ? petSlots(cur.logs, entry.taskId, entry.date).entries.find((l) => l.id !== entry.id) : undefined;
   petsStore.set({
     ...cur,
     tasks: cur.tasks.map((task) =>
       task.id === entry.taskId
         ? {
             ...task,
-            undoLogId: undefined,
-            ...(entry.prevDueDate ? { dueDate: entry.prevDueDate } : {}),
+            undoLogId: otherSlot?.id ?? entry.previousLogId,
+            ...(otherSlot ? { dueDate: entry.date } : entry.prevDueDate ? { dueDate: entry.prevDueDate } : {}),
             ...(entry.prevActive !== undefined ? { active: entry.prevActive } : { active: true }),
           }
         : task,
@@ -623,7 +736,7 @@ export function findPetCareTaskByQuery(state: PetsState, query: string): { task:
   const petById = new Map(state.pets.map((p) => [p.id, p]));
   let match: { task: PetCareTask; pet: PetProfile } | null = null;
   for (const task of state.tasks) {
-    if (!task.active) continue;
+    if (!task.active || (task.endDate && task.endDate < dayKey(new Date()))) continue;
     const pet = petById.get(task.petId);
     if (!pet) continue;
     const title = normQuery(task.title).split(' ');
@@ -749,6 +862,14 @@ export function buildDemoPets(memberIds: readonly string[], lang: 'de' | 'en', t
         birthDate: `${base.getFullYear() - 4}-05-12`,
         chipNumber: '276098104219876',
         weight: '29 kg',
+        weightHistory: [
+          { date: dayKey(addDays(base, -35)), weight: '28 kg' },
+          { date: dayKey(base), weight: '29 kg' },
+        ],
+        allergies: lang === 'de' ? 'Kein Huhn' : 'No chicken',
+        foodNotes: lang === 'de' ? '120 g je Portion' : '120 g per portion',
+        lastVaccine: dayKey(addDays(base, -240)),
+        sitterNotes: lang === 'de' ? 'Die Leine hängt im Flur.' : 'The leash is in the hall.',
         vetName: lang === 'de' ? 'Kleintierpraxis Sonnenhof' : 'Sun Valley Vet Clinic',
         vetPhone: '030 555 2410',
         insuranceProvider: 'Barmenia',
@@ -781,6 +902,16 @@ export function buildDemoPets(memberIds: readonly string[], lang: 'de' | 'en', t
       },
     ],
     tasks: [
+      {
+        id: demoId(),
+        petId: dogId,
+        title: lang === 'de' ? 'Füttern' : 'Feed',
+        dueDate: dayKey(base),
+        interval: 'twiceDaily',
+        leadDays: 0,
+        active: true,
+        createdAt: now - 4000,
+      },
       {
         id: birdTask1Id,
         petId: birdId,
@@ -887,7 +1018,7 @@ export function expandPetEvents(
   const petById = new Map(state.pets.map((p) => [p.id, p]));
   const out: CalEvent[] = [];
   for (const task of state.tasks) {
-    if (!task.active || task.dueDate < startKey || task.dueDate >= endKey) continue;
+    if (!task.active || (task.endDate && task.dueDate > task.endDate) || task.dueDate < startKey || task.dueDate >= endKey) continue;
     const pet = petById.get(task.petId);
     if (!pet) continue;
     const start = parsePetYmd(task.dueDate);

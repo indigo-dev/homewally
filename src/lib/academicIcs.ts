@@ -4,7 +4,7 @@ import { parseIcs } from './ics';
 import { uid } from './id';
 import { minutes, newSubject, SUBJECT_COLORS } from './school';
 import {
-  courseOccursOnDate,
+  courseOnDate,
   STUDY_COLORS,
   type CourseKind,
   type DeadlineKind,
@@ -126,14 +126,10 @@ export function parseStudyIcs(
     if (
       dayKey(ev.end) !== date ||
       endHm <= startHm ||
-      ownCourses.some(
-        (c) =>
-          c.title.toLowerCase() === title.toLowerCase() &&
-          c.start === startHm &&
-          c.end === endHm &&
-          c.room === room &&
-          courseOccursOnDate(c, date, weekday, settings),
-      )
+      ownCourses.some((course) => {
+        const c = courseOnDate(course, date, weekday, settings);
+        return c && c.title.toLowerCase() === title.toLowerCase() && c.start === startHm && c.end === endHm && c.room === room;
+      })
     ) {
       skippedEntries.push(`${date} · ${startHm} · ${title}`);
       continue;

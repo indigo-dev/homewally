@@ -4,6 +4,10 @@ Personas stellen in HomeWally die **Anwendersicht vor Design und Code**. Jede Wa
 
 ---
 
+Den gemeinsamen Rahmen setzt die [Produktausrichtung](product.md): Das **Wand-Tablet** ist der Mittelpunkt für Familie oder WG. Das **eigene Handy** ergänzt es und startet mit der eigenen Person.
+
+---
+
 ## 1. Grundprinzipien
 
 1. **Schritt 0 vor jeder Umsetzung:** Vor jeder neuen Wapp und vor jeder funktionalen Änderung an einer bestehenden Wapp wird zuerst die Persona geprüft (bzw. neu erstellt und abgestimmt).
@@ -11,7 +15,7 @@ Personas stellen in HomeWally die **Anwendersicht vor Design und Code**. Jede Wa
    - Verletzt sie eine **Ausdrückliche Nicht-Erwartung**?
    - Ändert sich das Produktversprechen bewusst, wird zuerst die Persona aktualisiert – nicht stillschweigend im Code.
 2. **Kein Marketing-Steckbrief, sondern funktionale Spec:** Personas beschreiben reale Haushaltsrollen, Alltagssituationen (Wand-Tablet im Vorbeigehen vs. Smartphone unterwegs), soziale Dynamiken, Diskretionsgrenzen und nachspielbare Prüfszenarien.
-3. **UI- und implementierungsfrei:** Eine Persona klärt das **Wer & Was**. Das **Wie** (Blickfang, Layout, Farbrollen, Gesten, Responsive-Verhalten) folgt erst danach in [DESIGN_SYSTEM.md §9](../DESIGN_SYSTEM.md#9-entwurf-und-abnahme). Die kurze **Geräteperspektive** (Wand-Tablet vs. Smartphone) am Ende von Abschnitt 3 benennt typische Schwerpunkte als Hilfe für Screen-gerechte Layouts – sie ist **nicht führend** und begründet niemals künstliche Funktionssperren auf einem der beiden Geräte.
+3. **UI- und implementierungsfrei:** Eine Persona klärt das **Wer & Was**. Das **Wie** (Blickfang, Layout, Farbrollen, Gesten, Responsive-Verhalten) folgt erst danach in [DESIGN_SYSTEM.md §9](../DESIGN_SYSTEM.md#9-entwurf-und-abnahme). Die kurze **Geräteperspektive** (Wand-Tablet vs. Smartphone) am Ende von Abschnitt 3 benennt typische Schwerpunkte als Hilfe für Screen-gerechte Layouts – sie ist **nicht führend** und begründet niemals künstliche Funktionssperren auf einem der beiden Geräte. „Wand-Tablet“ meint das gemeinsame Gerät des Haushalts, „Smartphone“ das persönliche Gerät eines Mitglieds mit gewähltem Geräte-Profil. Situationen, in denen beide denselben Stand zeigen, setzen eine eingerichtete Familienverbindung voraus.
 4. **Clean-Room-Regel (Blind-Erstellung):** Beim erstmaligen Erstellen einer Persona für eine bestehende Wapp entsteht der Entwurf **strikt blind** – ausschließlich aus Titel, Kurzbeschreibung, Kategorie/Thema und dem allgemeinen HomeWally-Kontext, **ohne** Blick in den bestehenden Code oder frühere Reviews. So entsteht ein unabhängiger Soll-Maßstab ohne nachträgliche Rechtfertigung des Ist-Zustands.
 5. **Saubere Trennung von Soll und Ist:**
    - **Soll-Zustand:** `specs/personas/<id>.md` (zeitlos, fachlich, nutzerzentriert).
