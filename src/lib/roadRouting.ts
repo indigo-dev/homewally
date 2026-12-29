@@ -110,26 +110,22 @@ export function decodeGooglePolyline(encoded: string, precision = 5): [number, n
 
 /* ----------------------------------------------------- Response normalizers */
 
-export function parseOsrmRoute(raw: unknown): LiveRoadRoute | null {
-  if (!isRecord(raw) || !Array.isArray(raw.routes) || raw.routes.length === 0) return null;
-  const r = raw.routes[0];
-  if (!isRecord(r) || typeof r.duration !== 'number' || typeof r.distance !== 'number') return null;
+export function parseValhallaRoute(raw: unknown): LiveRoadRoute | null {
+  if (!isRecord(raw) || !isRecord(raw.trip) || !isRecord(raw.trip.summary) || !Array.isArray(raw.trip.legs)) return null;
+  const { time, length } = raw.trip.summary;
+  if (typeof time !== 'number' || typeof length !== 'number') return null;
 
   const coords: [number, number][] = [];
-  if (isRecord(r.geometry) && Array.isArray(r.geometry.coordinates)) {
-    for (const pt of r.geometry.coordinates) {
-      if (Array.isArray(pt) && pt.length >= 2 && typeof pt[0] === 'number' && typeof pt[1] === 'number') {
-        coords.push([pt[1], pt[0]]);
-      }
-    }
+  for (const leg of raw.trip.legs) {
+    if (isRecord(leg) && typeof leg.shape === 'string') coords.push(...decodeGooglePolyline(leg.shape, 6));
   }
-  const durationMin = Math.max(1, Math.round(r.duration / 60));
+  const durationMin = Math.max(1, Math.round(time / 60));
   return {
-    provider: 'osrm',
+    provider: 'valhalla',
     durationMin,
     baseDurationMin: durationMin,
     delayMin: 0,
-    distanceM: Math.round(r.distance),
+    distanceM: Math.round(length * 1000),
     traffic: 'none',
     hasLiveTraffic: false,
     coords,
@@ -251,14 +247,39 @@ export function parseGoogleRoute(raw: unknown, withTraffic = true): LiveRoadRout
 const roadCache = new Map<string, DepartureFeed<LiveRoadRoute>>();
 const ROAD_CACHE_TTL_MS = 10 * 60_000; // 10 minutes to stay comfortably inside free tiers
 
+/** Community server run by FOSSGIS e.V. It asks published apps to identify themselves and allows about one request per second. */
+const VALHALLA_API = 'https://valhalla1.openstreetmap.de/route';
+const VALHALLA_CLIENT_ID = 'indigo-dev.github.io/homewally';
+const VALHALLA_GAP_MS = 1100;
+let nextValhallaSlot = 0;
+
+async function fetchValhalla(route: SavedRoute): Promise<unknown> {
+  const slot = Math.max(Date.now(), nextValhallaSlot);
+  nextValhallaSlot = slot + VALHALLA_GAP_MS;
+  if (slot > Date.now()) await new Promise((resolve) => setTimeout(resolve, slot - Date.now()));
+  const query = {
+    locations: [route.from, route.to].map(({ lat, lon }) => ({ lat, lon })),
+    costing: route.mode === 'bike' ? 'bicycle' : 'auto',
+    directions_type: 'none',
+    units: 'kilometers',
+  };
+  const res = await fetch(`${VALHALLA_API}?${new URLSearchParams({ json: JSON.stringify(query) })}`, {
+    signal: AbortSignal.timeout(12000),
+    headers: { Accept: 'application/json', 'X-Client-Id': VALHALLA_CLIENT_ID },
+  });
+  if (!res.ok) throw new Error(`Valhalla HTTP ${res.status}`);
+  return res.json();
+}
+
 export function clearRoadCache(): void {
   roadCache.clear();
+  nextValhallaSlot = 0;
 }
 
 export function roadFeed(route: SavedRoute, provider: TrafficProvider, secrets: TrafficSecrets) {
   const isBike = route.mode === 'bike';
   const effectiveProvider: TrafficProvider =
-    provider === 'tomtom' && secrets.tomtomKey ? 'tomtom' : provider === 'google' && secrets.googleKey ? 'google' : 'osrm';
+    provider === 'tomtom' && secrets.tomtomKey ? 'tomtom' : provider === 'google' && secrets.googleKey ? 'google' : 'valhalla';
 
   const cacheKey = `${effectiveProvider}:${route.mode}:${route.from.lat},${route.from.lon}->${route.to.lat},${route.to.lon}`;
   const cached = roadCache.get(cacheKey);
@@ -300,11 +321,7 @@ export function roadFeed(route: SavedRoute, provider: TrafficProvider, secrets: 
       if (!res.ok) throw new Error(`Google Routes HTTP ${res.status}`);
       parsed = parseGoogleRoute(await res.json(), !isBike);
     } else {
-      const profile = isBike ? 'cycling' : 'driving';
-      const url = `https://router.project-osrm.org/route/v1/${profile}/${route.from.lon},${route.from.lat};${route.to.lon},${route.to.lat}?overview=full&geometries=geojson`;
-      const res = await fetch(url, { signal, headers: { Accept: 'application/json' } });
-      if (!res.ok) throw new Error(`OSRM HTTP ${res.status}`);
-      parsed = parseOsrmRoute(await res.json());
+      parsed = parseValhallaRoute(await fetchValhalla(route));
     }
 
     if (!parsed) throw new Error('No road route returned');

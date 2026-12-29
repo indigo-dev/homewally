@@ -875,7 +875,7 @@ describe('full backup export & import', () => {
     departuresStore.set({
       stops: [{ id: 'st1', name: 'Hbf', walkMin: 5, products: ['bus'], memberIds: [] }],
       routes: [],
-      trafficProvider: 'osrm',
+      trafficProvider: 'valhalla',
     });
     appsSettingsStore.set({ defaultView: 'categories' });
     petsStore.set({

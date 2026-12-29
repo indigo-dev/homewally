@@ -4830,10 +4830,10 @@ export const de = {
       },
     },
     providers: {
-      osrm: {
-        short: 'OSRM',
-        title: 'Standard (OSRM · kostenlos)',
-        desc: 'Sofort startklar ohne API-Key – zeigt normale Fahrzeit und Distanz ohne Live-Stau.',
+      valhalla: {
+        short: 'Valhalla',
+        title: 'Standard (Valhalla · kostenlos)',
+        desc: 'Sofort startklar ohne API-Key – zeigt normale Fahrzeit und Distanz ohne Live-Stau. Dienst: FOSSGIS e. V., Daten: © OpenStreetMap-Mitwirkende.',
       },
       tomtom: {
         short: 'TomTom',

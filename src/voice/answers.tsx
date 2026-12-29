@@ -494,7 +494,7 @@ export function RouteAnswer({ query, speak }: { query: string; speak: (t: string
     }
     let alive = true;
     if (route.mode !== 'transit') {
-      void fetchRoadRoute(route, storeState.trafficProvider ?? 'osrm', trafficSecretsStore.get(), false)
+      void fetchRoadRoute(route, storeState.trafficProvider ?? 'valhalla', trafficSecretsStore.get(), false)
         .then((road) => {
           if (!alive) return;
           setState({ kind: 'road', road });

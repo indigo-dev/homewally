@@ -4782,10 +4782,10 @@ export const en: Messages = {
       },
     },
     providers: {
-      osrm: {
-        short: 'OSRM',
-        title: 'Standard (OSRM · free)',
-        desc: 'Ready out of the box without an API key — shows base travel time & distance without live traffic.',
+      valhalla: {
+        short: 'Valhalla',
+        title: 'Standard (Valhalla · free)',
+        desc: 'Ready out of the box without an API key — shows base travel time & distance without live traffic. Service: FOSSGIS e.V., data: © OpenStreetMap contributors.',
       },
       tomtom: {
         short: 'TomTom',

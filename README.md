@@ -154,7 +154,7 @@ Developers can [simulate a read-only Firebase inventory check](docs/BACKENDS.md#
     payouts, and shared euro expenses per group — including live **Splid** group sync (native on Android, via the
     Cloudflare Worker in PWA), local groups with settlement suggestions, and a Dashboard widget.
   - **Departure & Commute Monitor:** live public transit boards with walk-time traffic light ([Transitous](https://transitous.org/sources/)),
-    door-to-door transit/car/bike commute routes (OSRM out of the box, optional TomTom or Google Routes live traffic),
+    door-to-door transit/car/bike commute routes (Valhalla out of the box, optional TomTom or Google Routes live traffic),
     and a lazy-loaded interactive Leaflet route map with selectable free map styles and traffic segments. Older saved stops are
     looked up by name. If a stop cannot be matched, edit the existing board and select the stop again to keep its settings.
   - **Emergency Prep:** supply inventory with expiry tracking, BBK/NINA alerts, crisis action guides (power outage, water, storm, heat, etc.), preparedness checklist and offline emergency plan.
@@ -373,7 +373,7 @@ See [platform support](specs/multiplatform.md) and the [technical roadmap](specs
   - Weather, places, pollen and UV: [Open-Meteo](https://open-meteo.com); weather warnings of the DWD via
     [Bright Sky](https://brightsky.dev).
   - Departure & commute monitor (only when used): [Transitous](https://transitous.org/sources/) (stop searches by name or
-    coordinates, public transit departures and journeys), [OSRM](https://project-osrm.org) (base car/bike routes), OpenFreeMap / OpenStreetMap-based tiles
+    coordinates, public transit departures and journeys), [Valhalla](https://github.com/valhalla/valhalla) on the FOSSGIS community server (base car/bike routes), OpenFreeMap / OpenStreetMap-based tiles
     (interactive route map), and optionally TomTom Routing API or Google Routes API (live traffic with your own key).
   - Voice control (only when switched on with your own key): Google Gemini API or OpenAI API.
   - Splid groups are read-only. Android fetches them directly and the PWA uses your configured Cloudflare Worker. Invitation codes stay on this device. Reconnect after restoring a backup on a different device. Groups with unsupported transactions show a warning instead of partial balances.

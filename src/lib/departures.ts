@@ -137,7 +137,7 @@ export function sanitizeDeparturesState(raw: unknown): DeparturesState {
   const routes = Array.isArray(raw.routes) ? raw.routes.map(sanitizeRoute).filter((x): x is SavedRoute => Boolean(x)) : [];
   const home = sanitizePlace(raw.home) ?? undefined;
   const trafficProvider: TrafficProvider =
-    raw.trafficProvider === 'tomtom' || raw.trafficProvider === 'google' ? raw.trafficProvider : 'osrm';
+    raw.trafficProvider === 'tomtom' || raw.trafficProvider === 'google' ? raw.trafficProvider : 'valhalla';
   const mapStyle = isMapStyleId(raw.mapStyle) && raw.mapStyle !== 'auto' ? raw.mapStyle : undefined;
   const commuteRoutesEnabled =
     typeof raw.commuteRoutesEnabled === 'boolean' ? raw.commuteRoutesEnabled : routes.length > 0 ? true : undefined;
@@ -618,7 +618,7 @@ export function useDeparturesStore() {
     routes: state.routes,
     commuteRoutesEnabled: state.commuteRoutesEnabled ?? state.routes.length > 0,
     home: state.home,
-    trafficProvider: state.trafficProvider ?? 'osrm',
+    trafficProvider: state.trafficProvider ?? 'valhalla',
     mapStyle: state.mapStyle ?? 'auto',
     upsertStop,
     removeStop,

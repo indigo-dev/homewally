@@ -74,7 +74,7 @@ function RainRadarModalBody({ place, onClose }: { place: Place; onClose: () => v
     () =>
       resolveMapTileConfig({
         dark,
-        trafficProvider: 'osrm',
+        trafficProvider: 'valhalla',
         tomtomKey: '',
         mapStyle: 'auto',
         showTrafficFlow: false,

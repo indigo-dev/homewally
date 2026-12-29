@@ -413,7 +413,7 @@ describe('departures parsing, walk-time check & filtering', () => {
   });
 
   it('selects OpenFreeMap auto styles by default, supports all selectable free styles, and uses TomTom when configured', () => {
-    const lightAuto = resolveMapTileConfig({ dark: false, trafficProvider: 'osrm', tomtomKey: '', showTrafficFlow: true });
+    const lightAuto = resolveMapTileConfig({ dark: false, trafficProvider: 'valhalla', tomtomKey: '', showTrafficFlow: true });
     expect(lightAuto).toMatchObject({ kind: 'vector', provider: 'openfreemap', needsDarkFilter: false });
     expect(lightAuto.url).toContain('openfreemap.org/styles/bright');
     expect(lightAuto.trafficOverlayUrl).toBeUndefined();
@@ -425,31 +425,31 @@ describe('departures parsing, walk-time check & filtering', () => {
     const ttNoKey = resolveMapTileConfig({ dark: false, trafficProvider: 'tomtom', tomtomKey: '   ', showTrafficFlow: true });
     expect(ttNoKey.provider).toBe('openfreemap');
 
-    expect(resolveMapTileConfig({ dark: false, trafficProvider: 'osrm', tomtomKey: '', mapStyle: 'ofm-positron' })).toMatchObject({
+    expect(resolveMapTileConfig({ dark: false, trafficProvider: 'valhalla', tomtomKey: '', mapStyle: 'ofm-positron' })).toMatchObject({
       kind: 'vector',
       provider: 'openfreemap',
       url: 'https://tiles.openfreemap.org/styles/positron',
       needsDarkFilter: false,
     });
-    expect(resolveMapTileConfig({ dark: false, trafficProvider: 'osrm', tomtomKey: '', mapStyle: 'ofm-liberty' }).url).toContain(
+    expect(resolveMapTileConfig({ dark: false, trafficProvider: 'valhalla', tomtomKey: '', mapStyle: 'ofm-liberty' }).url).toContain(
       '/styles/liberty',
     );
-    expect(resolveMapTileConfig({ dark: false, trafficProvider: 'osrm', tomtomKey: '', mapStyle: 'ofm-dark' }).url).toContain(
+    expect(resolveMapTileConfig({ dark: false, trafficProvider: 'valhalla', tomtomKey: '', mapStyle: 'ofm-dark' }).url).toContain(
       '/styles/dark',
     );
-    expect(resolveMapTileConfig({ dark: true, trafficProvider: 'osrm', tomtomKey: '', mapStyle: 'osm-standard' })).toMatchObject({
+    expect(resolveMapTileConfig({ dark: true, trafficProvider: 'valhalla', tomtomKey: '', mapStyle: 'osm-standard' })).toMatchObject({
       kind: 'raster',
       provider: 'osm',
       needsDarkFilter: true,
     });
-    expect(resolveMapTileConfig({ dark: false, trafficProvider: 'osrm', tomtomKey: '', mapStyle: 'osm-de' }).url).toContain(
+    expect(resolveMapTileConfig({ dark: false, trafficProvider: 'valhalla', tomtomKey: '', mapStyle: 'osm-de' }).url).toContain(
       'tile.openstreetmap.de',
     );
-    expect(resolveMapTileConfig({ dark: false, trafficProvider: 'osrm', tomtomKey: '', mapStyle: 'osm-hot' }).url).toContain(
+    expect(resolveMapTileConfig({ dark: false, trafficProvider: 'valhalla', tomtomKey: '', mapStyle: 'osm-hot' }).url).toContain(
       'openstreetmap.fr/hot',
     );
-    expect(resolveMapTileConfig({ dark: false, trafficProvider: 'osrm', tomtomKey: '', mapStyle: 'cyclosm' }).url).toContain('cyclosm');
-    expect(resolveMapTileConfig({ dark: false, trafficProvider: 'osrm', tomtomKey: '', mapStyle: 'opentopomap' }).url).toContain(
+    expect(resolveMapTileConfig({ dark: false, trafficProvider: 'valhalla', tomtomKey: '', mapStyle: 'cyclosm' }).url).toContain('cyclosm');
+    expect(resolveMapTileConfig({ dark: false, trafficProvider: 'valhalla', tomtomKey: '', mapStyle: 'opentopomap' }).url).toContain(
       'opentopomap.org',
     );
 

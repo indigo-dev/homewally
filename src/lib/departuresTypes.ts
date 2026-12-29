@@ -23,7 +23,7 @@ export interface DepartureStop {
 
 export type RouteMode = 'transit' | 'car' | 'bike';
 
-export type TrafficProvider = 'osrm' | 'tomtom' | 'google';
+export type TrafficProvider = 'valhalla' | 'tomtom' | 'google';
 
 export const MAP_STYLE_IDS = [
   'auto',

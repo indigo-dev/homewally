@@ -27,7 +27,7 @@ Mit einem einzigen Blick im Flur wissen, wann man losgehen muss – ob zum Bus, 
 - **Ehrliche Echtzeit-Daten ohne API-Key-Zwang:** ÖPNV-Live-Abfahrten laufen ab Werk frei und zuverlässig; Planzeiten, Verspätungen und Ausfälle sind klar unterscheidbar.
 - **Konzentration auf das Wesentliche:** Mehrere Stammhaltestellen (auch dieselbe Station mehrfach mit unterschiedlichen Richtungs-/Linienfiltern), realistischer Fußweg und klare Trennung erreichbarer vs. verpasster Fahrten.
 - **Unübersehbare Störungsklarheit:** Sowohl Ausfälle als auch spürbare Verspätungen (z. B. ab +3 Min.) stechen visuell sofort hervor.
-- **Progressive Disclosure für Pendelrouten:** Auto-/Rad-/ÖPNV-Pendelrouten, Kartenansicht und Verkehrs-API-Keys (OSRM/TomTom/Google) liegen sauber hinter einem optionalen Master-Toggle – reine ÖPNV-Nutzer bleiben davon völlig unbehelligt.
+- **Progressive Disclosure für Pendelrouten:** Auto-/Rad-/ÖPNV-Pendelrouten, Kartenansicht und Verkehrs-API-Keys (TomTom/Google) liegen sauber hinter einem optionalen Master-Toggle – reine ÖPNV-Nutzer bleiben davon völlig unbehelligt.
 - **Verlässlicher Dauerbetrieb:** Selbstständige Aktualisierung im Hintergrund und ehrliche Offline-/Aktualitätsanzeige ohne eingefrorene Alt-Minuten.
 
 ## 5. Ausdrückliche Nicht-Erwartungen

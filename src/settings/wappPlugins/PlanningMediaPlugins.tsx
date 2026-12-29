@@ -424,7 +424,7 @@ export function DeparturesSettingsPlugin() {
     useDeparturesStore();
   const [remove, setRemove] = useState(false);
   const { secrets, setSecrets } = useTrafficSecrets();
-  const providers: readonly TrafficProvider[] = ['osrm', 'tomtom', 'google'];
+  const providers: readonly TrafficProvider[] = ['valhalla', 'tomtom', 'google'];
   return (
     <div className="form">
       <Group title={t('departures.commuteToggleTitle')} note={t('departures.commuteToggleNote')}>

@@ -1,6 +1,16 @@
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import { googleMapsDirectionsUrl } from './departures';
-import { classifyTraffic, decodeGooglePolyline, formatDistanceKm, parseGoogleRoute, parseOsrmRoute, parseTomTomRoute } from './roadRouting';
+import type { SavedRoute } from './departuresTypes';
+import {
+  classifyTraffic,
+  clearRoadCache,
+  decodeGooglePolyline,
+  fetchRoadRoute,
+  formatDistanceKm,
+  parseGoogleRoute,
+  parseTomTomRoute,
+  parseValhallaRoute,
+} from './roadRouting';
 
 describe('road routing & live traffic normalizers', () => {
   it('decodes Google Encoded Polylines into [lat, lon] tuples', () => {
@@ -15,31 +25,47 @@ describe('road routing & live traffic normalizers', () => {
     expect(pts[2][1]).toBeCloseTo(-126.453, 4);
   });
 
-  it('parses OSRM routes without live traffic', () => {
-    const res = parseOsrmRoute({
-      routes: [
-        {
-          duration: 1320,
-          distance: 15400,
-          geometry: {
-            coordinates: [
-              [13.4, 52.52],
-              [13.45, 52.55],
-            ],
-          },
-        },
-      ],
-    });
-    expect(res).not.toBeNull();
-    expect(res!.provider).toBe('osrm');
-    expect(res!.durationMin).toBe(22);
-    expect(res!.distanceM).toBe(15400);
-    expect(res!.hasLiveTraffic).toBe(false);
-    expect(res!.traffic).toBe('none');
+  it('parses Valhalla routes without live traffic', () => {
+    // Same digits as the Google example, read with Valhalla's six decimal places
+    const res = parseValhallaRoute({ trip: { summary: { time: 1320, length: 15.4 }, legs: [{ shape: '_p~iF~ps|U_ulLnnqC' }] } });
+    expect(res).toMatchObject({ provider: 'valhalla', durationMin: 22, distanceM: 15400, hasLiveTraffic: false, traffic: 'none' });
     expect(res!.coords).toEqual([
-      [52.52, 13.4],
-      [52.55, 13.45],
+      [3.85, -12.02],
+      [4.07, -12.095],
     ]);
+    expect(parseValhallaRoute({ error_code: 154, error: 'Path distance exceeds the max distance limit' })).toBeNull();
+  });
+
+  it('asks Valhalla for a real bike route, identifies the app and spaces requests', async () => {
+    vi.useFakeTimers();
+    const answer = { trip: { summary: { time: 633, length: 2.992 }, legs: [] } };
+    const fetch = vi.fn().mockImplementation(async () => Response.json(answer));
+    vi.stubGlobal('fetch', fetch);
+    clearRoadCache();
+    try {
+      const from = { name: 'A', lat: 52.5163, lon: 13.3777 };
+      const to = { name: 'B', lat: 52.5208, lon: 13.4094 };
+      const secrets = { tomtomKey: '', googleKey: '' };
+      const bike = fetchRoadRoute({ id: 'b', mode: 'bike', from, to } as SavedRoute, 'valhalla', secrets);
+      const car = fetchRoadRoute({ id: 'c', mode: 'car', from, to } as SavedRoute, 'valhalla', secrets);
+      await vi.advanceTimersByTimeAsync(500);
+      expect(fetch).toHaveBeenCalledTimes(1);
+      await vi.advanceTimersByTimeAsync(700);
+      expect(fetch).toHaveBeenCalledTimes(2);
+      expect((await bike).durationMin).toBe(11);
+      await car;
+      const queries = fetch.mock.calls.map(([url]) => JSON.parse(new URL(url).searchParams.get('json')!));
+      expect(queries.map((q) => q.costing)).toEqual(['bicycle', 'auto']);
+      expect(queries[0].locations).toEqual([
+        { lat: 52.5163, lon: 13.3777 },
+        { lat: 52.5208, lon: 13.4094 },
+      ]);
+      expect(fetch.mock.calls[0][1].headers['X-Client-Id']).toBe('indigo-dev.github.io/homewally');
+    } finally {
+      clearRoadCache();
+      vi.unstubAllGlobals();
+      vi.useRealTimers();
+    }
   });
 
   it('parses TomTom routes with live traffic delay and jam sections', () => {
