@@ -11,7 +11,7 @@ Diese Datei ist die kompakte Verfassung für **jede** Änderung in HomeWally. Al
 | **Produktausrichtung (Wand-Tablet + eigenes Handy, Familie & WG), Betriebsmodi & Sprachregeln** | [specs/product.md](specs/product.md) · Anleitung für Anwender in [docs/GETTING_STARTED.de.md](docs/GETTING_STARTED.de.md) |
 | **Anwender, Erwartungen & funktionale Spec (Personas)** | [specs/personas.md](specs/personas.md) · `specs/personas/<id>.md` · Skill [persona-audit](.agents/skills/persona-audit/SKILL.md) · Ist-Abgleich in [PERSONA_AUDIT.md](PERSONA_AUDIT.md) |
 | **UI, Layout, Farben, Navigation, Tablet/Mobile, Wapp-Referenzen & Abnahme** | [DESIGN_SYSTEM.md](DESIGN_SYSTEM.md) |
-| **Backup, Demo-Daten, Sync, Voice, Widgets, Performance, Spiele & Releases** | [specs/engineering.md](specs/engineering.md) · [docs/RELEASE_CHECKLIST.md](docs/RELEASE_CHECKLIST.md) · [docs/PLAY_STORE_READINESS.md](docs/PLAY_STORE_READINESS.md) |
+| **Backup, Demo-Daten, Sync, Voice, Widgets, Performance, Spiele & Releases** | [specs/engineering.md](specs/engineering.md) · [docs/RELEASE_CHECKLIST.md](docs/RELEASE_CHECKLIST.md) |
 | **Familien-Synchronisierung & Backends** | [specs/family-sync.md](specs/family-sync.md) · [specs/backend.md](specs/backend.md) · Skills `setup-family-sync`, `create-backend` |
 | **Neue Wapp / neues Design erstellen** | Skills `create-wapp`, `create-design` (`.agents/skills/`) |
 | **Bestehende Oberflächen und Widgets reviewen** | Skill [design-review](.agents/skills/design-review/SKILL.md) · Entscheidungen und Nachweise in [DESIGN_REVIEW.md](DESIGN_REVIEW.md) |

@@ -32,7 +32,7 @@ Zwei unabhängige Entscheidungen: womit HomeWally geöffnet wird und wo die Date
 
 | Modus | Stand | Einordnung |
 |---|---|---|
-| **Android-App** | Im Fokus. Verteilung über den internen Test bei Google Play. | Voller Funktionsumfang, optional als Startbildschirm. Bedingungen für die Veröffentlichung stehen in der [Play-Store-Klärung](../docs/PLAY_STORE_READINESS.md). |
+| **Android-App** | Im Fokus. Verteilung über den internen Test bei Google Play. | Voller Funktionsumfang, optional als Startbildschirm. |
 | **Web-App (PWA)** | Verfügbar über [GitHub Pages](https://indigo-dev.github.io/homewally/) | Gleiche Oberfläche. Einschränkungen durch den Browser stehen in der [README](../README.md#android-vs-pwa-feature-overview). |
 
 iOS und Windows als native Apps sind pausiert. Beide Systeme nutzen die Web-App.

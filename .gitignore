@@ -26,5 +26,8 @@ firebase-upgrade.bat
 backends/firebase/.family-local/
 backends/firebase/.family-stage-*
 
+# Internal notes, kept only on this computer
+docs/PLAY_STORE_READINESS.md
+
 # Local design review screenshots
 docs/design/
