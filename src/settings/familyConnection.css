@@ -395,6 +395,8 @@
   }
 
   .fs-callout.warn {
+    /* Border and background carry the warning. The shared .warn text color is too weak on them. */
+    color: var(--text);
     border-color: color-mix(in srgb, var(--accent) 40%, var(--line));
     background: color-mix(in srgb, var(--accent) 8%, var(--surface-2));
   }
