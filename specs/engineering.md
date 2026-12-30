@@ -27,7 +27,7 @@ Jedes Feature mit Nutzereinstellungen oder gespeicherten Daten muss durchgängig
     1. `backends/firebase/firestore.rules` (`validDomain`) + neue Regelversion/SHA-256 in `backends/firebase/template.v1.json` & `template.mjs` (inkl. Vorgänger-Hash in `knownPreviousRules`).
     2. `backends/firebase/domain-sync.mjs` (`EXTENDED_DOMAINS`) & `src/lib/familyDomains.ts` (`SYNC_DOMAINS`, `EXTENDED_SYNC_DOMAINS`, `DOMAIN_PREREQUISITES`, `DomainPayloadMap`).
     3. Adapter (`read`, `apply`, `subscribe`) + `DOMAIN_TO_MODULE` in `src/lib/familyDomainBridge.ts` (nie `demo`-Einträge, Foto-Data-URLs, API-Keys oder rein lokale UI-Koordinaten hochladen).
-    4. Tests in `src/lib/familyDomains.test.ts` & `scripts/family-domain-live.test.mjs`, sowie `public/privacy.html` (DE & EN) + `node scripts/prepare-privacy.mjs`.
+    4. Tests in `src/lib/familyDomains.test.ts` & `scripts/family-domain-live.test.mjs`, sowie `public/privacy.html` (DE & EN).
 
 ---
 

@@ -1,4 +1,4 @@
-import { existsSync, readFileSync } from 'node:fs';
+import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { IDBFactory } from 'fake-indexeddb';
@@ -33,7 +33,7 @@ describe('Milestone 4 · Release Gate, Fallback & Multi-Platform Contract', () =
     expect(manifest).toContain('android:name="android.hardware.location.gps" android:required="false"');
   });
 
-  it('keeps PWA manifest, Service Worker cache rollback, and privacy policy consistent across offline and hosting copies', () => {
+  it('keeps PWA manifest, Service Worker cache rollback, and privacy policy consistent', () => {
     const sw = readFileSync(resolve(ROOT, 'public/sw.js'), 'utf8');
     expect(sw).toContain('__BUILD_ID__');
     expect(sw).toContain('/__family_project');
@@ -50,10 +50,6 @@ describe('Milestone 4 · Release Gate, Fallback & Multi-Platform Contract', () =
     expect(privacy).toContain('Familienverbindung');
     expect(privacy).toContain('Family connection');
     expect(privacy).toContain('CAMERA');
-    const hosted = resolve(ROOT, 'hosting/privacy/index.html');
-    if (existsSync(hosted)) {
-      expect(readFileSync(hosted, 'utf8')).toBe(privacy);
-    }
   });
 
   it('verifies Windows WebView2 host project (x64 & arm64) and bridge security boundaries', async () => {

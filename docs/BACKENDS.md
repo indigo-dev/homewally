@@ -188,7 +188,7 @@ Ablauf:
 - **Keine Ende-zu-Ende-Verschlüsselung:** Der Google-Projektinhaber und aktive Familiengeräte können alle synchronisierten Wapp-Daten im eigenen Projekt lesen.
 - **Datenumfang:** Alle auf einem verbundenen Gerät aktiven Familien-Wapps synchronisieren automatisch denselben Familienstand (23 Domains: Einkaufsliste, Familienmitglieder ohne Foto-Avatare, Pinnwand, Mein Tag, eigene Termine inkl. Serien/Zeitzonen, Essensplan & eigene Rezepte, Geburtstage, Schule, Müllkalender, Vorrat, Putzplan, Erinnerungen, Haustiere, Gesundheit, WG, Spiele-Bestenlisten, Wetter-Orte, Abfahrten-Haltestellen, Studium, Timer-Sitzungen, Finanzen, Medikamente und Training) sowie anonyme Geräte-IDs und Rollen. **Immer lokal** bleiben Zyklus, Fotos & Foto-Avatare, App-Launcher, Erinnerungs-Schlummerzustände, Geräteeinstellungen, externe Kalenderlinks, Kaufhäufigkeiten und API-Schlüssel.
 - **Gemeinsame Geräte & Kopien:** Auf einem entsperrten Wand-Tablet schützt die App nicht vor anderen Personen im Raum. Beim Entzug verliert ein Gerät den Serverzugriff; bereits geladene oder exportierte JSON-Kopien müssen lokal entfernt werden.
-- **Datenschutzerklärung:** Die vollständige zweisprachige Erklärung liegt in [`public/privacy.html`](../public/privacy.html) (identisch zur gehosteten Fassung unter <https://homewally-privacy.web.app/>).
+- **Datenschutzerklärung:** Die vollständige zweisprachige Erklärung liegt in [`public/privacy.html`](../public/privacy.html) (identisch zur gehosteten Fassung unter <https://indigo-dev.github.io/homewally/privacy.html>).
 
 ---
 

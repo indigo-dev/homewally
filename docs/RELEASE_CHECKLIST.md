@@ -7,17 +7,14 @@ Diese Checkliste definiert das verbindliche Abnahme-, Verteilungs- und Rückfall
 ## 1. Automatisches Release-Gate (Pflicht vor jedem Tag / Release)
 
 ```powershell
-# 1. Datenschutzerklärung synchronisieren (public/privacy.html -> hosting/privacy/index.html)
-node scripts/prepare-privacy.mjs
-
-# 2. Vollständige Code- & Testprüfung (Typecheck, Lint, Format, alle Vitest-Suiten inkl. release-gate & play-sync)
+# 1. Vollständige Code- & Testprüfung (Typecheck, Lint, Format, alle Vitest-Suiten inkl. release-gate & play-sync)
 npm.cmd run check
 
-# 3. Aktive Ziel-Builds prüfen (Web / PWA & Android)
+# 2. Aktive Ziel-Builds prüfen (Web / PWA & Android)
 npm.cmd run build
 npm.cmd run build:native
 
-# 4. Abhängigkeiten prüfen
+# 3. Abhängigkeiten prüfen
 npm.cmd audit --omit=dev
 ```
 
@@ -27,10 +24,10 @@ npm.cmd audit --omit=dev
 
 - [ ] Vor einer Freigabe außerhalb des internen Tests: Lizenzen und Bedingungen aller Bausteine und Online-Dienste geklärt, Angaben in der Play Console vollständig.
 - [ ] Aussagen zum Abgleich im Store-Text stimmen mit `SYNC_DOMAINS` überein. Gesundheit, Medikamente, Training und Finanzen werden bei aktiver Familienverbindung geteilt.
-- [ ] [`public/privacy.html`](../public/privacy.html) und `hosting/privacy/index.html` sind byte-identisch (`node scripts/prepare-privacy.mjs`) und enthalten in **DE & EN**: lokale Speicherung, optionale externe Dienste, optionale Familienverbindung (eigenes Firebase-Projekt, keine E2EE, `EXCLUDED_LOCAL_DOMAINS` lokal), Mikrofon/Standort/Kamera (`CAMERA` optional, nur im RAM).
+- [ ] [`public/privacy.html`](../public/privacy.html) enthält in **DE & EN**: lokale Speicherung, optionale externe Dienste, optionale Familienverbindung (eigenes Firebase-Projekt, keine E2EE, `EXCLUDED_LOCAL_DOMAINS` lokal), Mikrofon/Standort/Kamera (`CAMERA` optional, nur im RAM).
 - [ ] [`play/listings/de-DE/full-description.txt`](../play/listings/de-DE/full-description.txt) und [`play/listings/en-US/full-description.txt`](../play/listings/en-US/full-description.txt) stimmen mit App-Funktionsumfang und Datenschutzerklärung überein (≤ 4.000 Zeichen).
 - [ ] [`android/app/src/main/AndroidManifest.xml`](../android/app/src/main/AndroidManifest.xml) markiert Kamera, Mikrofon und GPS mit `android:required="false"`, damit Wand-Tablets ohne Kamera im Play Store kompatibel bleiben.
-- [ ] Bei Änderungen an `play/` den manuellen Workflow **Play Store Listing Sync** (`.github/workflows/play-store.yml`) ausführen; bei Änderungen an `public/privacy.html` das separate Datenschutz-Hosting aktualisieren.
+- [ ] Bei Änderungen an `play/` den manuellen Workflow **Play Store Listing Sync** (`.github/workflows/play-store.yml`) ausführen. Änderungen an `public/privacy.html` veröffentlicht der Pages-Workflow beim Push auf `main`.
 
 ---
 

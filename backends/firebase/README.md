@@ -1,6 +1,6 @@
 # HomeWally · Lokaler Einkaufspilot
 
-Der Test verwendet nur künstliche Daten. Er startet drei unabhängige Firebase-Clients in einem Node-Prozess. Die öffentliche App, das Android-Paket und das Firebase-Hosting im Repository-Stamm laden diese Testdateien nicht.
+Der Test verwendet nur künstliche Daten. Er startet drei unabhängige Firebase-Clients in einem Node-Prozess. Die öffentliche App und das Android-Paket laden diese Testdateien nicht.
 
 Für eine [lokale Einrichtungsvorschau](../../docs/BACKENDS.md) genügt `npm run backend:setup` im Repository-Stamm. Die folgenden Voraussetzungen betreffen nur den separaten Emulatortest.
 

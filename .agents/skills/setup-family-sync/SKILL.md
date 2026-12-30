@@ -10,7 +10,7 @@ Use this skill whenever a user asks to set up, inspect, upgrade, compact tombsto
 ## Hard Security Boundaries (Never Violate)
 
 1. **Never ask for, accept, store, log, or paste secrets:** No OAuth tokens, refresh tokens, `serviceAccountKey.json`, or Firebase private keys in chat, QR codes, Git, backups, or CLI arguments. Authentication always stays inside the user's local `firebase login` CLI session.
-2. **Never use a shared or existing production project:** Always require a dedicated, empty Firebase project in the free **Spark** plan (`billingEnabled: false`, empty `billingAccountName`). Never touch the HomeWally privacy hosting project (`hosting/privacy`), AI Studio project, Cloudflare Worker, or Android signing keys.
+2. **Never use a shared or existing production project:** Always require a dedicated, empty Firebase project in the free **Spark** plan (`billingEnabled: false`, empty `billingAccountName`). Never touch the former HomeWally privacy hosting project (`homewally-privacy`), AI Studio project, Cloudflare Worker, or Android signing keys.
 3. **Never overwrite unknown rules or foreign data:** If inspection reports `rules`, `foreign`, `billing`, `database`, or `non-anonymous-auth`, **stop immediately** and explain the finding.
 4. **Always inspect/preview before any write:** Run `--cloud-plan` or `--dry-run` first, review planned steps with the user, and require explicit interactive confirmation (`APPLY`, `UPGRADE`, `COMPACT`, `ADMIN`+`RECOVER`, `TEARDOWN <projectId>`).
 5. **Never delete the Google Cloud / Firebase project automatically:** Teardown only locks rules, removes known HomeWally documents/subcollections, and deletes verified anonymous Auth accounts.

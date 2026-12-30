@@ -12,7 +12,6 @@ _claude-*
 .firebase/
 firebase-debug*.log
 backends/firebase/*-debug*.log
-hosting/privacy/
 # Downloaded offline wake-word model (fetched via `npm run wakeword:fetch`)
 android/app/src/main/assets/wakeword/
 
