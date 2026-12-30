@@ -1,39 +1,26 @@
-import { existsSync, readFileSync } from 'node:fs';
+import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 
-describe('android kws keywords.txt', () => {
-  it('stays valid for sherpa-onnx EncodeBase (no spaces inside @name, all BPE tokens exist)', () => {
-    const dir = join(process.cwd(), 'android', 'app', 'src', 'main', 'assets', 'kws');
-    const raw = readFileSync(join(dir, 'keywords.txt'));
-    expect(raw[0]).not.toBe(0xef); // no UTF-8 BOM
+const read = (...parts) => readFileSync(join(process.cwd(), ...parts), 'utf8');
 
-    const tokensPath = join(dir, 'tokens.txt');
-    const vocab = existsSync(tokensPath)
-      ? new Set(
-          readFileSync(tokensPath, 'utf8')
-            .split(/\r?\n/)
-            .map((l) => l.trim().split(/\s+/)[0])
-            .filter(Boolean),
-        )
-      : null;
+describe('android wake word', () => {
+  const fetchScript = read('scripts', 'fetch-wakeword.mjs');
+  const engine = read('android/app/src/main/java/io/github/indigodev/homewally/WakeWordEngine.java');
 
-    const lines = raw
-      .toString('utf8')
-      .split(/\r?\n/)
-      .map((l) => l.trim())
-      .filter(Boolean);
-    expect(lines.length).toBeGreaterThan(0);
+  it('downloads exactly the model that the engine loads, pinned by checksum', () => {
+    const model = /const MODEL_NAME = '([^']+)'/.exec(fetchScript)?.[1];
+    expect(model).toBeTruthy();
+    expect(engine).toContain(`MODEL_NAME = "${model}"`);
+    expect(engine).toContain('MODEL_ASSETS = "wakeword"');
+    expect(fetchScript).toMatch(/MODEL_SHA256 = '[0-9a-f]{64}'/);
+  });
 
-    for (const line of lines) {
-      // sherpa-onnx splits every line on whitespace; any word after `@Label` is parsed as a BPE token!
-      const parts = line.split(/\s+/);
-      const tokens = parts.filter((p) => !p.startsWith('@') && !p.startsWith(':') && !p.startsWith('#'));
-      expect(tokens.length).toBeGreaterThan(0);
-      for (const tok of tokens) {
-        expect(tok).toBe(tok.toUpperCase());
-        if (vocab) expect(vocab.has(tok), `Unknown KWS token "${tok}" in line "${line}"`).toBe(true);
-      }
-    }
+  it('uses a valid closed grammar that contains the wake phrase and an escape for other speech', () => {
+    const literal = /GRAMMAR = ("(?:[^"\\]|\\.)*")/.exec(engine)?.[1];
+    const grammar = JSON.parse(JSON.parse(literal));
+    const phrase = /PHRASE = "([^"]+)"/.exec(engine)?.[1];
+    expect(grammar).toContain(phrase);
+    expect(grammar).toContain('[unk]');
   });
 });

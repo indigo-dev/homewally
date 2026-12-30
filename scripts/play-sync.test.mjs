@@ -49,42 +49,17 @@ describe('Play Store metadata & privacy policy', () => {
 
     const proguard = readFileSync(resolve(ROOT, 'android/app/proguard-rules.pro'), 'utf8');
     expect(proguard).toContain('io.github.indigodev.homewally.**');
-    expect(proguard).toContain('com.k2fsa.sherpa.onnx.**');
+    expect(proguard).toContain('org.vosk.**');
+    expect(proguard).toContain('com.sun.jna.**');
     expect(proguard).toContain('com.getcapacitor.**');
   });
 
-  it('fetches the dynamic-shape KWS model (not the broken pre-processed -mobile variant) and avoids sticky crash loops', () => {
-    const fetchScript = readFileSync(resolve(ROOT, 'scripts/fetch-wakeword.mjs'), 'utf8');
-    expect(fetchScript).toContain("const MODEL_DIR = 'sherpa-onnx-kws-zipformer-gigaspeech-3.3M-2024-01-01';");
-    expect(fetchScript).not.toContain('3.3M-2024-01-01-mobile');
-
+  it('avoids sticky crash loops and keeps the microphone button usable', () => {
     const service = readFileSync(resolve(ROOT, 'android/app/src/main/java/io/github/indigodev/homewally/WakeWordService.java'), 'utf8');
     expect(service).not.toContain('START_STICKY');
 
     const mainActivity = readFileSync(resolve(ROOT, 'android/app/src/main/java/io/github/indigodev/homewally/MainActivity.java'), 'utf8');
     expect(mainActivity).toContain('setOnLongClickListener');
     expect(mainActivity).toContain('EDIT_TEXT_TYPE');
-
-    const keywords = readFileSync(resolve(ROOT, 'android/app/src/main/assets/kws/keywords.txt'), 'utf8')
-      .split(/\r?\n/)
-      .map((l) => l.trim())
-      .filter(Boolean);
-    expect(keywords.length).toBeGreaterThanOrEqual(10);
-    // When tokens.txt is present locally (after wakeword:fetch), every BPE token in keywords.txt must exist in tokens.txt
-    const tokensPath = resolve(ROOT, 'android/app/src/main/assets/kws/tokens.txt');
-    if (existsSync(tokensPath)) {
-      const vocab = new Set(
-        readFileSync(tokensPath, 'utf8')
-          .split(/\r?\n/)
-          .map((l) => l.split(' ')[0])
-          .filter(Boolean),
-      );
-      for (const line of keywords) {
-        const tokenPart = line.split('@')[0].trim();
-        for (const tok of tokenPart.split(/\s+/)) {
-          expect(vocab.has(tok)).toBe(true);
-        }
-      }
-    }
   });
 });

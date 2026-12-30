@@ -1,4 +1,4 @@
-# ProGuard / R8 rules for HomeWally (Capacitor 8 + sherpa-onnx JNI)
+# ProGuard / R8 rules for HomeWally (Capacitor 8 + Vosk via JNA)
 
 # Preserve readable stack traces for Play Console crash reports
 -keepattributes *Annotation*,Signature,InnerClasses,EnclosingMethod,SourceFile,LineNumberTable
@@ -10,8 +10,10 @@
     @android.webkit.JavascriptInterface <methods>;
 }
 
-# sherpa-onnx offline wake-word engine (C++ JNI looks up Kotlin/Java classes and fields reflectively)
--keep class com.k2fsa.sherpa.onnx.** { *; }
+# Vosk offline wake-word engine: JNA maps native functions and fields to these classes by name
+-keep class org.vosk.** { *; }
+-keep class com.sun.jna.** { *; }
+-dontwarn java.awt.**
 -keepclassmembers class * {
     native <methods>;
 }

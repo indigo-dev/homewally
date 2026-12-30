@@ -13,10 +13,8 @@ _claude-*
 firebase-debug*.log
 backends/firebase/*-debug*.log
 hosting/privacy/
-# Downloaded offline wake-word engine & model (fetched via `npm run wakeword:fetch`)
-android/app/libs/sherpa-onnx-*.aar
-android/app/src/main/assets/kws/*.onnx
-android/app/src/main/assets/kws/tokens.txt
+# Downloaded offline wake-word model (fetched via `npm run wakeword:fetch`)
+android/app/src/main/assets/wakeword/
 
 android/app/google-services.json
 

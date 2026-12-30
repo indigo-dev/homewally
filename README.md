@@ -125,7 +125,7 @@ Developers can [simulate a read-only Firebase inventory check](docs/BACKENDS.md#
   opens any area or directly launches built-in games (e.g. “Start Mini Golf”), starts or wakes from the
   screensaver, and launches installed Android apps (e.g. “Start Netflix”). See [VOICE_COMMANDS.md](VOICE_COMMANDS.md)
   (or Settings → Voice control → All commands) for the complete command reference. In the Android app, an optional
-  100% offline **“OK Wally”** wake word (via `sherpa-onnx`, off by default) can be toggled anytime by pressing and
+  100% offline **“OK Wally”** wake word (via Vosk, off by default) can be toggled anytime by pressing and
   holding the microphone button (or in Settings → Voice control) – it also works over the photo frame and automatically
   pauses during quiet hours. **Settings → Voice control → Test wake word** counts local detections without a voice
   command or API key.
@@ -325,7 +325,7 @@ bar), supports native location access for weather and reads voice answers and op
 
 - Native project: `android/`; configuration: `capacitor.config.ts` (package name `io.github.indigodev.homewally` –
   fixed in the Play Store, never change it).
-- Build locally: `npm run android:sync` (downloads the offline `sherpa-onnx` wake-word library & model via
+- Build locally: `npm run android:sync` (downloads the offline Vosk wake-word model, about 40 MB, via
   `npm run wakeword:fetch`, builds the web bundle and runs `cap sync`), then open `android/` in Android Studio.
 - App icon: adaptive icon (background, foreground and a monochrome layer for themed icons) as vector drawables in
   `android/app/src/main/res/drawable/`; the web icons are in `public/`.

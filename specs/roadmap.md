@@ -59,7 +59,7 @@ Die folgenden vier Pakete ersetzen die kleinteilige Phasenplanung. Die bisherige
 
 ## Parallel offen
 
-- **Öffentliche Freigabe im Play Store:** Kostenlos und werbefrei, Zielgruppe Erwachsene. Vorher das Modell für das Aktivierungswort durch eines mit klarer Lizenz ersetzen und Splid klären.
+- **Öffentliche Freigabe im Play Store:** Kostenlos und werbefrei, Zielgruppe Erwachsene. Vorher das neue Aktivierungswort (Vosk) auf dem Tablet mit echten Stimmen, Akku und Speicherbedarf prüfen und Splid klären.
 - **Eigener Server über Docker (in Planung):** Alternative zum Firebase-Projekt. Zuerst die [offenen Entscheidungen](product.md#eigener-server--rahmen-für-die-planung) klären, dann den Adapter nach Vertrag bauen.
 - Splid-Zugriff über Android-Build-Secrets und private Worker-Secrets. Der Client-Key bleibt aus Android extrahierbar. Anbieterfreigabe und Live-Test sind offen. Keine echten Gruppen für automatisierte Tests verwenden. Die [Datenschutzerklärung](https://homewally-privacy.web.app/) bleibt auf Firebase Hosting.
 - Regressionstests auf echten Geräten für Kalenderimport, Wapps, Wetter, Gruppen und Backup fortführen.

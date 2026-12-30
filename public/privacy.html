@@ -209,9 +209,9 @@
         <ul>
           <li>
             <strong>Mikrofon (<code>RECORD_AUDIO</code>, <code>FOREGROUND_SERVICE_MICROPHONE</code>):</strong> Optional für Sprachbefehle,
-            das komplett offline laufende Aktivierungswort „OK Wally“ (lokale Erkennung per <code>sherpa-onnx</code>) sowie die optionale
-            Stille-Erkennung zum automatischen Bildschirm-Abschalten. Die lokale Erkennung verarbeitet Audio ausschließlich im
-            Arbeitsspeicher des Geräts – es wird nichts gespeichert oder übertragen.
+            das komplett offline laufende Aktivierungswort „OK Wally“ (lokale Erkennung per Vosk) sowie die optionale Stille-Erkennung zum
+            automatischen Bildschirm-Abschalten. Die lokale Erkennung verarbeitet Audio ausschließlich im Arbeitsspeicher des Geräts – es
+            wird nichts gespeichert oder übertragen.
           </li>
           <li>
             <strong>Standort (<code>ACCESS_COARSE_LOCATION</code> / <code>ACCESS_FINE_LOCATION</code>):</strong>
@@ -339,8 +339,8 @@
         <ul>
           <li>
             <strong>Microphone (<code>RECORD_AUDIO</code>, <code>FOREGROUND_SERVICE_MICROPHONE</code>):</strong> Optional, used for voice
-            commands, completely offline on-device “OK Wally” wake-word detection (<code>sherpa-onnx</code>), and optional room-silence
-            auto-sleep. Wake-word and silence detection happen strictly in memory without storing or uploading audio for detection.
+            commands, completely offline on-device “OK Wally” wake-word detection (Vosk), and optional room-silence auto-sleep. Wake-word
+            and silence detection happen strictly in memory without storing or uploading audio for detection.
           </li>
           <li>
             <strong>Location (<code>ACCESS_COARSE_LOCATION</code> / <code>ACCESS_FINE_LOCATION</code>):</strong> Optional for weather and

@@ -1,89 +1,67 @@
-// Downloads the Android offline wake-word engine (sherpa-onnx AAR, 16 KB page-size compliant for Android 15/16)
-// and the small (~3.3M int8) English/bilingual keyword-spotting model for "OK Wally".
+// Downloads the offline speech model for the Android wake word "OK Wally" (Vosk, English, Apache 2.0).
+// The matching Vosk library comes from Maven Central through android/app/build.gradle.
 // Run automatically by `npm run android:sync` and `.github/workflows/android.yml`.
 //
-//   node scripts/fetch-wakeword.mjs           -> fetch what is missing
-//   node scripts/fetch-wakeword.mjs --force   -> re-download everything
+//   node scripts/fetch-wakeword.mjs           -> fetch if it is missing
+//   node scripts/fetch-wakeword.mjs --force   -> download again
 import { execFileSync } from 'node:child_process';
-import { copyFileSync, existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { createHash } from 'node:crypto';
+import { cpSync, existsSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 
-const SHERPA_VERSION = '2.0.3';
-const AAR_NAME = `sherpa-onnx-${SHERPA_VERSION}.aar`;
-const AAR_URL = `https://github.com/k2-fsa/sherpa-onnx/releases/download/v${SHERPA_VERSION}/${AAR_NAME}`;
-const AAR_DEST = join('android', 'app', 'libs', AAR_NAME);
+// Keep in step with MODEL_NAME in WakeWordEngine.java
+const MODEL_NAME = 'vosk-model-small-en-us-0.15';
+const MODEL_URL = `https://alphacephei.com/vosk/models/${MODEL_NAME}.zip`;
+const MODEL_SHA256 = '30f26242c4eb449f948e42cb302dd7a686cb29a3423a8367f99ff41780942498';
+const ASSETS_DIR = join('android', 'app', 'src', 'main', 'assets');
+const MODEL_DEST = join(ASSETS_DIR, 'wakeword', MODEL_NAME);
+const MODEL_FILES = ['am/final.mdl', 'conf/model.conf', 'graph/HCLr.fst', 'graph/Gr.fst', 'ivector/final.ie'];
 
-// IMPORTANT: Use the standard (non-"-mobile") archive. The "-mobile" variant ran `onnx.quant.pre_process`,
-// which constant-folds dynamic shapes into static `ortshared_*` tensors and crashes ONNX Runtime in
-// `/downsample/Reshape_1` (`Input shape:{17,1,128}, requested shape:{8,2,1,128}`) under sherpa-onnx 2.x.
-const MODEL_DIR = 'sherpa-onnx-kws-zipformer-gigaspeech-3.3M-2024-01-01';
-const MODEL_URL = `https://github.com/k2-fsa/sherpa-onnx/releases/download/kws-models/${MODEL_DIR}.tar.bz2`;
-const ASSETS_DIR = join('android', 'app', 'src', 'main', 'assets', 'kws');
+// Downloads of the previous sherpa-onnx engine. Left in place, they would still be packed into local builds.
+const LEGACY_FILES = [
+  join('android', 'app', 'libs', 'sherpa-onnx-2.0.3.aar'),
+  ...['encoder.onnx', 'decoder.onnx', 'joiner.onnx', 'tokens.txt'].map((f) => join(ASSETS_DIR, 'kws', f)),
+];
 
-const force = process.argv.includes('--force');
-
-async function download(url, dest) {
-  console.log(`Downloading ${url} ...`);
-  const res = await fetch(url, { redirect: 'follow' });
-  if (!res.ok) throw new Error(`HTTP ${res.status} for ${url}`);
-  const buf = Buffer.from(await res.arrayBuffer());
-  writeFileSync(dest, buf);
-  console.log(`  saved ${(buf.length / 1024 / 1024).toFixed(1)} MB -> ${dest}`);
-}
-
-async function ensureAar() {
-  if (!force && existsSync(AAR_DEST)) {
-    console.log(`AAR already present: ${AAR_DEST}`);
+function unzip(archive, dest) {
+  if (process.platform === 'linux') {
+    execFileSync('unzip', ['-q', archive, '-d', dest], { stdio: 'inherit' });
     return;
   }
-  mkdirSync(join('android', 'app', 'libs'), { recursive: true });
-  await download(AAR_URL, AAR_DEST);
+  // bsdtar on Windows and macOS reads zip files. Git Bash has its own tar that does not, hence the full path.
+  const tar = process.platform === 'win32' ? join(process.env.SystemRoot ?? 'C:\\Windows', 'System32', 'tar.exe') : 'tar';
+  execFileSync(tar, ['-xf', archive, '-C', dest], { stdio: 'inherit' });
 }
 
 async function ensureModel() {
-  const expected = ['encoder.onnx', 'decoder.onnx', 'joiner.onnx', 'tokens.txt'];
-  const encoderPath = join(ASSETS_DIR, 'encoder.onnx');
-  const hasBrokenPreprocessedEncoder =
-    existsSync(encoderPath) && readFileSync(encoderPath).toString('latin1').includes('onnx.quant.pre_process');
-  if (!force && !hasBrokenPreprocessedEncoder && expected.every((f) => existsSync(join(ASSETS_DIR, f)))) {
-    console.log(`KWS model already present in ${ASSETS_DIR}`);
+  const force = process.argv.includes('--force');
+  if (!force && MODEL_FILES.every((f) => existsSync(join(MODEL_DEST, f)))) {
+    console.log(`Wake-word model already present: ${MODEL_DEST}`);
     return;
   }
-  if (hasBrokenPreprocessedEncoder) {
-    console.log('Replacing legacy pre-processed mobile encoder.onnx with standard dynamic-shape model...');
-  }
-  mkdirSync(ASSETS_DIR, { recursive: true });
-  const tmp = mkdtempSync(join(tmpdir(), 'homewally-kws-'));
+  const tmp = mkdtempSync(join(tmpdir(), 'homewally-wakeword-'));
   try {
-    const archive = join(tmp, `${MODEL_DIR}.tar.bz2`);
-    await download(MODEL_URL, archive);
-    execFileSync('tar', ['-xjf', archive, '-C', tmp], { stdio: 'inherit' });
-    const extracted = join(tmp, MODEL_DIR);
-    const files = readdirSync(extracted);
-    const pick = (prefix, preferInt8 = true) => {
-      const hits = files.filter((f) => f.startsWith(prefix) && f.endsWith('.onnx'));
-      if (preferInt8) {
-        const q = hits.find((f) => f.includes('.int8.'));
-        if (q) return q;
-      }
-      return hits.find((f) => !f.includes('.int8.')) ?? hits[0];
-    };
-    const encoder = pick('encoder-', true);
-    const decoder = pick('decoder-', false);
-    const joiner = pick('joiner-', true);
-    if (!encoder || !decoder || !joiner || !files.includes('tokens.txt')) {
-      throw new Error(`Unexpected files in ${MODEL_DIR}: ${files.join(', ')}`);
-    }
-    copyFileSync(join(extracted, encoder), join(ASSETS_DIR, 'encoder.onnx'));
-    copyFileSync(join(extracted, decoder), join(ASSETS_DIR, 'decoder.onnx'));
-    copyFileSync(join(extracted, joiner), join(ASSETS_DIR, 'joiner.onnx'));
-    copyFileSync(join(extracted, 'tokens.txt'), join(ASSETS_DIR, 'tokens.txt'));
-    console.log(`Extracted model (${encoder}, ${decoder}, ${joiner}, tokens.txt) -> ${ASSETS_DIR}`);
+    console.log(`Downloading ${MODEL_URL} ...`);
+    const res = await fetch(MODEL_URL);
+    if (!res.ok) throw new Error(`HTTP ${res.status} for ${MODEL_URL}`);
+    const data = Buffer.from(await res.arrayBuffer());
+    const hash = createHash('sha256').update(data).digest('hex');
+    if (hash !== MODEL_SHA256) throw new Error(`Unexpected checksum for ${MODEL_URL}: ${hash}`);
+    const archive = join(tmp, 'model.zip');
+    writeFileSync(archive, data);
+    unzip(archive, tmp);
+    const extracted = join(tmp, MODEL_NAME);
+    const missing = MODEL_FILES.filter((f) => !existsSync(join(extracted, f)));
+    if (missing.length) throw new Error(`Missing files in ${MODEL_NAME}: ${missing.join(', ')}`);
+    rmSync(MODEL_DEST, { recursive: true, force: true });
+    mkdirSync(MODEL_DEST, { recursive: true });
+    cpSync(extracted, MODEL_DEST, { recursive: true });
+    console.log(`Extracted ${MODEL_NAME} (${(data.length / 1024 / 1024).toFixed(1)} MB download) -> ${MODEL_DEST}`);
   } finally {
     rmSync(tmp, { recursive: true, force: true });
   }
 }
 
-await ensureAar();
+for (const file of LEGACY_FILES) rmSync(file, { force: true });
 await ensureModel();
