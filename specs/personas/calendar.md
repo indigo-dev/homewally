@@ -33,6 +33,7 @@ Der Kalender ist das gemeinsame Zeitgedächtnis des Haushalts. Er macht sichtbar
 - **Echter Familienalltag statt Idealwelt:** Ganztägige und mehrtägige Einträge, wiederkehrende Serien sowie saubere Einzelausnahmen (z. B. Ausfall in den Ferien) funktionieren verlässlich.
 - **Sichtbare Konflikte:** Gleichzeitige Termine verschiedener Haushaltsmitglieder bleiben lesbar nebeneinander erkennbar, statt sich gegenseitig zu verdecken.
 - **Brücke zu bestehenden Kalendern:** Bereits vorhandene berufliche oder private Kalender lassen sich sinnvoll einbeziehen, ohne alles doppelt pflegen zu müssen.
+- **Einmal eingebunden, überall gleich:** Ein für den Haushalt eingebundener Kalender erscheint auf allen Geräten mit denselben Personen, ohne ihn mehrfach einzurichten. Ist der Stand veraltet, ist das erkennbar.
 - **Mein Kalender auf meinem Handy:** Ist eine Person gewählt, stehen ihre eigenen und die gemeinsamen Einträge im Blick. Termine und Aufgaben, die nur andere betreffen, erscheinen erst wieder unter „Alle“.
 
 ## 5. Ausdrückliche Nicht-Erwartungen
@@ -47,6 +48,7 @@ Der Kalender ist das gemeinsame Zeitgedächtnis des Haushalts. Er macht sichtbar
 
 - **Schutz vor versehentlichem Löschen:** Kinder sollen ihre Termine sehen und je nach Alter eigene harmlose Einträge machen können, ohne aus Versehen wichtige Arzt-, Reise- oder Arbeitstermine anderer zu entfernen.
 - **Diskretion für Überraschungen und Privates:** Nicht jeder Termin darf mit allen Details offen an der Wand stehen (z. B. Geburtstagsüberraschung, persönlicher Facharzttermin); Zeit als belegt zu zeigen muss ohne Preisgabe des Anlasses möglich sein.
+- **Teilen ist eine bewusste Entscheidung:** Ein privat eingebundener Kalender erreicht andere erst, wenn jemand das ausdrücklich einschaltet. Endet das Teilen, verschwinden die Termine bei den anderen, ohne dass der eigene Kalender verloren geht. Verdeckte Termine geben auch auf anderen Geräten nur die belegte Zeit preis.
 - **Verlässliche Synchronität:** Alle im Haushalt richten ihren Alltag nach diesen Zeiten aus – veraltete Stände oder verlorene Einträge zerstören das Vertrauen sofort.
 
 ## 7. Prüfszenarien
@@ -56,3 +58,4 @@ Der Kalender ist das gemeinsame Zeitgedächtnis des Haushalts. Er macht sichtbar
 3. **Ausnahme in einer Serie:** Das wöchentliche Training fällt nächste Woche aus und beginnt in zwei Wochen ausnahmsweise 30 Minuten früher. *Erfolg:* Nur die beiden betroffenen Termine ändern sich; alle übrigen Termine der Serie bleiben unverändert.
 4. **Diskreter Termin trotz Planung:** Eine Person blockt einen Nachmittag für die Vorbereitung einer Geburtstagsüberraschung für den Partner. *Erfolg:* Die Abwesenheit ist für die Alltagsplanung sichtbar, der eigentliche Inhalt bleibt jedoch verborgen.
 5. **Kurzfristige Verschiebung unterwegs:** Ein Termin verschiebt sich unterwegs um zwei Stunden und wird am Smartphone angepasst. *Erfolg:* Zu Hause am Wand-Tablet erscheint zeitnah die neue Uhrzeit, sodass niemand umsonst wartet.
+6. **Vereinskalender für alle:** Ein Elternteil bindet den Trainingskalender eines Kindes einmal für den Haushalt ein. *Erfolg:* Alle sehen die Trainings beim richtigen Kind, auch auf Handys, auf denen nichts eingerichtet wurde. Der private Arbeitskalender auf dem Handy des Elternteils bleibt dort.
