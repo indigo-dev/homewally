@@ -132,10 +132,7 @@ export function WeatherModule() {
           <a href="https://brightsky.dev/" target="_blank" rel="noreferrer">
             Bright Sky
           </a>{' '}
-          {t('weather.credit3')} ·{' '}
-          <a href="https://www.rainviewer.com/" target="_blank" rel="noreferrer">
-            RainViewer
-          </a>
+          {t('weather.credit3')}
         </p>
       </div>
       {sheet && <PlacesSheet picking={sheet === 'list'} onClose={() => setSheet(null)} />}

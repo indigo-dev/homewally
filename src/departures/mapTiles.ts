@@ -1,6 +1,7 @@
 import type L from 'leaflet';
 import { useEffect, useState } from 'react';
 import { getLanguage, t } from '../i18n';
+import { platform } from '../native/platform';
 import type { MapStyleId } from '../lib/departures';
 import type { TrafficLevel, TrafficProvider } from '../lib/roadRouting';
 
@@ -14,9 +15,11 @@ export const OSM_ATTR = '&copy; <a href="https://www.openstreetmap.org/copyright
 const OFM_ATTR =
   '&copy; <a href="https://openfreemap.org">OpenFreeMap</a> &copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>';
 const CYCLOSM_ATTR =
-  '&copy; <a href="https://www.cyclosm.org/">CyclOSM</a> &copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>';
+  '&copy; <a href="https://www.cyclosm.org/">CyclOSM</a> · <a href="https://www.openstreetmap.fr/">OpenStreetMap France</a> &copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>';
+const HOT_ATTR =
+  '&copy; <a href="https://www.hotosm.org/">Humanitarian OpenStreetMap Team</a> · <a href="https://www.openstreetmap.fr/">OpenStreetMap France</a> &copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>';
 const OPENTOPO_ATTR =
-  '&copy; <a href="https://opentopomap.org">OpenTopoMap</a> &copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>';
+  '&copy; <a href="https://opentopomap.org">OpenTopoMap</a> (<a href="https://creativecommons.org/licenses/by-sa/3.0/">CC BY-SA</a>) &copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>, SRTM';
 
 export const TRAFFIC_COLORS: Record<TrafficLevel, string> = {
   free: '#16a34a',
@@ -36,6 +39,9 @@ export interface MapTileConfig {
   needsDarkFilter: boolean;
   trafficOverlayUrl?: string;
 }
+
+/** OpenStreetMap wants apps to use their own user agent (capacitor.config.ts) and no referrer; websites send theirs. */
+const OSM_REQUEST = platform !== 'web' ? { referrerPolicy: 'no-referrer' as const } : {};
 
 const OFM_STYLE_URLS: Record<'bright' | 'positron' | 'liberty' | 'dark' | 'fiord', string> = {
   bright: 'https://tiles.openfreemap.org/styles/bright',
@@ -154,7 +160,7 @@ export function resolveMapTileConfig(opts: {
         kind: 'raster',
         provider: 'osm',
         url: OSM_HOT_TILE_URL,
-        attribution: OSM_ATTR,
+        attribution: HOT_ATTR,
         subdomains: 'abc',
         maxZoom: 19,
         needsDarkFilter: true,
@@ -216,6 +222,7 @@ function attachRasterLayer(leaflet: typeof L, map: L.Map, cfg: MapTileConfig, co
   const base = leaflet.tileLayer(cfg.url, {
     attribution: cfg.attribution,
     maxZoom: cfg.maxZoom,
+    ...(cfg.provider === 'osm' ? OSM_REQUEST : {}),
     ...(cfg.subdomains ? { subdomains: cfg.subdomains } : {}),
   });
 
@@ -228,7 +235,7 @@ function attachRasterLayer(leaflet: typeof L, map: L.Map, cfg: MapTileConfig, co
       fellBack = true;
       map.removeLayer(base);
       if (containerEl) containerEl.dataset.tileFilter = 'invert';
-      const fallback = leaflet.tileLayer(fallbackUrl, { attribution: OSM_ATTR, maxZoom: fallbackMaxZoom });
+      const fallback = leaflet.tileLayer(fallbackUrl, { attribution: OSM_ATTR, maxZoom: fallbackMaxZoom, ...OSM_REQUEST });
       const message = t('departures.mapUnavailable');
       let shown = false;
       fallback.on('tileerror', () => {

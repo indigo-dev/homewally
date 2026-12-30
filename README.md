@@ -61,7 +61,6 @@ Developers can [simulate a read-only Firebase inventory check](docs/BACKENDS.md#
 | **Backup & file picker** | Native Android folder/cloud document picker | Browser save dialog or download |
 | **Native OS bridges** (`CalendarContract`, `ContactsContract`, Health Connect, local photo folders, offline OS notifications) | Included (Android-native) | Android only (synced data still shows via Family sync) |
 | **Open standards & self-hosted** (CalDAV/CardDAV, Nextcloud/WebDAV photo folders, vCard, Study/School ICS, BBK/NINA alerts, BMP scan, OpenFoodFacts barcode) | Direct out of the box (incl. local LAN) | Available (browser CORS limits apply to DAV/remote pages without proxy) |
-| **WebUntis (Beta)** (school timetable & substitutions) | Direct out of the box (classic JSON-RPC schools) | Blocked by CORS in most browsers (use `.ics` import instead) |
 
 ## What's inside
 
@@ -369,14 +368,14 @@ See [platform support](specs/multiplatform.md) and the [technical roadmap](specs
   live-traffic API keys (TomTom / Google Routes) stay strictly on this device and are never exported.
 - Services the app talks to directly:
   - Public/school holidays: [OpenHolidays API](https://www.openholidaysapi.org), licence ODbL.
-  - Weather, places, pollen and UV: [Open-Meteo](https://open-meteo.com); weather warnings of the DWD via
-    [Bright Sky](https://brightsky.dev).
+  - Weather, places, pollen and UV: [Open-Meteo](https://open-meteo.com); weather warnings and rain radar (Germany and
+    border regions) of the DWD, CC BY 4.0, via [Bright Sky](https://brightsky.dev).
   - Departure & commute monitor (only when used): [Transitous](https://transitous.org/sources/) (stop searches by name or
     coordinates, public transit departures and journeys), [Valhalla](https://github.com/valhalla/valhalla) on the FOSSGIS community server (base car/bike routes), OpenFreeMap / OpenStreetMap-based tiles
     (interactive route map), and optionally TomTom Routing API or Google Routes API (live traffic with your own key).
   - Voice control (only when switched on with your own key): Google Gemini API or OpenAI API.
   - Splid groups are read-only. Android fetches them directly and the PWA uses your configured Cloudflare Worker. Invitation codes stay on this device. Reconnect after restoring a backup on a different device. Groups with unsupported transactions show a warning instead of partial balances.
-  - Demo photos: picsum.photos (only when the demo family is loaded).
+  - Free photos: picsum.photos (a fixed selection in the photo frame, and when the demo family is loaded).
 
 ## Project structure
 
@@ -397,7 +396,7 @@ src/
   finance/ prepping/ cleaning/ reminders/ pets/ health/ flatshare/
                         built-in Wapps & feature areas
   settings/             core settings dialog (family, calendars, Wapps, design, sounds, voice, device, backup)
-  lib/                  stores, parsers (ICS, vCard, BMP, recipe, DAV, WebUntis), Family Sync bridge, backup & demo data
+  lib/                  stores, parsers (ICS, vCard, BMP, recipe, DAV), Family Sync bridge, backup & demo data
   i18n/                 German (source) and English texts
   native/               platform bridge (Android launcher, battery, system bars, direct HTTP, speech, wake word, Health Connect, Windows WebView2)
 public/                 icons, manifest, service worker, privacy policy, bundled symbols and weather icons

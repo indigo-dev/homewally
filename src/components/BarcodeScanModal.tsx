@@ -128,6 +128,15 @@ export function BarcodeScanModal({
 
         <div className="event-editor-body">
           <p className="muted small">{hint}</p>
+          {mode === 'barcode' && (
+            <p className="muted small">
+              {t('prepping.barcodeSource')}{' '}
+              <a href="https://world.openfoodfacts.org/" target="_blank" rel="noreferrer">
+                Open Food Facts
+              </a>{' '}
+              (ODbL)
+            </p>
+          )}
           {hasDetector && (
             <div
               style={{

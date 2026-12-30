@@ -1,6 +1,7 @@
 import { publicDemo } from '../lib/publicDemo';
 import { useEffect, useState, useSyncExternalStore } from 'react';
 import { demoId, isDemoId, uid } from './id';
+import { MOTIFS, type Motif } from './motifs';
 import { arrayOf, isRecord, isString, oneOf, persisted, usePersisted } from './persisted';
 import { t } from '../i18n';
 
@@ -447,27 +448,6 @@ export async function addFiles(files: File[], onProgress?: (done: number) => voi
 
 /* ------------------------------------------------------------------ free motifs (picsum.photos, Unsplash licence) */
 
-export interface Motif {
-  id: string;
-  author: string;
-  width: number;
-  height: number;
-}
-
-const MOTIF_PAGES = 10;
-
-/** Pages 1…10 of the picsum catalogue in random order, so every visit shows other motifs first. */
-export function shuffledPages(): number[] {
-  return shuffle(Array.from({ length: MOTIF_PAGES }, (_, i) => i + 1));
-}
-
-export async function fetchMotifs(page: number): Promise<Motif[]> {
-  const res = await fetch(`https://picsum.photos/v2/list?page=${page}&limit=100`);
-  if (!res.ok) throw new Error(`HTTP ${res.status}`);
-  const list = (await res.json()) as Motif[];
-  return shuffle(list.map((m) => ({ id: String(m.id), author: m.author, width: m.width, height: m.height })));
-}
-
 export const motifThumb = (m: Motif) => `https://picsum.photos/id/${m.id}/360/240`;
 
 /** Downloads a motif once; afterwards it works offline like an own photo. */
@@ -490,11 +470,10 @@ export async function addDemoPhotos(motifIds: string[]): Promise<number> {
   const have = new Set(photos.map((p) => p.motifId));
   let ok = 0;
   for (const id of motifIds.filter((x) => !have.has(x))) {
+    const motif = MOTIFS.find((m) => m.id === id);
+    if (!motif) continue;
     try {
-      const res = await fetch(`https://picsum.photos/id/${id}/info`);
-      if (!res.ok) continue;
-      const info = (await res.json()) as Motif;
-      await addMotif({ id, author: info.author, width: info.width, height: info.height }, true);
+      await addMotif(motif, true);
       ok++;
     } catch {
       /* offline or unreadable – skip */

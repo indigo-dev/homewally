@@ -22,7 +22,7 @@ Wetter beantwortet im Vorbeigehen die wichtigste Frage vor dem Verlassen des Hau
 
 ## 4. Kern-Erwartungen
 - **Antwort in drei Sekunden:** Aktuelles Wetter (inkl. gefühlter Temperatur), klarer stündlicher Tagesverlauf und übersichtliche Vorschau für die kommenden Tage.
-- **Verständliches Regenradar:** Klar markierter eigener Ort, flüssiger zeitlicher Verlauf (vergangene Minuten und nächste Stunden), damit man Zugrichtung und Timing von Schauern intuitiv erkennt.
+- **Verständliches Regenradar:** Klar markierter eigener Ort, flüssiger zeitlicher Verlauf (vergangene Minuten und nächste Stunden), damit man Zugrichtung und Timing von Schauern intuitiv erkennt. Fehlen für einen Ort Radardaten, wird das klar gesagt statt „trocken“ vorzutäuschen.
 - **Alltagsrelevante Kennzahlen statt Zahlenwüste:** Temperatur, Regenwahrscheinlichkeit/-menge, Wind und echte Wetterwarnungen sind deutlich wichtiger als Nebenwerte.
 - **Ehrliche Aktualität:** Klare Angabe, wann die Daten zuletzt aktualisiert wurden, sowie ruhige Rückmeldung bei fehlender Internetverbindung.
 - **Fester Wohnort, optionaler Nebenblick:** Der Haushalts-Standort ist einmal eingerichtet und sofort da; bei Bedarf lässt sich kurz ein weiterer Ort (z. B. Ausflugsziel) nachsehen, ohne den Standard zu verstellen.

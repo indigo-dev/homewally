@@ -60,9 +60,6 @@ Hoher Alltagsnutzen durch offene Standards und native Android-OS-Schnittstellen:
 - [x] **2.4 · Android Health Connect (`training`):** Zentrales Auslesen von Workouts (`ExerciseSessionRecord`) aus Android Health Connect (deckt Garmin, Samsung Health, Google Fit, Fitbit, Polar und Strava über eine API ab). Gewicht und Körperfett werden bewusst nicht gelesen ([Trainings-Persona](personas/training.md)). Auf dem Android-Smartphone eingelesen → über den bestehenden Family-Sync (`training` in `SYNC_DOMAINS`) automatisch am Wand-Tablet sichtbar. *Vor Play-Store-Rollout ist die verpflichtende Health-Connect-Deklaration in der Play Console einzureichen.*
 - [x] **2.6 · Native Android-Benachrichtigungen (`reminders`, `waste`, `meds`, `birthdays`):** OS-lokale Android-Systembenachrichtigungen (`AlarmManager` / Hintergrund-Planung) direkt aus HomeWally – komplett ohne externe Push-Dienste. Der dauerhafte Medikamenten-Teilnehmerkreis begrenzt die Planung. Änderungen am Kreis lösen eine Neuplanung aus.
 
-### Welle 3 · Selektive Spezial-Integration
-- [x] **3.4 · WebUntis (`timetable`):** Stundenplan sowie **Vertretungsplan / Stundenausfall** morgens auf dem Wand-Tablet. Wird wegen uneinheitlicher Schul-Konfigurationen (Passwort, App-Secret/QR, SSO) mit klarem Beta- und Funktionshinweis ausgeliefert.
-
 ---
 
 ## 4. Plattform-Matrix der geplanten Integrationen
@@ -83,7 +80,6 @@ Hoher Alltagsnutzen durch offene Standards und native Android-OS-Schnittstellen:
 | **2.3c** | Bilderrahmen Nextcloud / WebDAV | `frame` | Direkt (inkl. LAN) | Nur mit CORS / eigenem Worker |
 | **2.4** | Android Health Connect | `training` | Nativ (+ Family-Sync aufs Tablet) | — *(zeigt Sync-Daten an)* |
 | **2.6** | Native Android-Benachrichtigungen | `reminders`, `waste`, `meds`, `birthdays` | Nativ (OS-lokal, offline) | — *(Android-only)* |
-| **3.4** | WebUntis (Beta) | `timetable` | Direkt | Nur über eigenen Worker |
 
 ---
 
@@ -95,6 +91,8 @@ Hoher Alltagsnutzen durch offene Standards und native Android-OS-Schnittstellen:
 ### Bewusst nicht im Scope (abgewählt)
 - **Immich (`frame`):** Durch Android-Ordner (`2.3a`) + Nextcloud/WebDAV (`2.3c`) bereits gut abgedeckt.
 - **Mealie / Tandoor (`meals`) & Grocy (`shopping`):** Rezept-URL-Import (`1.1`), OpenFoodFacts (`1.7`) und HomeWallys eigener Family-Sync decken den Hauptbedarf einfacher ab.
+- **WebUntis (`timetable`):** Entfernt. Untis gibt die Schnittstelle nur auf Anfrage frei. Stundenpläne kommen per `.ics`-Datei in die App.
+- **RainViewer (`weather`):** Durch DWD-Radar über Bright Sky ersetzt (freie Lizenz, mit Vorhersage).
 - **Externe Push-Dienste (`ntfy.sh` / Pushover):** Ersetzt durch native Android-Benachrichtigungen (`2.6`).
 - **Todoist (`pinboard`) & Microsoft 365 / Graph direkt (`calendar`/`pinboard`):** Kalender-Schreiben auf Android ist bereits durch `2.1a CalendarContract` abgedeckt; kein zusätzlicher OAuth-Pflegeaufwand.
 - **Training-Cloud-APIs (`Strava`, `Intervals.icu`, `wger`, Datei-Importe):** Fokus liegt gezielt auf `2.4 Android Health Connect`.
@@ -112,10 +110,10 @@ Hoher Alltagsnutzen durch offene Standards und native Android-OS-Schnittstellen:
 Zur vollständigen Übersicht der bereits im Repository vorhandenen externen Schnittstellen:
 
 - **Kalender (`calendar`):** ICS-Abos (Read-Only über Android `nativeRequest` oder Cloudflare Worker [`worker/worker.js`](../worker/worker.js)), gesetzliche Feiertage & Schulferien über OpenHolidays API ([`src/lib/holidays.ts`](../src/lib/holidays.ts)).
-- **Wetter (`weather`):** Open-Meteo (Wetter, Luftqualität, Pollen), DWD-Warnungen über Bright Sky, optionale Standort-Namensauflösung über BigDataCloud ([`src/lib/weather.ts`](../src/lib/weather.ts)).
+- **Wetter (`weather`):** Open-Meteo (Wetter, Luftqualität, Pollen), DWD-Warnungen und Regenradar über Bright Sky (Deutschland und Grenzregionen, [`src/lib/rainRadar.ts`](../src/lib/rainRadar.ts)), optionale Standort-Namensauflösung über BigDataCloud ([`src/lib/weather.ts`](../src/lib/weather.ts)).
 - **Abfahrten & Verkehr (`departures`):** Transitous (ÖPNV, [`src/lib/transitous.ts`](../src/lib/transitous.ts)), Valhalla auf dem FOSSGIS-Server (Auto/Rad ohne Schlüssel, höchstens etwa eine Anfrage pro Sekunde, Kennung `X-Client-Id`) sowie optional TomTom / Google Routes + Google-Maps-Deep-Link ([`src/lib/roadRouting.ts`](../src/lib/roadRouting.ts)). Bei fehlgeschlagener Ortung erst nach ausdrücklicher Wahl beim Wetterort suchen. Den Standardstart nur auf Wunsch zusätzlich zur Route speichern; er bleibt in Backup und aktiviertem Abfahrten-Sync bis zur separaten Löschung unter Einstellungen → Abfahrten. API-Schlüssel bleiben lokal.
 - **Finanzen (`finance`):** Optionaler lesender Splid-Gruppenabgleich ([`src/lib/splid.ts`](../src/lib/splid.ts)).
 - **Müll (`waste`):** Lokaler `.ics`-Datei-Import sowie Live-ICS-Abos ([`src/lib/waste.ts`](../src/lib/waste.ts)).
-- **Bilderrahmen (`frame`):** Optionale kuratierte Hintergrundmotive via Picsum ([`src/lib/frame.ts`](../src/lib/frame.ts)).
+- **Bilderrahmen (`frame`):** Optionale feste Auswahl freier Unsplash-Motive via Picsum ([`src/lib/motifs.ts`](../src/lib/motifs.ts)).
 - **Sprachsteuerung (`voice`):** Optionaler eigener API-Key für Google Gemini oder OpenAI Realtime ([`src/voice/`](../src/voice/)).
 - **Familien-Synchronisierung:** Optionales eigenes Firebase-Spark-Projekt ([`specs/backend.md`](backend.md), [`specs/family-sync.md`](family-sync.md)).

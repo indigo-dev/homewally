@@ -9,18 +9,18 @@ import { useSessionTab } from '../lib/hooks';
 import { playSound } from '../lib/sounds';
 import { capabilities } from '../native/platform';
 import { pickAndroidPhotos } from '../native/photoFolder';
+import { MOTIFS, type Motif } from '../lib/motifs';
 import {
   INTERVALS,
   SCREENSAVER,
   addFiles,
   addMotif,
-  fetchMotifs,
   motifThumb,
   orderPhotoAlbum,
   patchFrameSettings,
   removePhotos,
   reorderPhotos,
-  shuffledPages,
+  shuffle,
   usePhotoImage,
   toggleSelected,
   useFrameSettings,
@@ -30,7 +30,6 @@ import {
   isAnalog,
   type ClockFace,
   type FrameFit,
-  type Motif,
 } from '../lib/frame';
 import { Clock } from './Clocks';
 import { useMinute } from '../lib/clock';
@@ -657,26 +656,11 @@ function ClockSettings() {
 /** Free photos from picsum.photos (Unsplash licence). A tap downloads the motif into the album. */
 function MotifBrowser() {
   const photos = usePhotos();
-  const [pages] = useState(shuffledPages);
-  const [motifs, setMotifs] = useState<Motif[]>([]);
-  const [page, setPage] = useState(0);
-  // page 0 starts loading right away; the buttons set the flags for the next page / retry
-  const [loading, setLoading] = useState(true);
-  const [error, setError] = useState(false);
+  // another order on every visit, so different motifs come first
+  const [motifs] = useState(() => shuffle([...MOTIFS]));
   const [busy, setBusy] = useState<Set<string>>(new Set());
+  const [failed, setFailed] = useState(false);
   const [retry, setRetry] = useState(0);
-
-  useEffect(() => {
-    if (page >= pages.length) return;
-    let cancelled = false;
-    fetchMotifs(pages[page])
-      .then((list) => !cancelled && setMotifs((m) => [...m, ...list]))
-      .catch(() => !cancelled && setError(true))
-      .finally(() => !cancelled && setLoading(false));
-    return () => {
-      cancelled = true;
-    };
-  }, [pages, page, retry]);
 
   const inAlbum = new Map((photos ?? []).filter((p) => p.motifId).map((p) => [p.motifId!, p.id]));
   const [confirmRemoveId, setConfirmRemoveId] = useState<string | null>(null);
@@ -711,6 +695,20 @@ function MotifBrowser() {
           {motifNotice}
         </p>
       )}
+      {failed && (
+        <div className="fr-empty" role="status">
+          <p>{t('frame.motifsFailed')}</p>
+          <button
+            className="btn"
+            onClick={() => {
+              setFailed(false);
+              setRetry((r) => r + 1);
+            }}
+          >
+            {t('common.retry')}
+          </button>
+        </div>
+      )}
       <div className="fr-grid">
         {motifs.map((m) => {
           const has = inAlbum.has(m.id);
@@ -722,7 +720,7 @@ function MotifBrowser() {
                 disabled={busy.has(m.id)}
                 aria-label={t('frame.motifBy', { author: m.author })}
               >
-                <img src={motifThumb(m)} alt="" loading="lazy" draggable={false} />
+                <img key={retry} src={motifThumb(m)} alt="" loading="lazy" draggable={false} onError={() => setFailed(true)} />
                 <span className="fr-check" aria-hidden>
                   {has ? <CheckGlyph /> : <PlusGlyph />}
                 </span>
@@ -737,35 +735,6 @@ function MotifBrowser() {
           );
         })}
       </div>
-      {error && (
-        <div className="fr-empty">
-          <p>{t('frame.motifsFailed')}</p>
-          <button
-            className="btn"
-            onClick={() => {
-              setLoading(true);
-              setError(false);
-              setRetry((r) => r + 1);
-            }}
-          >
-            {t('common.retry')}
-          </button>
-        </div>
-      )}
-      {!error && page < pages.length - 1 && (
-        <div className="fr-more">
-          <button
-            className="btn"
-            disabled={loading}
-            onClick={() => {
-              setLoading(true);
-              setPage((p) => p + 1);
-            }}
-          >
-            {loading ? t('dashboard.loading') : t('frame.moreMotifs')}
-          </button>
-        </div>
-      )}
       {confirmRemoveId && (
         <ConfirmDialog
           title={t('common.delete')}

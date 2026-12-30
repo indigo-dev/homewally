@@ -15,6 +15,8 @@ const config: CapacitorConfig = {
     ...(pilotPath ? { path: pilotPath } : {}),
     // the app shows its own content behind the system bars' colours; no zoom gestures of the WebView
     allowMixedContent: false,
+    // the free map and weather services ask apps to identify themselves
+    appendUserAgent: 'HomeWally (+https://github.com/indigo-dev/homewally)',
   },
   ios: {
     contentInset: 'automatic',

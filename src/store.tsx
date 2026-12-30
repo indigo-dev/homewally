@@ -20,15 +20,17 @@ import { pruneCleaningMember } from './lib/cleaning';
 import { pruneRemindersMember } from './lib/reminders';
 import { prunePetsMember } from './lib/pets';
 import { pruneHealthMember } from './lib/health';
-import { pruneWebUntisMember } from './lib/webuntis';
 import { pruneHealthConnectMember } from './native/healthConnect';
 import { pruneStudyFocusMember } from './lib/studyFocus';
 import { pruneMiniAppsMember } from './modules/miniAppsStore';
 import { GUEST, pruneGamesRecordsMember, setPlayer } from './games/store';
 import { colorScheme, painter, stylePalette, type Paint } from './lib/colors';
-import { arrayOf, isString, persisted, usePersisted, withStorageBatch } from './lib/persisted';
+import { arrayOf, isString, persisted, storage, usePersisted, withStorageBatch } from './lib/persisted';
 import { clearSessionState } from './lib/hooks';
 import { resolveLanguage, setLanguage, t } from './i18n';
+
+// the removed WebUntis sync stored a school login on this device: do not leave it behind
+storage.remove('fc.timetable.webuntis');
 
 /* ---------------------------------------------------------------- language */
 
@@ -99,7 +101,6 @@ const actions = {
       pruneRemindersMember(id);
       prunePetsMember(id);
       pruneHealthMember(id);
-      pruneWebUntisMember(id);
       pruneHealthConnectMember(id);
       pruneMiniAppsMember(id);
       pruneGamesRecordsMember(id);

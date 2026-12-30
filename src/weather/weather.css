@@ -1919,7 +1919,7 @@
     font-size: clamp(0.85rem, 1.8vmin, 1.2rem);
   }
 
-  /* ---------------------------------------------------------------- Regenradar (RainViewer + Leaflet) */
+  /* ---------------------------------------------------------------- Regenradar (DWD + Leaflet) */
   .wx-radar-modal {
     width: min(860px, 95vw);
     max-height: 90dvh;

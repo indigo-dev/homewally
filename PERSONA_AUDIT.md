@@ -72,7 +72,7 @@ Dieses Dokument hält die **qualitative Prüfung** aller 28 realen HomeWally-Ber
   - **Abfahrten (`departures`):** Pendelstrecken, Live-Verkehrsanbieter (OSRM/TomTom/Google), API-Keys und Kartendesign hinter einem optionalen Master-Toggle (`commuteRoutesEnabled`, Standard aus; bei vorhandenen Routen automatisch an) gebündelt; deutliche Verspätungen (`>= 3 Min.`) in `StopCard` & `DeparturesWidget` farblich hervorgehoben; gleiche Haltestelle mehrfach mit eigenem Linien-/Richtungsfilter anlegbar (`stopId`).
   - **WG (`flatshare`):** Als „WG-Tafel“ geschärft (inkl. Store-Tagline) mit smarten Live-Brücken zu **Putzplan** (fällige Aufgaben + 1-Tipp-Sprung) und **Ausgaben** (diskreter Ausgleichsstatus ohne Schulden-Bloßstellung + 1-Tipp-Sprung), wenn die jeweiligen Wapps aktiv sind; `lastBuyerId` beim Nachfüllen von WG-Basics befüllt und angezeigt.
   - **Ausgaben (`finance`):** Echtes **Taschengeld-Guthabenkonto** je Kind (`allowanceTxs`, Gutschrift fälliger Raten aufs Guthaben + freie Ein-/Auszahlungen mit Notiz, Datum, laufendem Kontostand und Undo, voll im Backup & Familien-Sync); Aufgaben-Bonus (`choresEnabled`) hinter einem optionalen Master-Toggle in den Einstellungen (Standard aus).
-  - **Wetter (`weather`):** Ruhiges, API-Key-freies **Regenradar** (`RainRadar.tsx` + `src/lib/rainRadar.ts`) auf Basis von RainViewer + Leaflet mit gerundetem Zuhause-Marker (~1 km), Rückblick + Vorhersage, Play/Pause, Zeitleisten-Slider und sauberem Offline-Fallback.
+  - **Wetter (`weather`):** Ruhiges, API-Key-freies **Regenradar** (`RainRadar.tsx` + `src/lib/rainRadar.ts`) auf Basis von DWD-Daten über Bright Sky (Deutschland und Grenzregionen) + Leaflet mit gerundetem Zuhause-Marker (~1 km), Rückblick + Vorhersage, Play/Pause, Zeitleisten-Slider und sauberem Offline-Fallback.
 - **Umgesetzte Welle-3-Abschlüsse (alle verbleibenden Hoch- & Mittel-Punkte):**
   - **Übersicht (`dashboard`):** Undo-Toast (`restoreWidget`) beim Entfernen einer Kachel, gerätelokaler Schalter „Diskrete Kacheln am Wand-Tablet“ (`wallDiscreet` in `DeviceTab` für neutrale Medikamenten-Kachel und maskierte Finanzbeträge) sowie ehrlicher Veraltet-/Offline-Hinweis in `EventsWidget` & `ClockWidget` (`canShowWeather` / `weatherIsStale`).
   - **Kalender (`calendar`):** „Nur als belegt anzeigen“ (`busyOnly`) je abonniertem Kalender (`CalendarsTab`) und für lokale Termine (`EventEditor`, inkl. Sync), `CLASS:PRIVATE`/`CONFIDENTIAL`-Unterstützung in `ics.ts` sowie klappbare Zeitzonen-Auswahl im `EventEditor`.
@@ -981,13 +981,13 @@ Auf dem Wand-Tablet liegen Liste und Katalog großzügig nebeneinander (`2fr / 3
 
 **Ausdrückliche Nicht-Erwartungen:**
 - **Kein Schulverwaltungs- oder Notensystem:** `Verletzt` — Zwar optional (`grades: false` per Default), aber `SchoolGradesPanel.tsx` und `schoolExtras.ts` liefern eine vollwertige Noten- und Zeugnisverwaltung inkl. 50/50-Gewichtung, Halbjahresauswahl, Notenschnitt und SVG-Trendverlauf.
-- **Kein Zwang zu externen Schulportalen:** `Eingehalten` — Vollständig offline und manuell nutzbar; WebUntis (Beta) und ICS-Import sind rein optional.
+- **Kein Zwang zu externen Schulportalen:** `Eingehalten` — Vollständig offline und manuell nutzbar; der ICS-Import ist rein optional.
 - **Kein elterliches Kontroll- oder Belohnungssystem:** `Eingehalten` — Kein Punktesystem und keine Überwachungslogik.
 - **Keine überladene Jahres- oder Projektplanung:** `Grenzwertig` — Im optionalen Aufgaben-Tab erzeugt `buildStudyPlan` automatisch mehrtägige Lernplan-Blöcke mit Fortschrittsbalken und Kalendereinträgen sowie 4-Stufen-Referatsmeilensteine.
 - **Keine Dopplung des allgemeinen Haushaltskalenders:** `Eingehalten` — Strikter Schulfokus mit optionaler Weitergabe in den Kalender.
 
 **Geräteperspektive, Vertrauen & Diskretion:**
-Am Wand-Tablet überzeugt der schnelle Überblick über mehrere Kinder; der Stundenplan ist gegen versehentliches Verstellen gut geschützt, da Änderungen erst über „Bearbeiten“ + Entwurfs-Speichern greifen. Kritisch für Diskretion und Vertrauen: Ist der Noten-Tab aktiviert, liegen Noten und Zeugnisse ohne Sichtschutz auf dem gemeinsamen Flur-Tablet und werden über `createSchoolAdapter()` (`familyDomainBridge.ts`) automatisch auf alle Familiengeräte synchronisiert. WebUntis-Vertretungen erscheinen nur im Banner, korrigieren aber nicht die angezeigten Schulendzeiten im Plan oder Widget.
+Am Wand-Tablet überzeugt der schnelle Überblick über mehrere Kinder; der Stundenplan ist gegen versehentliches Verstellen gut geschützt, da Änderungen erst über „Bearbeiten“ + Entwurfs-Speichern greifen. Kritisch für Diskretion und Vertrauen: Ist der Noten-Tab aktiviert, liegen Noten und Zeugnisse ohne Sichtschutz auf dem gemeinsamen Flur-Tablet und werden über `createSchoolAdapter()` (`familyDomainBridge.ts`) automatisch auf alle Familiengeräte synchronisiert.
 
 **Prüfszenarien:**
 1. **Selbstständiges Ranzenpacken am Sonntagabend:** `Teilweise` — Am Wochenende springt der Wochenplan bereits auf Montag (`schoolWeek`), aber `SchoolPackPanel` bietet keine tagesbezogene Abhak-Checkliste fürs Kind; Pack-Hinweise sind standardmäßig deaktiviert und erscheinen im Modul nur als kleiner Fließtext in der Statuszeile.
@@ -999,7 +999,7 @@ Am Wand-Tablet überzeugt der schnelle Überblick über mehrere Kinder; der Stun
 - **Pinsel-Editor mit Ziehen & Entwurfsschutz (`TimetableModule.tsx`, `timetableDraft.ts`):** `Übernehmen` — Extrem niedriger Pflegeaufwand und hoher Schutz vor Fehlbedienung.
 - **Live-Schultagsstatus & Dashboard-Widget mit Abend-Umschaltung (`schoolDay.ts`, `TimetableWidget.tsx`):** `Übernehmen` — Trifft den Flur-Blick hervorragend.
 - **Schulbedarf-Katalog mit Einkaufslisten-Sync (`SchoolSuppliesPanel.tsx`):** `Behalten (optional)` — Praktische Alltagshilfe vor dem Schreibwarenladen, sauber opt-in.
-- **Optionaler ICS-Import & WebUntis-Vertretungsbanner (`webuntis.ts`):** `Behalten (optional)` — Nützlich als freiwillige Erweiterung, solange es den manuellen Kern nicht belastet.
+- **Optionaler ICS-Import:** `Behalten (optional)` — Nützlich als freiwillige Erweiterung, solange es den manuellen Kern nicht belastet.
 - **Noten-, Zeugnis- & Trend-Engine (`SchoolGradesPanel.tsx`):** `Zurückbauen` *(oder strikt aus dem gemeinsamen Flur-Kontext lösen)* — Verletzt sowohl die Nicht-Erwartung als auch die Diskretionsregel der Persona.
 
 **Priorisierte Maßnahmen (zur Entscheidung):**
@@ -1245,7 +1245,7 @@ Am Wand-Tablet überzeugt Standby als ruhiger Dauerbetrieb (inkl. Burn-in-Drift 
 - **8 gestaltete Digital-/Analog-Uhren (inkl. Wortuhr & Klappzahlen) mit Solo-Modus & Burn-in-Drift (`Clocks.tsx`):** `Übernehmen` — Wertet Standby enorm auf, auch ganz ohne Fotos.
 - **Passepartout-Bilderrahmen (`mat`) & weicher Blur-Hintergrund (`contain`):** `Übernehmen` — Wohnliche Lösung gegen Verzerrung und schwarze Balken.
 - **Fotos-Widget mit Direktstart ab aktuellem Bild (`PhotosWidget.tsx`):** `Übernehmen` — Stimmiger Übergang vom Dashboard in den Vollbild-Rahmen.
-- **Freie Unsplash-Motive (`MotifBrowser` über picsum.photos):** `Behalten (optional)` — Netter Einstieg für leere Tablets, aber klar zweitrangig hinter eigenen Familienfotos.
+- **Freie Unsplash-Motive (`MotifBrowser`, feste Auswahl über picsum.photos):** `Behalten (optional)` — Netter Einstieg für leere Tablets, aber klar zweitrangig hinter eigenen Familienfotos.
 
 **Priorisierte Maßnahmen (zur Entscheidung):**
 1. **`Hoch`:** Ruhezeit-Fehler beheben — `PhotoFrame` darf in der Ruhezeit keinen bedingungslosen `useWakeLock(true)` setzen; zusätzlich sanfte Nacht-Abdunkelung oder automatisches Pausieren von Standby in der Ruhezeit (auch im Web/PWA) vorsehen.

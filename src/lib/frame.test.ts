@@ -1,5 +1,7 @@
 import { IDBFactory, IDBObjectStore } from 'fake-indexeddb';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { DEMO_MOTIFS } from './demoData';
+import { MOTIFS } from './motifs';
 import {
   computeClockDrift,
   deletePhotoDatabase,
@@ -163,5 +165,15 @@ describe('photo ordering & drag-and-drop reorder', () => {
     const next = reorderPhotos(album, 'c', 'a');
     expect(next).toEqual(['c', 'a', 'b']);
     expect(frameSettings.get().photoOrder).toEqual(['c', 'a', 'b']);
+  });
+});
+
+describe('free motifs', () => {
+  it('offers a fixed selection of unique landscape photos that includes the demo photos', () => {
+    const ids = MOTIFS.map((m) => m.id);
+    expect(new Set(ids).size).toBe(ids.length);
+    expect(ids.length).toBeGreaterThanOrEqual(100);
+    expect(MOTIFS.every((m) => m.author && m.width > m.height && m.width >= 1600)).toBe(true);
+    expect(ids).toEqual(expect.arrayContaining(DEMO_MOTIFS));
   });
 });
