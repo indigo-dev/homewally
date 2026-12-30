@@ -4383,6 +4383,67 @@
     font-variant-numeric: tabular-nums;
     border-radius: min(14px, var(--radius));
   }
+  .w-fin-kids {
+    flex: none;
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(130px, 1fr));
+    gap: 6px;
+  }
+  .w-fin-kid,
+  .w-fin-group {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    min-width: 0;
+    height: 52px;
+    padding: 4px 10px;
+    border: 0;
+    border-radius: min(14px, var(--radius));
+    background: var(--surface-2);
+    color: var(--text);
+    font: inherit;
+    font-size: 0.78rem;
+    line-height: 1.25;
+    text-align: left;
+    cursor: pointer;
+  }
+  .w-fin-group {
+    flex: none;
+    height: 72px;
+    justify-content: space-between;
+  }
+  .w-fin-kid > span:last-child,
+  .w-fin-group > span:first-child {
+    display: grid;
+    min-width: 0;
+    color: var(--muted);
+  }
+  .w-fin-kid.is-open > span:last-child > span {
+    color: var(--text);
+    font-weight: var(--fw-strong);
+  }
+  .w-fin-kid strong,
+  .w-fin-group strong {
+    font-size: 0.88rem;
+    color: var(--text);
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+  .w-fin-line {
+    flex: none;
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    height: 100%;
+    padding-inline: 6px;
+    background: linear-gradient(color-mix(in srgb, var(--text) 26%, transparent) 0 0) center / 100% 2px no-repeat;
+  }
+  .w-fin-line i {
+    font-style: normal;
+    display: flex;
+    transform: translateY(calc(var(--side) * -15px));
+  }
   .w-finance.slim .w-deadline {
     height: 100%;
     text-align: center;

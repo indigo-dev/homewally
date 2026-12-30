@@ -16,6 +16,8 @@ Schluss mit Zettelwirtschaft, vagem Bauchgefühl („Wer hat eigentlich öfter e
 - **Samstagmorgen – Taschengeld-Tag:** Zwei Kinder schauen gemeinsam nach, wie viel angespart ist und ob die Wochenrate schon gutgeschrieben wurde; eines möchte 5 € bar für ein Buch oder Eis abholen.
 - **Ausgabe nur für einen Teil des Haushalts:** In einer Dreier-WG zahlen zwei Personen zusammen ein Geschenk, oder Eltern teilen einen Restaurantbesuch ohne die Kinder – der Verteilerschlüssel muss sich flexibel anpassen lassen.
 - **Monatsende oder Urlaubsabschluss:** Mit einem Blick zeigt sich der offene Ausgleichsbetrag; nach der Rückzahlung wird der Ausgleich sauber verbucht, ohne die Historie früherer Ausgaben zu verlieren.
+- **„Hab ich mein Taschengeld schon bekommen?“** Die häufigste Frage beim Taschengeld. Die Antwort steht da, bevor jemand rechnet oder in einem Verlauf sucht.
+- **Geld kommt dazu oder geht weg:** Oma schenkt etwas, ein Comic wird gekauft. Beides ändert das Guthaben des Kindes, unabhängig von der regelmäßigen Rate.
 - **Wiederkehrende Posten:** Regelmäßiges Taschengeld oder feste Haushaltskosten laufen laufend an und sollen nicht jeden Monat mühsam neu eingetippt werden müssen.
 
 **Geräteperspektive *(Schwerpunkt, keine Funktionseinschränkung)*:**
@@ -47,4 +49,6 @@ Schluss mit Zettelwirtschaft, vagem Bauchgefühl („Wer hat eigentlich öfter e
 2. **Ausgabe für eine Teilgruppe:** In einer Dreier-WG kaufen zwei Personen zusammen etwas für 30 €; die dritte Person ist nicht beteiligt – **Erfolg:** Der Betrag wird exakt zwischen den zwei Beteiligten geteilt, der Saldo der dritten Person bleibt unverändert.
 3. **Taschengeld-Auszahlung am Samstag:** Ein Kind möchte 4 € seines angesparten Taschengelds bar erhalten; ein Elternteil verbucht die Auszahlung – **Erfolg:** Der neue Kontostand stimmt sofort, das Kind versteht die Buchung, kann den Stand aber nicht selbst bearbeiten.
 4. **Fairer Monatsausgleich:** Eine Person erstattet den offenen Betrag und verbucht den Ausgleich – **Erfolg:** Der offene Saldo steht auf Null, während alle früheren Ausgaben weiterhin als Historie einsehbar bleiben.
-5. **Tippfehler korrigieren:** Statt 12,50 € wurden versehentlich 125,00 € eingetragen – **Erfolg:** Der Betrag lässt sich direkt korrigieren und sämtliche Salden stimmen danach ohne Rundungs- oder Restfehler.
+5. **Schon bekommen?** Ein Kind fragt am Wochenende nach seinem Taschengeld – **Erfolg:** Ein Blick zeigt, ob die aktuelle Rate und frühere Raten übergeben sind und wie hoch das Guthaben ist.
+6. **Urlaubsgruppe abschließen:** Drei Personen wollen wissen, wer noch gibt und wer bekommt – **Erfolg:** Jede Person sieht ihren Stand sofort, eine Teilzahlung verringert nur die beteiligten Salden.
+7. **Tippfehler korrigieren:** Statt 12,50 € wurden versehentlich 125,00 € eingetragen – **Erfolg:** Der Betrag lässt sich direkt korrigieren und sämtliche Salden stimmen danach ohne Rundungs- oder Restfehler.

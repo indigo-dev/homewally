@@ -3,8 +3,10 @@ import { configStore, defaultConfig } from './config';
 import { miniAppsStore, setBuiltInMiniAppMembers } from '../modules/miniAppsStore';
 import {
   addAllowanceTransaction,
+  allocatePayment,
   allowanceBalanceCents,
   allowanceEntries,
+  allowanceSteps,
   allowanceTimeline,
   centsFromInput,
   completeAdHocChore,
@@ -17,7 +19,10 @@ import {
   expenseBalances,
   expenseGroupKey,
   groupLedgers,
+  ledgerHistory,
+  moneyPieces,
   paymentPreview,
+  pulledCents,
   recordPayout,
   removeAllowanceTransaction,
   restoreAllowanceTransaction,
@@ -339,4 +344,92 @@ it('supports custom per-participant expense shares alongside default equal split
     shares: { [anna.id]: 300, [sam.id]: 700 },
   };
   expect(suggestedSettlements(expenseBalances([custom]))).toEqual([{ from: sam, to: anna, cents: 700 }]);
+});
+
+describe('zero line', () => {
+  const lea = { id: 'l', memberId: 'l', name: 'Lea' };
+  const on = (id: string, date: string, item: Expense): Expense => ({ ...item, id, date });
+
+  it('walks through the entries by date and ends at the balances of today', () => {
+    const entries = [
+      on('2', '2026-02-03', expense(sam, [anna, sam, lea], 1000)),
+      on('1', '2026-02-01', expense(anna, [anna, sam], 501)),
+      on('3', '2026-02-03', expense(sam, [anna], 100, true)),
+    ];
+    const steps = ledgerHistory(entries);
+    expect(steps.map((s) => s.entry.id)).toEqual(['1', '2', '3']);
+    expect(Object.fromEntries(steps[0].balances)).toEqual({ a: 250, s: -250 });
+    for (const { balances } of steps) expect([...balances.values()].reduce((a, b) => a + b, 0)).toBe(0);
+    expect(Object.fromEntries(steps[2].balances)).toEqual(
+      Object.fromEntries(expenseBalances(entries).map((b) => [b.person.memberId, b.cents])),
+    );
+    const latest = ledgerHistory(entries, 1);
+    expect(latest).toHaveLength(1);
+    expect(Object.fromEntries(latest[0].balances)).toEqual(Object.fromEntries(steps[2].balances));
+  });
+
+  it('spreads a payment over several transfers without ever exceeding them', () => {
+    const transfers = [
+      { from: lea, to: anna, cents: 1050 },
+      { from: lea, to: sam, cents: 333 },
+    ];
+    expect(allocatePayment(transfers, 1383).map((p) => p.cents)).toEqual([1050, 333]);
+    expect(allocatePayment(transfers, 1100).map((p) => p.cents)).toEqual([1050, 50]);
+    expect(allocatePayment(transfers, 500).map((p) => p.cents)).toEqual([500]);
+    expect(allocatePayment(transfers, 9999).map((p) => p.cents)).toEqual([1050, 333]);
+    expect(allocatePayment(transfers, 0)).toEqual([]);
+  });
+
+  it('pulls in whole euros and snaps to the exact amount at the line', () => {
+    expect(pulledCents(3025, 0.5)).toBe(1500);
+    expect(pulledCents(3025, 0.95)).toBe(3025);
+    expect(pulledCents(3025, 2)).toBe(3025);
+    expect(pulledCents(3025, -1)).toBe(0);
+    expect(pulledCents(80, 0.8)).toBe(80);
+  });
+});
+
+describe('allowance at a glance', () => {
+  const weekly: AllowancePlan = { memberId: 'a', cents: 800, firstDate: '2026-12-11', frequency: 'weekly' };
+
+  it('answers for every period whether the allowance was received', () => {
+    const paid = [{ memberId: 'a', cents: 800, date: '2026-12-11', period: 'week:2026-12-07', paidOn: '2026-12-12' }];
+    const at = (day: string) => allowanceSteps(weekly, parseYmd(day), paid).map((s) => [s.date, s.state]);
+    expect(at('2026-12-23')).toEqual([
+      ['2026-12-11', 'got'],
+      ['2026-12-18', 'open'],
+      ['2026-12-25', 'soon'],
+    ]);
+    expect(at('2026-12-25').at(-1)).toEqual(['2026-12-25', 'open']);
+    expect(at('2026-12-01')).toEqual([['2026-12-11', 'got']]);
+    expect(allowanceSteps({ ...weekly, firstDate: '2027-01-08' }, parseYmd('2026-12-23'), [])).toMatchObject([
+      { date: '2027-01-08', state: 'soon' },
+    ]);
+  });
+
+  it('shows every balance as pieces that add up exactly and leave change', () => {
+    for (const cents of [0, 1, 99, 500, 800, 999, 1000, 1500, 1750, 2000, 10000, 12345, 99999]) {
+      const { pieces, rest } = moneyPieces(cents);
+      expect(pieces.reduce((a, b) => a + b, 0) + rest).toBe(cents);
+      expect(rest).toBe(0);
+    }
+    expect(moneyPieces(2000).pieces).toEqual([1000, 500, 200, 200, 100]);
+    expect(moneyPieces(-300)).toEqual({ pieces: [], rest: 0 });
+    const huge = moneyPieces(100_000_000);
+    expect(huge.pieces).toHaveLength(24);
+    expect(huge.pieces.reduce((a, b) => a + b, 0) + huge.rest).toBe(100_000_000);
+  });
+
+  it('takes a credited allowance off the balance again when it is reopened, but keeps the bonus', () => {
+    completeAdHocChore('Müll', 150, '🗑️', 'a');
+    const [due] = allowanceSteps(weekly, parseYmd('2026-12-11'), []);
+    creditAllowanceToAccount(financeStore.get(), due, financeStore.get().choreLogs);
+    expect(allowanceBalanceCents(financeStore.get().allowanceTxs, 'a')).toBe(950);
+    setAllowancePaid(due, false);
+    expect(allowanceBalanceCents(financeStore.get().allowanceTxs, 'a')).toBe(150);
+    creditAllowanceToAccount(financeStore.get(), due, []);
+    expect(allowanceBalanceCents(financeStore.get().allowanceTxs, 'a')).toBe(950);
+    setAllowancePaid(due, false);
+    expect(allowanceBalanceCents(financeStore.get().allowanceTxs, 'a')).toBe(150);
+  });
 });

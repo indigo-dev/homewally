@@ -6,6 +6,20 @@ import { dayKey, fmt } from '../lib/dates';
 import { haptic } from '../lib/haptics';
 import { parseYmd } from '../lib/dates';
 import { playSound } from '../lib/sounds';
+import { contrastInk } from '../lib/colors';
+import type { FinancePerson } from '../lib/finance';
+import type { Member } from '../types';
+
+/** The family member behind a person of an entry. People from outside keep their name and get initials. */
+export const memberOf = (ref: FinancePerson, memberById: ReadonlyMap<string, Member>): Member =>
+  (ref.memberId && memberById.get(ref.memberId)) || {
+    id: ref.id,
+    name: ref.name,
+    avatar: { type: 'initials' },
+    color: 'var(--accent)',
+  };
+
+export const inkOn = (color: string) => (color.startsWith('#') ? contrastInk(color) : 'var(--accent-text)');
 
 export const CHORE_ICONS = ['🗑️', '🍽️', '🧹', '🧽', '🪴', '🛏️', '🧺', '🐕', '🚗', '🌿', '🛒', '✨'] as const;
 

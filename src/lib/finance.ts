@@ -480,6 +480,50 @@ export function nextAllowanceForPlan(
   return { current, next, daysUntilNext, progress };
 }
 
+export interface AllowanceStep extends AllowanceDue {
+  /** got: handed over or credited · open: due and not received · soon: due later in the current period */
+  state: 'got' | 'open' | 'soon';
+}
+
+/** "Did they already get it?" – the current period last, before it the ones that came earlier. */
+export function allowanceSteps(plan: AllowancePlan, today: Date, paid: readonly AllowanceDue[], count = 4): AllowanceStep[] {
+  const todayYmd = dayKey(today);
+  const byKey = new Map(paid.map((item) => [allowanceKey(item), item]));
+  const current = currentAllowance(plan, today, paid);
+  const start = periodStartOf(fromYmd(current.date), plan.frequency);
+  const steps: AllowanceStep[] = [];
+  for (let back = count - 1; back >= 0; back--) {
+    const base = back ? allowanceDue(plan, dueInPeriod(plan, stepPeriod(start, plan.frequency, -back))) : current;
+    const recorded = byKey.get(allowanceKey(base));
+    if (!recorded && base.date < plan.firstDate) continue;
+    const due = recorded ?? base;
+    steps.push({ ...due, state: due.paidOn ? 'got' : due.date <= todayYmd ? 'open' : 'soon' });
+  }
+  return steps;
+}
+
+const NOTES = [50000, 20000, 10000, 5000, 2000, 1000] as const;
+const COINS = [200, 100, 50, 20, 10, 5, 2, 1] as const;
+
+/**
+ * A balance as notes and coins that add up to exactly that amount. The last euros always come as change, so that a
+ * child can take some of it. `rest` is what no longer fits into `limit` pieces.
+ */
+export function moneyPieces(cents: number, limit = 24): { pieces: number[]; rest: number } {
+  const pieces: number[] = [];
+  let left = Math.max(0, cents);
+  const take = (value: number, keep = 0) => {
+    while (left - keep >= value && pieces.length < limit) {
+      pieces.push(value);
+      left -= value;
+    }
+  };
+  for (const note of NOTES) take(note, 1000);
+  take(500, 500);
+  for (const coin of COINS) take(coin);
+  return { pieces, rest: left };
+}
+
 /**
  * Builds a chronological timeline of past, current/next, and upcoming allowance payouts
  * so families have context on what was already paid, what is due next (with days countdown), and what comes after.
@@ -639,11 +683,19 @@ export function allowanceEntries(data: Pick<FinanceData, 'plans' | 'paid'>, rang
 export function setAllowancePaid(due: AllowanceDue, paid: boolean): void {
   financeStore.set((cur) => {
     const key = allowanceKey(due);
-    if (paid && cur.paid.some((item) => allowanceKey(item) === key)) return cur;
-    return {
-      ...cur,
-      paid: paid ? [...cur.paid, { ...due, paidOn: dayKey(new Date()) }] : cur.paid.filter((item) => allowanceKey(item) !== key),
-    };
+    const recorded = cur.paid.find((item) => allowanceKey(item) === key);
+    if (paid) return recorded ? cur : { ...cur, paid: [...cur.paid, { ...due, paidOn: dayKey(new Date()) }] };
+    if (!recorded) return cur;
+    // An allowance that went onto the balance leaves it again. A bonus booked with it stays there, it is still paid.
+    const allowanceTxs = cur.allowanceTxs?.flatMap((tx) => {
+      if (tx.kind !== 'credit' || tx.memberId !== recorded.memberId || tx.period !== recorded.period) return [tx];
+      const cents = tx.cents - recorded.cents;
+      if (cents <= 0) return [];
+      const { period: _omit, ...rest } = tx;
+      void _omit;
+      return [{ ...rest, cents }];
+    });
+    return { ...cur, paid: cur.paid.filter((item) => item !== recorded), ...(allowanceTxs ? { allowanceTxs } : {}) };
   });
 }
 
@@ -819,29 +871,45 @@ export function splitCents(cents: number, count: number, index: number) {
   return Math.floor(cents / count) + Number(index < cents % count);
 }
 
+/** What one entry does to the balances: the payer gains, everyone involved owes their share. Sums to zero. */
+function expenseEffects(expense: Expense): { person: FinancePerson; cents: number }[] {
+  const hasCustomShares =
+    expense.shares &&
+    expense.participants.every((p) => {
+      const v = expense.shares![p.memberId ?? p.id];
+      return typeof v === 'number' && Number.isSafeInteger(v) && v >= 0;
+    }) &&
+    expense.participants.reduce((s, p) => s + expense.shares![p.memberId ?? p.id], 0) === expense.cents;
+  return [
+    { person: expense.payer, cents: expense.cents },
+    ...expense.participants.map((person, i) => ({
+      person,
+      cents: -(hasCustomShares ? expense.shares![person.memberId ?? person.id] : splitCents(expense.cents, expense.participants.length, i)),
+    })),
+  ];
+}
+
+export const personKey = (person: FinancePerson) => person.memberId ?? person.id;
+
 export function expenseBalances(expenses: readonly Expense[]) {
   const balances = new Map<string, { person: FinancePerson; cents: number }>();
-  const credit = (person: FinancePerson, cents: number) => {
-    const id = person.memberId ?? person.id;
-    balances.set(id, { person, cents: (balances.get(id)?.cents ?? 0) + cents });
-  };
-  for (const expense of expenses) {
-    credit(expense.payer, expense.cents);
-    const hasCustomShares =
-      expense.shares &&
-      expense.participants.every((p) => {
-        const v = expense.shares![p.memberId ?? p.id];
-        return typeof v === 'number' && Number.isSafeInteger(v) && v >= 0;
-      }) &&
-      expense.participants.reduce((s, p) => s + expense.shares![p.memberId ?? p.id], 0) === expense.cents;
-    expense.participants.forEach((person, i) => {
-      const share = hasCustomShares
-        ? expense.shares![person.memberId ?? person.id]
-        : splitCents(expense.cents, expense.participants.length, i);
-      credit(person, -share);
-    });
-  }
+  for (const expense of expenses)
+    for (const { person, cents } of expenseEffects(expense)) {
+      const id = personKey(person);
+      balances.set(id, { person, cents: (balances.get(id)?.cents ?? 0) + cents });
+    }
   return [...balances.values()];
+}
+
+/** The latest entries, oldest first, each with everyone's balance right after it. The last one is the state of today. */
+export function ledgerHistory(entries: readonly Expense[], limit = 60) {
+  const sorted = [...entries].sort((a, b) => a.date.localeCompare(b.date));
+  const running = new Map<string, number>();
+  const steps = sorted.map((entry) => {
+    for (const { person, cents } of expenseEffects(entry)) running.set(personKey(person), (running.get(personKey(person)) ?? 0) + cents);
+    return { entry, balances: new Map(running) as ReadonlyMap<string, number> };
+  });
+  return steps.slice(-limit);
 }
 
 export function suggestedSettlements(balances: ReturnType<typeof expenseBalances>) {
@@ -870,6 +938,25 @@ export function suggestedSettlements(balances: ReturnType<typeof expenseBalances
 }
 
 export type Transfer = ReturnType<typeof suggestedSettlements>[number];
+
+/** Spreads one payment over the open transfers of the same person, in their order. Never more than what is open. */
+export function allocatePayment(transfers: readonly Transfer[], cents: number): Transfer[] {
+  const out: Transfer[] = [];
+  let left = cents;
+  for (const transfer of transfers) {
+    const part = Math.min(left, transfer.cents);
+    if (part <= 0) break;
+    out.push({ ...transfer, cents: part });
+    left -= part;
+  }
+  return out;
+}
+
+/** Pulling someone towards the zero line: whole euros on the way, the exact amount once they are close to it. */
+export function pulledCents(total: number, ratio: number): number {
+  if (ratio >= 0.93) return total;
+  return Math.max(0, Math.min(total, Math.round((total * ratio) / 100) * 100));
+}
 
 export function visibleTransfers(transfers: Transfer[], filter: ReadonlySet<string> | null) {
   return filter?.size ? transfers.filter(({ from, to }) => [from, to].some((p) => p.memberId && filter.has(p.memberId))) : transfers;

@@ -132,87 +132,512 @@
     font-weight: 700;
   }
 
-  /* ── Allowance Swimlanes (per-child horizontal timeline) ── */
-  .fin-swimlanes {
+  /* ── Shared expenses: a group beside everyone's place around the zero line ── */
+  .fin-ledger {
+    flex: 1 0 auto;
+    display: flex;
+    gap: 16px;
+  }
+  .fin-rail {
+    flex: 0 0 256px;
     display: flex;
     flex-direction: column;
-    gap: 18px;
+    gap: 8px;
+    overflow-y: auto;
+    padding: 2px;
   }
-  .fin-lane {
-    display: grid;
-    grid-template-columns: 228px minmax(0, 1fr);
-    gap: 20px;
-    align-items: stretch;
-    padding: 18px 20px;
-    border-radius: calc(var(--radius) * 1.15);
+  .fin-rail-item {
+    flex: none;
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    min-height: 64px;
+    padding: 10px 14px;
+    border: 1px solid transparent;
+    border-radius: var(--radius);
+    background: transparent;
+    color: var(--text);
+    font: inherit;
+    text-align: start;
+    cursor: pointer;
+  }
+  .fin-rail-item.on {
     background: var(--surface);
-    border: 1.5px solid color-mix(in srgb, var(--lane-c, var(--line)) 28%, var(--line));
+    border-color: var(--line);
     box-shadow: var(--shadow);
   }
-  .fin-lane.is-overdue {
-    border-color: color-mix(in srgb, var(--danger) 48%, var(--line));
+  .fin-rail-item.is-new {
+    min-height: 48px;
+    color: var(--muted);
+    border: 1.5px dashed var(--line);
   }
-  .fin-lane-head {
+  .fin-rail-text {
+    display: grid;
+    gap: 2px;
+    min-width: 0;
+    line-height: 1.3;
+  }
+  .fin-rail-text .muted {
+    font-size: 0.86rem;
+    font-variant-numeric: tabular-nums;
+  }
+  .fin-board {
+    flex: 1;
+    min-width: 0;
     display: flex;
     flex-direction: column;
+    gap: 12px;
+    --fin-pad: 20px;
+    padding: 18px var(--fin-pad) 14px;
+    border: 1px solid var(--line);
+    border-radius: calc(var(--radius) * 1.15);
+    background: var(--surface);
+    box-shadow: var(--shadow);
+  }
+  .fin-board-head {
+    display: flex;
+    align-items: center;
     justify-content: space-between;
-    gap: 14px;
-    padding-right: 18px;
-    border-right: 1px solid var(--line);
+    gap: 8px 16px;
+  }
+  .fin-board-tools {
+    flex: none;
+    display: flex;
+    gap: 8px;
+  }
+
+  /* Everyone's distance from the line. Registered, so that it glides when an entry changes it. */
+  @property --fin-y {
+    syntax: '<length>';
+    inherits: true;
+    initial-value: 0px;
+  }
+  .fin-stage {
+    position: relative;
+    flex: 1 1 auto;
+    min-height: 226px;
+    max-height: 460px;
+    display: grid;
+    grid-template-columns: repeat(var(--n), minmax(88px, 1fr));
+    overflow: auto hidden;
+    overscroll-behavior-x: contain;
+    user-select: none;
+  }
+  .fin-zero {
+    position: absolute;
+    z-index: 0;
+    inset-inline: 0;
+    top: calc(50% - 1px);
+    min-width: calc(var(--n) * 88px);
+    height: 2px;
+    border-radius: 2px;
+    background: color-mix(in srgb, var(--text) 26%, transparent);
+  }
+  .is-even > .fin-zero {
+    height: 4px;
+    top: calc(50% - 2px);
+    background: var(--ok);
+  }
+  .fin-person {
+    position: relative;
     min-width: 0;
   }
+  .fin-person.is-aside {
+    opacity: 0.5;
+  }
+  .fin-stem,
+  .fin-head,
+  .fin-stand {
+    position: absolute;
+    left: 50%;
+    top: 50%;
+  }
+  .fin-stem {
+    width: 16px;
+    margin-left: -8px;
+    border-radius: 8px;
+    height: max(var(--fin-y), -1 * var(--fin-y));
+    transform: translateY(calc(-1 * max(var(--fin-y), 0px)));
+    background: color-mix(in srgb, var(--c) 38%, transparent);
+  }
+  .fin-head {
+    z-index: 1;
+    width: 56px;
+    height: 56px;
+    margin: -28px 0 0 -28px;
+    padding: 0;
+    border: 0;
+    border-radius: 50%;
+    background: none;
+    font: inherit;
+    transform: translateY(calc(-1 * var(--fin-y)));
+  }
+  .fin-head.can-pull {
+    cursor: grab;
+    touch-action: none;
+    box-shadow:
+      0 0 0 3px var(--surface),
+      0 0 0 5px color-mix(in srgb, var(--c) 60%, var(--line));
+  }
+  .is-pulled .fin-head {
+    cursor: grabbing;
+  }
+  /* The words stand on the other side of the line, where nothing ever covers them. */
+  .fin-stand {
+    width: max-content;
+    max-width: 100%;
+    display: grid;
+    justify-items: center;
+    gap: 1px;
+    transform: translate(-50%, 34px);
+    text-align: center;
+    line-height: 1.2;
+    font-size: 0.86rem;
+    color: var(--muted);
+  }
+  .fin-stand.is-above {
+    transform: translate(-50%, calc(-100% - 34px));
+  }
+  .fin-stand strong {
+    max-width: 100%;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    color: var(--text);
+  }
+  .fin-stand b {
+    font-size: 1.15rem;
+    white-space: nowrap;
+    color: var(--text);
+    font-variant-numeric: tabular-nums;
+  }
+  .fin-say {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    flex-wrap: wrap;
+    gap: 8px 10px;
+    min-height: 48px;
+    text-align: center;
+  }
+  .fin-say .btn {
+    padding-inline: 14px;
+  }
+  @media (max-width: 1100px), (max-height: 700px) {
+    .fin-rail {
+      flex-basis: 216px;
+    }
+    .fin-stage {
+      min-height: 200px;
+    }
+    .fin-say .btn {
+      font-size: 0.92rem;
+    }
+  }
+  .finance-module .btn.fin-quiet {
+    background: transparent;
+    border-color: transparent;
+    box-shadow: none;
+    color: var(--muted);
+  }
+  .fin-strip {
+    position: relative;
+    flex: none;
+    display: flex;
+    gap: 10px;
+    margin-inline: calc(-1 * var(--fin-pad));
+    /* percentages refer to the board without the margins */
+    padding: 4px calc(50% + var(--fin-pad) - 92px);
+    overflow-x: auto;
+    overscroll-behavior-x: contain;
+    scroll-snap-type: x mandatory;
+    scrollbar-width: none;
+  }
+  .fin-entry {
+    flex: 0 0 184px;
+    scroll-snap-align: center;
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    min-width: 0;
+    height: 60px;
+    padding: 0 12px;
+    border: 2px solid transparent;
+    border-radius: var(--radius);
+    background: var(--surface-2);
+    color: var(--text);
+    font: inherit;
+    font-size: 0.9rem;
+    text-align: start;
+    cursor: pointer;
+  }
+  .fin-entry.on {
+    border-color: var(--c, var(--accent));
+  }
+  .fin-entry > span:last-child {
+    display: grid;
+    min-width: 0;
+    line-height: 1.3;
+  }
+  .fin-entry strong {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+  .fin-entry .muted {
+    font-variant-numeric: tabular-nums;
+  }
+  .finance-editor .fin-amount-input {
+    font-size: 1.5rem;
+  }
+  @media (max-width: 860px) {
+    .fin-ledger {
+      flex-direction: column;
+      gap: 12px;
+    }
+    .fin-rail {
+      flex: none;
+      flex-direction: row;
+      overflow: auto hidden;
+      overscroll-behavior-x: contain;
+      scrollbar-width: none;
+    }
+    .fin-rail-item {
+      max-width: 78vw;
+      min-height: 56px;
+      padding: 8px 12px;
+    }
+    .fin-board {
+      --fin-pad: 14px;
+      padding: 14px var(--fin-pad) 10px;
+    }
+  }
+
+  /* ── Allowance: received or not, and what each child has ── */
+  .fin-kids {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, 360px), 1fr));
+    gap: 16px;
+    align-items: stretch;
+  }
+  .fin-kid {
+    display: flex;
+    flex-direction: column;
+    gap: 16px;
+    max-width: 760px;
+    min-width: 0;
+    padding: 18px 20px 14px;
+    border: 1px solid var(--line);
+    border-radius: calc(var(--radius) * 1.15);
+    background: var(--surface);
+    box-shadow: var(--shadow);
+  }
+  .fin-kid-head {
+    display: flex;
+    align-items: center;
+    gap: 14px;
+  }
+  .fin-kid-name {
+    flex: 1;
+    min-width: 0;
+    display: grid;
+    gap: 2px;
+  }
+  .fin-kid-name h3 {
+    margin: 0;
+    font-size: 1.15rem;
+    overflow-wrap: anywhere;
+  }
+  .fin-kid-saldo {
+    flex: none;
+    white-space: nowrap;
+  }
+  .fin-kid-plan {
+    display: grid;
+    gap: 12px;
+  }
+  .fin-kid-stand {
+    margin: 0;
+    color: var(--muted);
+  }
+  .fin-kid-stand.is-open {
+    color: var(--text);
+  }
+  .fin-steps {
+    display: flex;
+    align-items: flex-start;
+    gap: 6px;
+  }
+  .fin-steps > .btn {
+    margin-inline-start: auto;
+  }
+  .fin-step {
+    flex: 0 1 64px;
+    display: grid;
+    justify-items: center;
+    gap: 4px;
+    min-width: 44px;
+    padding: 0;
+    border: 0;
+    background: none;
+    color: var(--muted);
+    font: inherit;
+    font-size: 0.8rem;
+    font-variant-numeric: tabular-nums;
+  }
+  button.fin-step {
+    cursor: pointer;
+  }
+  .fin-step i {
+    box-sizing: border-box;
+    width: 44px;
+    height: 44px;
+    display: grid;
+    place-items: center;
+    border: 2px solid var(--c);
+    border-radius: 50%;
+    background: var(--c);
+    color: var(--c-ink);
+    font-size: 0.86rem;
+    font-style: normal;
+    font-weight: 700;
+  }
+  .fin-step:is(.is-open, .is-soon) i {
+    border-style: dashed;
+    background: var(--surface);
+    color: var(--text);
+  }
+  .fin-step.is-soon i {
+    border-color: color-mix(in srgb, var(--c) 45%, var(--line));
+    color: var(--muted);
+  }
+  .fin-step.is-open.is-target i {
+    border-style: solid;
+    box-shadow: 0 0 0 4px color-mix(in srgb, var(--c) 24%, transparent);
+  }
+  .fin-step.is-target {
+    color: var(--text);
+  }
+  .fin-kid-give {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+  }
+  .fin-kid-give .btn {
+    flex: 1 1 auto;
+    padding-inline: 12px;
+    font-size: 0.94rem;
+    white-space: nowrap;
+  }
+  .fin-bonuses {
+    list-style: none;
+    margin: 0;
+    padding: 0;
+    display: grid;
+    gap: 6px;
+  }
+  .fin-bonuses li {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+  }
+  .fin-bonuses strong {
+    flex: 1;
+    min-width: 0;
+    overflow-wrap: anywhere;
+    font-weight: 600;
+  }
+  .fin-kid-money {
+    margin-top: auto;
+    display: grid;
+    gap: 10px;
+  }
+  .fin-pile {
+    display: flex;
+    flex-wrap: wrap-reverse;
+    align-items: flex-end;
+    align-content: flex-start;
+    gap: 6px;
+    min-height: 84px;
+    padding: 12px 6px 6px;
+    border-bottom: 3px solid var(--c);
+  }
+  .fin-pile > .muted {
+    align-self: center;
+    padding: 8px;
+  }
+  .fin-piece {
+    box-sizing: border-box;
+    width: 46px;
+    height: 46px;
+    padding: 0;
+    border: 2px solid color-mix(in srgb, var(--c-ink) 34%, var(--c));
+    border-radius: 50%;
+    background: var(--c);
+    color: var(--c-ink);
+    font: inherit;
+    font-size: 0.82rem;
+    font-weight: 700;
+    line-height: 1;
+    white-space: nowrap;
+    cursor: pointer;
+  }
+  .fin-piece:is(.v200, .v50) {
+    width: 54px;
+    height: 54px;
+  }
+  .fin-piece.v100 {
+    width: 50px;
+    height: 50px;
+  }
+  .fin-piece.is-note {
+    width: 84px;
+    height: 48px;
+    border-radius: 10px;
+    border-color: var(--c);
+    background: color-mix(in srgb, var(--c) 22%, var(--surface));
+    color: var(--text);
+    font-size: 0.95rem;
+  }
+  .fin-piece.on {
+    transform: translateY(-9px);
+    outline: 3px solid var(--text);
+    outline-offset: 2px;
+  }
+  .fin-spend {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+  }
+  .fin-spend input {
+    flex: 1 1 150px;
+    min-width: 0;
+    min-height: 44px;
+    padding: 8px 14px;
+    border: 1.5px solid var(--line);
+    border-radius: var(--radius);
+    background: var(--surface-2);
+    color: var(--text);
+    font: inherit;
+  }
+  .fin-kid-foot {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+  }
+  .fin-account-hero strong.neg {
+    color: var(--danger);
+  }
+
   .fin-lane-ident {
     display: flex;
     align-items: center;
     gap: 12px;
     min-width: 0;
   }
-  .fin-lane-meta {
-    flex: 1;
-    min-width: 0;
-    display: flex;
-    flex-direction: column;
-    gap: 3px;
-  }
-  .fin-lane-meta strong {
-    font-size: 1.02rem;
-    white-space: nowrap;
-    overflow: hidden;
-    text-overflow: ellipsis;
-  }
-  .fin-lane-meta small {
-    font-variant-numeric: tabular-nums;
-  }
-  .fin-lane-status {
-    display: flex;
-    flex-direction: column;
-    gap: 10px;
-  }
-  .fin-lane-balance {
-    display: flex;
-    align-items: baseline;
-    justify-content: space-between;
-    gap: 8px;
-    padding: 8px 10px;
-    border-radius: calc(var(--radius) * 0.75);
-    background: var(--surface-2);
-    border: 1px solid var(--line);
-    font-variant-numeric: tabular-nums;
-  }
-  .fin-lane-balance strong {
-    font-size: 1.04rem;
-    font-weight: 800;
-    white-space: nowrap;
-  }
-  .fin-lane-balance strong.neg,
   .fin-account-hero strong.neg {
     color: var(--danger);
-  }
-  .fin-event-actions {
-    margin-top: auto;
-    display: flex;
-    flex-direction: column;
-    gap: 6px;
   }
   .fin-account-hero {
     display: flex;
@@ -254,187 +679,6 @@
   }
   .fin-tx-amt.payout {
     color: var(--text);
-  }
-  .fin-lane-due {
-    font-size: 0.88rem;
-    font-weight: 800;
-    font-variant-numeric: tabular-nums;
-  }
-  .fin-lane-due.clear {
-    color: var(--ok);
-  }
-  .fin-lane-head-actions {
-    display: flex;
-    align-items: center;
-    gap: 8px;
-    flex-wrap: wrap;
-  }
-  .fin-lane-head-actions .fin-btn-sm {
-    flex: 1 1 auto;
-  }
-  .fin-lane-edit-btn {
-    flex: none;
-    min-width: 44px;
-    min-height: 44px;
-  }
-  .fin-lane-track {
-    display: flex;
-    align-items: stretch;
-    gap: 16px;
-    overflow-x: auto;
-    overscroll-behavior-x: contain;
-    scroll-snap-type: x proximity;
-    padding-block: 2px 4px;
-    min-width: 0;
-  }
-  .fin-event-card {
-    flex: 0 0 auto;
-    scroll-snap-align: start;
-    display: flex;
-    flex-direction: column;
-    gap: 12px;
-    padding: 16px 18px;
-    border-radius: calc(var(--radius) * 0.95);
-    background: var(--surface-2);
-    border: 1.5px solid var(--line);
-    min-width: 0;
-  }
-  .fin-event-card.is-past {
-    width: 234px;
-    opacity: 0.86;
-  }
-  .fin-event-card.is-past.is-missed {
-    opacity: 1;
-    border-color: color-mix(in srgb, var(--danger) 42%, var(--line));
-    background: color-mix(in srgb, var(--danger) 6%, var(--surface-2));
-  }
-  .fin-event-card.is-current {
-    width: min(296px, 80vw);
-    background: var(--surface);
-    border-color: color-mix(in srgb, var(--accent) 55%, var(--line));
-    box-shadow: var(--shadow);
-  }
-  .fin-event-card.is-current.tone-overdue {
-    border-color: color-mix(in srgb, var(--danger) 60%, var(--line));
-    background: color-mix(in srgb, var(--danger) 6%, var(--surface));
-  }
-  .fin-event-card.is-bonus {
-    width: 244px;
-    background: var(--surface);
-    border-color: color-mix(in srgb, var(--ok) 32%, var(--line));
-  }
-  .fin-event-card.is-upcoming {
-    width: 222px;
-    background: transparent;
-    border-style: dashed;
-    opacity: 0.8;
-  }
-  .fin-event-top {
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-    gap: 6px 10px;
-    flex-wrap: wrap;
-    font-variant-numeric: tabular-nums;
-  }
-  .fin-event-top > .muted {
-    white-space: nowrap;
-    flex-shrink: 0;
-  }
-  .fin-event-amount-row {
-    display: flex;
-    align-items: baseline;
-    justify-content: space-between;
-    gap: 10px;
-    flex-wrap: wrap;
-  }
-  .fin-event-amount {
-    font-size: 1.15rem;
-    font-weight: 800;
-    line-height: 1.15;
-    font-variant-numeric: tabular-nums;
-  }
-  .fin-event-amount.lg {
-    font-size: 1.38rem;
-  }
-  .fin-event-bonus-tag,
-  .fin-event-bonus-amt {
-    font-size: 0.86rem;
-    font-weight: 800;
-    color: var(--ok);
-    white-space: nowrap;
-    font-variant-numeric: tabular-nums;
-  }
-  .fin-event-sub {
-    line-height: 1.35;
-  }
-  .fin-lane-meter {
-    height: 7px;
-    border-radius: 999px;
-    background: color-mix(in srgb, var(--text) 10%, transparent);
-    overflow: hidden;
-  }
-  .fin-lane-meter > i {
-    display: block;
-    height: 100%;
-    border-radius: inherit;
-    background: var(--accent);
-    transition: width 0.25s cubic-bezier(0.2, 0.8, 0.2, 1);
-  }
-  .fin-event-btn {
-    width: 100%;
-    margin-top: auto;
-  }
-  .fin-event-bonus-title {
-    display: flex;
-    align-items: center;
-    gap: 9px;
-    min-width: 0;
-    font-size: 0.92rem;
-    line-height: 1.35;
-    overflow-wrap: break-word;
-  }
-  .fin-event-bonus-title strong {
-    display: -webkit-box;
-    -webkit-line-clamp: 2;
-    -webkit-box-orient: vertical;
-    overflow: hidden;
-  }
-  .fin-event-bonus-ico {
-    flex: none;
-    font-size: 1.2rem;
-  }
-  .fin-event-bonus-actions {
-    margin-top: auto;
-    display: flex;
-    align-items: center;
-    gap: 8px;
-  }
-  .fin-event-bonus-actions .fin-event-btn {
-    flex: 1;
-    width: auto;
-  }
-  @media (max-width: 780px) {
-    .fin-lane {
-      grid-template-columns: minmax(0, 1fr);
-      gap: 14px;
-      padding: 15px 14px;
-    }
-    .fin-lane-head {
-      flex-direction: row;
-      align-items: center;
-      flex-wrap: wrap;
-      padding-right: 0;
-      padding-bottom: 12px;
-      border-right: 0;
-      border-bottom: 1px solid var(--line);
-    }
-    .fin-lane-status {
-      flex-direction: row;
-      align-items: center;
-      flex-wrap: wrap;
-      margin-inline-start: auto;
-    }
   }
   .fin-presets-block {
     display: flex;
@@ -498,32 +742,6 @@
     gap: 6px;
   }
 
-  .fin-groups-stack {
-    display: grid;
-    grid-template-columns: repeat(auto-fill, minmax(min(100%, 390px), 1fr));
-    align-items: start;
-    gap: 16px;
-  }
-  .fin-group-card {
-    display: flex;
-    flex-direction: column;
-    gap: 6px;
-    padding: 14px 16px 6px;
-    overflow-wrap: anywhere;
-    border-radius: calc(var(--radius) * 1.15);
-    background: var(--surface);
-    border: 1px solid var(--line);
-    box-shadow: var(--shadow);
-    min-width: 0;
-  }
-  .fin-group-head {
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-    gap: 12px 16px;
-    flex-wrap: wrap;
-    padding-bottom: 4px;
-  }
   .fin-group-ident {
     display: flex;
     align-items: center;
@@ -564,56 +782,6 @@
     font-size: 1.15rem;
     font-weight: 800;
   }
-  .fin-group-meta {
-    font-size: 0.9rem;
-    color: var(--muted);
-    display: flex;
-    align-items: center;
-    flex-wrap: wrap;
-    gap: 8px;
-  }
-  .fin-group-total {
-    font-weight: 800;
-    font-size: 0.92rem;
-    font-variant-numeric: tabular-nums;
-  }
-  .fin-group-actions {
-    display: flex;
-    align-items: center;
-    flex-wrap: wrap;
-    gap: 8px;
-    justify-content: space-between;
-  }
-  .fin-details summary {
-    cursor: pointer;
-    line-height: 44px;
-    color: var(--muted);
-    font-weight: 600;
-  }
-  .fin-payment {
-    display: flex;
-    align-items: center;
-    gap: 10px;
-    width: 100%;
-    min-height: 52px;
-    border: 0;
-    border-top: 1px solid var(--line);
-    background: transparent;
-    color: var(--text);
-    font: inherit;
-    text-align: start;
-    padding: 4px 0;
-  }
-  button.fin-payment {
-    cursor: pointer;
-  }
-  button.fin-payment:hover {
-    background: var(--surface-2);
-  }
-  .fin-payment b {
-    margin-inline-start: auto;
-    font-variant-numeric: tabular-nums;
-  }
   .fin-preview {
     display: grid;
     gap: 6px;
@@ -625,31 +793,6 @@
   .finance-scroll [tabindex='-1']:focus {
     outline: 2px solid var(--accent);
     outline-offset: -2px;
-  }
-  .fin-group-body {
-    min-width: 0;
-  }
-  .fin-group-balance-grid {
-    list-style: none;
-    margin: 0;
-    padding: 0;
-    display: grid;
-    grid-template-columns: repeat(auto-fill, minmax(min(100%, 230px), 1fr));
-    gap: 12px;
-  }
-  .fin-balance-tile {
-    display: flex;
-    align-items: center;
-    gap: 10px;
-    padding: 10px 12px;
-    border-radius: calc(var(--radius) * 0.85);
-    background: var(--surface-2);
-    border: 1px solid var(--line);
-    min-width: 0;
-  }
-  .fin-group-empty-note {
-    margin: 0;
-    padding: 4px 2px;
   }
 
   /* ── History & Group Dialogs (opaque for glass themes) ── */
@@ -707,6 +850,39 @@
     font-weight: 700;
   }
 
+  @keyframes fin-hop {
+    35% {
+      translate: 0 -18px;
+    }
+    70% {
+      translate: 0 0;
+    }
+    84% {
+      translate: 0 -5px;
+    }
+  }
+  @keyframes fin-turn {
+    40%,
+    60% {
+      rotate: 360deg;
+    }
+    to {
+      rotate: 360deg;
+    }
+  }
+  @keyframes fin-drop {
+    from {
+      translate: 0 -130px;
+      opacity: 0;
+    }
+    65% {
+      translate: 0 0;
+      opacity: 1;
+    }
+    82% {
+      translate: 0 -8px;
+    }
+  }
   @keyframes fin-spin {
     to {
       transform: rotate(360deg);
@@ -1516,12 +1692,29 @@
     grid-column: 1 / -1;
   }
 
-  @media (prefers-reduced-motion: reduce) {
-    .fin-lane-meter > i {
+  @media (prefers-reduced-motion: no-preference) {
+    .fin-person {
+      transition: --fin-y 380ms cubic-bezier(0.3, 1.3, 0.5, 1);
+    }
+    .is-live > .fin-person {
       transition: none;
     }
-  }
-  @media (prefers-reduced-motion: no-preference) {
+    .fin-head.is-hop {
+      animation: fin-hop 620ms ease-out;
+    }
+    .fin-head.is-turn {
+      animation: fin-turn 760ms ease-in-out;
+    }
+    .fin-piece.is-hop {
+      animation: fin-hop 620ms ease-out;
+    }
+    .fin-piece {
+      transition: transform 140ms ease-out;
+    }
+    .is-dropping > .fin-piece {
+      animation: fin-drop 460ms cubic-bezier(0.4, 0, 0.7, 1) backwards;
+      animation-delay: calc(var(--i) * 40ms);
+    }
     .finance-tabs button,
     .fin-progress-fill,
     .fin-claim-member,

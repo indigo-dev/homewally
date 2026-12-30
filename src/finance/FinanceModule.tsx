@@ -23,8 +23,11 @@ import { softly } from '../lib/transition';
 import { useMiniApps } from '../modules/miniAppsStore';
 import { useStore } from '../store';
 import { Allowances, type AllowancePlanTarget } from './FinanceAllowanceLanes';
-import { Expenses } from './FinanceExpenses';
+import { Expenses, type ExpenseEditorTarget } from './FinanceExpenses';
+import { useExpenseCards } from './useExpenseCards';
 import './finance.css';
+
+const NO_FILTER: readonly string[] = [];
 
 export function FinanceModule({ onSettings }: { onSettings: () => void }) {
   const { settings } = useFinanceSettings();
@@ -49,6 +52,8 @@ export function FinanceModule({ onSettings }: { onSettings: () => void }) {
 
   // Toolbar-triggered modal states controlled cleanly without effect ticks
   const [groupModal, setGroupModal] = useState<ResolvedExpenseGroup | 'new' | null>(null);
+  const [expenseEditor, setExpenseEditor] = useState<ExpenseEditorTarget>(null);
+  const [groupKey, setGroupKey] = useSessionState<string>('finance:group', '');
   const [allowanceHistoryOpen, setAllowanceHistoryOpen] = useState(false);
   const [editingPlan, setEditingPlan] = useState<AllowancePlanTarget>(null);
   const [bookChoreFor, setBookChoreFor] = useState<string | '' | null>(null);
@@ -66,12 +71,13 @@ export function FinanceModule({ onSettings }: { onSettings: () => void }) {
       }
       setTab(mapped);
       if (target) setFilterMemberIds(mapped === 'allowance' ? [target] : []);
+      if (target && mapped === 'expenses') setGroupKey(target);
       if (target || tab === 'chores') {
         cancelAnimationFrame(rafId);
         rafId = requestAnimationFrame(() => {
           const el = target
             ? document.getElementById('finance-' + mapped + '-' + target)
-            : document.querySelector<HTMLElement>('.fin-swimlanes');
+            : document.querySelector<HTMLElement>('.fin-kids');
           if (!el) {
             if (target) setNotice(true);
             return;
@@ -85,7 +91,7 @@ export function FinanceModule({ onSettings }: { onSettings: () => void }) {
       cancelAnimationFrame(rafId);
       off();
     };
-  }, [setFilterMemberIds, setTab, visibleTabs]);
+  }, [setFilterMemberIds, setGroupKey, setTab, visibleTabs]);
 
   const canAddPlan = useMemo(
     () => scopedMembers.some((member) => !plans.some((plan) => plan.memberId === member.id)),
@@ -100,6 +106,8 @@ export function FinanceModule({ onSettings }: { onSettings: () => void }) {
     return filterMemberIds.filter((id) => validIds.has(id));
   }, [filterMemberIds, filterPool]);
   const effectiveFilterSet = useMemo(() => new Set(effectiveFilterIds), [effectiveFilterIds]);
+  const { visible: cards } = useExpenseCards(activeTab === 'expenses' ? effectiveFilterIds : NO_FILTER);
+  const card = cards.find((item) => item.group.key === groupKey) ?? cards[0];
   const openAllowanceCount = plans.filter((plan) => {
     if (!scopedMembers.some((m) => m.id === plan.memberId)) return false;
     if (activeTab === 'allowance' && effectiveFilterSet.size && !effectiveFilterSet.has(plan.memberId)) return false;
@@ -125,15 +133,26 @@ export function FinanceModule({ onSettings }: { onSettings: () => void }) {
 
   const primaryAction =
     activeTab === 'expenses'
-      ? {
-          label: t('finance.createGroupBtn'),
-          // A plus here would read as "new expense", which lives in each group card.
-          icon: 'family' as const,
-          onClick: () => {
-            haptic('tap');
-            setGroupModal('new');
-          },
-        }
+      ? card
+        ? card.group.stored?.splid || !members.length
+          ? null
+          : {
+              label: t('finance.addExpenseShort'),
+              ariaLabel: t('finance.addExpense'),
+              icon: 'wappPlus' as const,
+              onClick: () => {
+                haptic('tap');
+                setExpenseEditor({ group: card.group, settlement: false });
+              },
+            }
+        : {
+            label: t('finance.createGroupBtn'),
+            icon: 'family' as const,
+            onClick: () => {
+              haptic('tap');
+              setGroupModal('new');
+            },
+          }
       : canAddPlan
         ? {
             label: t('finance.addPlanShort'),
@@ -212,7 +231,16 @@ export function FinanceModule({ onSettings }: { onSettings: () => void }) {
 
         <div className="finance-scroll" ref={scrollRef}>
           {activeTab === 'expenses' && (
-            <Expenses filterMemberIds={effectiveFilterIds} groupModal={groupModal} setGroupModal={setGroupModal} />
+            <Expenses
+              cards={cards}
+              card={card}
+              onSelect={setGroupKey}
+              filterMemberIds={effectiveFilterIds}
+              groupModal={groupModal}
+              setGroupModal={setGroupModal}
+              editor={expenseEditor}
+              setEditor={setExpenseEditor}
+            />
           )}
           {activeTab === 'allowance' &&
             (scopedIds && !scopedMembers.length ? (
