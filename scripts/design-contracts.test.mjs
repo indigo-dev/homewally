@@ -435,7 +435,7 @@ describe('HomeWally design & native bridge guardrails (AGENTS.md)', () => {
     ]);
     const files = readdirSync(join(process.cwd(), 'src'), { recursive: true }).filter((f) => String(f).endsWith('.css'));
     const edge =
-      /border-(?:left|inline-start):\s*[2-9]px\s+solid(?!\s+transparent)|box-shadow:[^;]*inset\s+[2-9]px\s+0\s+0(?!\s+transparent)/;
+      /border-(?:left|inline-start):\s*[2-9]px\s+solid(?!\s+transparent)|box-shadow:[^;]*inset\s+[2-9]px\s+0(?:px)?(?:\s+0)?\s+(?!0|transparent)/;
     const violations = [];
     for (const rel of files) {
       const css = readFileSync(join(process.cwd(), 'src', String(rel)), 'utf8').replace(/\/\*[\s\S]*?\*\//g, '');

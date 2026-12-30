@@ -342,7 +342,6 @@
   }
   .waste-date-row[aria-current] {
     background: color-mix(in srgb, var(--accent) 10%, transparent);
-    box-shadow: inset 3px 0 var(--accent);
   }
   .waste-date-row > span:nth-child(2) {
     min-width: 0;
@@ -356,7 +355,9 @@
   .waste-date-row .waste-minis svg:not(:only-child) {
     width: 28px;
   }
+  /* Bins on the far side: they must not compete with the large bin of the neighbouring card. */
   .waste-rail .waste-date-row {
+    flex-direction: row-reverse;
     min-height: 48px;
     padding: 4px 10px;
     color: var(--muted);
@@ -368,13 +369,13 @@
   }
   .waste-rail .waste-date-row[aria-current] {
     background: var(--surface-2);
-    box-shadow: none;
     color: var(--text);
   }
   .waste-rail .waste-date-row[aria-current] strong {
     font-weight: 600;
   }
   .waste-rail .waste-minis {
+    justify-content: flex-end;
     width: 34px;
     flex: none;
   }
@@ -456,8 +457,13 @@
   }
   /* The rail has no edge of its own: let the neighbouring cards fade out instead of being cut off. */
   @media (min-width: 1000px) and (min-height: 516px) {
+    .waste-focus {
+      gap: 48px;
+    }
     .waste-deck {
-      mask-image: linear-gradient(to right, transparent, currentColor 48px, currentColor calc(100% - 48px), transparent);
+      /* never reaches into the current card (at most 500px wide) */
+      --fade: min(140px, max(12px, 50% - 250px));
+      mask-image: linear-gradient(to right, transparent, currentColor var(--fade), currentColor calc(100% - var(--fade)), transparent);
     }
   }
   @media (max-width: 999px), (max-height: 515px) {
