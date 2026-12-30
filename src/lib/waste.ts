@@ -92,6 +92,13 @@ export interface WasteSettings {
   icsUrl?: string;
   /** Epoch ms timestamp of the last successful live ICS sync. */
   icsLastSyncedAt?: number;
+  /** Upcoming dates per bin ID that this subscription listed last time. Only these may be removed again. */
+  icsDates?: WasteIcsDates;
+}
+
+export interface WasteIcsDates {
+  url: string;
+  bins: Record<string, string[]>;
 }
 
 export const WASTE_ICS_SYNC_INTERVAL_MS = 12 * 60 * 60_000;
@@ -226,6 +233,16 @@ export function sanitizeWasteState(raw: unknown): WasteState {
   return { bins, putOut };
 }
 
+function sanitizeIcsDates(raw: unknown, url: string | undefined): WasteIcsDates | undefined {
+  // A record from another link says nothing about the current one.
+  if (!url || !isRecord(raw) || raw.url !== url || !isRecord(raw.bins)) return undefined;
+  const bins: Record<string, string[]> = {};
+  for (const [id, dates] of Object.entries(raw.bins)) {
+    if (Array.isArray(dates)) bins[id] = dates.filter((d): d is string => typeof d === 'string' && isWasteDate(d));
+  }
+  return { url, bins };
+}
+
 export function sanitizeWasteSettings(raw: unknown): WasteSettings {
   const def = defaultWasteSettings();
   if (!isRecord(raw)) return def;
@@ -242,6 +259,7 @@ export function sanitizeWasteSettings(raw: unknown): WasteSettings {
     icsUrl && typeof raw.icsLastSyncedAt === 'number' && Number.isFinite(raw.icsLastSyncedAt) && raw.icsLastSyncedAt > 0
       ? Math.round(raw.icsLastSyncedAt)
       : undefined;
+  const icsDates = sanitizeIcsDates(raw.icsDates, icsUrl);
   return {
     showInCalendar: typeof raw.showInCalendar === 'boolean' ? raw.showInCalendar : def.showInCalendar,
     remindEveningBefore: typeof raw.remindEveningBefore === 'boolean' ? raw.remindEveningBefore : def.remindEveningBefore,
@@ -250,6 +268,7 @@ export function sanitizeWasteSettings(raw: unknown): WasteSettings {
     assignMembers: typeof raw.assignMembers === 'boolean' ? raw.assignMembers : def.assignMembers,
     ...(icsUrl ? { icsUrl } : {}),
     ...(icsLastSyncedAt ? { icsLastSyncedAt } : {}),
+    ...(icsDates ? { icsDates } : {}),
   };
 }
 
@@ -652,15 +671,73 @@ export function applyWasteImport(state: WasteState, rows: WasteImportRow[]) {
 export interface WasteIcsSyncResult {
   applied: boolean;
   datesImported: number;
+  /** Dates the feed no longer lists, e.g. because of a holiday shift. */
+  datesRemoved: number;
   binsUpdated: number;
   needsReview: boolean;
   rows: WasteImportRow[];
 }
 
+/** A moved collection stays this close to its old date. */
+const ICS_SHIFT_DAYS = 2;
+
+/**
+ * Removes upcoming dates that came from the feed and are gone from it now. A feed that merely ends
+ * earlier or already starts with the next year does not cancel the dates outside its own period.
+ */
+function dropWithdrawnDates(bins: WasteBin[], rows: WasteImportRow[], known: Record<string, string[]>, now: Date) {
+  const today = dayKey(now);
+  const all = rows.flatMap((row) => row.dates).sort();
+  const first = all[0];
+  const last = all[all.length - 1];
+  // A date under an unmatched title (e.g. "Paper + bio") may still be this bin's collection.
+  const unclear = new Set(rows.filter((row) => !row.target.startsWith('bin:')).flatMap((row) => row.dates));
+  const listed = new Map<string, Set<string>>();
+  for (const row of rows) {
+    if (!row.target.startsWith('bin:')) continue;
+    const id = row.target.slice(4);
+    listed.set(id, new Set([...(listed.get(id) ?? []), ...row.dates]));
+  }
+
+  const nextKnown: Record<string, string[]> = {};
+  let datesRemoved = 0;
+  const next = bins.map((bin) => {
+    const feed = listed.get(bin.id);
+    if (bin.schedule.kind !== 'dates') return bin;
+    const own = bin.schedule.customDates ?? [];
+    const before = new Set(known[bin.id]);
+    if (!feed) {
+      if (before.size) nextKnown[bin.id] = own.filter((d) => d > today && before.has(d));
+      return bin;
+    }
+    const added = [...feed].filter((d) => !own.includes(d));
+    const withdrawn = new Set(
+      own.filter((d) => {
+        if (d <= today || !before.has(d) || feed.has(d) || unclear.has(d)) return false;
+        // Keep a collection the household moved itself, unless the feed confirms that new date.
+        const moved = bin.overrides?.[d];
+        if (moved && !feed.has(moved)) return false;
+        return (d >= first && d <= last) || added.some((a) => Math.abs(daysBetweenYmd(d, a)) <= ICS_SHIFT_DAYS);
+      }),
+    );
+    nextKnown[bin.id] = [...new Set([...feed, ...before])].filter((d) => d > today && !withdrawn.has(d)).sort();
+    if (!withdrawn.size) return bin;
+    datesRemoved += withdrawn.size;
+    const overrides = Object.fromEntries(Object.entries(bin.overrides ?? {}).filter(([d]) => !withdrawn.has(d)));
+    return {
+      ...bin,
+      schedule: { ...bin.schedule, customDates: own.filter((d) => !withdrawn.has(d)) },
+      overrides: Object.keys(overrides).length ? overrides : undefined,
+    };
+  });
+  return { bins: next, known: nextKnown, datesRemoved };
+}
+
 /**
  * Quietly applies new collection dates from a subscribed municipal ICS feed for bins that already
  * use explicit `dates` schedules. Unmatched titles, new bins, or non-`dates` schedules are never
- * overwritten silently and instead set `needsReview: true`.
+ * overwritten silently and instead set `needsReview: true`. Dates the subscription withdrew are
+ * removed; dates it never listed stay untouched.
  */
 export function syncWasteFromIcs(
   icsText: string,
@@ -669,7 +746,8 @@ export function syncWasteFromIcs(
   mode: 'background' | 'manual' = 'background',
 ): WasteIcsSyncResult {
   const rows = previewWasteImport(icsText, state.bins, now);
-  if (!rows.length) return { applied: false, datesImported: 0, binsUpdated: 0, needsReview: false, rows };
+  const unchanged = { applied: false, datesImported: 0, datesRemoved: 0, binsUpdated: 0, rows };
+  if (!rows.length) return { ...unchanged, needsReview: false };
 
   const safeRows: WasteImportRow[] = [];
   let needsReview = false;
@@ -683,17 +761,19 @@ export function syncWasteFromIcs(
   }
 
   // A manual refresh must let the user cancel the entire mixed import.
-  if (!safeRows.length || (mode === 'manual' && needsReview))
-    return { applied: false, datesImported: 0, binsUpdated: 0, needsReview, rows };
-  const plan = planWasteImport(state, safeRows);
-  if (plan.blocked || !plan.binsUpdated) {
-    return { applied: false, datesImported: 0, binsUpdated: 0, needsReview, rows };
-  }
-  const applied = applyWasteImport(state, safeRows);
+  if (!safeRows.length || (mode === 'manual' && needsReview)) return { ...unchanged, needsReview };
+  const { icsUrl, icsDates } = wasteSettingsStore.get();
+  const cleaned = dropWithdrawnDates(state.bins, rows, icsDates?.bins ?? {}, now);
+  const plan = planWasteImport({ ...state, bins: cleaned.bins }, safeRows);
+  if (plan.blocked || wasteStore.get() !== state) return { ...unchanged, needsReview };
+  const binsUpdated = plan.bins.filter((b, i) => b !== state.bins[i]).length;
+  if (binsUpdated) wasteStore.set({ ...state, bins: plan.bins });
+  if (icsUrl) wasteSettingsStore.set((cur) => ({ ...cur, icsDates: { url: icsUrl, bins: cleaned.known } }));
   return {
-    applied,
-    datesImported: applied ? plan.datesImported : 0,
-    binsUpdated: applied ? plan.binsUpdated : 0,
+    applied: binsUpdated > 0,
+    datesImported: plan.datesImported,
+    datesRemoved: cleaned.datesRemoved,
+    binsUpdated,
     needsReview,
     rows,
   };

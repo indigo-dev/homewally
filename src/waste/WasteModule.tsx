@@ -9,7 +9,6 @@ import { haptic } from '../lib/haptics';
 import { useSessionState, useSessionTab } from '../lib/hooks';
 import { playSound } from '../lib/sounds';
 import {
-  WASTE_ICS_SYNC_INTERVAL_MS,
   WASTE_PRESETS,
   collectionsInRange,
   moveWaste,
@@ -80,7 +79,6 @@ export function WasteModule() {
   const [syncingIcs, setSyncingIcs] = useState(false);
   const [notice, setNotice] = useState<{ message: string; undo?: WasteMove; undoSkip?: WasteSkip; error?: boolean } | null>(null);
   const [portal, setPortal] = useState<HTMLDivElement | null>(null);
-  const bgSyncDoneRef = useRef<string | null>(null);
   const days = useMemo(() => wasteDays(state, today), [state, today]);
   const index = Math.max(
     0,
@@ -112,35 +110,6 @@ export function WasteModule() {
     return () => clearTimeout(timer);
   }, [notice]);
 
-  // Quiet background sync for a configured municipal ICS subscription (at most every 12 hours).
-  useEffect(() => {
-    const url = settings.icsUrl;
-    if (!url || bgSyncDoneRef.current === url) return;
-    if (settings.icsLastSyncedAt && Date.now() - settings.icsLastSyncedAt < WASTE_ICS_SYNC_INTERVAL_MS) return;
-    bgSyncDoneRef.current = url;
-    let cancelled = false;
-    fetchIcs(proxy, url, false)
-      .then((text) => {
-        if (cancelled) return;
-        const res = syncWasteFromIcs(text, wasteStore.get(), today);
-        updateSettings({ icsLastSyncedAt: Date.now() });
-        if (res.applied && res.datesImported > 0) {
-          setNotice({
-            message: t('waste.icsSubUpdated', {
-              dates: t('waste.datesCount', { n: res.datesImported }),
-              bins: t('waste.binCount', { n: res.binsUpdated }),
-            }),
-          });
-        }
-      })
-      .catch(() => {
-        /* Offline or proxy unavailable: keep existing local dates silently */
-      });
-    return () => {
-      cancelled = true;
-    };
-  }, [proxy, settings.icsLastSyncedAt, settings.icsUrl, today, updateSettings]);
-
   const refreshIcsSubscription = async () => {
     const url = settings.icsUrl;
     if (!url || syncingIcs) return;
@@ -158,10 +127,10 @@ export function WasteModule() {
         return;
       }
       updateSettings({ icsLastSyncedAt: Date.now() });
-      if (res.applied && res.datesImported > 0) {
+      if (res.applied) {
         setNotice({
-          message: t('waste.icsSubUpdated', {
-            dates: t('waste.datesCount', { n: res.datesImported }),
+          message: t(res.datesImported ? 'waste.icsSubUpdated' : 'waste.icsSubRemoved', {
+            dates: t('waste.datesCount', { n: res.datesImported || res.datesRemoved }),
             bins: t('waste.binCount', { n: res.binsUpdated }),
           }),
         });
@@ -464,7 +433,6 @@ export function WasteModule() {
           done={(message) => {
             if (panel.subscribeUrl) {
               updateSettings({ icsUrl: panel.subscribeUrl, icsLastSyncedAt: Date.now() });
-              bgSyncDoneRef.current = panel.subscribeUrl;
             }
             close();
             setSelected('');
@@ -487,7 +455,6 @@ export function WasteModule() {
             const plan = planWasteImport(state, rows);
             if (!plan.blocked && plan.datesImported === 0) {
               updateSettings({ icsUrl: url, icsLastSyncedAt: Date.now() });
-              bgSyncDoneRef.current = url;
               setPanel(bins.length ? 'bins' : null);
               setNotice({ message: t('waste.icsSubSaved') });
               playSound('eventSaved');
@@ -498,7 +465,6 @@ export function WasteModule() {
           }}
           onDisconnect={() => {
             updateSettings({ icsUrl: undefined, icsLastSyncedAt: undefined });
-            bgSyncDoneRef.current = null;
             setPanel(bins.length ? 'bins' : null);
             setNotice({ message: t('waste.icsSubDisconnected') });
             haptic('tap');

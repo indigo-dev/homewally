@@ -85,7 +85,11 @@ describe('backup destination', () => {
   it('keeps local waste subscriptions out of backups and ignores links from older files', async () => {
     const { backup } = await loadModules();
     const { wasteSettingsStore } = await import('./waste');
-    const local = { icsUrl: 'https://example.invalid/local-token', icsLastSyncedAt: 12345 };
+    const local = {
+      icsUrl: 'https://example.invalid/local-token',
+      icsLastSyncedAt: 12345,
+      icsDates: { url: 'https://example.invalid/local-token', bins: {} },
+    };
     wasteSettingsStore.restore({ ...local, remindTime: '17:00' });
     const file = backup.buildBackup(defaultConfig());
     expect(JSON.stringify(file)).not.toContain('local-token');
@@ -99,7 +103,10 @@ describe('backup destination', () => {
     const parsed = backup.parseBackup(old);
     expect(parsed.data?.wasteSettings).not.toHaveProperty('icsUrl');
     backup.applyBackup(parsed, vi.fn());
-    expect(wasteSettingsStore.get()).toMatchObject({ ...local, remindTime: '18:00' });
+    const link = { icsUrl: local.icsUrl, icsLastSyncedAt: local.icsLastSyncedAt };
+    expect(wasteSettingsStore.get()).toMatchObject({ ...link, remindTime: '18:00' });
+    // restored bins may differ, so dates remembered for the old ones must not remove anything
+    expect(wasteSettingsStore.get()).not.toHaveProperty('icsDates');
     wasteSettingsStore.restore({});
     backup.applyBackup(parsed, vi.fn());
     expect(wasteSettingsStore.get()).not.toHaveProperty('icsUrl');

@@ -494,3 +494,94 @@ describe('waste live ICS subscription', () => {
     expect(second.datesImported).toBe(0);
   });
 });
+
+describe('dates withdrawn from the subscription', () => {
+  const now = new Date(2026, 6, 1);
+  const feed = (...entries: string[]) =>
+    [
+      'BEGIN:VCALENDAR',
+      ...entries.flatMap((entry, i) => {
+        const [date, title = 'Altpapier'] = entry.split(' ');
+        return ['BEGIN:VEVENT', `UID:${i}`, `DTSTART;VALUE=DATE:${date.replace(/-/g, '')}`, `SUMMARY:${title}`, 'END:VEVENT'];
+      }),
+      'END:VCALENDAR',
+    ].join('\r\n');
+  const sync = (...entries: string[]) => syncWasteFromIcs(feed(...entries), wasteStore.get(), now);
+  const dates = () => wasteStore.get().bins[0].schedule.customDates;
+  function start(customDates: string[] = []) {
+    wasteStore.set({
+      bins: [{ id: 'p', kind: 'paper', name: 'Papier', color: 'blue', active: true, schedule: { kind: 'dates', customDates } }],
+      putOut: {},
+    });
+    wasteSettingsStore.set({ ...defaultWasteSettings(), icsUrl: 'https://example.org/a.ics' });
+  }
+
+  it('replaces a shifted date and keeps a date the feed never listed', () => {
+    start(['2026-07-15']);
+    sync('2026-07-06', '2026-07-13', '2026-07-27');
+    const res = sync('2026-07-06', '2026-07-14', '2026-07-27');
+    expect(res).toMatchObject({ applied: true, datesImported: 1, datesRemoved: 1, binsUpdated: 1 });
+    expect(dates()).toEqual(['2026-07-06', '2026-07-14', '2026-07-15', '2026-07-27']);
+  });
+
+  it('removes a cancelled date without a replacement', () => {
+    start();
+    sync('2026-07-06', '2026-07-13', '2026-07-27');
+    expect(sync('2026-07-06', '2026-07-27')).toMatchObject({ applied: true, datesImported: 0, datesRemoved: 1 });
+    expect(dates()).toEqual(['2026-07-06', '2026-07-27']);
+  });
+
+  it('replaces a shift at the edge of the feed', () => {
+    start();
+    sync('2026-07-06', '2026-07-20');
+    sync('2026-07-07', '2026-07-20');
+    expect(dates()).toEqual(['2026-07-07', '2026-07-20']);
+  });
+
+  it('keeps remaining dates when the feed ends earlier, is empty or starts with a later period', () => {
+    start();
+    sync('2026-07-06', '2026-07-20', '2026-08-03');
+    sync('2026-07-06');
+    sync();
+    sync('2026-08-17');
+    expect(dates()).toEqual(['2026-07-06', '2026-07-20', '2026-08-03', '2026-08-17']);
+  });
+
+  it('keeps past and current dates and dates under an unclear title', () => {
+    start();
+    sync('2026-06-29', '2026-07-01', '2026-07-13', '2026-07-27');
+    sync('2026-06-28 Biotonne', '2026-07-13 Papier/Bio', '2026-07-27');
+    expect(dates()).toEqual(['2026-06-29', '2026-07-01', '2026-07-13', '2026-07-27']);
+  });
+
+  it('never loses a collection the household moved itself', () => {
+    start();
+    sync('2026-07-06', '2026-07-13', '2026-07-27');
+    const move = (to: string) => {
+      const bin = wasteStore.get().bins[0];
+      wasteStore.set({ ...wasteStore.get(), bins: [{ ...bin, overrides: { '2026-07-13': to } }] });
+    };
+    // moved to the date the council publishes later: exactly one collection remains
+    move('2026-07-14');
+    sync('2026-07-06', '2026-07-14', '2026-07-27');
+    expect(dates()).toEqual(['2026-07-06', '2026-07-14', '2026-07-27']);
+    expect(wasteStore.get().bins[0].overrides).toBeUndefined();
+
+    start();
+    sync('2026-07-06', '2026-07-13', '2026-07-27');
+    move('2026-07-16');
+    sync('2026-07-06', '2026-07-14', '2026-07-27');
+    expect(dates()).toContain('2026-07-13');
+    expect(wasteStore.get().bins[0].overrides).toEqual({ '2026-07-13': '2026-07-16' });
+  });
+
+  it('forgets the listed dates when the link changes', () => {
+    start();
+    sync('2026-07-06', '2026-07-13', '2026-07-27');
+    expect(wasteSettingsStore.get().icsDates?.bins.p).toHaveLength(3);
+    wasteSettingsStore.set((cur) => sanitizeWasteSettings({ ...cur, icsUrl: 'https://example.org/b.ics' }));
+    expect(wasteSettingsStore.get().icsDates).toBeUndefined();
+    sync('2026-07-06', '2026-07-27');
+    expect(dates()).toContain('2026-07-13');
+  });
+});

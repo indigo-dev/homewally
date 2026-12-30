@@ -3770,6 +3770,7 @@ export const de = {
     icsSubSaved: 'ICS-Abo gespeichert. Termine sind bereits aktuell.',
     icsSubUpToDate: 'Müllkalender ist bereits auf dem neuesten Stand.',
     icsSubUpdated: 'Müll-Abo aktualisiert: {dates} für {bins}.',
+    icsSubRemoved: 'Müll-Abo aktualisiert: {dates} entfernt ({bins}).',
     eveningReminderTitle: '🗑️ Morgen rausstellen: {bins}',
     inDays: 'In {n} Tagen',
     tabUpcoming: 'Abholungen',

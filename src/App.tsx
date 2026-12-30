@@ -34,6 +34,7 @@ import { isQuietTime, soundSettings, useSoundSettings } from './lib/sounds';
 import { buildCurrentLocalNotifications, localNotificationSettingsStore } from './lib/localNotifications';
 import { remindersStore } from './lib/reminders';
 import { wasteStore, wasteSettingsStore } from './lib/waste';
+import { startWasteIcsRefresh } from './lib/wasteIcsRefresh';
 import { medsStore } from './lib/meds';
 import { birthdays as birthdaysStore } from './lib/birthdays';
 import { clearAndroidLocalNotifications, syncAndroidLocalNotifications } from './native/notifications';
@@ -640,6 +641,9 @@ export function App() {
       }),
     [frameCfg.screensaverMin, overlayOpen, frame, canFrame, effectiveAsleep],
   );
+
+  // Keep a subscribed waste calendar current even if nobody opens the waste view
+  useEffect(() => startWasteIcsRefresh(), []);
 
   // Keep native Android OS-local notifications synchronized whenever relevant stores change
   useEffect(() => {

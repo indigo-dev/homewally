@@ -3727,6 +3727,7 @@ export const en: Messages = {
     icsSubSaved: 'ICS subscription saved. Dates are already up to date.',
     icsSubUpToDate: 'Waste calendar is already up to date.',
     icsSubUpdated: 'Waste subscription updated: {dates} for {bins}.',
+    icsSubRemoved: 'Waste subscription updated: {dates} removed ({bins}).',
     eveningReminderTitle: '🗑️ Put out tomorrow: {bins}',
     inDays: 'In {n} days',
     tabUpcoming: 'Collections',
