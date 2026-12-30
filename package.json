@@ -31,6 +31,8 @@
     "test:family:setup": "npm --prefix backends/firebase run test:setup",
     "test:family:settings": "npm --prefix backends/firebase run test:settings",
     "family:preview": "node backends/firebase/preview.mjs",
+    "test:family:domains": "npm --prefix backends/firebase run test:domains",
+    "test:family:sync": "vitest run --config vitest.emulator.config.ts",
     "test:family": "npm --prefix backends/firebase test",
     "test:watch": "vitest",
     "check": "npm run typecheck && npm run lint && npm run format:check && npm run test",

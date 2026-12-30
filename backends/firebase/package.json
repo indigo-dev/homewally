@@ -7,6 +7,7 @@
     "emulators": "node check-template.mjs && firebase emulators:start --config .family-local/firebase.json --only auth,firestore --project demo-homewally-pilot",
     "test:settings": "firebase emulators:exec --only auth,firestore --project demo-homewally-pilot \"node --test settings.test.mjs\"",
     "test:restart": "firebase emulators:exec --config firebase.json --only auth,firestore --project demo-homewally-pilot \"node --test restart.test.mjs\"",
+    "test:domains": "firebase emulators:exec --config firebase.json --only auth,firestore --project demo-homewally-pilot \"node --test domains.test.mjs && npm --prefix ../.. run test:family:sync\"",
     "test": "firebase emulators:exec --config firebase.json --only auth,firestore --project demo-homewally-pilot \"node --test pilot.test.mjs\""
   },
   "devDependencies": {

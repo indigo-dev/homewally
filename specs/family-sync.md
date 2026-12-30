@@ -20,7 +20,10 @@ Stand 30.12.2026 · [Koordinator](../backends/firebase/domain-bridge.mjs) · [Li
 - **Keine Dauersperre.** Geht eine Antwort verloren und ein anderer Bereich schreibt zuerst, wird die Aktion geprüft und bei Bedarf mit neuer Nummer wiederholt. Früher gesperrte Bereiche lösen sich beim nächsten Abgleich.
 - **Automatische Wiederholung** je Bereich ab 1 Sekunde, bei erreichtem Kontingent ab 1 Minute, höchstens alle 5 Minuten zuzüglich Streuung. Anhaltende Probleme stehen in der Familienverbindung.
 - **Lesevorgänge.** Ein Bereich wird je App-Start einmal vollständig über sein Live-Abo gelesen, danach nur noch Geändertes. In der Simulation mit 300 Einträgen und zwei Geräten kostet eine Änderung unter 25 statt rund 1.200 Lesevorgänge, der Erst-Upload unter 2.400 statt rund 46.000. Zugriffe der Sicherheitsregeln kommen hinzu.
-- **Offen.** Emulatortests für die Regeln der 22 Bereiche, Übernahme offener Änderungen in eine neue Epoche und das Löschen der Bereichsjournale beim Trennen.
+- **Listen in Listen.** Firestore kann sie nicht speichern. Das Raster eines Stundenplans reist deshalb verpackt ([Umwandlung](../backends/firebase/domain-codec.mjs)). Vorher wurde ein Stundenplan nie übertragen und hielt den ganzen Bereich Schule an.
+- **Gleichzeitige Änderungen.** Lehnen die Regeln einen Schreibversuch ab, weil ein anderes Gerät denselben Eintrag gerade geändert hat, wird er mit dem neuen Stand wiederholt. Daraus wird ein sichtbarer Konflikt statt eines abgelehnten Geräts.
+- **Emulatortests.** `npm run test:family:domains` prüft Regeln, Rollen, manipulierte Schreibzugriffe, Sperrung und Epochenwechsel ([Regeltests](../backends/firebase/domains.test.mjs)) sowie den Abgleich echter App-Daten aller 22 Bereiche zwischen zwei Geräten ([Sync-Tests](../backends/firebase/domains.sync-test.mjs)). Voraussetzung ist Java 25 im `PATH`. Der Lauf gehört noch nicht zur CI.
+- **Offen.** Übernahme offener Änderungen in eine neue Epoche und das Löschen der Bereichsjournale beim Trennen.
 
 ## Meilenstein 1 · Einkauf im Alltag
 

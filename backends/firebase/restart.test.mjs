@@ -21,7 +21,18 @@ async function serve(t) {
     scripts.set('/' + file, source.replaceAll('https://www.gstatic.com/firebasejs/13.5.1/firebase-app.js', './firebase-app.js'));
     imports['firebase/' + name] = '/' + file;
   }
-  for (const name of ['pilot', 'device-binding', 'shopping', 'restart', 'journal', 'first-sync', 'backup']) {
+  for (const name of [
+    'pilot',
+    'device-binding',
+    'domain-sync',
+    'domain-live',
+    'domain-codec',
+    'shopping',
+    'restart',
+    'journal',
+    'first-sync',
+    'backup',
+  ]) {
     scripts.set('/' + name + '.mjs', await readFile(new URL('./' + name + '.mjs', import.meta.url), 'utf8'));
   }
   const catalog = '/src/lib/familyCatalog.json';

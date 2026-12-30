@@ -39,7 +39,7 @@ Der erste Aufruf zeigt drei Milch, drei Äpfel und zwei Brote als geplantes Erge
 
 ## Offlinebetrieb prüfen
 
-Im Repository-Stamm prüft `npm.cmd run test -- scripts/family-journal.test.mjs` das Journal isoliert mit den Entwicklungsabhängigkeiten des Hauptprojekts. Der separate Befehl `npm.cmd run test:family` prüft zusätzlich gegen Firestore den Verlust einer Bestätigung, artikelbezogene Konflikte, Mengenänderungen, das Leeren der Liste und einen Entzug während lokaler Änderungen. Beide verwenden eine IndexedDB-Simulation. Die [Versuchsergebnisse](../../specs/family-sync.md#offlinejournal-im-einkaufspiloten) beschreiben auch den separaten Browsertest.
+Im Repository-Stamm prüft `npm.cmd run test -- scripts/family-journal.test.mjs` das Journal isoliert mit den Entwicklungsabhängigkeiten des Hauptprojekts. Der separate Befehl `npm.cmd run test:family` prüft zusätzlich gegen Firestore den Verlust einer Bestätigung, artikelbezogene Konflikte, Mengenänderungen, das Leeren der Liste und einen Entzug während lokaler Änderungen. `npm.cmd run test:family:domains` prüft die Regeln und den Abgleich der 22 weiteren Bereiche. Alle verwenden eine IndexedDB-Simulation. Die [Versuchsergebnisse](../../specs/family-sync.md#offlinejournal-im-einkaufspiloten) beschreiben auch den separaten Browsertest.
 
 ## Automatischer Wiederanlauf in Edge
 

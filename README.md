@@ -19,7 +19,7 @@ The app speaks German and English (Settings → Device, or the device language).
 
 ## Ways to run HomeWally
 
-![Two choices: Android app or web app, and data on the device, in your own Firebase project or, planned, on your own server](docs/images/operating-modes-en.png)
+![Two choices: Android app or web app, and data on the device, or in your own Firebase project](docs/images/operating-modes-en.png)
 
 You make two independent choices.
 
@@ -32,7 +32,6 @@ You make two independent choices.
 |---|---|---|
 | **On the device only** | Default | No account and no setup. Each device keeps its own data. |
 | **Your own Firebase project** | Available | Tablet and phones share the same data. It is stored in your project at Google without end-to-end encryption. [Setup guide (German)](docs/BACKENDS.md) |
-| **Your own server with Docker** | **Planned, not usable yet** | The same sync on your own hardware. [Planning notes (German)](specs/product.md#eigener-server--rahmen-für-die-planung) |
 
 There is no central HomeWally server in any of these setups.
 

@@ -9,7 +9,7 @@ Stand 29.12.2026 · [Produktausrichtung und Betriebsmodi](product.md) · [Roadma
 | iOS / iPadOS | **On Hold (auf unbestimmte Zeit verschoben)** – Vorarbeiten (`capacitor.config.ts`, Host-Erkennung) bleiben passiv im Repository | Keine aktive Entwicklung oder Store-Freigabe geplant. Falls später reaktiviert: physische iPad-Abnahme (Dateidialoge, Kamera/Mikrofon, Offlineverhalten) erforderlich. |
 | Windows | **On Hold (auf unbestimmte Zeit verschoben)** – Vorarbeiten (`windowsBridge.ts`, `windows/HomeWally.Windows/`) bleiben passiv im Repository | Keine aktive Paketierung oder Freigabe geplant. Ein normaler Browser unter Windows nutzt weiterhin regulär **Web / PWA**. |
 
-**Android ist die führende Plattform**, die Web-App der offene Zugang für alle übrigen Geräte. Beide laufen auf dem Wand-Tablet und auf dem Handy. Wo die Daten liegen, ist davon unabhängig: nur auf dem Gerät, im eigenen Firebase-Projekt oder später auf einem [eigenen Server über Docker](product.md#eigener-server--rahmen-für-die-planung) (in Planung).
+**Android ist die führende Plattform**, die Web-App der offene Zugang für alle übrigen Geräte. Beide laufen auf dem Wand-Tablet und auf dem Handy. Wo die Daten liegen, ist davon unabhängig: nur auf dem Gerät oder im eigenen Firebase-Projekt.
 
 ## Gemeinsamer Kern
 

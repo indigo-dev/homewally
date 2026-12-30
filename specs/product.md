@@ -43,26 +43,10 @@ iOS und Windows als native Apps sind pausiert. Beide Systeme nutzen die Web-App.
 |---|---|---|
 | **Nur auf dem Gerät** | Standard | Kein Konto, keine Einrichtung. Jedes Gerät hat seinen eigenen Stand. |
 | **Eigenes Firebase-Projekt** | Verfügbar | Tablet und Handys teilen einen Stand. Die Daten liegen im Projekt der Familie bei Google, ohne Ende-zu-Ende-Verschlüsselung. |
-| **Eigener Server über Docker** | **In Planung, nicht nutzbar** | Derselbe Abgleich auf eigener Hardware, ohne Google. |
 
 Einen zentralen HomeWally-Server gibt es in keinem Modus. Die öffentliche Demo ist kein Betriebsmodus, ihre Daten verschwinden beim Neuladen.
 
 **Ehrlich benennen.** Mehrere Geräte zeigen erst dann denselben Stand, wenn die Familienverbindung eingerichtet ist. Diese Einrichtung braucht heute einen Computer und etwas technische Erfahrung. Wer das Handy bewirbt, nennt diese Voraussetzung im selben Zusammenhang. „Bleibt auf dem Gerät“ gilt nur ohne Familienverbindung.
-
-## Eigener Server · Rahmen für die Planung
-
-Es gibt noch keinen Code, kein Image und keinen Termin. Fest stehen nur die Anforderungen aus dem bestehenden Vertrag:
-
-- Eigener, geprüfter Adapter unter `backends/<name>/` gemäß [create-backend](../.agents/skills/create-backend/SKILL.md). Die Oberfläche bleibt unabhängig vom Backend.
-- Gleiche Fachregeln wie bei Firebase: 23 `SYNC_DOMAINS`, `EXCLUDED_LOCAL_DOMAINS` bleiben lokal, Rollen pro Gerät, QR-Kopplung, Entzug, Konflikte und Offlinejournal.
-- Ein Haushalt nutzt genau ein Backend. Für den Umzug zwischen Firebase und eigenem Server ist ein bewusster, geprüfter Weg nötig.
-
-Vor der Umsetzung zu entscheiden:
-
-1. **Verschlüsselte Verbindung im Heimnetz.** Die Web-App läuft über HTTPS und darf keinen unverschlüsselten Server ansprechen. Android sperrt unverschlüsselte Verbindungen ohne eigene Freigabe ebenfalls. Nötig ist ein Weg zu einem gültigen Zertifikat, den auch Laien schaffen.
-2. **Erreichbarkeit unterwegs.** Nur im WLAN, über VPN oder öffentlich? Ohne Zugriff von außen gleicht das Handy erst zu Hause ab.
-3. **Umfang des Containers.** Nur der Abgleich oder zusätzlich die Web-App und der Kalender-Proxy? Letzteres würde GitHub Pages und den Cloudflare Worker für diesen Haushalt ersetzen.
-4. **Betrieb.** Updates, Sicherung, Wiederherstellung und Ausfall des Servers.
 
 ## Einheitliche Sprache
 
@@ -71,7 +55,6 @@ Vor der Umsetzung zu entscheiden:
 | Wand-Tablet und eigenes Handy | Beliebige Geräte, Multi-Device |
 | Familie oder WG, Haushalt | Nur „Familie“, wenn WGs mitgemeint sind |
 | Familienverbindung, eigenes Firebase-Projekt | „Cloud-Sync“ ohne Angabe, wo die Daten liegen |
-| Eigener Server über Docker (in Planung) | „Self-hosted“ für das Firebase-Projekt |
 | Open Source unter AGPL-3.0, kostenlos und werbefrei | „Nur für nichtkommerzielle Nutzung“, denn die AGPL erlaubt auch kommerzielle Nutzung |
 
 ## Erklärmaterial

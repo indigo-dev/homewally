@@ -1,4 +1,5 @@
 import { expectedDevice } from './device-binding.mjs';
+import { decodeRow, encodePayload } from './domain-codec.mjs';
 import { ALL_SYNC_DOMAINS, planDomainChange, validateDomain, validateRecordId } from './domain-sync.mjs';
 import { createDomainLive } from './domain-live.mjs';
 import { named, validLabel, items, validateItem, validateChange, planChange } from './shopping.mjs';
@@ -155,17 +156,6 @@ export function shoppingDevice(auth, db, disconnect, epoch = 1) {
     const allowed = Array.isArray(raw) ? raw.filter((d) => ALL_SYNC_DOMAINS.includes(d)) : [];
     return [...new Set(['shopping', ...allowed])];
   };
-  const stripUndefined = (value) => {
-    if (Array.isArray(value)) return value.filter((v) => v !== undefined).map(stripUndefined);
-    if (value && typeof value === 'object') {
-      const out = {};
-      for (const [k, v] of Object.entries(value)) {
-        if (v !== undefined) out[k] = stripUndefined(v);
-      }
-      return out;
-    }
-    return value;
-  };
   const inventory = collection(db, epochPath + '/shopping');
   const index = (snap) =>
     Object.fromEntries(
@@ -180,7 +170,7 @@ export function shoppingDevice(auth, db, disconnect, epoch = 1) {
     const records = Object.create(null);
     for (const d of snap.docs) {
       validateRecordId(d.id);
-      records[d.id] = d.data();
+      records[d.id] = decodeRow(d.data());
     }
     return records;
   };
@@ -248,7 +238,7 @@ export function shoppingDevice(auth, db, disconnect, epoch = 1) {
       // After a lost reply the listener may still trail behind this device's own last write.
       const last = state.cursor;
       if (last?.domain === domain && (records[last.recordId]?.revision ?? 0) < last.revision) {
-        records[last.recordId] = (await getDocFromServer(doc(recordsOf(domain), last.recordId))).data();
+        records[last.recordId] = decodeRow((await getDocFromServer(doc(recordsOf(domain), last.recordId))).data());
         live.remember(last.recordId, records[last.recordId]);
       }
       return { ...state, rows: records };
@@ -258,31 +248,46 @@ export function shoppingDevice(auth, db, disconnect, epoch = 1) {
       validateRecordId(action.recordId);
       if (action.uid !== uid || !Number.isSafeInteger(action.seq) || action.seq < 1) throw new Error('Invalid domain action');
       const ref = doc(recordsOf(domain), action.recordId);
-      let known;
-      const result = await runTransaction(db, async (tx) => {
-        known = undefined;
-        const last = (await tx.get(domainCursor)).data();
-        if (last?.seq === action.seq && last.actionId === action.id && last.domain === domain && last.recordId === action.recordId)
-          return { status: 'duplicate', revision: last.revision };
-        if (action.seq !== (last?.seq ?? 0) + 1) return { status: 'sequence-conflict' };
-        const old = (await tx.get(ref)).data();
-        known = old;
-        const change = planDomainChange(old, action);
-        if (change.status !== 'write') return change;
-        const revision = (old?.revision ?? 0) + 1;
-        const removed = change.state === 'removed';
-        known = {
-          generation: old?.state === 'active' ? old.generation : action.id,
-          revision,
-          state: change.state,
-          ...(removed ? {} : { payload: stripUndefined(change.payload) }),
-          writer: uid,
-          seq: action.seq,
-        };
-        tx.set(ref, { ...known, updatedAt: serverTimestamp() });
-        tx.set(domainCursor, { seq: action.seq, actionId: action.id, domain, recordId: action.recordId, revision });
-        return { status: 'confirmed', revision };
-      });
+      let known, attempted;
+      const send = () =>
+        runTransaction(db, async (tx) => {
+          known = undefined;
+          attempted = undefined;
+          const last = (await tx.get(domainCursor)).data();
+          if (last?.seq === action.seq && last.actionId === action.id && last.domain === domain && last.recordId === action.recordId)
+            return { status: 'duplicate', revision: last.revision };
+          if (action.seq !== (last?.seq ?? 0) + 1) return { status: 'sequence-conflict' };
+          const old = decodeRow((await tx.get(ref)).data());
+          known = old;
+          const change = planDomainChange(old, action);
+          if (change.status !== 'write') return change;
+          attempted = old?.revision ?? 0;
+          const revision = attempted + 1;
+          const removed = change.state === 'removed';
+          known = {
+            generation: old?.state === 'active' ? old.generation : action.id,
+            revision,
+            state: change.state,
+            ...(removed ? {} : { payload: change.payload }),
+            writer: uid,
+            seq: action.seq,
+          };
+          tx.set(ref, { ...known, ...(removed ? {} : { payload: encodePayload(change.payload) }), updatedAt: serverTimestamp() });
+          tx.set(domainCursor, { seq: action.seq, actionId: action.id, domain, recordId: action.recordId, revision });
+          return { status: 'confirmed', revision };
+        });
+      let result;
+      for (let attempt = 1; !result; attempt++) {
+        try {
+          result = await send();
+        } catch (error) {
+          // A simultaneous edit can fail the rules' revision check before the SDK repeats the transaction.
+          // Try again only if the record really has a newer version. The member's rights are checked by the rules.
+          if (error.code !== 'permission-denied' || attempted === undefined || attempt === 4) throw error;
+          const latest = (await getDocFromServer(ref)).data();
+          if ((latest?.revision ?? 0) <= attempted) throw error;
+        }
+      }
       liveDomain(domain).remember(action.recordId, known);
       return result;
     },

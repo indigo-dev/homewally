@@ -35,13 +35,12 @@ Neue Geräte dürfen zunächst nur lesen. Auf dem Tablet kannst du ihnen das Bea
 
 ## Welche Betriebsart passt?
 
-![Zwei Fragen: Womit öffnest du HomeWally? Wo liegen die Daten? Der eigene Server über Docker ist in Planung.](images/operating-modes-de.png)
+![Zwei Fragen: Womit öffnest du HomeWally? Wo liegen die Daten?](images/operating-modes-de.png)
 
 | Du möchtest … | Nimm … |
 |---|---|
 | ein Tablet an der Wand, ohne Aufwand | Android-App oder Web-App, Daten nur auf dem Gerät |
 | Tablet und Handys gemeinsam nutzen | zusätzlich ein eigenes Firebase-Projekt |
-| alles auf eigener Hardware betreiben | Das ist über Docker geplant, aber noch nicht möglich. |
 
 **Android-App oder Web-App?** Die Android-App kann mehr. Sie lädt Kalender-Links direkt, kann der Startbildschirm des Tablets sein und hört auf Wunsch auf „OK Wally“. Die Web-App läuft auch auf iPhone, iPad und Computer. Die [Übersicht aller Unterschiede](../README.md#android-vs-pwa-feature-overview) steht in der README.
 

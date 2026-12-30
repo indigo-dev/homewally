@@ -144,7 +144,7 @@ test('settings pair two isolated devices and sync shopping', { timeout: 180000 }
   assert.deepEqual(JSON.parse(data).list, [{ itemId: 'milk', qty: 6 }]);
   await el(b, 'restore').setInputFiles({ name: 'copy.json', mimeType: 'application/json', buffer: data });
   await click(b, 'acceptCopy');
-  await b.locator('.family-body section').filter({ hasText: 'Local copy' }).waitFor();
+  await b.locator('.family-body section.fs-card').filter({ hasText: 'Local copy' }).waitFor();
   await click(b, 'exit');
   await click(b, 'disconnect');
   await el(b, 'enroll').waitFor();

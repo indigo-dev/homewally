@@ -59,6 +59,7 @@ const local = createRequire(new URL('../backends/firebase/pilot.mjs', import.met
 vi.doMock('firebase/firestore', () => firestore);
 vi.doMock(local, () => firestore);
 
+const { decodePayload, encodePayload } = await import('../backends/firebase/domain-codec.mjs');
 const { shoppingDevice } = await import('../backends/firebase/pilot.mjs');
 const { getDocsFromServer } = firestore;
 
@@ -110,6 +111,22 @@ it('reads a domain once through the listener and then only follows changes', asy
   expect(db.subs.size).toBe(0);
   expect((await device.domainSnapshot('pinboard')).rows.r2.payload.text).toBe('fremd');
   expect(getDocsFromServer).toHaveBeenCalledTimes(1);
+});
+
+it('stores a timetable grid without lists inside lists and returns it unchanged', async () => {
+  const device = shoppingDevice({ app: db.app, currentUser: { uid: 'dev' } }, db, vi.fn());
+  const payload = { kind: 'timetable', cells: [['math', null], [], ['art']], periods: [{ start: '08:00' }], skip: undefined };
+  const action = { ...put(1, 'tt:kid', ''), payload };
+  expect((await device.applyDomain('school', action)).status).toBe('confirmed');
+  const stored = db.docs.get('epochs/1/domains/school/records/tt:kid').payload;
+  expect(stored.cells.some(Array.isArray)).toBe(false);
+  expect(stored).not.toHaveProperty('skip');
+  const { skip: _skip, ...expected } = payload;
+  void _skip;
+  expect((await device.domainSnapshot('school')).rows['tt:kid'].payload).toEqual(expected);
+  expect(await device.applyDomain('school', { ...action, id: 'again', seq: 2 })).toEqual({ status: 'satisfied' });
+  const deep = { a: [[[1], [{ b: [['x']] }]]] };
+  expect(decodePayload(encodePayload(deep))).toEqual(deep);
 });
 
 it('sees its own write even if the listener trails behind or the reply was lost', async () => {

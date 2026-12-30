@@ -39,8 +39,6 @@ Eine Familie betreibt ein eigenes Firebase-Projekt. Die öffentliche PWA und die
 | Lokal, der heutige Standard | Vorhandene Gerätespeicher | Kein SDK-Start und keine Projektabfrage |
 | Verbunden, Einkauf im Test | Lokaler Stand und ausstehende Aktionen pro Projekt und Geräteidentität | Nur freigegebene Bereiche im Projekt der Familie |
 
-Ein eigener Server über Docker ist als weiteres Backend **in Planung** und noch nicht umgesetzt. Rahmen und offene Entscheidungen stehen in der [Produktausrichtung](product.md#eigener-server--rahmen-für-die-planung).
-
 Der aktuelle Quellstand unterstützt alle drei Betriebsarten. Der veröffentlichte Stand bleibt unverändert. Die vorhandenen Dateien im Repository für Firebase Hosting betreffen die [Datenschutzseite](https://homewally-privacy.web.app/). Die Einrichtung eines Familienprojekts darf weder diese Site noch das AI-Studio-Projekt, Play Integrity, den Kalender-Worker oder die Android-Signatur ändern.
 
 ```mermaid

@@ -33,7 +33,6 @@ const TEXT = {
       stores: [
         ['Nur auf dem Gerät', 'Standard', 'Kein Konto, keine Einrichtung. Jedes Gerät führt seinen eigenen Stand.'],
         ['Eigenes Firebase-Projekt', 'Verfügbar', 'Tablet und Handys teilen einen Stand. Die Daten liegen in deinem Projekt bei Google.'],
-        ['Eigener Server (Docker)', 'In Planung', 'Derselbe Abgleich auf eigener Hardware, ohne Google. Noch nicht nutzbar.'],
       ],
       note: 'Beides ist frei kombinierbar. Einen zentralen HomeWally-Server gibt es nicht.',
     },
@@ -66,7 +65,6 @@ const TEXT = {
       stores: [
         ['On the device only', 'Default', 'No account, no setup. Each device keeps its own data.'],
         ['Your own Firebase project', 'Available', 'Tablet and phones share the same data. It is stored in your own project at Google.'],
-        ['Your own server (Docker)', 'Planned', 'The same sync on your own hardware, without Google. Not usable yet.'],
       ],
       note: 'Combine either app with either option. There is no central HomeWally server.',
     },
@@ -86,7 +84,6 @@ p{font-size:23px;line-height:1.42;color:#4d4a6b}
 .note{font-size:21px;color:#4d4a6b}
 .card{background:#fff;border-radius:24px;padding:30px 32px}
 .state{display:inline-block;font-size:18px;font-weight:600;border-radius:8px;padding:5px 12px;background:#e4e1f7;color:#322b7c;white-space:nowrap}
-.state.plan{background:none;border:2px dashed #8a86a8;color:#4d4a6b;padding:3px 11px}
 `;
 const page = (css, body) => `<!doctype html><meta charset="utf-8"><style>${CSS}${css}</style><body>${body}`;
 
@@ -138,17 +135,13 @@ function setup(t, img, icon) {
 }
 
 function modes(t) {
-  const planned = (s) => s === 'In Planung' || s === 'Planned';
-  const card = ([h, s, p]) =>
-    `<div class="card${planned(s) ? ' planned' : ''}"><div class="top"><h2>${h}</h2><span class="state${planned(s) ? ' plan' : ''}">${s}</span></div><p>${p}</p></div>`;
+  const card = ([h, s, p]) => `<div class="card"><div class="top"><h2>${h}</h2><span class="state">${s}</span></div><p>${p}</p></div>`;
   return {
-    height: 850,
+    height: 770,
     html: page(
       `h3{font-size:25px;font-weight:600;margin:38px 0 16px}
-      .grid{display:grid;gap:24px}.a{grid-template-columns:1fr 1fr}.d{grid-template-columns:repeat(3,1fr)}
+      .grid{display:grid;gap:24px}.a,.d{grid-template-columns:1fr 1fr}
       .top{display:flex;justify-content:space-between;align-items:flex-start;gap:14px;margin-bottom:12px}
-      .d .top{min-height:76px}
-      .planned{background:none;border:2px dashed #b3aec4}
       .note{margin-top:32px}`,
       `<h1>${t.title}</h1><h3>${t.app}</h3><div class="grid a">${t.apps.map(card).join('')}</div>
       <h3>${t.data}</h3><div class="grid d">${t.stores.map(card).join('')}</div><p class="note">${t.note}</p>`,

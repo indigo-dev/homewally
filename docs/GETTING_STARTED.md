@@ -35,13 +35,12 @@ New devices can only read at first. You can allow editing from the tablet.
 
 ## Which setup is right for you?
 
-![Two questions: how do you open HomeWally, and where does the data live? Your own server via Docker is planned.](images/operating-modes-en.png)
+![Two questions: how do you open HomeWally, and where does the data live?](images/operating-modes-en.png)
 
 | You want … | Use … |
 |---|---|
 | a tablet on the wall without any effort | the Android app or web app, with data on the device only |
 | to use the tablet and phones together | your own Firebase project as well |
-| to run everything on your own hardware | This is planned with Docker but not possible yet. |
 
 **Android app or web app?** The Android app does more. It loads calendar links directly, can be the tablet’s home screen and can listen for “OK Wally”. The web app also runs on iPhone, iPad and computers. The README lists [all differences](../README.md#android-vs-pwa-feature-overview).
 
