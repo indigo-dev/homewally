@@ -170,16 +170,27 @@ export function createDomainSyncCoordinator({
     return !!result;
   }
 
+  /** Returns the journal view, or null if this device has no access. */
+  async function syncJournal(entry) {
+    const status = await entry.journal.sync();
+    if (status === 'disabled' || status === 'revoked') return null;
+    if (status === 'busy') throw Object.assign(Error('Sender busy'), { code: 'aborted' });
+    return entry.journal.view();
+  }
+
   async function runCycle(domain, entry) {
     const gone = () => closed || active.get(domain) !== entry;
     const before = readLocal(entry);
-    const captured = await capture(entry, before);
+    let captured = await capture(entry, before);
     if (gone()) return;
-    const status = await entry.journal.sync();
-    if (gone() || status === 'disabled' || status === 'revoked') return;
-    if (status === 'busy') throw Object.assign(Error('Sender busy'), { code: 'aborted' });
-    const view = await entry.journal.view();
-    if (gone()) return;
+    let view = await syncJournal(entry);
+    if (!view || gone()) return;
+    // First round after an epoch change: the edits since the last sync can only be told apart now.
+    if (!captured && view.carried && (await capture(entry, before))) {
+      captured = true;
+      view = await syncJournal(entry);
+      if (!view || gone()) return;
+    }
     summarize(domain, entry, view);
     // Edited while syncing: keep the local state and record the edit first, never overwrite it.
     if (writable(view.role) && writable(currentRole) && !sameRecords(readLocal(entry), before)) {
@@ -188,7 +199,7 @@ export function createDomainSyncCoordinator({
       return;
     }
     const { active: remoteActive, removed } = activeMapOf(view.rows);
-    entry.adapter.apply(remoteActive, removed);
+    entry.adapter.apply(remoteActive, [...removed, ...view.gone.filter((id) => !remoteActive[id] && !removed.includes(id))]);
     // Compare later edits with what the store really kept, not with the raw remote payload.
     await saveSeen(entry, baselineOf(readLocal(entry), view.rows));
     if (gone() || !entry.adoptLocal) return;

@@ -1,3 +1,4 @@
+import { adoptPreviousEpoch } from './epoch-carry.mjs';
 import { compareLists, selection, validatePreview } from './first-sync.mjs';
 import { items, itemKeys, named, validLabel, validateItem, validateChange } from './shopping.mjs';
 // Laboratory journal. No Firebase dependency or application stores.
@@ -57,6 +58,13 @@ function append(state, uid, type, itemId, qty, label) {
   const old = base?.qty ?? 0;
   if (type !== 'adopt' && (type === 'add' ? old >= 99 : !old)) throw Error('Invalid action');
   if (type === 'set' && qty === old) return null;
+  const entry = entryFor(uid, type, itemId, qty, label, base);
+  state.pending.push(entry);
+  return entry.action.id;
+}
+
+function entryFor(uid, type, itemId, qty, label, base) {
+  const old = base?.qty ?? 0;
   const id = crypto.randomUUID();
   const action = { uid, id, itemId, type, qty, baseGeneration: generation(base), baseRevision: revision(base) };
   const target = type === 'add' ? old + 1 : type === 'check' ? 0 : qty;
@@ -67,8 +75,51 @@ function append(state, uid, type, itemId, qty, label) {
     action.label = name;
     result.label = name;
   }
-  state.pending.push({ action, result });
-  return id;
+  return { action, result };
+}
+
+const openCount = (state) => state.pending.length + Object.values(state.blocked).reduce((sum, list) => sum + list.length, 0);
+const sameItem = (a, b) => (a?.qty ?? 0) === (b?.qty ?? 0) && generation(a) === generation(b);
+
+/**
+ * Moves the open edits of the previous epoch (`state.carry`) onto the first snapshot of the new one. A compaction
+ * copies active items with their generation, restarts revisions and drops checked-off items.
+ */
+function carryOver(state, snapshot, uid) {
+  const { rows, cursor } = snapshot;
+  const old = state.carry;
+  delete state.carry;
+  state.rows = rows;
+  state.role = snapshot.role;
+  state.seq = cursor?.seq ?? 0;
+  state.blocked = old.blocked;
+  if (old.joined) state.joined = true;
+  const head = old.pending[0];
+  // The last edit may have arrived although its confirmation got lost. Nobody else writes as this device.
+  const arrived =
+    head?.action.seq !== undefined &&
+    (cursor?.actionId === head.action.id ||
+      (rows[head.action.itemId]?.writer === uid &&
+        !sameItem(old.rows[head.action.itemId], rows[head.action.itemId]) &&
+        rows[head.action.itemId].qty === head.result.qty));
+  const open = arrived ? old.pending.slice(1) : old.pending;
+  for (const itemId of new Set(open.map((entry) => entry.action.itemId))) {
+    const entries = open.filter((entry) => entry.action.itemId === itemId);
+    const row = rows[itemId];
+    const before = arrived && head.action.itemId === itemId ? row : old.rows[itemId];
+    if (!row && entries.at(-1).result.state === 'removed') continue;
+    const additions = entries.every(({ action }) => action.type === 'add');
+    const compatible = generation(before) === null || generation(before) === generation(row);
+    if (sameItem(before, row) || (additions && row && compatible && row.qty + entries.length <= 99)) {
+      for (const { action } of entries) {
+        const next = entryFor(uid, action.type, itemId, action.qty, action.label, draft(state, itemId));
+        state.pending.push(next);
+      }
+    } else {
+      delete entries[0].action.seq;
+      state.blocked[itemId] = entries;
+    }
+  }
 }
 
 function upgrade(req) {
@@ -111,6 +162,7 @@ export async function openJournal(device, { storage = globalThis.indexedDB, now 
     req.onsuccess = () => resolve(req.result);
   });
   db.onversionchange = () => db.close();
+  await adoptPreviousEpoch(db, key, (state) => ({ pending: [], seq: 0, rows: {}, blocked: {}, carry: state.carry ?? state }));
 
   // Keep the entire read/modify/write synchronous inside one IDB transaction.
   // Never report success on a request before the transaction itself commits.
@@ -172,6 +224,7 @@ export async function openJournal(device, { storage = globalThis.indexedDB, now 
             state.erase = true;
             return 'revoked';
           }
+          if (state.carry) carryOver(state, snapshot, uid);
           if (!state.role && !state.pending.length) state.seq = snapshot.cursor?.seq ?? 0;
           reconcile(state, snapshot);
           let head = state.pending[0];
@@ -265,15 +318,15 @@ export async function openJournal(device, { storage = globalThis.indexedDB, now 
     checkBinding();
     // Check the concrete actions, not just their count. A tab may replace one
     // pending change with another while the confirmation is visible.
-    const fingerprint = ({ instance, role, joined, seq, pending, blocked, conflict }) =>
-      JSON.stringify([instance, role, joined, seq, pending, blocked, conflict]);
+    const fingerprint = ({ instance, role, joined, seq, pending, blocked, conflict, carry }) =>
+      JSON.stringify([instance, role, joined, seq, pending, blocked, conflict, carry?.pending, carry?.blocked]);
     const preview = await access(
       (state) => ({
         fingerprint: fingerprint(state),
         role: state.role,
-        pending: state.pending.length + Object.values(state.blocked).reduce((n, list) => n + list.length, 0),
+        pending: openCount(state) + (state.carry ? openCount(state.carry) : 0),
         conflicts: Object.keys(state.blocked).length,
-        uncertain: state.pending[0]?.action.seq !== undefined || !!state.conflict,
+        uncertain: (state.carry ?? state).pending[0]?.action.seq !== undefined || !!state.conflict,
       }),
       'readonly',
     );
@@ -317,7 +370,7 @@ export async function openJournal(device, { storage = globalThis.indexedDB, now 
           rows,
           confirmed: state.rows[itemId],
           confirmedRows: state.rows,
-          pending: state.pending.length + Object.values(state.blocked).reduce((sum, list) => sum + list.length, 0),
+          pending: openCount(state) + (state.carry ? openCount(state.carry) : 0),
           conflict: state.conflict ?? (state.blocked[itemId] ? 'conflict' : undefined),
           conflicts,
           role: state.role,

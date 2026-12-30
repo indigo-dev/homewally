@@ -322,10 +322,17 @@ export async function compactReport(target, { dryRun }, language) {
   );
   console.log(
     t([
-      'Hinweis: Vorher alle Geräte synchronisieren. Alte Schreibpfade in der vorherigen Epoche werden durch die Regeln sofort gesperrt.',
-      'Note: Sync all devices beforehand. Old write paths in the previous epoch are locked immediately by the rules.',
+      'Hinweis: Die vorherige Epoche wird durch die Regeln gesperrt. Geräte nehmen offene Änderungen beim Neuverbinden mit, sofern die App aktuell ist.',
+      'Note: The rules lock the previous epoch. Up-to-date apps take pending changes along when they reconnect.',
     ]),
   );
+  if (preview.unfinished)
+    console.log(
+      t([
+        `Eine frühere Verdichtung wurde unterbrochen. Sie wird zuerst abgeschlossen.`,
+        `An earlier compaction was interrupted. It will be completed first.`,
+      ]),
+    );
   if (dryRun) {
     console.log(t(['Probelauf (--dry-run): Keine Änderungen durchgeführt.', 'Dry run (--dry-run): No changes applied.']));
     return 0;
@@ -347,6 +354,15 @@ export async function compactReport(target, { dryRun }, language) {
   }
   const done = await compactEpoch(target, { dryRun: false });
   if (done.status === 'blocked') return printResult(done, language);
+  if (done.status === 'resumed') {
+    console.log(
+      t([
+        `Unterbrochene Verdichtung abgeschlossen: Epoche ${done.epoch} · ${done.lateChanges} späte Änderungen übernommen.`,
+        `Interrupted compaction completed: Epoch ${done.epoch} · ${done.lateChanges} late changes carried over.`,
+      ]),
+    );
+    return 0;
+  }
   console.log(
     t([
       `Verdichtung abgeschlossen: Epoche ${done.epoch} aktiv · ${done.migratedActive} aktive Artikel übernommen · ${done.removedTombstones} Löschmarkierungen bereinigt.`,

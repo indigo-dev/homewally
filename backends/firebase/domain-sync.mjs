@@ -1,6 +1,8 @@
 // Multi-domain offline journal & conflict engine for HomeWally Milestone 3 family domains.
 // Zero React dependencies; works identically in Node tests, browsers, and Capacitor WebViews.
 
+import { adoptPreviousEpoch } from './epoch-carry.mjs';
+
 export const EXTENDED_DOMAINS = Object.freeze([
   'members',
   'pinboard',
@@ -112,6 +114,8 @@ function rebase(state, recordId, row) {
   next.action.baseGeneration = generationOf(row);
 }
 
+const openCount = (state) => state.pending.length + Object.values(state.blocked).reduce((sum, list) => sum + list.length, 0);
+
 function sameState(a, b) {
   if (a?.state !== 'active' || b?.state !== 'active') return a?.state !== 'active' && b?.state !== 'active';
   return samePayload(a.payload, b.payload);
@@ -162,6 +166,12 @@ function append(state, uid, domain, type, recordId, payload, overrideBase) {
   } else if (base?.state !== 'active') {
     return null;
   }
+  const entry = entryFor(uid, domain, type, recordId, payload, base);
+  state.pending.push(entry);
+  return entry.action.id;
+}
+
+function entryFor(uid, domain, type, recordId, payload, base) {
   const id = crypto.randomUUID();
   const baseRevision = revisionOf(base);
   const baseGeneration = generationOf(base);
@@ -181,8 +191,7 @@ function append(state, uid, domain, type, recordId, payload, overrideBase) {
     state: type === 'delete' ? 'removed' : 'active',
     ...(type === 'put' ? { payload: structuredClone(payload) } : {}),
   };
-  state.pending.push({ action, result });
-  return id;
+  return { action, result };
 }
 
 const versionOf = (row) => ({ revision: revisionOf(row), generation: generationOf(row) });
@@ -240,6 +249,55 @@ function initialBaseline(state, local) {
   return seen;
 }
 
+/**
+ * Moves the open edits of the previous epoch (`state.carry`) onto the first snapshot of the new one. A compaction
+ * copies active records with their generation and writer, restarts revisions and drops deleted records.
+ */
+function carryOver(state, snapshot, domain, uid) {
+  const { rows } = snapshot;
+  const old = state.carry;
+  delete state.carry;
+  state.rows = rows;
+  state.role = snapshot.role;
+  state.seq = snapshot.cursor?.seq ?? 0;
+  state.blocked = old.blocked;
+  const continued = (id) =>
+    sameState(old.rows[id], rows[id]) && (rows[id]?.state !== 'active' || rows[id].generation === old.rows[id].generation);
+  const moved = new Set();
+  for (const id of new Set(old.pending.map((entry) => entry.action.recordId))) {
+    const entries = old.pending.filter((entry) => entry.action.recordId === id);
+    const mine = entries.at(-1).result;
+    // The last edit may have arrived although its confirmation got lost.
+    const arrived = rows[id]
+      ? rows[id].writer === uid && entries.some((entry) => sameState(entry.result, rows[id]))
+      : entries.some((entry) => entry.result.state === 'removed');
+    const clean = continued(id) || arrived;
+    if (sameState(mine, rows[id])) {
+      moved.add(id);
+      continue;
+    }
+    const entry = entryFor(uid, domain, mine.state === 'active' ? 'put' : 'delete', id, mine.payload, rows[id]);
+    if (clean) {
+      state.pending.push(entry);
+      moved.add(id);
+    } else state.blocked[id] = [entry];
+  }
+  if (old.baseline) {
+    state.baseline = Object.create(null);
+    for (const [id, prior] of Object.entries(old.baseline)) {
+      const known = prior.revision === revisionOf(old.rows[id]) && prior.generation === generationOf(old.rows[id]);
+      const valid =
+        rows[id]?.state === 'active' && (moved.has(id) || (known && continued(id)) || samePayload(prior.payload, rows[id].payload));
+      // An edit of a version the family has replaced meanwhile must become a conflict.
+      state.baseline[id] = { payload: prior.payload, ...(valid ? versionOf(draft(state, id)) : { revision: 0, generation: 'replaced' }) };
+    }
+    state.carried = true;
+  }
+  // Their tombstones are gone, so this device has to be told once that the family deleted these records.
+  const known = new Set([...Object.keys(old.baseline ?? {}), ...Object.keys(old.rows), ...(old.gone ?? [])]);
+  state.gone = [...known].filter((id) => rows[id]?.state !== 'active');
+}
+
 export async function openDomainJournal(device, domain, { storage = globalThis.indexedDB, now = Date.now } = {}) {
   validateDomain(domain);
   const { uid, projectId, epoch } = device;
@@ -254,6 +312,7 @@ export async function openDomainJournal(device, domain, { storage = globalThis.i
     req.onsuccess = () => resolve(req.result);
   });
   db.onversionchange = () => db.close();
+  await adoptPreviousEpoch(db, key, (state) => ({ pending: [], seq: 0, rows: {}, blocked: {}, carry: state.carry ?? state }));
 
   function access(change, mode = 'readwrite') {
     return new Promise((resolve, reject) => {
@@ -315,6 +374,7 @@ export async function openDomainJournal(device, domain, { storage = globalThis.i
             return 'revoked';
           }
           if (snapshot.disabled) return 'disabled';
+          if (state.carry) carryOver(state, snapshot, domain, uid);
           if (!state.role && !state.pending.length) state.seq = snapshot.cursor?.seq ?? 0;
           reconcile(state, snapshot, domain, uid);
           let head = state.pending[0];
@@ -375,11 +435,14 @@ export async function openDomainJournal(device, domain, { storage = globalThis.i
         if (!seen && base && Object.keys(local).length === 0 && Object.keys(base).length > 1) base = null;
         const result = captureLocal(state, uid, domain, local, base ?? initialBaseline(state, local));
         state.baseline = result.seen;
+        delete state.carried;
         return result;
       }),
     saveBaseline: (seen) =>
       access((state) => {
         state.baseline = seen;
+        delete state.carried;
+        delete state.gone;
       }),
     resolveConflict: (recordId, choice) =>
       access((state) => {
@@ -388,7 +451,11 @@ export async function openDomainJournal(device, domain, { storage = globalThis.i
         if (!state.blocked[recordId]) throw Error('No confirmed conflict');
         const mine = draft(state, recordId);
         delete state.blocked[recordId];
-        if (choice === 'family') return null;
+        if (choice === 'family') {
+          // Deleted before a compaction: no tombstone tells this device to remove its copy.
+          if (!state.rows[recordId]) state.gone = [...(state.gone ?? []), recordId];
+          return null;
+        }
         return append(state, uid, domain, mine.state === 'active' ? 'put' : 'delete', recordId, mine.payload, state.rows[recordId]);
       }),
     discardConflict: (recordId) =>
@@ -417,7 +484,9 @@ export async function openDomainJournal(device, domain, { storage = globalThis.i
           domain,
           rows,
           confirmedRows: state.rows,
-          pending: state.pending.length + Object.values(state.blocked).reduce((s, list) => s + list.length, 0),
+          pending: openCount(state) + (state.carry ? openCount(state.carry) : 0),
+          carried: state.carried === true,
+          gone: state.gone ?? [],
           conflicts: Object.keys(state.blocked),
           conflict: state.conflict,
           role: state.role,

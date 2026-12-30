@@ -185,6 +185,22 @@ async function makeMockCloud(initial = {}) {
   };
   const log = [];
 
+  // Epoch documents really change, so a test sees what a device would find afterwards.
+  let version = 0;
+  function applyDocWrite({ update, delete: removed }) {
+    const [, epoch, rest] = (update?.name ?? removed).match(/\/epochs\/(\d+)\/(.+)$/) ?? [];
+    if (!epoch) return;
+    const [collection, second] = rest.split('/');
+    const [map, key] = {
+      shopping: [state.shoppingDocs, epoch],
+      cursors: [state.cursorDocs, epoch],
+      domainCursors: [state.domainCursorDocs, epoch],
+      domains: [state.domainDocs, epoch + ':' + second],
+    }[collection];
+    map[key] = (map[key] ?? []).filter((d) => d.name !== (update?.name ?? removed));
+    if (update) map[key].push({ ...update, updateTime: 'v' + ++version });
+  }
+
   const transport = vi.fn(async (url, opts = {}) => {
     const method = opts.method ?? 'GET';
     const body = opts.body ? JSON.parse(opts.body) : undefined;
@@ -390,6 +406,7 @@ async function makeMockCloud(initial = {}) {
     }
     if (url.endsWith(':commit') && method === 'POST') {
       for (const w of body.writes) {
+        applyDocWrite(w);
         if (w.update?.name === docRoot + '/config/family' && w.update.fields?.epoch?.integerValue) {
           state.epoch = Number(w.update.fields.epoch.integerValue);
         }
@@ -624,6 +641,7 @@ it('compacts old tombstones into epoch+1 atomically and requires upgraded rules 
     epoch: 2,
     migratedActive: 2,
     removedTombstones: 1,
+    lateChanges: 0,
     prunedOldDocs: 4,
   });
   expect(mock.state.epoch).toBe(2);
@@ -643,6 +661,86 @@ it('compacts old tombstones into epoch+1 atomically and requires upgraded rules 
   // Plan on compacted epoch 2 succeeds as ready
   expect((await planCloud(TARGET, mock)).status).toBe('ready');
   expect(await inspectRecoveryAdmin(TARGET, mock)).toEqual({ currentAdminUid: 'admin-uid-1', epoch: 2 });
+});
+
+const domainDoc = (docRoot, epoch, id, text, { state = 'active', at = '2026-12-18T09:00:00Z', seq = 2 } = {}) => ({
+  name: docRoot + '/epochs/' + epoch + '/domains/pinboard/records/' + id,
+  updateTime: at,
+  fields: {
+    generation: { stringValue: 'g'.repeat(36) },
+    revision: { integerValue: '2' },
+    state: { stringValue: state },
+    ...(state === 'active' ? { payload: { mapValue: { fields: { text: { stringValue: text } } } } } : {}),
+    updatedAt: { timestampValue: at },
+    writer: { stringValue: 'admin-uid-1' },
+    seq: { integerValue: String(seq) },
+  },
+});
+const pinboardOf = (mock, epoch) =>
+  Object.fromEntries(
+    (mock.state.domainDocs[epoch + ':pinboard'] ?? []).map((d) => [
+      d.name.split('/').at(-1),
+      d.fields.payload?.mapValue.fields.text.stringValue ?? 'removed',
+    ]),
+  );
+
+it('carries over what devices write while the compaction is running', async () => {
+  const mock = await makeMockCloud();
+  const doc = (...args) => domainDoc(mock.docRoot, 1, ...args);
+  mock.state.domainDocs['1:pinboard'] = [doc('a', 'alt'), doc('b', 'bleibt'), doc('c', 'weg'), doc('t', '', { state: 'removed' })];
+  const late = { at: '2026-12-18T09:59:00Z' };
+  const transport = async (url, opts) => {
+    // The last moment in which the old epoch still accepts writes: directly before the switch.
+    if (opts?.body?.includes('/config/family"'))
+      mock.state.domainDocs['1:pinboard'] = [
+        doc('a', 'neu', late),
+        doc('b', 'bleibt'),
+        doc('c', '', { ...late, state: 'removed' }),
+        doc('d', 'spaet angelegt', late),
+        doc('t', '', { state: 'removed' }),
+      ];
+    return mock.transport(url, opts);
+  };
+  const done = await compactEpoch(TARGET, { ...mock, transport });
+  expect(done).toMatchObject({ status: 'compacted', epoch: 2, lateChanges: 3 });
+  expect(pinboardOf(mock, 2)).toEqual({ a: 'neu', b: 'bleibt', c: 'removed', d: 'spaet angelegt' });
+  expect(pinboardOf(mock, 1)).toEqual({});
+});
+
+it('recovers from an interruption at any point without losing or reviving records', async () => {
+  for (const failAt of [1, 2, 3]) {
+    const mock = await makeMockCloud();
+    mock.state.domainDocs['1:pinboard'] = [
+      domainDoc(mock.docRoot, 1, 'a', 'eins'),
+      domainDoc(mock.docRoot, 1, 't', '', { state: 'removed' }),
+    ];
+    let commits = 0;
+    const transport = async (url, opts) => {
+      if (url.endsWith(':commit') && ++commits === failAt) throw Error('network');
+      return mock.transport(url, opts);
+    };
+    await expect(compactEpoch(TARGET, { ...mock, transport }), 'commit ' + failAt).rejects.toThrow();
+    // Before the switch, families keep working in the old epoch.
+    if (failAt < 3)
+      mock.state.domainDocs['1:pinboard'] = [
+        domainDoc(mock.docRoot, 1, 'b', 'zwei'),
+        domainDoc(mock.docRoot, 1, 'a', '', { state: 'removed' }),
+      ];
+    else expect(await compactEpoch(TARGET, { ...mock, dryRun: true })).toMatchObject({ status: 'preview', unfinished: true });
+    const done = await compactEpoch(TARGET, mock);
+    expect(done).toMatchObject({ status: failAt < 3 ? 'compacted' : 'resumed', epoch: 2 });
+    expect(pinboardOf(mock, 2)).toEqual(failAt < 3 ? { b: 'zwei' } : { a: 'eins' });
+    expect(pinboardOf(mock, 1)).toEqual({});
+    expect(await compactEpoch(TARGET, mock)).toMatchObject({ status: 'no-tombstones', currentEpoch: 2 });
+  }
+});
+
+it('never overwrites a record a device already changed in the new epoch', async () => {
+  const mock = await makeMockCloud({ epoch: 2 });
+  mock.state.domainDocs['1:pinboard'] = [domainDoc(mock.docRoot, 1, 'a', 'alt', { at: '2026-12-18T09:59:00Z' })];
+  mock.state.domainDocs['2:pinboard'] = [domainDoc(mock.docRoot, 2, 'a', 'neuer', { seq: 1 })];
+  expect(await compactEpoch(TARGET, mock)).toMatchObject({ status: 'resumed', lateChanges: 0 });
+  expect(pinboardOf(mock, 2)).toEqual({ a: 'neuer' });
 });
 
 it('performs controlled teardown: locks rules first, deletes known subcollections & anonymous users, never deletes project', async () => {
@@ -745,6 +843,7 @@ it('compacts and tears down Milestone 3 domain subcollections cleanly alongside 
     epoch: 2,
     migratedActive: 1,
     removedTombstones: 1,
+    lateChanges: 0,
     prunedOldDocs: 3,
   });
 

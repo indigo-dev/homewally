@@ -27,6 +27,7 @@ async function serve(t) {
     'domain-sync',
     'domain-live',
     'domain-codec',
+    'epoch-carry',
     'shopping',
     'restart',
     'journal',

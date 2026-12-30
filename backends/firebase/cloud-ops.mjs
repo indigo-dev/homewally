@@ -2,6 +2,7 @@ import { randomUUID } from 'node:crypto';
 import { open, rename, unlink } from 'node:fs/promises';
 import { dirname, join } from 'node:path';
 import { EXTENDED_DOMAINS } from './domain-sync.mjs';
+import { commitBatches, epochCompaction, listFirestoreDocs } from './epoch-compact.mjs';
 import { inspectCloud } from './cloud-inventory.mjs';
 import { cliToken, restReader, validCloudTarget } from './cloud-rest.mjs';
 import { webConfig } from './invitation.mjs';
@@ -444,29 +445,6 @@ export async function upgradeCloud(
   };
 }
 
-async function listFirestoreDocs(client, baseDocUrl, collectionPath) {
-  const docs = [];
-  let pageToken;
-  let pages = 0;
-  do {
-    const search = new URLSearchParams({ pageSize: '300' });
-    if (pageToken) search.set('pageToken', pageToken);
-    const { body } = await client.request(baseDocUrl + '/' + collectionPath + '?' + search);
-    if (Array.isArray(body?.documents)) docs.push(...body.documents);
-    pageToken = body?.nextPageToken;
-    if (++pages >= 50 && pageToken) throw Error('incomplete');
-  } while (pageToken);
-  return docs;
-}
-
-async function commitBatches(client, baseDocUrl, writes, batchSize = 200) {
-  for (let i = 0; i < writes.length; i += batchSize) {
-    const slice = writes.slice(i, i + batchSize);
-    const { body } = await client.request(baseDocUrl + ':commit', { method: 'POST', body: { writes: slice } });
-    if (body?.writeResults?.length !== slice.length) throw Error('commit');
-  }
-}
-
 export async function compactEpoch(
   target,
   { token = cliToken, transport = fetch, dryRun = false, pruneOldEpoch = true, timeout = 60000 } = {},
@@ -489,83 +467,32 @@ export async function compactEpoch(
     return { status: 'blocked', section: 'version', reason: 'version' };
   }
   const nextEpoch = currentEpoch + 1;
-  const rows = await listFirestoreDocs(client, baseUrl, 'epochs/' + currentEpoch + '/shopping');
-  const activeDocs = [];
-  const tombstoneDocs = [];
-  for (const d of rows) {
-    const state = d.fields?.state?.stringValue;
-    if (state === 'active') activeDocs.push(d);
-    else if (state === 'removed') tombstoneDocs.push(d);
-    else return { status: 'blocked', section: 'collections', reason: 'incomplete' };
+  const epochs = epochCompaction({ client, baseUrl, docRoot });
+  // An earlier run switched the epoch but was interrupted before it had carried over and removed everything.
+  const unfinished = currentEpoch > 1 && (await epochs.readRows(currentEpoch - 1)).size > 0;
+  let lateChanges = 0;
+  let prunedOldDocs = 0;
+  if (unfinished && !dryRun) {
+    lateChanges += await epochs.settle(currentEpoch - 1, currentEpoch);
+    if (pruneOldEpoch) prunedOldDocs += await epochs.prune(currentEpoch - 1);
   }
-  const domainActive = [];
-  const domainTombstones = [];
-  const allDomainOldDocs = [];
-  for (const dom of EXTENDED_DOMAINS) {
-    const domRows = await listFirestoreDocs(client, baseUrl, 'epochs/' + currentEpoch + '/domains/' + dom + '/records');
-    for (const d of domRows) {
-      allDomainOldDocs.push(d);
-      const state = d.fields?.state?.stringValue;
-      if (state === 'active') domainActive.push({ domain: dom, doc: d });
-      else if (state === 'removed') domainTombstones.push({ domain: dom, doc: d });
-    }
-  }
-  const totalActive = activeDocs.length + domainActive.length;
-  const totalTombstones = tombstoneDocs.length + domainTombstones.length;
-  if (totalTombstones === 0) {
-    return { status: 'no-tombstones', currentEpoch, nextEpoch, activeCount: totalActive, tombstoneCount: 0 };
-  }
-  if (dryRun) {
+  const states = [...(await epochs.readRows(currentEpoch)).values()].map((d) => d.fields.state.stringValue);
+  const activeCount = states.filter((state) => state === 'active').length;
+  const tombstoneCount = states.length - activeCount;
+  if (tombstoneCount === 0 && unfinished && !dryRun) return { status: 'resumed', epoch: currentEpoch, lateChanges, prunedOldDocs };
+  if (tombstoneCount === 0 && !unfinished) return { status: 'no-tombstones', currentEpoch, nextEpoch, activeCount, tombstoneCount };
+  if (dryRun)
     return {
       status: 'preview',
       currentEpoch,
       nextEpoch,
-      activeCount: totalActive,
-      tombstoneCount: totalTombstones,
+      activeCount,
+      tombstoneCount,
       pruneOldEpoch,
+      ...(unfinished ? { unfinished } : {}),
     };
-  }
-  const copyWrites = activeDocs.map((d) => {
-    const itemId = d.name.slice(d.name.lastIndexOf('/') + 1);
-    const f = d.fields;
-    const fields = {
-      kind: f.kind,
-      generation: f.generation,
-      revision: { integerValue: '1' },
-      createdRevision: { integerValue: '1' },
-      state: { stringValue: 'active' },
-      qty: f.qty,
-      addedAt: f.addedAt,
-      updatedAt: f.updatedAt,
-      writer: f.writer,
-      seq: { integerValue: '0' },
-      ...(f.kind?.stringValue === 'named' && f.label ? { label: f.label } : {}),
-    };
-    return {
-      update: { name: docRoot + '/epochs/' + nextEpoch + '/shopping/' + itemId, fields },
-      currentDocument: { exists: false },
-    };
-  });
-  for (const { domain: dom, doc: d } of domainActive) {
-    const recordId = d.name.slice(d.name.lastIndexOf('/') + 1);
-    const f = d.fields;
-    copyWrites.push({
-      update: {
-        name: docRoot + '/epochs/' + nextEpoch + '/domains/' + dom + '/records/' + recordId,
-        fields: {
-          generation: f.generation,
-          revision: { integerValue: '1' },
-          state: { stringValue: 'active' },
-          payload: f.payload,
-          updatedAt: f.updatedAt,
-          writer: f.writer,
-          seq: { integerValue: '0' },
-        },
-      },
-      currentDocument: { exists: false },
-    });
-  }
-  await commitBatches(client, baseUrl, copyWrites);
+
+  await epochs.copy(currentEpoch, nextEpoch);
   await commitBatches(client, baseUrl, [
     {
       update: {
@@ -575,20 +502,15 @@ export async function compactEpoch(
       currentDocument: { updateTime: configDoc.updateTime },
     },
   ]);
-  let prunedOldDocs = 0;
-  if (pruneOldEpoch) {
-    const oldCursors = await listFirestoreDocs(client, baseUrl, 'epochs/' + currentEpoch + '/cursors');
-    const oldDomainCursors = await listFirestoreDocs(client, baseUrl, 'epochs/' + currentEpoch + '/domainCursors');
-    const deletes = [...rows, ...oldCursors, ...allDomainOldDocs, ...oldDomainCursors].map((d) => ({ delete: d.name }));
-    await commitBatches(client, baseUrl, deletes);
-    prunedOldDocs = deletes.length;
-  }
+  lateChanges += await epochs.settle(currentEpoch, nextEpoch);
+  if (pruneOldEpoch) prunedOldDocs += await epochs.prune(currentEpoch);
   return {
     status: 'compacted',
     previousEpoch: currentEpoch,
     epoch: nextEpoch,
-    migratedActive: totalActive,
-    removedTombstones: totalTombstones,
+    migratedActive: activeCount,
+    removedTombstones: tombstoneCount,
+    lateChanges,
     prunedOldDocs,
   };
 }

@@ -111,7 +111,7 @@ it('isolates projects, epochs and identities and blocks a changed adapter before
   const a = await open();
   await a.sync();
   await a.enqueue('add');
-  for (const key of [{ projectId: 'demo-other' }, { epoch: 2 }, { uid: 'other' }]) {
+  for (const key of [{ projectId: 'demo-other' }, { uid: 'other' }]) {
     expect((await (await open(key)).view()).pending).toBe(0);
   }
   const mutable = {

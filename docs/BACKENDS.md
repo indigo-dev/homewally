@@ -145,7 +145,7 @@ Beim Abhaken eines Artikels schreibt HomeWally zunächst eine **Löschmarkierung
 
 Über Monate können sich dadurch viele Löschmarkierungen ansammeln (sichtbar in HomeWally unter **Familienverbindung → Diagnose & Speicher**). Da Firestore beim Start alle Dokumente der aktuellen Epoche liest, bietet der Assistent eine **kontrollierte Epochen-Verdichtung**:
 
-1. **Vorher:** Alle genutzten Familiengeräte kurz online synchronisieren, damit keine wichtigen Offline-Änderungen mehr ausstehen.
+1. **Vorher:** HomeWally auf allen Familiengeräten aktualisieren. Offene Änderungen nimmt nur eine aktuelle App in die neue Epoche mit. Ältere Versionen vorher einmal online synchronisieren.
 2. **Vorschau (lesend):**
 
 ```powershell
@@ -159,10 +159,11 @@ npm.cmd run backend:setup -- --cloud-compact --project PROJEKT_ID --number PROJE
 ```
 
 Ablauf:
-- Kopiert ausschließlich **aktive Artikel** sauber in die neue Epoche (`epochs/{epoche+1}/shopping`).
+- Kopiert ausschließlich **aktive Einträge** aller Bereiche in die neue Epoche (`epochs/{epoche+1}`).
 - Aktualisiert `config/family.epoch` atomar mit Versionsvorbehalt. Durch die Firestore-Regeln sind Schreib- und Lesezugriffe auf die alte Epoche **sofort gesperrt**.
-- Löscht danach die alten Dokumente und Cursor der vorherigen Epoche.
-- Gekoppelte Geräte melden **Neue Epoche im Projekt aktiv** und verbinden sich mit einem Tipp auf **Mit neuer Epoche verbinden** nahtlos neu.
+- Trägt Änderungen nach, die Geräte noch während des Kopierens gespeichert haben, und löscht erst danach die vorherige Epoche.
+- Nach einem Abbruch denselben Befehl erneut ausführen. Der Assistent setzt an der richtigen Stelle fort.
+- Gekoppelte Geräte melden **Neue Epoche im Projekt aktiv** und verbinden sich mit einem Tipp auf **Mit neuer Epoche verbinden** neu. Offene Änderungen kommen mit. Hat die Familie denselben Eintrag inzwischen geändert, erscheint ein Konflikt zur Auswahl.
 
 ---
 

@@ -74,7 +74,8 @@ export const de = {
     tombstoneHint:
       'Löschmarkierungen verhindern Offline-Konflikte beim Abhaken. Bei vielen Markierungen kann der Projektinhaber die Liste mit --cloud-compact sauber in eine neue Epoche verdichten.',
     epochChangedShort: 'Neue Epoche aktiv – neu verbinden',
-    epochChanged: 'Neue Epoche im Projekt aktiv (Bereinigung durchgeführt). Bitte neu verbinden – der aktuelle Stand wird sauber geladen.',
+    epochChanged:
+      'Neue Epoche im Projekt aktiv (Bereinigung durchgeführt). Bitte neu verbinden. Offene Änderungen dieses Geräts werden übernommen.',
     reconnectEpoch: 'Mit neuer Epoche verbinden',
     devicesGroup: 'Geräte & Einladungen',
     inviteRowTitle: 'Neues Gerät koppeln',

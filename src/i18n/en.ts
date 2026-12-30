@@ -72,7 +72,8 @@ export const en: Messages = {
     tombstoneHint:
       'Tombstones protect offline conflict detection when checking off items. If many accumulate, the project owner can compact the list into a fresh epoch with --cloud-compact.',
     epochChangedShort: 'New epoch active – reconnect',
-    epochChanged: 'A new epoch is active in the project (compaction completed). Reconnect to load the clean current state.',
+    epochChanged:
+      'A new epoch is active in the project (compaction completed). Please reconnect. Pending changes on this device will be carried over.',
     reconnectEpoch: 'Reconnect to new epoch',
     devicesGroup: 'Devices & invitations',
     inviteRowTitle: 'Pair a new device',
