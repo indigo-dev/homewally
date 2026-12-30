@@ -24,6 +24,8 @@ Erwartet werden drei bestandene Tests, null Fehler und Exitcode 0. Sie prüfen Q
 
 Die CLI beendet die Emulatoren nach dem Lauf. Es gibt keinen Datenexport. Für einen reinen Regeltest reicht der Root-Befehl `npm run check` nicht aus. Nach Änderungen an diesem Ordner zusätzlich `npm run test:family` ausführen.
 
+**In der CI** · Der Job `family-sync` in [check.yml](../../.github/workflows/check.yml) führt bei jedem Push auf `main` und in jedem Pull Request alle fünf Emulatorsuiten aus: `test`, `test:setup`, `test:domains`, `test:restart` und `test:settings`. Jede läuft auf einem eigenen Rechner, weil alle dieselben Ports brauchen. Lokal startet `npm.cmd --prefix backends/firebase run <suite>` dieselbe Prüfung. Der Kameratest ist nicht enthalten.
+
 ## Erstabgleich ausprobieren
 
 Im Repository-Stamm startet `npm.cmd run family:preview` einen lokalen Beispieldialog. Node.js genügt, Java und eine Anmeldung sind für die Vorschau nicht erforderlich. Mit Enter die Familienmenge behalten, mit 1 die private Menge übernehmen oder bei Überschneidungen mit 2 beide Mengen addieren. Die Vorschau speichert nichts. Eigene Produkte bleiben privat und Demo-Zeilen werden entfernt.

@@ -88,7 +88,7 @@ async function boot(page, enroll = false) {
   }, enroll);
 }
 
-test('restart Edge with persisted emulator auth, offline work and remote changes', { timeout: 180000 }, async (t) => {
+test('restart Edge with persisted emulator auth, offline work and remote changes', { timeout: 300000 }, async (t) => {
   verifyEmulators(process.env);
   const origin = await serve(t);
   const profile = await mkdtemp(join(tmpdir(), 'homewally-restart-'));

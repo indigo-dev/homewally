@@ -10,7 +10,7 @@ import { prepare } from './template.mjs';
 import { setupEmulator } from './setup-emulator.mjs';
 import { fileURLToPath } from 'node:url';
 
-test('settings pair two isolated devices and sync shopping', { timeout: 180000 }, async (t) => {
+test('settings pair two isolated devices and sync shopping', { timeout: 300000 }, async (t) => {
   verifyEmulators(process.env);
   process.chdir(fileURLToPath(new URL('../../', import.meta.url)));
   const server = await createServer({ mode: 'family', server: { host: '127.0.0.1', port: 5197 } });

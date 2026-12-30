@@ -24,3 +24,37 @@ jobs:
       - run: npm run build
       - run: npm run build:native
       - run: npm run build:windows
+
+  # Family sync against the real Firestore rules. Uses local emulators only, no Firebase login and no secrets.
+  # Every suite needs the same fixed ports, so each one gets its own runner.
+  family-sync:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    strategy:
+      fail-fast: false
+      matrix:
+        suite: ['test', 'test:setup', 'test:domains', 'test:restart', 'test:settings']
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: |
+            package-lock.json
+            backends/firebase/package-lock.json
+      # The Firebase CLI rejects older Java versions.
+      - uses: actions/setup-java@v6
+        with:
+          distribution: temurin
+          java-version: 25
+      - uses: actions/cache@v6
+        with:
+          path: ~/.cache/firebase/emulators
+          key: firebase-emulators-${{ hashFiles('backends/firebase/package-lock.json') }}
+      - run: npm ci
+      - run: npm ci --prefix backends/firebase --ignore-scripts
+      # The browser suites use the Microsoft Edge that is preinstalled on the runner.
+      - run: npm --prefix backends/firebase run ${{ matrix.suite }}
