@@ -798,13 +798,15 @@ const createPetsAdapter = () =>
       readIdList(out, state.pets, { prefix: 'pet:', tagKey: 'recType', tagValue: 'pet' });
       readIdList(out, state.tasks, { prefix: 'task:', tagKey: 'recType', tagValue: 'task', skip: (t) => isDemoId(t.petId) });
       readIdList(out, state.logs, { prefix: 'log:', tagKey: 'recType', tagValue: 'log' });
+      readIdList(out, state.supplies, { prefix: 'supply:', tagKey: 'recType', tagValue: 'supply', skip: (x) => isDemoId(x.petId) });
       return out;
     },
     merge(cur, activeRecords, removedSet) {
-      const logs = mergeIdList(cur.logs, activeRecords, removedSet, { prefix: 'log:', tagKey: 'recType', tagValue: 'log' })
-        .sort((a, b) => (Number(b.completedAt) || 0) - (Number(a.completedAt) || 0))
-        .slice(0, 150);
+      const logs = mergeIdList(cur.logs, activeRecords, removedSet, { prefix: 'log:', tagKey: 'recType', tagValue: 'log' }).sort(
+        (a, b) => (Number(b.completedAt) || 0) - (Number(a.completedAt) || 0),
+      );
       return {
+        supplies: mergeIdList(cur.supplies, activeRecords, removedSet, { prefix: 'supply:', tagKey: 'recType', tagValue: 'supply' }),
         pets: mergeIdList(cur.pets, activeRecords, removedSet, { prefix: 'pet:', tagKey: 'recType', tagValue: 'pet' }),
         tasks: mergeIdList(cur.tasks, activeRecords, removedSet, { prefix: 'task:', tagKey: 'recType', tagValue: 'task' }),
         logs,
@@ -1326,7 +1328,7 @@ export function clearSyncedDomainStores(): void {
     });
     cleaningStore.restore({ tasks: [], logs: [] });
     remindersStore.restore({ entities: [], items: [], logs: [] });
-    petsStore.restore({ pets: [], tasks: [], logs: [] });
+    petsStore.restore({ pets: [], tasks: [], logs: [], supplies: [] });
     healthStore.restore({ profiles: {}, vaccines: [], allergies: [], conditions: [], checkups: [], appointments: [] });
     flatshareStore.restore({ supplies: [], rules: [], notes: [], presence: {} });
     gamesRecordsStore.restore({});

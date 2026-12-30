@@ -4333,6 +4333,66 @@
     border-left: 4px solid var(--danger);
   }
 
+  /* ---------- Pets: a face and its bowl per animal */
+  .w-pets {
+    display: flex;
+    flex-direction: column;
+    min-height: 0;
+    height: 100%;
+  }
+  .w-pets-list {
+    flex: 1;
+    min-height: 0;
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+    overflow: hidden;
+  }
+  .w-pets-row {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    min-height: 52px;
+    text-align: left;
+    border-radius: 14px;
+  }
+  .w-pets-row .pet-art {
+    flex: none;
+  }
+  .w-pets-row > span {
+    min-width: 0;
+    display: flex;
+    flex-direction: column;
+  }
+  .w-pets-row strong,
+  .w-pets-row > span > span,
+  .w-pets-next span {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+  .w-pets-row > span > span {
+    color: var(--muted);
+    font-size: 0.88rem;
+  }
+  .w-pets-row.due > span > span {
+    color: var(--text);
+    font-weight: 700;
+  }
+  .w-pets-next {
+    display: flex;
+    justify-content: space-between;
+    gap: 10px;
+    min-height: 26px;
+    text-align: left;
+    font-size: 0.88rem;
+  }
+  .w-pets-next b {
+    flex-shrink: 0;
+    white-space: nowrap;
+    color: var(--muted);
+  }
+
   .w-deadlines,
   .w-deadline-list {
     display: flex;

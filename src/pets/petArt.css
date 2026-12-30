@@ -1,0 +1,105 @@
+@layer modules {
+  /* ------------------------------------------------ The animals (role A: natural colours of the coat) */
+  .pet-art {
+    --ink: #2d2530;
+    --shine: #ffffff;
+    display: block;
+  }
+  .coat-sand {
+    --fur: #ecca92;
+    --fur-dark: #c9975a;
+    --fur-light: #fcf1dc;
+  }
+  .coat-brown {
+    --fur: #a87552;
+    --fur-dark: #7c4f35;
+    --fur-light: #ecd2b8;
+  }
+  .coat-black {
+    --fur: #57535f;
+    --fur-dark: #3d3945;
+    --fur-light: #b3adbb;
+  }
+  .coat-grey {
+    --fur: #a9adba;
+    --fur-dark: #7f8494;
+    --fur-light: #eceef4;
+  }
+  .coat-white {
+    --fur: #f1ebe2;
+    --fur-dark: #cfc4b5;
+    --fur-light: #ffffff;
+  }
+  .coat-ginger {
+    --fur: #f0a561;
+    --fur-dark: #cf7835;
+    --fur-light: #fdeed9;
+  }
+  .coat-green {
+    --fur: #85cb7c;
+    --fur-dark: #55a05c;
+    --fur-light: #f6e88e;
+  }
+  .coat-blue {
+    --fur: #86bfec;
+    --fur-dark: #4f8dc6;
+    --fur-light: #f5f8fc;
+  }
+  .coat-yellow {
+    --fur: #f5da66;
+    --fur-dark: #d6ae35;
+    --fur-light: #fdf6d2;
+  }
+  .pet-art .fur {
+    fill: var(--fur);
+  }
+  .pet-art .dark {
+    fill: var(--fur-dark);
+  }
+  .pet-art .light {
+    fill: var(--fur-light);
+  }
+  .pet-art .ink {
+    fill: var(--ink);
+  }
+  .pet-art .shine {
+    fill: var(--shine);
+  }
+  .pet-art .blush,
+  .pet-art .nose {
+    fill: #e58f8a;
+  }
+  .pet-art .beak {
+    fill: #f0a83c;
+  }
+  .pet-art .line {
+    fill: none;
+    stroke: var(--ink);
+    stroke-width: 2.6;
+    stroke-linecap: round;
+    stroke-linejoin: round;
+  }
+  .pet-art .line.thin {
+    stroke-width: 1.4;
+    opacity: 0.55;
+  }
+  .pet-art .fur-body {
+    fill: var(--fur-dark);
+  }
+  .pet-tongue {
+    fill: #e8736b;
+    stroke: none;
+    opacity: 0;
+    transform-box: fill-box;
+    transform-origin: 50% 0;
+    transform: scaleY(0.2);
+    transition:
+      opacity 0.15s,
+      transform 0.25s;
+  }
+  path.pet-tongue[fill='none'] {
+    fill: none;
+    stroke: #e8736b;
+    stroke-width: 2;
+  }
+}

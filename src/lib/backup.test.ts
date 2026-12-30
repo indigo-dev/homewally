@@ -896,6 +896,7 @@ describe('full backup export & import', () => {
     });
     appsSettingsStore.set({ defaultView: 'categories' });
     petsStore.set({
+      supplies: [],
       pets: [
         {
           id: 'p1',

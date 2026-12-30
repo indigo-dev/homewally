@@ -1,3 +1,5 @@
+import { lastOf } from '../lib/petPlace';
+import { whenDone } from '../pets/format';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { useStore } from '../store';
 import { atTime, roadEstimate } from '../departures/presentation';
@@ -766,14 +768,17 @@ export function PetsAnswer({ req, speak }: { req: PetQuestion; speak: (t: string
       if (!matched) return t('voice.petNotFound', { query: req.query });
       const label = `${matched.pet.name}: ${matched.task.title}`;
       const dateStr = fmt(parsePetYmd(matched.task.dueDate), { day: 'numeric', month: 'long', year: 'numeric' });
-      return t('voice.petSingleDue', { label, date: dateStr });
+      const last = lastOf(state.logs, (l) => l.taskId === matched.task.id);
+      return [t('voice.petSingleDue', { label, date: dateStr }), last && t('pets.lastDone', { when: whenDone(last, new Date()) })]
+        .filter(Boolean)
+        .join(' ');
     }
     if (!active.length) return t('voice.petsNone');
     const fmtEntry = (x: (typeof active)[number]) =>
       `${x.pet.name} ${x.task.title} (${fmt(parsePetYmd(x.task.dueDate), { day: 'numeric', month: 'long' })})`;
     if (!urgent.length) return t('voice.petsAllCalm', { next: fmtEntry(active[0]) });
     return t('voice.petsDueLine', { list: urgent.slice(0, 4).map(fmtEntry).join(', ') });
-  }, [enabled, req.query, matched, active, urgent]);
+  }, [enabled, req.query, matched, active, urgent, state.logs]);
   useSpeakOnce(text, speak);
 
   return (

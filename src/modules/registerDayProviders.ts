@@ -19,7 +19,7 @@ import {
 } from '../lib/meds';
 import { completePlannedWorkout, participantTraining, plannedLog, removeWorkoutLog, trainingStore } from '../lib/training';
 import { canUndoCleaning, cleaningAssignee, cleaningStore, completeCleaningTask, isOnPlan, undoCleaningLog } from '../lib/cleaning';
-import { canUndoPetCare, petSlots, petsStore, scopedPets, undoPetCareLog } from '../lib/pets';
+import { canUndoPetCare, petSlots, petTaskKind, petsStore, scopedPets, undoPetCareLog } from '../lib/pets';
 import { completeReminderItem, remindersStore, scopedReminders, undoReminderLog } from '../lib/reminders';
 import { collectionsInRange, toggleWastePutOut, wasteStore } from '../lib/waste';
 import { schoolExtrasStore, toggleSchoolHomework } from '../lib/schoolExtras';
@@ -374,7 +374,8 @@ registerDayTaskProvider({
     const seenTaskIds = new Set<string>();
 
     for (const log of state.logs) {
-      if (log.date !== ymd) continue;
+      // walks are a record, not a task
+      if (log.date !== ymd || log.walk) continue;
       const pet = petById.get(log.petId);
       seenTaskIds.add(log.taskId);
       out.push({
@@ -419,12 +420,13 @@ registerDayTaskProvider({
         source: 'pets',
         moduleId: 'pets',
         title: task.title + (task.interval === 'twiceDaily' ? ' · ' + nextSlot : ''),
-        subtitle: pet ? pet.name : t('nav.pets'),
+        subtitle: (pet?.name ?? t('nav.pets')) + (task.time ? ` · ${task.time}` : ''),
         iconName: 'pets',
         emoji: '🐾',
         dueDate: task.dueDate,
         bucket: 'anytime',
-        overdue: task.dueDate < ymd,
+        // yesterday's meal cannot be made up for
+        overdue: task.dueDate < ymd && !['feed', 'water'].includes(petTaskKind(task)),
         done: false,
         memberIds: who ? [who] : [],
         complete: () => false,
