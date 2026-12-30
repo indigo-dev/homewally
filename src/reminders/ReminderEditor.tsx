@@ -6,17 +6,24 @@ import { OptionGroup } from '../components/OptionGroup';
 import { t } from '../i18n';
 import {
   REMINDER_INTERVALS,
+  REMINDER_NOTICES,
+  REMINDER_TASKS,
+  isContractKind,
+  noticeDeadline,
   validReminderDate,
   REMINDER_LEAD_OPTIONS,
   type ReminderCostCycle,
   type ReminderEntity,
   type ReminderInterval,
   type ReminderItem,
+  type ReminderNotice,
+  type ReminderTask,
 } from '../lib/reminders';
 import { haptic } from '../lib/haptics';
 import { playSound } from '../lib/sounds';
 import type { Member } from '../types';
 import { ReminderIcon } from './ReminderIcon';
+import { dateLabel } from './wording';
 
 export function ReminderItemEditor({
   initial,
@@ -47,7 +54,16 @@ export function ReminderItemEditor({
   const [costText, setCostText] = useState(initial.costCents ? (initial.costCents / 100).toFixed(2).replace('.', ',') : '');
   const [costCycle, setCostCycle] = useState<ReminderCostCycle>(initial.costCycle ?? 'yearly');
   const [notes, setNotes] = useState(initial.notes ?? '');
-  const [showMore, setShowMore] = useState(Boolean(initial.provider || initial.notes || (costsEnabled && initial.costCents)));
+  const [byTerm, setByTerm] = useState(
+    () => !!initial.termEnd || (isNew && entities.some((e) => e.id === initial.entityId && isContractKind(e.kind))),
+  );
+  const [termEnd, setTermEnd] = useState(initial.termEnd ?? initial.dueDate);
+  const [notice, setNotice] = useState<ReminderNotice>(initial.notice ?? (initial.termEnd ? 'none' : '1m'));
+  const [task, setTask] = useState<ReminderTask | undefined>(initial.task);
+  const [otherwise, setOtherwise] = useState(initial.otherwise ?? '');
+  const [contractNo, setContractNo] = useState(initial.contractNo ?? '');
+  const [location, setLocation] = useState(initial.location ?? '');
+  const [showMore, setShowMore] = useState(!isNew || byTerm);
   const [confirmDel, setConfirmDel] = useState(false);
 
   const entity = entities.find((e) => e.id === entityId);
@@ -63,8 +79,9 @@ export function ReminderItemEditor({
   };
   const costCents = parseCostCents();
   const invalidCost = costsEnabled && !!costText.trim() && !costCents;
+  const deadline = byTerm && validReminderDate(termEnd) ? noticeDeadline(termEnd, notice) : byTerm ? '' : dueDate;
   const valid =
-    !!entity && !!title.trim() && validReminderDate(dueDate) && !invalidCost && (!memberId || members.some((m) => m.id === memberId));
+    !!entity && !!title.trim() && validReminderDate(deadline) && !invalidCost && (!memberId || members.some((m) => m.id === memberId));
 
   const submit = (e: React.FormEvent) => {
     e.preventDefault();
@@ -73,7 +90,13 @@ export function ReminderItemEditor({
       ...initial,
       entityId,
       title: title.trim(),
-      dueDate,
+      dueDate: deadline,
+      termEnd: byTerm ? termEnd : undefined,
+      notice: byTerm ? notice : undefined,
+      task,
+      otherwise,
+      contractNo,
+      location,
       interval,
       leadDays,
       memberId: memberId || undefined,
@@ -124,10 +147,67 @@ export function ReminderItemEditor({
                   placeholder={t('reminders.itemTitlePlaceholder')}
                 />
               </label>
-              <label className="field">
-                <span>{t('reminders.nextDueLabel')}</span>
-                <input type="date" value={dueDate} onChange={(e) => setDueDate(e.target.value)} />
-              </label>
+              <div className="field">
+                <span>{t('reminders.deadlineKind')}</span>
+                <OptionGroup<'date' | 'term'>
+                  label={t('reminders.deadlineKind')}
+                  value={byTerm ? 'term' : 'date'}
+                  onChange={(v) => {
+                    if (v === 'date' && byTerm && validReminderDate(deadline)) setDueDate(deadline);
+                    setByTerm(v === 'term');
+                  }}
+                  options={[
+                    { value: 'date', label: t('reminders.deadlineKinds.date') },
+                    { value: 'term', label: t('reminders.deadlineKinds.term') },
+                  ]}
+                />
+              </div>
+              {byTerm ? (
+                <>
+                  <label className="field">
+                    <span>{t('reminders.termEndLabel')}</span>
+                    <input type="date" value={termEnd} onChange={(e) => setTermEnd(e.target.value)} />
+                  </label>
+                  <div className="field">
+                    <span>{t('reminders.noticeLabel')}</span>
+                    <div className="chip-row">
+                      {REMINDER_NOTICES.map((n) => (
+                        <button
+                          key={n}
+                          type="button"
+                          className={`chip ${notice === n ? 'on tinted' : 'off'}`}
+                          aria-pressed={notice === n}
+                          onClick={() => setNotice(n)}
+                        >
+                          {t(`reminders.notices.${n}`)}
+                        </button>
+                      ))}
+                    </div>
+                    {deadline && <strong className="rm-computed">{t('reminders.noticeBy', { date: dateLabel(deadline) })}</strong>}
+                  </div>
+                </>
+              ) : (
+                <label className="field">
+                  <span>{t('reminders.nextDueLabel')}</span>
+                  <input type="date" value={dueDate} onChange={(e) => setDueDate(e.target.value)} />
+                </label>
+              )}
+              <div className="field">
+                <span>{t('reminders.taskLabel')}</span>
+                <div className="chip-row">
+                  {[...REMINDER_TASKS, undefined].map((v) => (
+                    <button
+                      key={v ?? 'other'}
+                      type="button"
+                      className={`chip ${task === v ? 'on tinted' : 'off'}`}
+                      aria-pressed={task === v}
+                      onClick={() => setTask(v)}
+                    >
+                      {t(v ? `reminders.tasks.${v}` : 'reminders.taskOther')}
+                    </button>
+                  ))}
+                </div>
+              </div>
               {entities.length > 1 && (
                 <div className="field">
                   <span>{t('reminders.entityLabel')}</span>
@@ -208,6 +288,31 @@ export function ReminderItemEditor({
                       value={provider}
                       onChange={(e) => setProvider(e.target.value)}
                       placeholder={t('reminders.providerPlaceholder')}
+                    />
+                  </label>
+
+                  <div className="rm-cost-row">
+                    <label className="field">
+                      <span>{t('reminders.contractNoLabel')}</span>
+                      <input type="text" autoComplete="off" value={contractNo} onChange={(e) => setContractNo(e.target.value)} />
+                    </label>
+                    <label className="field">
+                      <span>{t('reminders.locationLabel')}</span>
+                      <input
+                        type="text"
+                        value={location}
+                        onChange={(e) => setLocation(e.target.value)}
+                        placeholder={t('reminders.locationPlaceholder')}
+                      />
+                    </label>
+                  </div>
+                  <label className="field">
+                    <span>{t('reminders.otherwiseLabel')}</span>
+                    <input
+                      type="text"
+                      value={otherwise}
+                      onChange={(e) => setOtherwise(e.target.value)}
+                      placeholder={t('reminders.otherwisePlaceholder')}
                     />
                   </label>
 

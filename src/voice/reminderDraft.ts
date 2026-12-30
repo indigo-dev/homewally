@@ -1,6 +1,6 @@
 import { t } from '../i18n';
 import { dayKey } from '../lib/dates';
-import { advanceDueDate, findReminderByQuery, type ReminderEntity, type ReminderItem, type RemindersState } from '../lib/reminders';
+import { findReminderByQuery, nextCycle, type ReminderEntity, type ReminderItem, type RemindersState } from '../lib/reminders';
 
 export interface ReminderDraft {
   turn: number;
@@ -42,7 +42,7 @@ export function reviewReminderCommand(
         object: entity.name,
         title: item.title,
         due: item.dueDate,
-        next: item.interval === 'once' ? null : advanceDueDate(item.dueDate, item.interval, now),
+        next: item.interval === 'once' ? null : nextCycle(item, now).dueDate,
       })),
     },
   };

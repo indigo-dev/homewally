@@ -17,7 +17,7 @@ import {
   type CleaningLog,
   type CleaningTask,
 } from './cleaning';
-import { REMINDER_KIND_COLORS, remindersStore } from './reminders';
+import { noticeDeadline, REMINDER_KIND_COLORS, remindersStore } from './reminders';
 import { buildDemoPets, petsStore } from './pets';
 import { buildDemoHealth, healthStore } from './health';
 import { flatshareStore } from './flatshare';
@@ -1129,6 +1129,7 @@ export function loadDemo(today = new Date()): { members: Member[]; photos: Promi
     const nowTs = Date.now();
     const r0 = parent1?.id;
     const r1 = parent2?.id ?? r0;
+    const powerEnd = dayKey(addDays(todayStart, 75));
     remindersStore.set((cur) => ({
       entities: [
         ...cur.entities,
@@ -1166,6 +1167,9 @@ export function loadDemo(today = new Date()): { members: Member[]; photos: Promi
           dueDate: dayKey(addDays(todayStart, 18)),
           interval: '2y',
           leadDays: 60,
+          task: 'appointment',
+          otherwise: isDe ? 'Ohne gültige Prüfung lässt uns kein Campingplatz rein.' : 'Without a valid inspection no campsite lets us in.',
+          location: isDe ? 'Bordmappe im Wohnwagen' : 'Folder in the caravan',
           active: true,
           createdAt: nowTs,
         },
@@ -1176,6 +1180,7 @@ export function loadDemo(today = new Date()): { members: Member[]; photos: Promi
           dueDate: dayKey(addDays(todayStart, 140)),
           interval: '2y',
           leadDays: 60,
+          task: 'appointment',
           active: true,
           createdAt: nowTs + 1,
         },
@@ -1187,6 +1192,10 @@ export function loadDemo(today = new Date()): { members: Member[]; photos: Promi
           interval: '10y',
           leadDays: 90,
           memberId: r0,
+          task: 'renew',
+          provider: isDe ? 'Bürgeramt' : 'City hall',
+          appointment: dayKey(addDays(todayStart, 9)),
+          appointmentTime: '10:30',
           active: true,
           createdAt: nowTs + 2,
         },
@@ -1197,6 +1206,8 @@ export function loadDemo(today = new Date()): { members: Member[]; photos: Promi
           dueDate: dayKey(addDays(todayStart, 220)),
           interval: '2y',
           leadDays: 60,
+          task: 'appointment',
+          location: isDe ? 'Handschuhfach' : 'Glove box',
           active: true,
           createdAt: nowTs + 3,
         },
@@ -1204,7 +1215,14 @@ export function loadDemo(today = new Date()): { members: Member[]; photos: Promi
           id: demoId(),
           entityId: eContracts,
           title: isDe ? 'Stromvertrag prüfen' : 'Electricity contract review',
-          dueDate: dayKey(addDays(todayStart, 45)),
+          dueDate: noticeDeadline(powerEnd, '1m'),
+          termEnd: powerEnd,
+          notice: '1m',
+          task: 'compare',
+          otherwise: isDe ? 'Sonst gilt der neue, teurere Tarif.' : 'Otherwise the new, higher rate applies.',
+          provider: isDe ? 'Stadtstrom' : 'City Power',
+          contractNo: 'ST-77310',
+          location: isDe ? 'Ordner Verträge' : 'Contracts folder',
           interval: '1y',
           leadDays: 60,
           costCents: 11500,
@@ -1220,6 +1238,10 @@ export function loadDemo(today = new Date()): { members: Member[]; photos: Promi
           interval: '1y',
           leadDays: 60,
           memberId: r1,
+          task: 'compare',
+          provider: isDe ? 'Nordlicht' : 'Northern Light',
+          contractNo: 'KF-90871',
+          location: isDe ? 'Ordner Versicherungen' : 'Insurance folder',
           costCents: 64000,
           costCycle: 'yearly',
           active: true,

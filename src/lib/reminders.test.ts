@@ -5,6 +5,12 @@ import {
   completeReminderItem,
   createEntityWithReminders,
   defaultRemindersSettings,
+  deferReminderUntil,
+  isReminderAwake,
+  nextCycle,
+  noticeDeadline,
+  reminderOn,
+  setReminderAppointment,
   defaultRemindersState,
   dueReminderNudges,
   escalationCadenceDays,
@@ -41,8 +47,8 @@ describe('reminders (Entity-based long-term reminders & escalation)', () => {
   it('keeps the confirmed date across reload, prevents repeat completion and reverses only the unchanged cycle', () => {
     createEntityWithReminders(car, [inspection]);
     const item = remindersStore.get().items[0];
-    for (const date of ['2026-12-22', '2027-02-29', '']) expect(completeReminderItem(item.id, today, item, date)).toBeNull();
-    const first = completeReminderItem(item.id, today, item, '2028-12-01')!;
+    for (const date of ['2026-12-22', '2027-02-29', '']) expect(completeReminderItem(item.id, today, item, { dueDate: date })).toBeNull();
+    const first = completeReminderItem(item.id, today, item, { dueDate: '2028-12-01' })!;
     remindersStore.restore(parseRemindersState(JSON.parse(JSON.stringify(remindersStore.get()))));
     expect(remindersStore.get().items[0].dueDate).toBe('2028-12-01');
     expect(completeReminderItem(item.id, today)).toBeNull();
@@ -85,6 +91,87 @@ describe('reminders (Entity-based long-term reminders & escalation)', () => {
     expect(next).toEqual(new Date(2026, 11, 24, 9));
     markReminderNudged(soon.id, today);
     expect(dueReminderNudges([soon], reminderNudgesStore.get(), next, 9)).toEqual([soon]);
+  });
+
+  it('counts back the notice period and keeps the rhythm of a contract', () => {
+    expect(noticeDeadline('2027-02-28', '1m')).toBe('2027-01-28');
+    expect(noticeDeadline('2027-05-31', '3m')).toBe('2027-02-28');
+    expect(noticeDeadline('2027-02-28', '6w')).toBe('2027-01-17');
+    createEntityWithReminders({ ...car, kind: 'contracts', name: 'Verträge' }, [
+      {
+        title: 'Handy',
+        dueDate: '2026-11-30',
+        termEnd: '2026-12-31',
+        notice: '1m',
+        contractNo: 'M-1',
+        interval: '2y',
+        leadDays: 60,
+        active: true,
+      },
+    ]);
+    const item = remindersStore.get().items[0];
+    // Overdue: the next term still ends on the last day of December.
+    expect(nextCycle(item, today)).toEqual({ dueDate: '2028-11-30', termEnd: '2028-12-31' });
+    const log = completeReminderItem(item.id, today, item, { termEnd: '2028-06-30' })!;
+    expect(remindersStore.get().items[0]).toMatchObject({ dueDate: '2028-05-30', termEnd: '2028-06-30', contractNo: 'M-1' });
+    remindersStore.restore(parseRemindersState(JSON.parse(JSON.stringify(remindersStore.get()))));
+    expect(undoReminderLog(log.id)).toBe(true);
+    expect(remindersStore.get().items[0]).toMatchObject({ dueDate: '2026-11-30', termEnd: '2026-12-31', notice: '1m' });
+    // Cancelled: nothing left to wake up for, undo brings it back.
+    const ended = completeReminderItem(item.id, today, undefined, { ended: true })!;
+    expect(remindersStore.get().items[0].active).toBe(false);
+    undoReminderLog(ended.id);
+    expect(remindersStore.get().items[0].active).toBe(true);
+  });
+
+  it('sleeps until the appointment, then asks again even if the banner was just seen', () => {
+    createEntityWithReminders(car, [{ ...inspection, dueDate: '2027-02-10', leadDays: 60 }]);
+    const id = remindersStore.get().items[0].id;
+    expect(isReminderAwake(remindersStore.get().items[0], today)).toBe(true);
+    markReminderNudged(id, today);
+    expect(setReminderAppointment(id, '2027-02-30')).toBe(false);
+    expect(setReminderAppointment(id, '2026-12-24', '10:30')).toBe(true);
+    const item = remindersStore.get().items[0];
+    expect(isReminderAwake(item, today)).toBe(false);
+    const nudged = reminderNudgesStore.get();
+    expect(dueReminderNudges([item], nudged, new Date(2026, 11, 23, 10), 9)).toEqual([]);
+    expect(dueReminderNudges([item], nudged, new Date(2026, 11, 24, 10), 9)).toEqual([item]);
+    const events = expandReminderEvents(remindersStore.get(), defaultRemindersSettings(), {
+      start: new Date(2026, 11, 24),
+      end: new Date(2026, 11, 25),
+    });
+    expect(events).toMatchObject([{ allDay: false, start: new Date(2026, 11, 24, 10, 30) }]);
+    // Editing keeps the appointment, finishing clears it, undo restores it.
+    upsertReminderItem({ ...item, notes: 'Fahrzeugschein' });
+    expect(remindersStore.get().items[0].appointment).toBe('2026-12-24');
+    const log = completeReminderItem(id, new Date(2026, 11, 24))!;
+    expect(remindersStore.get().items[0].appointment).toBeUndefined();
+    undoReminderLog(log.id);
+    expect(remindersStore.get().items[0]).toMatchObject({ appointment: '2026-12-24', appointmentTime: '10:30' });
+    // A missed deadline stays in view, whatever was arranged.
+    expect(isReminderAwake({ ...item, dueDate: '2026-12-20', appointment: '2027-01-05' }, today)).toBe(true);
+  });
+
+  it('wakes a postponed reminder on the chosen day', () => {
+    createEntityWithReminders(car, [{ ...inspection, dueDate: '2027-02-10', leadDays: 60 }]);
+    const id = remindersStore.get().items[0].id;
+    markReminderNudged(id, today);
+    deferReminderUntil(id, '2026-12-26');
+    const items = remindersStore.get().items;
+    expect(dueReminderNudges(items, reminderNudgesStore.get(), new Date(2026, 11, 25, 10), 9)).toEqual([]);
+    expect(dueReminderNudges(items, reminderNudgesStore.get(), new Date(2026, 11, 26, 10), 9)).toHaveLength(1);
+  });
+
+  it('looks ahead as if everything before had been done in time', () => {
+    createEntityWithReminders(car, [
+      { ...inspection, dueDate: '2027-02-10', interval: '1y', leadDays: 30 },
+      { ...inspection, dueDate: '2027-02-10', interval: 'once', leadDays: 30 },
+    ]);
+    const [yearly, once] = remindersStore.get().items;
+    expect(reminderOn(yearly, new Date(2027, 0, 10), today)).toMatchObject({ awake: false, wake: '2027-01-11' });
+    expect(reminderOn(yearly, new Date(2027, 0, 11), today)).toMatchObject({ awake: true, dueDate: '2027-02-10' });
+    expect(reminderOn(yearly, new Date(2027, 1, 11), today)).toMatchObject({ awake: false, dueDate: '2028-02-10' });
+    expect(reminderOn(once, new Date(2027, 1, 11), today)).toBeNull();
   });
 
   it('defaults costsEnabled to false and nudgesEnabled + showInCalendar to true', () => {

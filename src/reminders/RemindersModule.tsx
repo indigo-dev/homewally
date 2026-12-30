@@ -1,5 +1,4 @@
-import { useEffect, useMemo, useRef, useState } from 'react';
-import { Avatar } from '../components/Avatar';
+import { useEffect, useMemo, useState } from 'react';
 import { ModuleHeader } from '../components/Header';
 import { Modal } from '../components/Modal';
 import { OverlayToast } from '../components/OverlayToast';
@@ -7,48 +6,53 @@ import { PersonPicker } from '../components/PersonPicker';
 import { WappToolbar } from '../components/ViewTabs';
 import { locale, t, useLanguage } from '../i18n';
 import { useToday } from '../lib/clock';
-import { addDays, dayKey, fmt } from '../lib/dates';
+import { addDays, dayKey } from '../lib/dates';
 import { useSessionScroll, useSessionState, useSessionTab } from '../lib/hooks';
 import { haptic } from '../lib/haptics';
 import { pendingReminder, requestReminder } from '../lib/reminderNav';
 import {
   addCalendarMonths,
-  advanceDueDate,
   canUndoReminder,
+  defaultReminderTask,
   deferReminderUntil,
-  formatReminderCountdown,
-  nextWeekendYmd,
-  parseYmd,
+  reminderOn,
   reminderRows,
+  reminderWakeDate,
+  remindersStore,
   scopedReminders,
   seedRemindersStarter,
   summarizeReminderCosts,
   useReminders,
-  validReminderDate,
   type ReminderEntity,
   type ReminderItem,
 } from '../lib/reminders';
 import { playSound } from '../lib/sounds';
+import { useLifeSign } from '../lib/useLifeSign';
 import { useMiniApps } from '../modules/miniAppsStore';
 import { useStore } from '../store';
+import { AwakeCard } from './AwakeCard';
+import { ReminderBed } from './ReminderBed';
+import { AppointmentDialog, DeferDialog, DoneDialog, type Outcome } from './ReminderDialogs';
 import { ReminderEntityEditor, ReminderItemEditor } from './ReminderEditor';
 import { ReminderIcon } from './ReminderIcon';
+import { ReminderProfile } from './ReminderProfile';
+import { ReminderTimeline } from './ReminderTimeline';
 import { ReminderWizard } from './ReminderWizard';
+import { dateLabel } from './wording';
 import './reminders.css';
 
-type Row = ReturnType<typeof reminderRows>[number];
 type View = 'upcoming' | 'entities';
 type Notice = { message: string; undo?: string; error?: boolean };
 type Panel =
   | { kind: 'log' | 'wizard' | 'starter' }
+  | { kind: 'profile'; id: string }
   | { kind: 'entity'; entity: ReminderEntity }
-  | { kind: 'edit'; item: ReminderItem; entity: ReminderEntity }
+  | { kind: 'edit' | 'done' | 'defer' | 'appointment'; item: ReminderItem; entity: ReminderEntity }
   | { kind: 'add'; entity: ReminderEntity }
-  | { kind: 'done'; row: Row; next: string; day: string }
-  | { kind: 'defer'; item: ReminderItem; entity: ReminderEntity; until: string }
   | { kind: 'assign'; entity: ReminderEntity; item?: ReminderItem; person?: string };
 
-const dateLabel = (value: string) => fmt(parseYmd(value), { day: 'numeric', month: 'short', year: 'numeric' });
+/** Untouched for this long, the view returns to today. */
+const BACK_TO_TODAY_MS = 25_000;
 const euro = (cents: number) => new Intl.NumberFormat(locale(), { style: 'currency', currency: 'EUR' }).format(cents / 100);
 
 export function RemindersModule({ onSettings }: { onSettings: () => void }) {
@@ -68,11 +72,13 @@ export function RemindersModule({ onSettings }: { onSettings: () => void }) {
     removeItem,
     createEntityWithReminders,
     completeItem,
+    setAppointment,
     undoLog,
   } = useReminders();
   const state = useMemo(() => scopedReminders(raw, allowed), [raw, allowed]);
   const rows = useMemo(() => reminderRows(state, today), [state, today]);
   const [target] = useState(pendingReminder);
+  const found = !!target && rows.some((r) => r.item.id === target);
   const [view, setView] = useSessionTab<View>('reminders', 'upcoming', undefined, target ? 'upcoming' : undefined);
   const [filter, setFilter] = useSessionState<string | null>(
     'reminders:filter',
@@ -80,48 +86,66 @@ export function RemindersModule({ onSettings }: { onSettings: () => void }) {
     target ? null : undefined,
   );
   const selected = filter && ids.includes(filter) ? filter : null;
-  const [object, setObject] = useSessionState<string | null>('reminders:object', null, target ? null : undefined);
-  const activeObject = state.entities.find((e) => e.id === object);
   const matches = (id?: string) => !selected || !id || selected === id;
-  const personal = rows.filter((r) => matches(r.ownerId));
+  const visible = useMemo(() => rows.filter((r) => !selected || !r.ownerId || r.ownerId === selected), [rows, selected]);
+  const items = useMemo(() => visible.map((r) => r.item), [visible]);
   const entities = state.entities.filter(
-    (e) => personal.some((r) => r.entity === e) || (!rows.some((r) => r.entity === e) && matches(e.memberId)),
+    (e) => visible.some((r) => r.entity === e) || (!rows.some((r) => r.entity === e) && matches(e.memberId)),
   );
-  const visible = personal.filter((r) => !activeObject || r.entity === activeObject);
-  const urgent = visible.filter((r) => r.urgency !== 'ok');
   const logs = state.logs.filter((l) => matches(l.memberId)).sort((a, b) => b.completedAt - a.completedAt);
-  const costs = summarizeReminderCosts(visible.map((r) => r.item));
-  const [expanded, setExpanded] = useSessionState<string | null | undefined>('reminders:expanded', undefined, target);
-  const scrollRef = useSessionScroll<HTMLDivElement>(target ? null : `reminders:scroll:${view}:${selected ?? 'all'}:${object ?? 'all'}`);
-  const open = expanded === undefined ? urgent[0]?.item.id : expanded;
-  const [panel, setPanel] = useState<Panel | null>(null);
-  const close = () => setPanel(null);
-  const focus = useRef<HTMLButtonElement>(null);
-  const [notice, setNotice] = useState<Notice | null>(() =>
-    target && !rows.some((r) => r.item.id === target) ? { message: t('reminders.changed'), error: true } : null,
-  );
+  const costs = summarizeReminderCosts(items);
+
+  const [weeks, setWeeks] = useState(0);
+  const date = useMemo(() => addDays(today, weeks * 7), [today, weeks]);
   useEffect(() => {
-    requestReminder();
-    if (target) {
-      focus.current?.focus({ preventScroll: true });
-      focus.current?.scrollIntoView({ block: 'start' });
-    }
-  }, [target]);
+    if (!weeks) return;
+    const timer = window.setTimeout(() => setWeeks(0), BACK_TO_TODAY_MS);
+    return () => window.clearTimeout(timer);
+  }, [weeks]);
+  const shown = useMemo(
+    () =>
+      visible.flatMap((row) => {
+        const at = reminderOn(row.item, date, today);
+        return at ? [{ ...row, ...at }] : [];
+      }),
+    [visible, date, today],
+  );
+  const awake = shown.filter((r) => r.awake).sort((a, b) => a.dueDate.localeCompare(b.dueDate));
+  const asleep = shown.filter((r) => !r.awake).sort((a, b) => a.wake.localeCompare(b.wake));
+  const awakeToday = visible.filter((r) => r.awake).length;
+
+  const scrollRef = useSessionScroll<HTMLDivElement>(target ? null : `reminders:scroll:${view}:${selected ?? 'all'}`);
+  const [panel, setPanel] = useState<Panel | null>(found ? { kind: 'profile', id: target } : null);
+  const close = () => setPanel(null);
+  const peeking = useLifeSign(view === 'upcoming' && !weeks && !panel && asleep.length > 0, () => {
+    const near = asleep.slice(0, 12);
+    return near[Math.floor(Math.random() * near.length)]?.item.id ?? null;
+  });
+  const [notice, setNotice] = useState<Notice | null>(() => (target && !found ? { message: t('reminders.changed'), error: true } : null));
+  useEffect(() => requestReminder(), []);
   useEffect(() => {
     if (!notice) return;
     const timer = window.setTimeout(() => setNotice(null), notice.undo ? 8000 : 4500);
     return () => window.clearTimeout(timer);
   }, [notice]);
+
+  const isDoneToday = (id: string) => raw.logs.some((l) => l.date === day && l.itemId === id);
+  const act = (kind: 'edit' | 'done' | 'defer' | 'appointment', row: { item: ReminderItem; entity: ReminderEntity }) =>
+    setPanel({ kind, item: row.item, entity: row.entity });
+  const costOf = (item: ReminderItem) =>
+    settings.costsEnabled && item.costCents
+      ? `${euro(item.costCents)} · ${t(`reminders.costCycles.${item.costCycle ?? 'yearly'}`)}`
+      : undefined;
+  const current = (id: string) => remindersStore.get().items.find((i) => i.id === id);
+
   function undo(id: string) {
     const ok = undoLog(id);
     close();
-    setExpanded(undefined);
     setNotice({ message: t(ok ? 'reminders.restored' : 'reminders.changed'), error: !ok });
     if (ok) playSound('shopPop');
   }
-  function finish(action: Extract<Panel, { kind: 'done' }>) {
-    const { item, entity } = action.row;
-    const log = completeItem(item.id, today, item, action.next);
+  function finish(item: ReminderItem, entity: ReminderEntity, { replaced, ...outcome }: Outcome) {
+    const log = completeItem(item.id, today, item, outcome);
     close();
     if (!log) {
       setNotice({ message: t('reminders.changed'), error: true });
@@ -129,118 +153,48 @@ export function RemindersModule({ onSettings }: { onSettings: () => void }) {
     }
     playSound('todoDone');
     haptic('match');
-    setExpanded(undefined);
-    setNotice({ message: t('reminders.completedToast', { entity: entity.name, title: item.title }), undo: log.id });
+    const next = current(item.id);
+    setNotice({
+      message: next?.active
+        ? t('reminders.sleepsAgain', { title: item.title, date: dateLabel(reminderWakeDate(next)) })
+        : t('reminders.completedToast', { entity: entity.name, title: item.title }),
+      undo: log.id,
+    });
+    if (replaced && next) setPanel({ kind: 'edit', item: next, entity });
   }
-  function card(row: Row) {
-    const { item, entity, ownerId, days, urgency } = row;
-    const person = ownerId ? memberById.get(ownerId) : undefined;
-    const showing = open === item.id;
-    const once = item.interval === 'once';
-    const next = advanceDueDate(item.dueDate, item.interval, today);
-    const done = raw.logs.some((l) => l.date === day && l.itemId === item.id);
-    return (
-      <article key={item.id} className={`rm-card urg-${urgency}`}>
-        <button
-          type="button"
-          className="rm-card-top"
-          ref={target === item.id ? focus : undefined}
-          aria-expanded={showing}
-          onClick={() => setExpanded(showing ? null : item.id)}
-        >
-          <span
-            className="rm-card-ico"
-            style={{ background: 'color-mix(in srgb, var(--accent) 12%, var(--surface-2))', color: 'var(--accent-ink, var(--accent))' }}
-          >
-            <ReminderIcon kind={entity.kind} size={24} />
-          </span>
-          <span className="rm-card-main">
-            <span className="small muted">
-              {entity.name} · {person?.name ?? t('reminders.householdLabel')}
-            </span>
-            <strong>{item.title}</strong>
-            <span className="rm-card-meta">
-              <span className={`rm-pill urg-${urgency}`}>{formatReminderCountdown(days)}</span>
-              <span className="muted small">{dateLabel(item.dueDate)}</span>
-              {item.deferUntil && item.deferUntil > day && (
-                <span className="muted small">· {t('reminders.deferredUntil', { date: dateLabel(item.deferUntil) })}</span>
-              )}
-            </span>
-          </span>
-          {person && <Avatar member={person} size={24} ring={false} />}
-          <span aria-hidden>{showing ? '⌃' : '›'}</span>
-        </button>
-        {showing && (
-          <>
-            <div className="rm-summary">
-              {item.notes && <span>{item.notes}</span>}
-              {item.provider && <span>{item.provider}</span>}
-              {settings.costsEnabled && !!item.costCents && (
-                <span>
-                  {euro(item.costCents)} · {t(`reminders.costCycles.${item.costCycle ?? 'yearly'}`)}
-                </span>
-              )}
-              <strong>
-                {done ? t('reminders.doneToday') : once ? t('reminders.ends') : t('reminders.forecast', { date: dateLabel(next) })}
-              </strong>
-              <span className="small muted">
-                {t(`reminders.intervals.${item.interval}`)} · {t('reminders.leadDays', { n: item.leadDays })}
-              </span>
-            </div>
-            <div className="rm-card-actions">
-              {!done && (
-                <button type="button" className="btn primary rm-done-btn" onClick={() => setPanel({ kind: 'done', row, next, day })}>
-                  ✓ {t('reminders.doneBtn')}
-                </button>
-              )}
-              {!done && urgency !== 'ok' && (
-                <button
-                  type="button"
-                  className="btn"
-                  onClick={() =>
-                    setPanel({
-                      kind: 'defer',
-                      item,
-                      entity,
-                      until: item.deferUntil && item.deferUntil > day ? item.deferUntil : nextWeekendYmd(today),
-                    })
-                  }
-                >
-                  {t('reminders.deferBtn')}
-                </button>
-              )}
-              <button type="button" className="btn rm-edit-btn" onClick={() => setPanel({ kind: 'edit', item, entity })}>
-                {t('common.edit')}
-              </button>
-            </div>
-          </>
-        )}
-      </article>
-    );
+  function sleepUntil(item: ReminderItem, until?: string) {
+    deferReminderUntil(item.id, until);
+    close();
+    haptic('tap');
+    if (until) setNotice({ message: t('reminders.deferredToast', { date: dateLabel(until) }) });
   }
-  function group(label: string, list: Row[]) {
-    return (
-      list.length > 0 && (
-        <section className="rm-group">
-          <div className="rm-group-head">
-            <h3>{label}</h3>
-            <span className="rm-group-count">{list.length}</span>
-          </div>
-          {list.map(card)}
-        </section>
-      )
-    );
+  function book(item: ReminderItem, on?: string, time?: string) {
+    const ok = setAppointment(item.id, on, time);
+    close();
+    haptic('tap');
+    setNotice({
+      message: !ok
+        ? t('reminders.changed')
+        : on
+          ? t('reminders.appointmentToast', { date: dateLabel(on) })
+          : t('reminders.appointmentCleared'),
+      error: !ok,
+    });
   }
+
   const hiddenEntities = raw.entities.filter((e) => !state.entities.includes(e));
   const hiddenItems = raw.items.filter((i) => i.active && !state.items.includes(i) && state.entities.some((e) => e.id === i.entityId));
   const hidden = hiddenEntities.length + hiddenItems.length;
+  const profile = panel?.kind === 'profile' ? rows.find((r) => r.item.id === panel.id) : undefined;
   const stale =
     panel &&
-    'entity' in panel &&
-    (!raw.entities.includes(panel.entity) ||
-      ('item' in panel && panel.item && !raw.items.includes(panel.item)) ||
-      (panel.kind !== 'assign' &&
-        (!state.entities.includes(panel.entity) || (panel.kind === 'edit' && !state.items.includes(panel.item)))));
+    (panel.kind === 'profile'
+      ? !profile
+      : 'entity' in panel &&
+        (!raw.entities.includes(panel.entity) ||
+          ('item' in panel && panel.item && !raw.items.includes(panel.item)) ||
+          (panel.kind !== 'assign' &&
+            (!state.entities.includes(panel.entity) || ('item' in panel && !!panel.item && !state.items.includes(panel.item))))));
   function dialog() {
     if (!panel) return null;
     if (stale)
@@ -265,7 +219,6 @@ export function RemindersModule({ onSettings }: { onSettings: () => void }) {
           onAttachToExisting={(entity) => setPanel({ kind: 'add', entity })}
           onCreate={(entity, items) => {
             createEntityWithReminders(entity, items);
-            setObject(null);
             setFilter(null);
             setNotice({ message: t('reminders.entityCreatedToast', { name: entity.name, n: items.length }) });
           }}
@@ -295,6 +248,7 @@ export function RemindersModule({ onSettings }: { onSettings: () => void }) {
                   dueDate: dayKey(addCalendarMonths(today, 6)),
                   interval: '1y',
                   leadDays: 30,
+                  task: defaultReminderTask(panel.entity.kind),
                   active: true,
                 }
           }
@@ -304,24 +258,21 @@ export function RemindersModule({ onSettings }: { onSettings: () => void }) {
           costsEnabled={settings.costsEnabled}
           onSave={(draft) => {
             const saved = upsertItem(draft);
-            setExpanded(saved.id);
-            setObject(null);
             if (!matches(saved.memberId ?? state.entities.find((e) => e.id === saved.entityId)?.memberId)) setFilter(null);
           }}
           onDelete={removeItem}
           onClose={close}
         />
       );
-    const title =
-      panel.kind === 'log'
-        ? t('reminders.logBtn')
-        : panel.kind === 'starter'
-          ? t('reminders.seedStarterBtn')
-          : panel.kind === 'assign'
-            ? t('reminders.reassign')
-            : panel.kind === 'defer'
-              ? t('reminders.deferTitle')
-              : t('reminders.review');
+    const titles = {
+      log: 'reminders.logBtn',
+      starter: 'reminders.seedStarterBtn',
+      assign: 'reminders.reassign',
+      defer: 'reminders.deferTitle',
+      appointment: 'reminders.appointmentTitle',
+      done: 'reminders.doneTitle',
+    } as const;
+    const title = panel.kind === 'profile' ? profile!.item.title : t(titles[panel.kind]);
     return (
       <Modal label={title} onClose={close}>
         <div className="modal rm-dialog-wide">
@@ -332,6 +283,21 @@ export function RemindersModule({ onSettings }: { onSettings: () => void }) {
             </button>
           </div>
           <div className="rm-dialog-body">
+            {profile && (
+              <ReminderProfile
+                item={profile.item}
+                entity={profile.entity}
+                owner={(profile.ownerId && memberById.get(profile.ownerId)?.name) || t('reminders.householdLabel')}
+                today={today}
+                cost={costOf(profile.item)}
+                hideNumber={!deviceMemberId}
+                doneToday={isDoneToday(profile.item.id)}
+                onEdit={() => act('edit', profile)}
+                onDone={() => act('done', profile)}
+                onAppointment={() => act('appointment', profile)}
+                onSleep={() => act('defer', profile)}
+              />
+            )}
             {panel.kind === 'log' && (
               <ul className="rm-recent-list rm-log-full">
                 {logs.map((l) => (
@@ -394,124 +360,33 @@ export function RemindersModule({ onSettings }: { onSettings: () => void }) {
                 </button>
               </>
             )}
-            {panel.kind === 'defer' && (
-              <>
-                <strong>
-                  {panel.entity.name} · {panel.item.title}
-                </strong>
-                <span className="muted small">{t('reminders.deferHint')}</span>
-                <div className="rm-card-actions">
-                  <button
-                    type="button"
-                    className="btn"
-                    onClick={() => {
-                      const d = dayKey(addDays(today, 1));
-                      deferReminderUntil(panel.item.id, d);
-                      close();
-                      setNotice({ message: t('reminders.deferredToast', { date: dateLabel(d) }) });
-                    }}
-                  >
-                    {t('common.tomorrow')}
-                  </button>
-                  <button
-                    type="button"
-                    className="btn"
-                    onClick={() => {
-                      const d = nextWeekendYmd(today);
-                      deferReminderUntil(panel.item.id, d);
-                      close();
-                      setNotice({ message: t('reminders.deferredToast', { date: dateLabel(d) }) });
-                    }}
-                  >
-                    {t('reminders.deferWeekend')}
-                  </button>
-                </div>
-                <label className="field">
-                  {t('reminders.deferDateLabel')}
-                  <input
-                    type="date"
-                    min={dayKey(addDays(today, 1))}
-                    value={panel.until}
-                    onChange={(e) => setPanel({ ...panel, until: e.target.value })}
-                  />
-                </label>
-                <div className="rm-card-actions">
-                  {panel.item.deferUntil && panel.item.deferUntil > day && (
-                    <button
-                      type="button"
-                      className="btn"
-                      onClick={() => {
-                        deferReminderUntil(panel.item.id, undefined);
-                        close();
-                      }}
-                    >
-                      {t('reminders.deferClearBtn')}
-                    </button>
-                  )}
-                  <button type="button" className="btn" onClick={close}>
-                    {t('common.cancel')}
-                  </button>
-                  <button
-                    type="button"
-                    className="btn primary"
-                    disabled={!validReminderDate(panel.until) || panel.until <= day}
-                    onClick={() => {
-                      deferReminderUntil(panel.item.id, panel.until);
-                      close();
-                      setNotice({ message: t('reminders.deferredToast', { date: dateLabel(panel.until) }) });
-                    }}
-                  >
-                    {t('reminders.deferBtn')}
-                  </button>
-                </div>
-              </>
+            {(panel.kind === 'defer' || panel.kind === 'done' || panel.kind === 'appointment') && (
+              <strong>
+                {panel.entity.name} · {panel.item.title}
+              </strong>
             )}
-            {panel.kind === 'done' &&
-              (() => {
-                const { item, entity } = panel.row;
-                const once = item.interval === 'once';
-                if (panel.day !== day || !state.items.includes(item) || !state.entities.includes(entity))
-                  return <p role="alert">{t('reminders.changed')}</p>;
-                const valid = once || (validReminderDate(panel.next) && panel.next > day);
-                return (
-                  <>
-                    <strong>
-                      {entity.name} · {item.title}
-                    </strong>
-                    <span>{t('reminders.wasDue', { date: dateLabel(item.dueDate) })}</span>
-                    {once ? (
-                      <span>{t('reminders.ends')}</span>
-                    ) : (
-                      <label className="field">
-                        {t('reminders.nextDueLabel')}
-                        <input type="date" value={panel.next} onChange={(e) => setPanel({ ...panel, next: e.target.value })} />
-                        <span className="small muted">{t('reminders.dateHint')}</span>
-                        {!valid && <span role="alert">{t('reminders.future')}</span>}
-                      </label>
-                    )}
-                    <div className="rm-card-actions">
-                      <button className="btn" onClick={close}>
-                        {t('common.cancel')}
-                      </button>
-                      <button className="btn primary" disabled={!valid} onClick={() => finish(panel)}>
-                        {t('reminders.confirm')}
-                      </button>
-                    </div>
-                  </>
-                );
-              })()}
+            {panel.kind === 'defer' && (
+              <DeferDialog item={panel.item} today={today} onDefer={(until) => sleepUntil(panel.item, until)} onCancel={close} />
+            )}
+            {panel.kind === 'appointment' && (
+              <AppointmentDialog item={panel.item} today={today} onSave={(on, time) => book(panel.item, on, time)} onCancel={close} />
+            )}
+            {panel.kind === 'done' && (
+              <DoneDialog
+                key={day}
+                item={panel.item}
+                today={today}
+                onFinish={(outcome) => finish(panel.item, panel.entity, outcome)}
+                onCancel={close}
+              />
+            )}
           </div>
         </div>
       </Modal>
     );
   }
-  function changeView(next: View) {
-    setView(next);
-    setObject(null);
-    setExpanded(undefined);
-  }
-  const upcoming = urgent.filter((r) => r.days > 0);
-  const now = urgent.filter((r) => r.days <= 0);
+
+  const nextUp = asleep[0];
   return (
     <>
       <ModuleHeader
@@ -524,16 +399,8 @@ export function RemindersModule({ onSettings }: { onSettings: () => void }) {
                 allowedIds: ids,
                 strictParticipants: true,
                 selectedIds: new Set(selected ? [selected] : []),
-                onSelectOnly: (id) => {
-                  setFilter(selected === id ? null : id);
-                  setObject(null);
-                  setExpanded(undefined);
-                },
-                onShowAll: () => {
-                  setFilter(null);
-                  setObject(null);
-                  setExpanded(undefined);
-                },
+                onSelectOnly: (id) => setFilter(selected === id ? null : id),
+                onShowAll: () => setFilter(null),
                 multiSelect: false,
               }
             : undefined
@@ -544,13 +411,16 @@ export function RemindersModule({ onSettings }: { onSettings: () => void }) {
           tabs={
             raw.entities.length
               ? [
-                  { id: 'upcoming', label: `${t('reminders.views.upcoming')} · ${urgent.length}` },
-                  { id: 'entities', label: `${t('reminders.views.entities')} · ${entities.length}` },
+                  { id: 'upcoming', label: `${t('reminders.views.upcoming')} · ${awakeToday}` },
+                  { id: 'entities', label: t('reminders.views.entities') },
                 ]
               : undefined
           }
           value={view}
-          onChange={changeView}
+          onChange={(next) => {
+            setView(next);
+            setWeeks(0);
+          }}
           ariaLabel={t('titles.reminders')}
           secondary={
             logs.length ? (
@@ -575,7 +445,7 @@ export function RemindersModule({ onSettings }: { onSettings: () => void }) {
             {notice.message}
           </OverlayToast>
         )}
-        <div className="rm-scroll" ref={scrollRef} key={`${view}:${selected}:${object}`}>
+        <div className="rm-scroll" ref={scrollRef} key={`${view}:${selected}`}>
           {!raw.entities.length ? (
             <div className="rm-empty">
               <div className="rm-empty-orb" aria-hidden>
@@ -598,132 +468,144 @@ export function RemindersModule({ onSettings }: { onSettings: () => void }) {
                 <div className="rm-active-filter">
                   <span>{t('reminders.hidden', { n: hidden })}</span>
                   {view === 'upcoming' && (
-                    <button className="btn" onClick={() => changeView('entities')}>
+                    <button className="btn" onClick={() => setView('entities')}>
                       {t('reminders.views.entities')}
                     </button>
                   )}
                 </div>
               )}
               {view === 'upcoming' ? (
-                <>
-                  {activeObject && (
-                    <div className="rm-active-filter">
-                      {t('reminders.filteredByEntity', { name: activeObject.name })}
-                      <button className="btn" onClick={() => setObject(null)}>
-                        {t('common.close')}
-                      </button>
+                !visible.length ? (
+                  <p className="muted">{t('reminders.noActiveItems')}</p>
+                ) : (
+                  <>
+                    <div className={`rm-lead ${weeks ? 'ahead' : ''}`}>
+                      <h2>
+                        {awake.length ? t('reminders.awakeCount', { n: awake.length }) : t('reminders.allAsleep')}
+                        {awake.length > 0 && asleep.length > 0 && <span> {t('reminders.asleepCount', { n: asleep.length })}</span>}
+                      </h2>
+                      <p>
+                        {weeks > 0 && <strong>{t('reminders.aheadOn', { date: dateLabel(dayKey(date)) })} </strong>}
+                        {nextUp && t('reminders.nextUp', { title: nextUp.item.title, date: dateLabel(nextUp.wake) })}
+                      </p>
                     </div>
-                  )}
-                  <div className="rm-split">
-                    <div className="rm-main-col">
-                      {!urgent.length && (
-                        <div className="rm-calm-banner">{!visible.length ? t('reminders.noActiveItems') : t('reminders.allCalmTitle')}</div>
-                      )}
-                      {group(
-                        t('reminders.overdue'),
-                        now.filter((r) => r.days < 0),
-                      )}
-                      {group(
-                        t('common.today'),
-                        now.filter((r) => r.days === 0),
-                      )}
-                      {!now.length && group(t('reminders.lead'), upcoming)}
-                      {!urgent.length && group(t('reminders.groups.later'), visible)}
-                    </div>
-                    <div className="rm-side-col">
-                      {!!now.length && group(t('reminders.lead'), upcoming)}
-                      {!!urgent.length &&
-                        group(
-                          t('reminders.groups.later'),
-                          visible.filter((r) => r.urgency === 'ok'),
-                        )}
-                      {settings.costsEnabled && costs.count > 0 && (
-                        <section className="rm-side-card">
-                          <strong>{t('reminders.costsSummaryTitle')}</strong>
-                          <span>
-                            {euro(costs.monthlyCents)} {t('reminders.costPerMonth')} · {euro(costs.yearlyCents)}{' '}
-                            {t('reminders.costPerYear')}
-                          </span>
-                        </section>
-                      )}
-                    </div>
-                  </div>
-                </>
+                    {awake.length > 0 && (
+                      <div className="rm-awake">
+                        {awake.map((row) => (
+                          <AwakeCard
+                            key={row.item.id}
+                            item={row.item}
+                            entity={row.entity}
+                            person={row.ownerId ? memberById.get(row.ownerId) : undefined}
+                            dueDate={row.dueDate}
+                            date={date}
+                            ahead={weeks > 0}
+                            doneToday={isDoneToday(row.item.id)}
+                            onOpen={() => setPanel({ kind: 'profile', id: row.item.id })}
+                            onDone={() => act('done', row)}
+                            onAppointment={() => act('appointment', row)}
+                            onSleep={() => act('defer', row)}
+                          />
+                        ))}
+                      </div>
+                    )}
+                    {asleep.length > 0 && (
+                      <ReminderBed sleepers={asleep} date={date} peeking={peeking} onOpen={(id) => setPanel({ kind: 'profile', id })} />
+                    )}
+                  </>
+                )
               ) : (
-                <div className="rm-entities-grid">
-                  {entities.map((entity) => {
-                    const list = personal.filter((r) => r.entity === entity);
-                    return (
-                      <section className="rm-ent-card" key={entity.id}>
-                        <div className="rm-ent-card-head">
-                          <span
-                            className="rm-ent-badge"
-                            style={{
-                              color: 'var(--accent-ink, var(--accent))',
-                              background: 'color-mix(in srgb, var(--accent) 12%, var(--surface-2))',
-                            }}
-                          >
-                            <ReminderIcon kind={entity.kind} size={24} />
-                          </span>
-                          <div className="rm-ent-head-text">
-                            <h3>{entity.name}</h3>
-                            <span className="small muted">
-                              {entity.memberId ? memberById.get(entity.memberId)?.name : t('reminders.householdLabel')} ·{' '}
-                              {t('reminders.itemCount', { n: list.length })}
+                <>
+                  {settings.costsEnabled && costs.count > 0 && (
+                    <p className="rm-costs">
+                      {t('reminders.costsSummaryTitle')}{' '}
+                      <strong>
+                        {euro(costs.monthlyCents)} {t('reminders.costPerMonth')}
+                      </strong>{' '}
+                      · {euro(costs.yearlyCents)} {t('reminders.costPerYear')}
+                    </p>
+                  )}
+                  <div className="rm-entities-grid">
+                    {entities.map((entity) => {
+                      const list = visible.filter((r) => r.entity === entity);
+                      return (
+                        <section className="rm-ent-card" key={entity.id}>
+                          <div className="rm-ent-card-head">
+                            <span className="rm-ent-badge">
+                              <ReminderIcon kind={entity.kind} size={26} />
                             </span>
+                            <div className="rm-ent-head-text">
+                              <h3>{entity.name}</h3>
+                              <span className="small muted">
+                                {entity.memberId ? memberById.get(entity.memberId)?.name : t('reminders.householdLabel')}
+                              </span>
+                            </div>
+                            <button
+                              className="icon-btn"
+                              aria-label={`${t('reminders.editEntityTitle')}: ${entity.name}`}
+                              onClick={() => setPanel({ kind: 'entity', entity })}
+                            >
+                              ✎
+                            </button>
                           </div>
-                          <button
-                            className="icon-btn"
-                            aria-label={t('reminders.editEntityTitle')}
-                            onClick={() => setPanel({ kind: 'entity', entity })}
-                          >
-                            ✎
-                          </button>
-                        </div>
-                        {list.map(card)}
-                        {!list.length && <span>{t('reminders.entityNoItems')}</span>}
-                        <div className="rm-card-actions">
-                          <button className="btn" onClick={() => setPanel({ kind: 'add', entity })}>
+                          {list.length ? (
+                            <ul className="rm-ent-items">
+                              {list.map((row) => (
+                                <li key={row.item.id}>
+                                  <button
+                                    type="button"
+                                    className="rm-ent-item"
+                                    onClick={() => setPanel({ kind: 'profile', id: row.item.id })}
+                                  >
+                                    <span>
+                                      <strong>{row.item.title}</strong>
+                                      <span>
+                                        {[row.item.provider ?? row.item.location, costOf(row.item)].filter(Boolean).join(' · ') ||
+                                          t('reminders.noFacts')}
+                                      </span>
+                                    </span>
+                                    <span className={`rm-pill ${row.awake ? (row.days < 0 ? 'late' : 'awake') : ''}`}>
+                                      {row.item.termEnd
+                                        ? t('reminders.runsUntil', { date: dateLabel(row.item.termEnd) })
+                                        : t('reminders.until', { date: dateLabel(row.item.dueDate) })}
+                                    </span>
+                                  </button>
+                                </li>
+                              ))}
+                            </ul>
+                          ) : (
+                            <span className="muted">{t('reminders.entityNoItems')}</span>
+                          )}
+                          <button className="btn rm-ent-add" onClick={() => setPanel({ kind: 'add', entity })}>
                             + {t('reminders.addItemBtn')}
                           </button>
-                          {!!list.length && (
-                            <button
-                              className="btn"
-                              onClick={() => {
-                                setView('upcoming');
-                                setObject(entity.id);
-                                setExpanded(list[0].item.id);
-                              }}
-                            >
-                              {t('reminders.views.upcoming')}
-                            </button>
-                          )}
-                        </div>
-                      </section>
-                    );
-                  })}
-                  {!selected &&
-                    hiddenEntities.map((entity) => (
-                      <button key={entity.id} className="btn" onClick={() => setPanel({ kind: 'assign', entity })}>
-                        {t(`reminders.kinds.${entity.kind}`)} · {t('reminders.reassign')}
-                      </button>
-                    ))}
-                  {!selected &&
-                    hiddenItems.map((item) => (
-                      <button
-                        key={item.id}
-                        className="btn"
-                        onClick={() => setPanel({ kind: 'assign', entity: state.entities.find((e) => e.id === item.entityId)!, item })}
-                      >
-                        {dateLabel(item.dueDate)} · {t('reminders.reassign')}
-                      </button>
-                    ))}
-                  {!entities.length && !!selected && <span>{t('reminders.noActiveItems')}</span>}
-                </div>
+                        </section>
+                      );
+                    })}
+                    {!selected &&
+                      hiddenEntities.map((entity) => (
+                        <button key={entity.id} className="btn" onClick={() => setPanel({ kind: 'assign', entity })}>
+                          {t(`reminders.kinds.${entity.kind}`)} · {t('reminders.reassign')}
+                        </button>
+                      ))}
+                    {!selected &&
+                      hiddenItems.map((item) => (
+                        <button
+                          key={item.id}
+                          className="btn"
+                          onClick={() => setPanel({ kind: 'assign', entity: state.entities.find((e) => e.id === item.entityId)!, item })}
+                        >
+                          {dateLabel(item.dueDate)} · {t('reminders.reassign')}
+                        </button>
+                      ))}
+                    {!entities.length && !!selected && <span>{t('reminders.noActiveItems')}</span>}
+                  </div>
+                </>
               )}
             </>
           )}
         </div>
+        {view === 'upcoming' && visible.length > 0 && <ReminderTimeline items={items} today={today} weeks={weeks} onChange={setWeeks} />}
         {dialog()}
       </div>
     </>

@@ -310,6 +310,33 @@ async function checkFrame(cdp, sessionId, cfg, mod) {
       if(scroll.scrollWidth>scroll.clientWidth+1) throw new Error('Cleaning view wider than its viewport');
     `);
   }
+  if (mod === 'reminders') {
+    await evaluate(`
+      const item=()=>JSON.parse(localStorage.getItem('fc.reminders')).items.find(i=>i.id==='gas');
+      const due=item().dueDate;
+      const wait=async test=>{for(let i=0;i<120&&!test();i++) await paint();if(!test()) throw new Error('Reminder timeout: '+test)};
+      const awake=()=>[...document.querySelectorAll('.rm-card')].map(el=>el.dataset.reminder).join();
+      if(awake()!=='gas') throw new Error('Wrong reminders awake: '+awake());
+      const small=[...document.querySelectorAll('.rm-mod button,.rm-mod input')].filter(b=>b.offsetWidth<44||b.offsetHeight<44);
+      if(small.length) throw new Error('Small reminder touch target: '+small[0].className);
+      const scroll=find('.rm-scroll');
+      if(scroll.scrollWidth>scroll.clientWidth+1) throw new Error('Reminders wider than the viewport');
+      const slider=find('.rm-time-track input');
+      Object.getOwnPropertyDescriptor(HTMLInputElement.prototype,'value').set.call(slider,'26');
+      slider.dispatchEvent(new Event('input',{bubbles:true}));
+      await wait(()=>awake()==='car');
+      if(document.querySelector('.rm-card-actions .btn')) throw new Error('Looking ahead offers actions');
+      await click('.rm-time > .btn');
+      await wait(()=>awake()==='gas');
+      find('.rm-card-actions .btn:nth-child(2)').click();
+      await wait(()=>document.querySelector('.rm-dialog-body .btn.primary'));
+      if(item().dueDate!==due) throw new Error('Saved before the next date was confirmed');
+      await click('.rm-dialog-body .btn.primary');
+      await wait(()=>item().dueDate>due&&!document.querySelector('.rm-card'));
+      await click('.app-toast-action button');
+      await wait(()=>item().dueDate===due&&awake()==='gas');
+    `);
+  }
   if (mod === 'flatshare') {
     await evaluate(`
       const board=find('.wg-scroll');
@@ -695,6 +722,7 @@ async function main() {
       'meds',
       'flatshare',
       'cleaning',
+      'reminders',
       'weather',
       'cycle',
     ];
@@ -754,6 +782,11 @@ async function main() {
           uv: 3,
         })),
       );
+      const dayFromNow = (n) => {
+        const date = new Date();
+        date.setDate(date.getDate() + n);
+        return date.toLocaleDateString('sv-SE');
+      };
       const fixture = {
         weather: { places: [{ id: 'home', name: 'Berlin', lat: 52, lon: 13 }] },
         'weather.v3.home': {
@@ -798,6 +831,7 @@ async function main() {
             waste: true,
             flatshare: true,
             cleaning: true,
+            reminders: true,
             weather: true,
             cycle: true,
           },
@@ -825,6 +859,18 @@ async function main() {
               active: true,
             },
           ],
+          logs: [],
+        },
+        'reminders.settings': { nudgesEnabled: false },
+        reminders: {
+          entities: [
+            { id: 'van', kind: 'caravan', name: 'Wohnwagen', color: '#327ac7', createdAt: 1 },
+            { id: 'auto', kind: 'car', name: 'Familienauto', color: '#327ac7', createdAt: 2 },
+          ],
+          items: [
+            { id: 'gas', entityId: 'van', title: 'Gasprüfung', dueDate: dayFromNow(18), task: 'appointment' },
+            { id: 'car', entityId: 'auto', title: 'TÜV / HU & AU', dueDate: dayFromNow(200), task: 'appointment' },
+          ].map((item) => ({ ...item, interval: '2y', leadDays: 60, active: true, createdAt: 1 })),
           logs: [],
         },
         flatshare: {

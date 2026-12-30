@@ -51,6 +51,14 @@ export type ReminderLeadDays = (typeof REMINDER_LEAD_OPTIONS)[number];
 
 export type ReminderCostCycle = 'monthly' | 'yearly';
 
+/** What has to be done before the deadline. Without one, the title speaks for itself. */
+export const REMINDER_TASKS = ['appointment', 'cancel', 'compare', 'renew'] as const;
+export type ReminderTask = (typeof REMINDER_TASKS)[number];
+
+/** Notice period of a contract, counted back from the end of its term. */
+export const REMINDER_NOTICES = ['none', '2w', '1m', '6w', '2m', '3m'] as const;
+export type ReminderNotice = (typeof REMINDER_NOTICES)[number];
+
 export interface ReminderEntity {
   id: string;
   kind: ReminderEntityKind;
@@ -79,6 +87,20 @@ export interface ReminderItem {
   costCents?: number;
   costCycle?: ReminderCostCycle;
   notes?: string;
+  task?: ReminderTask;
+  /** What happens if nobody acts, in the household's own words */
+  otherwise?: string;
+  /** Contract, customer or document number. Hidden on shared devices until tapped, never spoken or sent to notifications. */
+  contractNo?: string;
+  /** Where the papers are kept */
+  location?: string;
+  /** YYYY-MM-DD end of the current term. If set, `dueDate` is the last day to give notice. */
+  termEnd?: string;
+  notice?: ReminderNotice;
+  /** YYYY-MM-DD of an arranged appointment: the reminder sleeps until then */
+  appointment?: string;
+  /** HH:MM */
+  appointmentTime?: string;
   /** Optional YYYY-MM-DD date until which reminder nudges are deliberately deferred without changing `dueDate` */
   deferUntil?: string;
   active: boolean;
@@ -98,6 +120,9 @@ export interface ReminderLog {
   memberId?: string;
   prevDueDate?: string;
   prevActive?: boolean;
+  prevTermEnd?: string;
+  prevAppointment?: string;
+  prevAppointmentTime?: string;
 }
 
 export interface RemindersState {
@@ -130,12 +155,14 @@ export interface ReminderPreset {
   selectedByDefault?: boolean;
   /** Optional fixed month/day hint (e.g. Nov 30 for German KFZ insurance) */
   fixedMonthDay?: [number, number];
+  task?: ReminderTask;
 }
 
 export const ENTITY_PRESETS: Record<ReminderEntityKind, readonly ReminderPreset[]> = {
   car: [
     {
       id: 'tuv',
+      task: 'appointment',
       de: 'TÜV / HU & Abgasuntersuchung',
       en: 'MOT / Technical inspection',
       interval: '2y',
@@ -144,6 +171,7 @@ export const ENTITY_PRESETS: Record<ReminderEntityKind, readonly ReminderPreset[
     },
     {
       id: 'kfz',
+      task: 'compare',
       de: 'KFZ-Versicherung prüfen / wechseln',
       en: 'Car insurance check / renewal',
       interval: '1y',
@@ -151,22 +179,63 @@ export const ENTITY_PRESETS: Record<ReminderEntityKind, readonly ReminderPreset[
       selectedByDefault: true,
       fixedMonthDay: [11, 30],
     },
-    { id: 'service', de: 'Inspektion & Ölwechsel', en: 'Service & oil change', interval: '1y', leadDays: 30, selectedByDefault: true },
+    {
+      id: 'service',
+      task: 'appointment',
+      de: 'Inspektion & Ölwechsel',
+      en: 'Service & oil change',
+      interval: '1y',
+      leadDays: 30,
+      selectedByDefault: true,
+    },
     { id: 'tires', de: 'Reifenwechsel', en: 'Seasonal tire change', interval: '6m', leadDays: 14 },
   ],
   caravan: [
-    { id: 'tuv', de: 'TÜV / Hauptuntersuchung', en: 'Technical inspection (TÜV)', interval: '2y', leadDays: 60, selectedByDefault: true },
-    { id: 'gas', de: 'Gasprüfung (G 607)', en: 'Gas safety inspection', interval: '2y', leadDays: 60, selectedByDefault: true },
-    { id: 'ins', de: 'Wohnwagen-Versicherung', en: 'Caravan insurance', interval: '1y', leadDays: 60, selectedByDefault: true },
-    { id: 'seal', de: 'Dichtigkeitsprüfung', en: 'Watertightness check', interval: '1y', leadDays: 30 },
+    {
+      id: 'tuv',
+      task: 'appointment',
+      de: 'TÜV / Hauptuntersuchung',
+      en: 'Technical inspection (TÜV)',
+      interval: '2y',
+      leadDays: 60,
+      selectedByDefault: true,
+    },
+    {
+      id: 'gas',
+      task: 'appointment',
+      de: 'Gasprüfung (G 607)',
+      en: 'Gas safety inspection',
+      interval: '2y',
+      leadDays: 60,
+      selectedByDefault: true,
+    },
+    {
+      id: 'ins',
+      task: 'compare',
+      de: 'Wohnwagen-Versicherung',
+      en: 'Caravan insurance',
+      interval: '1y',
+      leadDays: 60,
+      selectedByDefault: true,
+    },
+    { id: 'seal', task: 'appointment', de: 'Dichtigkeitsprüfung', en: 'Watertightness check', interval: '1y', leadDays: 30 },
   ],
   trailer: [
-    { id: 'tuv', de: 'TÜV / Hauptuntersuchung', en: 'Technical inspection (TÜV)', interval: '2y', leadDays: 60, selectedByDefault: true },
-    { id: 'ins', de: 'Anhänger-Versicherung', en: 'Trailer insurance', interval: '1y', leadDays: 60 },
+    {
+      id: 'tuv',
+      task: 'appointment',
+      de: 'TÜV / Hauptuntersuchung',
+      en: 'Technical inspection (TÜV)',
+      interval: '2y',
+      leadDays: 60,
+      selectedByDefault: true,
+    },
+    { id: 'ins', task: 'compare', de: 'Anhänger-Versicherung', en: 'Trailer insurance', interval: '1y', leadDays: 60 },
   ],
   bike: [
     {
       id: 'service',
+      task: 'appointment',
       de: 'Fahrrad- / E-Bike-Inspektion',
       en: 'Bike / e-bike service',
       interval: '1y',
@@ -176,8 +245,24 @@ export const ENTITY_PRESETS: Record<ReminderEntityKind, readonly ReminderPreset[
     { id: 'ins', de: 'Versicherung / Kennzeichen', en: 'Insurance / plate renewal', interval: '1y', leadDays: 30 },
   ],
   home: [
-    { id: 'heating', de: 'Heizungswartung', en: 'Heating system maintenance', interval: '1y', leadDays: 60, selectedByDefault: true },
-    { id: 'chimney', de: 'Schornsteinfeger', en: 'Chimney sweep', interval: '1y', leadDays: 30, selectedByDefault: true },
+    {
+      id: 'heating',
+      task: 'appointment',
+      de: 'Heizungswartung',
+      en: 'Heating system maintenance',
+      interval: '1y',
+      leadDays: 60,
+      selectedByDefault: true,
+    },
+    {
+      id: 'chimney',
+      task: 'appointment',
+      de: 'Schornsteinfeger',
+      en: 'Chimney sweep',
+      interval: '1y',
+      leadDays: 30,
+      selectedByDefault: true,
+    },
     { id: 'oil', de: 'Heizöl-Füllstand & Lieferung', en: 'Heating oil check & delivery', interval: '1y', leadDays: 60 },
     { id: 'smoke', de: 'Rauchmelder prüfen', en: 'Test smoke detectors', interval: '1y', leadDays: 14 },
     { id: 'filter', de: 'Wasserfilter / Entkalkung', en: 'Water filter / descaling', interval: '6m', leadDays: 14 },
@@ -185,57 +270,156 @@ export const ENTITY_PRESETS: Record<ReminderEntityKind, readonly ReminderPreset[
   health: [
     {
       id: 'dental',
+      task: 'appointment',
       de: 'Zahnreinigung & Prophylaxe',
       en: 'Dental cleaning & checkup',
       interval: '1y',
       leadDays: 30,
       selectedByDefault: true,
     },
-    { id: 'skin', de: 'Vorsorge / Hautscreening', en: 'Preventive checkup / skin screening', interval: '2y', leadDays: 60 },
-    { id: 'eye', de: 'Augenarzt-Kontrolle', en: 'Eye exam', interval: '2y', leadDays: 30 },
-    { id: 'vaccine', de: 'Impfauffrischung prüfen', en: 'Check vaccine boosters', interval: '5y', leadDays: 60 },
+    {
+      id: 'skin',
+      task: 'appointment',
+      de: 'Vorsorge / Hautscreening',
+      en: 'Preventive checkup / skin screening',
+      interval: '2y',
+      leadDays: 60,
+    },
+    { id: 'eye', task: 'appointment', de: 'Augenarzt-Kontrolle', en: 'Eye exam', interval: '2y', leadDays: 30 },
+    { id: 'vaccine', task: 'appointment', de: 'Impfauffrischung prüfen', en: 'Check vaccine boosters', interval: '5y', leadDays: 60 },
   ],
   documents: [
     {
       id: 'idcard',
+      task: 'renew',
       de: 'Personalausweis verlängern',
       en: 'Renew national ID card',
       interval: '10y',
       leadDays: 90,
       selectedByDefault: true,
     },
-    { id: 'passport', de: 'Reisepass verlängern', en: 'Renew passport', interval: '10y', leadDays: 90, selectedByDefault: true },
-    { id: 'license', de: 'Führerschein prüfen / umtauschen', en: 'Driver’s license renewal', interval: '15y', leadDays: 90 },
+    {
+      id: 'passport',
+      task: 'renew',
+      de: 'Reisepass verlängern',
+      en: 'Renew passport',
+      interval: '10y',
+      leadDays: 90,
+      selectedByDefault: true,
+    },
+    { id: 'license', task: 'renew', de: 'Führerschein prüfen / umtauschen', en: 'Driver’s license renewal', interval: '15y', leadDays: 90 },
   ],
   contracts: [
-    { id: 'power', de: 'Stromvertrag prüfen', en: 'Electricity contract review', interval: '1y', leadDays: 60, selectedByDefault: true },
-    { id: 'gas', de: 'Gasvertrag prüfen', en: 'Gas contract review', interval: '1y', leadDays: 60 },
-    { id: 'mobile', de: 'Handyvertrag / Tarif', en: 'Mobile phone plan', interval: '2y', leadDays: 90, selectedByDefault: true },
-    { id: 'internet', de: 'Internet & Festnetz', en: 'Internet & landline', interval: '2y', leadDays: 90, selectedByDefault: true },
-    { id: 'tv', de: 'Fernsehen / Streaming-Abo', en: 'TV / streaming subscription', interval: '1y', leadDays: 30 },
-    { id: 'club', de: 'Mitgliedschaft / BahnCard', en: 'Membership / rail card', interval: '1y', leadDays: 60 },
+    {
+      id: 'power',
+      task: 'compare',
+      de: 'Stromvertrag prüfen',
+      en: 'Electricity contract review',
+      interval: '1y',
+      leadDays: 60,
+      selectedByDefault: true,
+    },
+    { id: 'gas', task: 'compare', de: 'Gasvertrag prüfen', en: 'Gas contract review', interval: '1y', leadDays: 60 },
+    {
+      id: 'mobile',
+      task: 'cancel',
+      de: 'Handyvertrag / Tarif',
+      en: 'Mobile phone plan',
+      interval: '2y',
+      leadDays: 90,
+      selectedByDefault: true,
+    },
+    {
+      id: 'internet',
+      task: 'cancel',
+      de: 'Internet & Festnetz',
+      en: 'Internet & landline',
+      interval: '2y',
+      leadDays: 90,
+      selectedByDefault: true,
+    },
+    { id: 'tv', task: 'cancel', de: 'Fernsehen / Streaming-Abo', en: 'TV / streaming subscription', interval: '1y', leadDays: 30 },
+    { id: 'club', task: 'cancel', de: 'Mitgliedschaft / BahnCard', en: 'Membership / rail card', interval: '1y', leadDays: 60 },
   ],
   insurance: [
-    { id: 'liability', de: 'Privathaftpflicht', en: 'Personal liability insurance', interval: '1y', leadDays: 60, selectedByDefault: true },
-    { id: 'home', de: 'Hausratversicherung', en: 'Household contents insurance', interval: '1y', leadDays: 60, selectedByDefault: true },
-    { id: 'legalTraffic', de: 'Verkehrsrechtsschutz', en: 'Traffic legal protection', interval: '1y', leadDays: 60 },
-    { id: 'legalFull', de: 'Vollständige Rechtsschutz', en: 'Comprehensive legal protection', interval: '1y', leadDays: 60 },
-    { id: 'dental', de: 'Zahnzusatzversicherung', en: 'Supplementary dental insurance', interval: '1y', leadDays: 60 },
-    { id: 'hospital', de: 'Krankenhauszusatzversicherung', en: 'Hospital supplemental insurance', interval: '1y', leadDays: 60 },
-    { id: 'disability', de: 'Berufs- / Arbeitsunfähigkeit', en: 'Disability / income protection', interval: '1y', leadDays: 60 },
-    { id: 'building', de: 'Wohngebäudeversicherung', en: 'Homeowners building insurance', interval: '1y', leadDays: 60 },
+    {
+      id: 'liability',
+      task: 'compare',
+      de: 'Privathaftpflicht',
+      en: 'Personal liability insurance',
+      interval: '1y',
+      leadDays: 60,
+      selectedByDefault: true,
+    },
+    {
+      id: 'home',
+      task: 'compare',
+      de: 'Hausratversicherung',
+      en: 'Household contents insurance',
+      interval: '1y',
+      leadDays: 60,
+      selectedByDefault: true,
+    },
+    { id: 'legalTraffic', task: 'compare', de: 'Verkehrsrechtsschutz', en: 'Traffic legal protection', interval: '1y', leadDays: 60 },
+    {
+      id: 'legalFull',
+      task: 'compare',
+      de: 'Vollständige Rechtsschutz',
+      en: 'Comprehensive legal protection',
+      interval: '1y',
+      leadDays: 60,
+    },
+    { id: 'dental', task: 'compare', de: 'Zahnzusatzversicherung', en: 'Supplementary dental insurance', interval: '1y', leadDays: 60 },
+    {
+      id: 'hospital',
+      task: 'compare',
+      de: 'Krankenhauszusatzversicherung',
+      en: 'Hospital supplemental insurance',
+      interval: '1y',
+      leadDays: 60,
+    },
+    {
+      id: 'disability',
+      task: 'compare',
+      de: 'Berufs- / Arbeitsunfähigkeit',
+      en: 'Disability / income protection',
+      interval: '1y',
+      leadDays: 60,
+    },
+    { id: 'building', task: 'compare', de: 'Wohngebäudeversicherung', en: 'Homeowners building insurance', interval: '1y', leadDays: 60 },
   ],
   pet: [
-    { id: 'vaccine', de: 'Tierarzt & Impfung', en: 'Vet checkup & vaccination', interval: '1y', leadDays: 30, selectedByDefault: true },
+    {
+      id: 'vaccine',
+      task: 'appointment',
+      de: 'Tierarzt & Impfung',
+      en: 'Vet checkup & vaccination',
+      interval: '1y',
+      leadDays: 30,
+      selectedByDefault: true,
+    },
     { id: 'worm', de: 'Wurmkur / Zeckenschutz', en: 'Deworming / tick protection', interval: '6m', leadDays: 14 },
     { id: 'ins', de: 'Tierhaftpflicht / Krankenversicherung', en: 'Pet insurance', interval: '1y', leadDays: 60 },
   ],
   custom: [],
 };
 
+/** Entries that run for a term and have to be cancelled in time. */
+export const isContractKind = (kind: ReminderEntityKind) => kind === 'contracts' || kind === 'insurance';
+
+export function defaultReminderTask(kind: ReminderEntityKind): ReminderTask | undefined {
+  if (kind === 'contracts') return 'cancel';
+  if (kind === 'insurance') return 'compare';
+  if (kind === 'documents') return 'renew';
+  return kind === 'custom' || kind === 'home' ? undefined : 'appointment';
+}
+
 const KIND_SET = new Set<string>(REMINDER_ENTITY_KINDS);
 const INTERVAL_SET = new Set<string>(REMINDER_INTERVALS);
 const YMD_RE = /^\d{4}-\d{2}-\d{2}$/;
+const HM_RE = /^([01]\d|2[0-3]):[0-5]\d$/;
+const TASK_SET = new Set<string>(REMINDER_TASKS);
+const NOTICE_SET = new Set<string>(REMINDER_NOTICES);
 const HEX_RE = /^#[0-9a-fA-F]{6}$/;
 
 export function defaultRemindersState(): RemindersState {
@@ -279,6 +463,8 @@ export function reminderRows(state: RemindersState, today: Date) {
           ownerId: item.memberId ?? entity.memberId,
           days: daysUntilDue(item.dueDate, today),
           urgency: reminderUrgency(item, today),
+          wake: reminderWakeDate(item),
+          awake: isReminderAwake(item, today),
         },
       ];
     })
@@ -344,6 +530,67 @@ export function advanceDueDate(dueDate: string, interval: ReminderInterval, toda
   return dayKey(addCalendarMonths(anchor, months));
 }
 
+/** Last day to give notice so that a contract does not run on. */
+export function noticeDeadline(termEnd: string, notice: ReminderNotice = 'none'): string {
+  const end = parseYmd(termEnd);
+  if (notice === 'none') return termEnd;
+  const n = Number(notice[0]);
+  return dayKey(notice.endsWith('w') ? addDays(end, -7 * n) : addCalendarMonths(end, -n));
+}
+
+/** The next deadline once this one is done. A contract keeps its own rhythm, no matter when somebody took care of it. */
+export function nextCycle(item: ReminderItem, today = new Date()): { dueDate: string; termEnd?: string } {
+  const months = intervalMonths(item.interval);
+  if (!item.termEnd || months <= 0) return { dueDate: advanceDueDate(item.dueDate, item.interval, today) };
+  const from = parseYmd(item.termEnd);
+  const day = dayKey(today);
+  for (let n = 1; ; n++) {
+    const termEnd = dayKey(addCalendarMonths(from, months * n));
+    const dueDate = noticeDeadline(termEnd, item.notice);
+    if (dueDate > day) return { dueDate, termEnd };
+  }
+}
+
+/* ------------------------------------------------------------------ Sleeping & waking */
+
+type Wakeable = Pick<ReminderItem, 'dueDate' | 'leadDays' | 'appointment' | 'deferUntil'>;
+
+/** YYYY-MM-DD from which a reminder asks for attention. */
+export function reminderWakeDate(item: Wakeable): string {
+  const wake = item.appointment ?? dayKey(addDays(parseYmd(item.dueDate), -item.leadDays));
+  return item.deferUntil && item.deferUntil > wake ? item.deferUntil : wake;
+}
+
+/** A deadline that is due or missed always stays in view, even while its banner is paused. */
+export function isReminderAwake(item: Wakeable, today = new Date()): boolean {
+  const day = dayKey(today);
+  return item.dueDate <= day || reminderWakeDate(item) <= day;
+}
+
+export interface ReminderForecast {
+  dueDate: string;
+  wake: string;
+  awake: boolean;
+}
+
+/**
+ * The same reminder on a later day, for looking ahead. Everything before that day counts as done in time.
+ * Returns null once a one-time reminder is over.
+ */
+export function reminderOn(item: ReminderItem, date: Date, today = new Date()): ReminderForecast | null {
+  const day = dayKey(date);
+  if (day <= dayKey(today)) return { dueDate: item.dueDate, wake: reminderWakeDate(item), awake: isReminderAwake(item, today) };
+  const over = (i: ReminderItem) => i.dueDate < day || (!!i.appointment && i.appointment < day);
+  let cur = item;
+  while (over(cur)) {
+    if (cur.interval === 'once') return null;
+    const next = nextCycle(cur, parseYmd(cur.appointment && cur.appointment < cur.dueDate ? cur.appointment : cur.dueDate));
+    cur = { ...cur, ...next, appointment: undefined, deferUntil: undefined };
+  }
+  const wake = reminderWakeDate(cur);
+  return { dueDate: cur.dueDate, wake, awake: wake <= day };
+}
+
 /** Suggests a smart default due date for a wizard preset (honoring fixed month/day like Nov 30 when configured). */
 export function suggestPresetDueDate(preset: ReminderPreset, today = new Date()): string {
   const base = startOfDay(today);
@@ -385,6 +632,12 @@ export function escalationCadenceDays(daysLeft: number, leadDays: number): numbe
   return 1;
 }
 
+/** After an appointment the question whether it worked out follows the same steps, even long before the deadline. */
+function nudgeCadence(item: ReminderItem, day: Date): number | null {
+  const daysLeft = daysUntilDue(item.dueDate, day);
+  return escalationCadenceDays(daysLeft, item.appointment ? Math.max(item.leadDays, daysLeft) : item.leadDays);
+}
+
 /** Returns all active reminders that should surface a nudge banner right now given per-device last-nudged dates. */
 export function dueReminderNudges(
   items: readonly ReminderItem[],
@@ -398,12 +651,13 @@ export function dueReminderNudges(
   return items
     .filter((item) => {
       if (!item.active) return false;
-      if (item.deferUntil && item.deferUntil > todayKey) return false;
-      const daysLeft = daysUntilDue(item.dueDate, today);
-      const cadence = escalationCadenceDays(daysLeft, item.leadDays);
+      const wake = reminderWakeDate(item);
+      if (wake > todayKey) return false;
+      const cadence = nudgeCadence(item, today);
       if (cadence === null) return false;
       const last = nudgeMap[item.id];
-      if (!last || !YMD_RE.test(last)) return true;
+      // Waking up again always counts, no matter when the banner was last seen.
+      if (!last || !YMD_RE.test(last) || last < wake) return true;
       const daysSinceLast = Math.round((today.getTime() - startOfDay(parseYmd(last)).getTime()) / 86_400_000);
       return daysSinceLast >= cadence;
     })
@@ -434,12 +688,28 @@ export function deferReminderUntil(itemId: string, untilYmd: string | undefined)
   return updated;
 }
 
+/** Books an appointment (or removes it): the reminder sleeps until then and asks afterwards how it went. */
+export function setReminderAppointment(itemId: string, date?: string, time?: string): boolean {
+  if (date !== undefined && !validReminderDate(date)) return false;
+  const known = remindersStore.get().items.some((i) => i.id === itemId);
+  if (!known) return false;
+  remindersStore.set((cur) => ({
+    ...cur,
+    items: cur.items.map((i) =>
+      i.id === itemId
+        ? { ...i, appointment: date, appointmentTime: date && time && HM_RE.test(time) ? time : undefined, deferUntil: undefined }
+        : i,
+    ),
+  }));
+  return true;
+}
+
 /** The cadence can shorten while a reminder is snoozed. */
 export function nextReminderNudge(item: ReminderItem, now: Date, hour: number) {
   for (let offset = 1; offset <= 14; offset++) {
     const next = addDays(startOfDay(now), offset);
     next.setHours(hour);
-    const cadence = escalationCadenceDays(daysUntilDue(item.dueDate, next), item.leadDays);
+    const cadence = nudgeCadence(item, next);
     if (cadence !== null && offset >= cadence) return next;
   }
   return null;
@@ -461,6 +731,27 @@ function sanitizeEntity(raw: unknown): ReminderEntity | null {
     memberId: typeof raw.memberId === 'string' && raw.memberId ? raw.memberId : undefined,
     createdAt: typeof raw.createdAt === 'number' && Number.isFinite(raw.createdAt) ? raw.createdAt : Date.now(),
   };
+}
+
+const asText = (raw: unknown) => (typeof raw === 'string' && raw.trim() ? raw.trim() : undefined);
+const asDate = (raw: unknown) => (typeof raw === 'string' && validReminderDate(raw) ? raw : undefined);
+const asTime = (raw: unknown) => (typeof raw === 'string' && HM_RE.test(raw) ? raw : undefined);
+
+/** Optional fields, only present when set: older devices and backups stay comparable. */
+function itemDetails(raw: Partial<Record<keyof ReminderItem, unknown>>): Partial<ReminderItem> {
+  const termEnd = asDate(raw.termEnd);
+  const appointment = asDate(raw.appointment);
+  const all: Partial<ReminderItem> = {
+    task: typeof raw.task === 'string' && TASK_SET.has(raw.task) ? (raw.task as ReminderTask) : undefined,
+    otherwise: asText(raw.otherwise),
+    contractNo: asText(raw.contractNo),
+    location: asText(raw.location),
+    termEnd,
+    notice: termEnd && typeof raw.notice === 'string' && NOTICE_SET.has(raw.notice) ? (raw.notice as ReminderNotice) : undefined,
+    appointment,
+    appointmentTime: appointment ? asTime(raw.appointmentTime) : undefined,
+  };
+  return Object.fromEntries(Object.entries(all).filter(([, v]) => v !== undefined));
 }
 
 function sanitizeItem(raw: unknown): ReminderItem | null {
@@ -490,6 +781,7 @@ function sanitizeItem(raw: unknown): ReminderItem | null {
     costCents,
     costCycle,
     notes: typeof raw.notes === 'string' && raw.notes.trim() ? raw.notes.trim() : undefined,
+    ...itemDetails(raw),
     ...(typeof raw.deferUntil === 'string' && validReminderDate(raw.deferUntil) ? { deferUntil: raw.deferUntil } : {}),
     active: raw.active !== false,
     createdAt: typeof raw.createdAt === 'number' && Number.isFinite(raw.createdAt) ? raw.createdAt : Date.now(),
@@ -517,6 +809,9 @@ function sanitizeLog(raw: unknown): ReminderLog | null {
     memberId: typeof raw.memberId === 'string' && raw.memberId ? raw.memberId : undefined,
     prevDueDate: typeof raw.prevDueDate === 'string' && YMD_RE.test(raw.prevDueDate) ? raw.prevDueDate : undefined,
     prevActive: typeof raw.prevActive === 'boolean' ? raw.prevActive : undefined,
+    ...(asDate(raw.prevTermEnd) ? { prevTermEnd: asDate(raw.prevTermEnd) } : {}),
+    ...(asDate(raw.prevAppointment) ? { prevAppointment: asDate(raw.prevAppointment) } : {}),
+    ...(asTime(raw.prevAppointmentTime) ? { prevAppointmentTime: asTime(raw.prevAppointmentTime) } : {}),
   };
 }
 
@@ -658,6 +953,7 @@ export function upsertReminderItem(item: Omit<ReminderItem, 'id' | 'createdAt'> 
     costCents,
     costCycle: costCents ? (item.costCycle === 'monthly' ? 'monthly' : 'yearly') : undefined,
     notes: item.notes?.trim() || undefined,
+    ...itemDetails(item),
     active: item.active !== false,
     createdAt: item.createdAt ?? Date.now(),
   };
@@ -692,16 +988,28 @@ export function removeReminderItem(itemId: string): void {
   });
 }
 
-/** Checks off a reminder: logs completion, clears nudge cooldown, and advances dueDate (or archives if `once`). */
-export function completeReminderItem(itemId: string, today = new Date(), expected?: ReminderItem, nextDate?: string): ReminderLog | null {
+/**
+ * Checks off a reminder: logs completion, clears nudge cooldown, and advances dueDate (or archives if `once` or cancelled).
+ * For contracts `next.termEnd` sets the new term, otherwise `next.dueDate` the new deadline.
+ */
+export function completeReminderItem(
+  itemId: string,
+  today = new Date(),
+  expected?: ReminderItem,
+  next: { dueDate?: string; termEnd?: string; ended?: boolean } = {},
+): ReminderLog | null {
   const cur = remindersStore.get();
   const item = scopedReminders(cur, miniAppsStore.get().builtInMembers?.reminders).items.find((x) => x.id === itemId);
   if (!item?.active || (expected && item !== expected) || !validReminderDate(item.dueDate)) return null;
   const entity = cur.entities.find((e) => e.id === item.entityId);
   const todayStr = dayKey(startOfDay(today));
   if (!entity || cur.logs.some((l) => l.itemId === item.id && l.date === todayStr)) return null;
-  const dueDate = nextDate ?? advanceDueDate(item.dueDate, item.interval, today);
-  if (item.interval !== 'once' && (!validReminderDate(dueDate) || dueDate <= todayStr)) return null;
+  const over = item.interval === 'once' || !!next.ended;
+  const planned = nextCycle(item, today);
+  const termEnd = item.termEnd ? (next.termEnd ?? planned.termEnd) : undefined;
+  if (!over && termEnd && !validReminderDate(termEnd)) return null;
+  const dueDate = next.dueDate ?? (termEnd ? noticeDeadline(termEnd, item.notice) : planned.dueDate);
+  if (!over && (!validReminderDate(dueDate) || dueDate <= todayStr)) return null;
   const entry: ReminderLog = {
     id: uid(),
     itemId: item.id,
@@ -714,6 +1022,9 @@ export function completeReminderItem(itemId: string, today = new Date(), expecte
     memberId: item.memberId ?? entity.memberId,
     prevDueDate: item.dueDate,
     prevActive: item.active,
+    prevTermEnd: item.termEnd,
+    prevAppointment: item.appointment,
+    prevAppointmentTime: item.appointmentTime,
   };
   const nextItems = cur.items.map((x) => {
     if (x.id !== itemId) return x;
@@ -721,8 +1032,11 @@ export function completeReminderItem(itemId: string, today = new Date(), expecte
       ...x,
       undoLogId: entry.id,
       deferUntil: undefined,
-      active: x.interval !== 'once',
-      dueDate: x.interval === 'once' ? x.dueDate : dueDate,
+      appointment: undefined,
+      appointmentTime: undefined,
+      active: !over,
+      dueDate: over ? x.dueDate : dueDate,
+      termEnd: over ? x.termEnd : termEnd,
     };
   });
   remindersStore.set({
@@ -757,7 +1071,17 @@ export function undoReminderLog(logId: string) {
     ...cur,
     logs: cur.logs.filter((l) => l.id !== logId),
     items: cur.items.map((x) =>
-      x.id === log.itemId && log.prevDueDate ? { ...x, undoLogId: undefined, dueDate: log.prevDueDate, active: log.prevActive ?? true } : x,
+      x.id === log.itemId && log.prevDueDate
+        ? {
+            ...x,
+            undoLogId: undefined,
+            dueDate: log.prevDueDate,
+            active: log.prevActive ?? true,
+            termEnd: log.prevTermEnd ?? x.termEnd,
+            appointment: log.prevAppointment,
+            appointmentTime: log.prevAppointmentTime,
+          }
+        : x,
     ),
   });
   return true;
@@ -792,6 +1116,7 @@ export function seedRemindersStarter(memberIds: readonly string[], lang = getLan
       dueDate: dayKey(addDays(base, 24)),
       interval: '2y',
       leadDays: 60,
+      task: 'appointment',
       active: true,
     },
     {
@@ -799,6 +1124,7 @@ export function seedRemindersStarter(memberIds: readonly string[], lang = getLan
       dueDate: suggestPresetDueDate(ENTITY_PRESETS.car[1], base),
       interval: '1y',
       leadDays: 60,
+      task: 'compare',
       active: true,
     },
   ]);
@@ -817,6 +1143,7 @@ export function seedRemindersStarter(memberIds: readonly string[], lang = getLan
         dueDate: dayKey(addDays(base, 65)),
         interval: '10y',
         leadDays: 90,
+        task: 'renew',
         memberId: firstMember,
         active: true,
       },
@@ -827,6 +1154,9 @@ export function seedRemindersStarter(memberIds: readonly string[], lang = getLan
     {
       title: isDe ? 'Stromvertrag prüfen' : 'Electricity contract review',
       dueDate: dayKey(addDays(base, 95)),
+      termEnd: dayKey(addCalendarMonths(addDays(base, 95), 1)),
+      notice: '1m',
+      task: 'compare',
       interval: '1y',
       leadDays: 60,
       active: true,
@@ -846,6 +1176,7 @@ export function useReminders() {
     createEntityWithReminders,
     removeItem: removeReminderItem,
     completeItem: completeReminderItem,
+    setAppointment: setReminderAppointment,
     undoLog: undoReminderLog,
     updateSettings: updateRemindersSettings,
   };
@@ -867,12 +1198,30 @@ export function expandReminderEvents(
   const entityById = new Map(state.entities.map((e) => [e.id, e]));
   const out: CalEvent[] = [];
   for (const item of state.items) {
-    if (!item.active || item.dueDate < startKey || item.dueDate >= endKey) continue;
+    if (!item.active) continue;
     const entity = entityById.get(item.entityId);
     if (!entity) continue;
+    const memberId = item.memberId ?? entity.memberId;
+    const label = `${entity.name}: ${item.title}`;
+    if (item.appointment && item.appointment >= startKey && item.appointment < endKey) {
+      const at = parseYmd(item.appointment);
+      const [h, m] = (item.appointmentTime ?? '').split(':').map(Number);
+      if (item.appointmentTime) at.setHours(h, m);
+      out.push({
+        key: `reminders:${item.id}:at:${item.appointment}`,
+        reminderItemId: item.id,
+        title: t('reminders.appointmentEvent', { title: label }),
+        start: at,
+        end: item.appointmentTime ? new Date(at.getTime() + 60 * 60_000) : addDays(at, 1),
+        allDay: !item.appointmentTime,
+        location: item.provider,
+        calendarName: calName,
+        sourceModuleId: 'reminders',
+        memberIds: memberId ? [memberId] : [],
+      });
+    }
+    if (item.dueDate < startKey || item.dueDate >= endKey) continue;
     const start = parseYmd(item.dueDate);
-    const memberId = item.memberId ?? entity?.memberId;
-    const label = entity ? `${entity.name}: ${item.title}` : item.title;
     out.push({
       key: `reminders:${item.id}:${item.dueDate}`,
       reminderItemId: item.id,
