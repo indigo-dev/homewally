@@ -10,6 +10,11 @@ export function leaveIn(remaining: number) {
   return remaining ? t('departures.leaveIn', { n: remaining }) : t('departures.leaveNow');
 }
 
+/** The big number: time left at home. */
+export function timeLeft(remaining: number) {
+  return remaining ? t('departures.timeLeft', { n: remaining }) : t('departures.leaveNow');
+}
+
 export function isNoticeableDelay(dep: Pick<LiveDeparture, 'delayMin' | 'cancelled'>): boolean {
   return !dep.cancelled && dep.delayMin >= 3;
 }

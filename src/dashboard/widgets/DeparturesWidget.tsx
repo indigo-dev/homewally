@@ -1,4 +1,4 @@
-import { lazy, Suspense, type ReactNode } from 'react';
+import { lazy, Suspense, useMemo, type ReactNode } from 'react';
 import {
   atTime,
   departureBaseInfo,
@@ -10,6 +10,9 @@ import {
   requestBoard,
   roadEstimate,
 } from '../../departures/presentation';
+import { StripBar, stretchColor } from '../../departures/RouteStrip';
+import { Track } from '../../departures/Track';
+import { roadStretches } from '../../departures/way';
 import { t } from '../../i18n';
 import { useMinute } from '../../lib/clock';
 import { useDepartureFeed } from '../../lib/departureFeed';
@@ -93,39 +96,43 @@ function StopSummary({
     <BoardButton id={`stop:${station.id}`}>
       {!first ? (
         warning || (rows.length ? t('departures.missed') : t('departures.noDepartures'))
-      ) : (
+      ) : size === 's' ? (
         <>
           <b>
             {first.dep.line} · {first.dep.direction}
           </b>
-          <strong className="w-dep-cd">
-            {size === 's' ? t('departures.leaveAt', { time: atTime(first.leave, now) }) : leaveIn(first.remaining)}
-          </strong>
+          <strong className="w-dep-cd">{t('departures.leaveAt', { time: atTime(first.leave, now) })}</strong>
           <span>
-            {size === 's' ? (
-              <span className="w-dep-detail">{leaveIn(first.remaining)} · </span>
-            ) : (
-              `${t('departures.leaveAt', { time: atTime(first.leave, now) })} · `
-            )}
-            {size === 's' ? (
-              <>
-                {t('departures.departsAt', { time: atTime(new Date(first.dep.when), now) })}
+            <span className="w-dep-detail">{leaveIn(first.remaining)} · </span>
+            {t('departures.departsAt', { time: atTime(new Date(first.dep.when), now) })}
+            {isNoticeableDelay(first.dep) && <span className="w-dep-warning"> (+{first.dep.delayMin})</span>}
+          </span>
+        </>
+      ) : (
+        <>
+          <span className="w-dep-top">
+            <strong className="w-dep-cd">{leaveIn(first.remaining)}</strong>
+            <b>
+              <span className="w-dep-when">
+                {atTime(new Date(first.dep.when), now)}
                 {isNoticeableDelay(first.dep) && <span className="w-dep-warning"> (+{first.dep.delayMin})</span>}
-              </>
-            ) : (
+                {' · '}
+              </span>
+              {first.dep.line} · {first.dep.direction}
+            </b>
+          </span>
+          <span className="w-dep-meta">
+            {departureBaseInfo(first.dep, now)}
+            {departureDelayLabel(first.dep) && (
               <>
-                {departureBaseInfo(first.dep, now)}
-                {departureDelayLabel(first.dep) && (
-                  <>
-                    {' · '}
-                    <span className={isNoticeableDelay(first.dep) ? 'w-dep-warning' : undefined}>{departureDelayLabel(first.dep)}</span>
-                  </>
-                )}
+                {' · '}
+                <span className={isNoticeableDelay(first.dep) ? 'w-dep-warning' : undefined}>{departureDelayLabel(first.dep)}</span>
               </>
             )}
           </span>
-          {size !== 's' && warning}
-          {alternative && (size === 'l' || (size === 'm' && !warning)) && (
+          <Track compact rows={rows} walkMin={station.walkMin} now={now} first={first} picked={first} />
+          {warning}
+          {alternative && size === 'l' && (
             <span>
               {alternative.dep.line} · {alternative.dep.direction} · {t('departures.leaveAt', { time: atTime(alternative.leave, now) })}
             </span>
@@ -220,6 +227,7 @@ function RoadRouteRowContent({
   showLabel: boolean;
   compact: boolean;
 }) {
+  const stretches = useMemo(() => (road.hasLiveTraffic ? roadStretches(road) : []), [road]);
   return (
     <>
       <div className="w-route-top">
@@ -235,7 +243,12 @@ function RoadRouteRowContent({
         <strong className="w-dep-cd">{t('departures.walkShort', { n: road.durationMin })}</strong>
         <span className="w-route-eta">{roadEstimate(route.arriveBy, road.durationMin, now)}</span>
       </div>
-      {!compact && <span className="w-route-sub">{formatDistanceKm(road.distanceM)}</span>}
+      {!compact &&
+        (stretches.length > 0 ? (
+          <StripBar stretches={stretches} color={(stretch) => stretchColor(stretch.level ?? 'none')} />
+        ) : (
+          <span className="w-route-sub">{formatDistanceKm(road.distanceM)}</span>
+        ))}
     </>
   );
 }

@@ -503,7 +503,8 @@ export function stopFeed(stop: Pick<DepartureStop, 'id' | 'stopId' | 'name'>) {
   const feed = departureFeed(
     async () => {
       const stopId = await resolveStopId(stop);
-      const json = await transitRequest('v6/stoptimes', { stopId, n: '24' });
+      // 24 rides cover only minutes at a large station. The window adds the rest, so a ride within walking distance is always among them.
+      const json = await transitRequest('v6/stoptimes', { stopId, n: '24', window: '2700' });
       const end = Date.now() + 90 * 60_000;
       const parsed = parseApiDepartures(json).filter((departure) => Date.parse(departure.when) <= end);
       return parsed;

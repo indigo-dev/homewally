@@ -6,6 +6,7 @@ import { Modal } from '../components/Modal';
 import { WappToolbar } from '../components/ViewTabs';
 import { t } from '../i18n';
 import { useMinute } from '../lib/clock';
+import { contrastInk } from '../lib/colors';
 import { fmtTime } from '../lib/dates';
 import { useDepartureFeed } from '../lib/departureFeed';
 import {
@@ -17,6 +18,7 @@ import {
   stopFeed,
   useDeparturesStore,
   type DepartureStop,
+  type JourneyLeg,
   type LiveJourney,
   type MapStyleId,
   type SavedRoute,
@@ -26,9 +28,14 @@ import { useSessionScroll, useSessionState } from '../lib/hooks';
 import { formatDistanceKm, roadFeed, useTrafficSecrets, type LiveRoadRoute, type TrafficProvider } from '../lib/roadRouting';
 import { playSound } from '../lib/sounds';
 import { TRANSIT_SOURCES } from '../lib/transitous';
+import { useLifeSign } from '../lib/useLifeSign';
 import { useStore } from '../store';
 import { RouteEditor } from './RouteEditor';
+import { RouteStrip, stretchColor } from './RouteStrip';
 import { StopEditor } from './StopEditor';
+import { Track, type TrackSurprise } from './Track';
+import { Traveller, Vehicle } from './Vehicle';
+import { journeyStretches, rideKey, roadStretches, stretchAt, worstStretch, type BoardRow, type Stretch } from './way';
 import {
   atTime,
   departureBaseInfo,
@@ -38,8 +45,8 @@ import {
   isNoticeableDelay,
   journeyInfo,
   journeyTime,
-  leaveIn,
   roadEstimate,
+  timeLeft,
 } from './presentation';
 import './departures.css';
 
@@ -115,59 +122,185 @@ function DepartureTimeMeta({ dep, now }: { dep: Parameters<typeof departureBaseI
   );
 }
 
-function StopCard({ stop, edit }: { stop: DepartureStop; edit: () => void }) {
+/** How long a picked ride or a place on the route stays before the view returns to what is next. */
+const REST_MS = 60_000;
+
+function RideRow({ row, now, picked, onPick }: { row: BoardRow; now: Date; picked: boolean; onPick: () => void }) {
+  const { dep, status, leave } = row;
+  const color = PRODUCT_META[dep.product].color;
+  const content = (
+    <>
+      <span className="dep-line-badge" style={{ background: color, color: contrastInk(color) }}>
+        {dep.line}
+      </span>
+      <div className="dep-row-main">
+        <b>{dep.direction}</b>
+        <DepartureTimeMeta dep={dep} now={now} />
+        {dep.remark && <small>{dep.remark}</small>}
+      </div>
+      <b className="dep-state">
+        {status === 'cancelled'
+          ? t('departures.cancelled')
+          : status === 'missed'
+            ? t('departures.missed')
+            : t('departures.leaveAt', { time: atTime(leave, now) })}
+      </b>
+    </>
+  );
+  return status === 'cancelled' || status === 'missed' ? (
+    <div className={`dep-row st-${status}`}>{content}</div>
+  ) : (
+    <button type="button" className="dep-row dep-j-alt" aria-pressed={picked} onClick={onPick}>
+      {content}
+    </button>
+  );
+}
+
+function StopCard({ stop, edit, lively }: { stop: DepartureStop; edit: () => void; lively: boolean }) {
   useMinute();
   const now = new Date();
   const live = useDepartureFeed(stopFeed(stop), now);
-  const { rows, first } = departureBoard(live.data ?? [], stop, now);
+  const { rows, first, reachable } = departureBoard(live.data ?? [], stop, now);
   const notice = feedNotice(live);
+  const [wanted, setWanted] = useState<string>();
+  const [listOpen, setListOpen] = useState(false);
+  useEffect(() => {
+    if (!wanted) return;
+    const timer = window.setTimeout(() => setWanted(undefined), REST_MS);
+    return () => window.clearTimeout(timer);
+  }, [wanted]);
+  const picked = reachable.find((row) => rideKey(row.dep) === wanted) ?? first;
+  const cancelled = rows.find((row) => row.status === 'cancelled' && row.remaining >= 0);
+  const surprise = useLifeSign<TrackSurprise>(lively && !notice && !!picked, () => {
+    const kinds: TrackSurprise[] = ['dog', 'ducks', 'wink'];
+    return kinds[Math.floor(Math.random() * kinds.length)];
+  });
+  const pick = (row: BoardRow) => {
+    haptic('tap');
+    setWanted(row === first ? undefined : rideKey(row.dep));
+  };
+  const title = stop.label || stop.name;
   return (
     <section id={`stop:${stop.id}`} tabIndex={-1} className="dep-board-card">
       <BoardHeader item={stop} updated={live.stale ? undefined : live.updated} edit={edit} />
-      {notice || !rows.length ? (
-        <BoardMessage>{notice ?? t('departures.noDepartures')}</BoardMessage>
-      ) : (
-        <>
-          {first && (
-            <div className="dep-row dep-lead">
-              <div className="dep-row-main">
-                <strong>{leaveIn(first.remaining)}</strong>
-                <small>{t('departures.leaveAt', { time: atTime(first.leave, now) })}</small>
-              </div>
-              <div className="dep-row-main">
-                <b>
-                  {first.dep.line} · {first.dep.direction}
-                </b>
-                <DepartureTimeMeta dep={first.dep} now={now} />
-              </div>
+      <div className="dep-way">
+        {notice || !rows.length ? (
+          <BoardMessage>{notice ?? t('departures.noDepartures')}</BoardMessage>
+        ) : picked ? (
+          <div className="dep-lead">
+            <div className="dep-row-main">
+              <strong className="dep-left">{timeLeft(picked.remaining)}</strong>
+              <span>{t('departures.leaveAt', { time: atTime(picked.leave, now) })}</span>
             </div>
-          )}
-          {rows
-            .filter((row) => row !== first)
-            .slice(0, first ? 9 : 10)
-            .map(({ dep, status, leave }) => (
-              <div key={`${dep.tripId}:${dep.plannedWhen}`} className={`dep-row st-${status}`}>
-                <span className="dep-line-badge" style={{ background: PRODUCT_META[dep.product].color }}>
-                  {dep.line}
-                </span>
-                <div className="dep-row-main">
-                  <b>{dep.direction}</b>
-                  <DepartureTimeMeta dep={dep} now={now} />
-                  {dep.remark && <small>{dep.remark}</small>}
-                </div>
-                <b className="dep-state">
-                  {status === 'cancelled'
-                    ? t('departures.cancelled')
-                    : status === 'missed'
-                      ? t('departures.missed')
-                      : t('departures.leaveAt', { time: atTime(leave, now) })}
-                </b>
+            <div className="dep-row-main dep-lead-ride">
+              <b>
+                {picked.dep.line} · {picked.dep.direction}
+              </b>
+              <DepartureTimeMeta dep={picked.dep} now={now} />
+            </div>
+          </div>
+        ) : (
+          <div className="dep-lead">
+            <strong className="dep-left">{t('departures.noReach')}</strong>
+          </div>
+        )}
+        {!notice && cancelled && (
+          <p className="dep-cancelled">
+            {t('departures.cancelledAt', { line: cancelled.dep.line, time: atTime(new Date(cancelled.dep.when), now) })}
+          </p>
+        )}
+        <Track
+          rows={rows}
+          walkMin={stop.walkMin}
+          now={now}
+          first={first}
+          picked={picked}
+          onPick={pick}
+          still={!!notice || !rows.length}
+          surprise={surprise}
+        />
+        {!notice && rows.length > 0 && (
+          <div className="dep-way-foot">
+            <button type="button" className="btn ghost" onClick={() => setListOpen(true)}>
+              {t('departures.allDepartures')}
+            </button>
+            {picked !== first && (
+              <button type="button" className="btn ghost" onClick={() => setWanted(undefined)}>
+                {t('departures.nextRide')}
+              </button>
+            )}
+          </div>
+        )}
+      </div>
+      {listOpen && (
+        <Modal onClose={() => setListOpen(false)} label={`${title} · ${t('departures.allDepartures')}`}>
+          <div className="modal dep-list-modal">
+            <header className="dep-map-head">
+              <div className="dep-board-title">
+                <h3>{title}</h3>
+                <small className="muted">{t('departures.walkFromHome', { n: stop.walkMin })}</small>
               </div>
-            ))}
-        </>
+              <button type="button" className="icon-btn" aria-label={t('common.close')} onClick={() => setListOpen(false)}>
+                ✕
+              </button>
+            </header>
+            <div className="dep-list-body">
+              {notice || !rows.length ? (
+                <BoardMessage>{notice ?? t('departures.noDepartures')}</BoardMessage>
+              ) : (
+                rows.map((row) => (
+                  <RideRow
+                    key={rideKey(row.dep)}
+                    row={row}
+                    now={now}
+                    picked={row === picked}
+                    onPick={() => {
+                      pick(row);
+                      setListOpen(false);
+                    }}
+                  />
+                ))
+              )}
+            </div>
+          </div>
+        </Modal>
       )}
     </section>
   );
+}
+
+const legColor = (leg?: JourneyLeg) => (!leg || leg.walking ? undefined : PRODUCT_META[leg.product ?? 'bus'].color);
+
+/** What the strip says while someone moves along it, and what matters while nobody does. */
+function stripText(route: SavedRoute, stretches: Stretch[], at: number | undefined, road?: LiveRoadRoute, journey?: LiveJourney) {
+  const here = stretchAt(stretches, at ?? 0);
+  if (journey) {
+    if (at === undefined || !here) return journeyInfo(journey);
+    const start = Date.parse(journey.departure);
+    const time = fmtTime(new Date(start + at * (Date.parse(journey.arrival) - start)));
+    const leg = journey.legs[here.stretch.leg ?? 0];
+    if (here.waiting) return `${time} · ${t('departures.changeHere', { name: leg.destinationName })}`;
+    return leg.walking ? `${time} · ${t('departures.walkLeg')}` : `${time} · ${leg.line ?? ''} → ${leg.destinationName}`;
+  }
+  if (!road) return '';
+  const distance = (share: number) => formatDistanceKm(road.distanceM * share);
+  if (at !== undefined && here) {
+    return [
+      t('departures.stretchAfter', { distance: distance(at) }),
+      road.hasLiveTraffic && t(`departures.trafficState.${here.stretch.level ?? 'none'}`),
+    ]
+      .filter(Boolean)
+      .join(' · ');
+  }
+  if (!road.hasLiveTraffic) return route.mode === 'bike' ? formatDistanceKm(road.distanceM) : t('departures.trafficNone');
+  const worst = worstStretch(stretches);
+  return worst
+    ? t('departures.stretchWorst', {
+        state: t(`departures.trafficState.${worst.level ?? 'none'}`),
+        distance: distance(worst.from),
+        length: distance(worst.to - worst.from),
+      })
+    : t('departures.trafficFree');
 }
 
 function RouteCard({
@@ -196,15 +329,17 @@ function RouteCard({
   const { first, rows, target } = journeyBoard(transit.data ?? [], route, now);
   const notice = feedNotice(live);
   const canOpen = Boolean(road || first);
-  const etaLabel = road ? roadEstimate(route.arriveBy, road.durationMin, now) : first ? journeyTime(first, now) : '';
-  const trafficLabel = road
-    ? road.hasLiveTraffic
-      ? road.delayMin
-        ? t('departures.trafficDelay', { n: road.delayMin })
-        : t('departures.trafficFree')
-      : t('departures.trafficNone')
-    : null;
   const altRows = !road ? rows.filter((j) => j !== first) : [];
+  const [at, setAt] = useState<number>();
+  useEffect(() => {
+    if (at === undefined) return;
+    const timer = window.setTimeout(() => setAt(undefined), REST_MS);
+    return () => window.clearTimeout(timer);
+  }, [at]);
+  const stretches = road ? roadStretches(road) : first ? journeyStretches(first) : [];
+  const here = stretchAt(stretches, at ?? 0);
+  const leg = first && here?.stretch.leg !== undefined ? first.legs[here.stretch.leg] : undefined;
+  const text = stripText(route, stretches, at, road, first);
 
   const openDetail = () => {
     if (road) open({ route, road });
@@ -214,6 +349,44 @@ function RouteCard({
   return (
     <section id={`route:${route.id}`} tabIndex={-1} className="dep-route-card">
       <BoardHeader item={route} updated={live.stale ? undefined : live.updated} edit={edit} onOpen={canOpen ? openDetail : undefined} />
+      {notice ? (
+        <BoardMessage>{notice}</BoardMessage>
+      ) : road ? (
+        <div className="dep-lead">
+          <div className="dep-row-main">
+            <span>{t('departures.ifYouLeaveNow')}</span>
+            <strong className="dep-left">{t('departures.walkShort', { n: road.durationMin })}</strong>
+          </div>
+          <div className="dep-row-main dep-lead-ride">
+            <b>{t('departures.etaAt', { time: atTime(new Date(now.getTime() + road.durationMin * 60_000), now) })}</b>
+            {route.mode === 'car' && (
+              <span className={`dep-traffic tf-${road.traffic}`}>
+                {road.hasLiveTraffic
+                  ? road.delayMin
+                    ? t('departures.trafficDelay', { n: road.delayMin })
+                    : t('departures.trafficFree')
+                  : t('departures.trafficState.none')}
+              </span>
+            )}
+            {target && <small>{roadEstimate(route.arriveBy, road.durationMin, now)}</small>}
+          </div>
+        </div>
+      ) : first ? (
+        <div className="dep-lead">
+          <div className="dep-row-main">
+            <strong className="dep-left">
+              {timeLeft(Math.max(0, Math.floor((Date.parse(first.departure) - now.getTime()) / 60_000)))}
+            </strong>
+            <span>{t('departures.leaveAt', { time: atTime(new Date(first.departure), now) })}</span>
+          </div>
+          <div className="dep-row-main dep-lead-ride">
+            <b>{t('departures.arriveAt', { time: atTime(new Date(first.arrival), now) })}</b>
+            {target && <small>{t('departures.onTarget', { time: atTime(target, now) })}</small>}
+          </div>
+        </div>
+      ) : (
+        <BoardMessage>{target ? t('departures.noMatch', { time: atTime(target, now) }) : t('departures.noJourneys')}</BoardMessage>
+      )}
       <button
         type="button"
         className="dep-route-map-stage"
@@ -226,60 +399,50 @@ function RouteCard({
             route={route}
             road={road}
             journey={first}
+            at={at === undefined ? undefined : here?.point}
             trafficProvider={trafficProvider}
             tomtomKey={tomtomKey}
             mapStyle={mapStyle}
             className="dep-route-map-canvas"
           />
         </Suspense>
-        {road && trafficLabel && <span className={`dep-route-traffic-pill tf-${road.traffic}`}>{trafficLabel}</span>}
         {canOpen && <span className="dep-route-expand-pill">{t('departures.showMap')}</span>}
       </button>
-
-      {notice ? (
-        <BoardMessage>{notice}</BoardMessage>
-      ) : road ? (
-        <button type="button" className="dep-route-metrics" onClick={() => open({ route, road })}>
-          <div className="dep-route-metric-main">
-            <strong>{t('departures.walkShort', { n: road.durationMin })}</strong>
-            <span className="dep-route-metric-dist">{formatDistanceKm(road.distanceM)}</span>
-          </div>
-          <div className="dep-route-metric-sub">
-            <span>{etaLabel}</span>
-            <small className="muted">{t(`departures.providers.${road.provider}.short`)}</small>
-          </div>
-        </button>
-      ) : first ? (
-        <>
-          <button type="button" className="dep-route-metrics" onClick={() => open({ route, journey: first })}>
-            <div className="dep-route-metric-main">
-              <strong>{t('departures.walkShort', { n: first.durationMin })}</strong>
-              <span className="dep-route-metric-dist">{etaLabel}</span>
-            </div>
-            <div className="dep-route-metric-sub">
-              <span>{journeyInfo(first)}</span>
-              {target && <small className="muted">{t('departures.onTarget', { time: atTime(target, now) })}</small>}
-            </div>
-          </button>
-          {altRows.map((j) =>
-            j.cancelled ? (
-              <div className="dep-row st-cancelled" key={j.id}>
-                {journeyTime(j, now)} · {t('departures.cancelled')}
-              </div>
+      {stretches.length > 0 && (
+        <div className="dep-route-strip">
+          <RouteStrip
+            stretches={stretches}
+            color={(stretch) => (first ? legColor(first.legs[stretch.leg ?? 0]) : stretchColor(stretch.level ?? 'none'))}
+            at={at ?? 0}
+            onMove={setAt}
+            label={t('departures.stripLabel', { name: route.label })}
+            valueText={text}
+          >
+            {leg && !leg.walking && !here?.waiting ? (
+              <Vehicle product={leg.product ?? 'bus'} line={leg.line ?? ''} flip />
             ) : (
-              <button type="button" key={j.id} className="dep-row dep-j-alt" onClick={() => open({ route, journey: j })}>
-                <div className="dep-row-main">
-                  <b>{journeyTime(j, now)}</b>
-                  <small>{journeyInfo(j)}</small>
-                </div>
-                {target && Date.parse(j.arrival) > target.getTime() && <span className="dep-state">{t('departures.tooLate')}</span>} ›
-              </button>
-            ),
-          )}
-        </>
-      ) : (
-        <BoardMessage>{target ? t('departures.noMatch', { time: atTime(target, now) }) : t('departures.noJourneys')}</BoardMessage>
+              <Traveller mode={route.mode} />
+            )}
+          </RouteStrip>
+          <p className={at === undefined && road?.hasLiveTraffic ? `dep-traffic tf-${road.traffic}` : undefined}>{text}</p>
+        </div>
       )}
+      {!notice &&
+        altRows.map((j) =>
+          j.cancelled ? (
+            <div className="dep-row st-cancelled" key={j.id}>
+              {journeyTime(j, now)} · {t('departures.cancelled')}
+            </div>
+          ) : (
+            <button type="button" key={j.id} className="dep-row dep-j-alt" onClick={() => open({ route, journey: j })}>
+              <div className="dep-row-main">
+                <b>{journeyTime(j, now)}</b>
+                <small>{journeyInfo(j)}</small>
+              </div>
+              {target && Date.parse(j.arrival) > target.getTime() && <span className="dep-state">{t('departures.tooLate')}</span>} ›
+            </button>
+          ),
+        )}
     </section>
   );
 }
@@ -365,7 +528,9 @@ export function DeparturesModule({ onSettings }: { onSettings: () => void }) {
               {['stop', 'route'].map((kind) => {
                 const cards =
                   kind === 'stop'
-                    ? stops.map((stop) => <StopCard key={stop.id} stop={stop} edit={() => setEditor({ kind: 'stop', item: stop })} />)
+                    ? stops.map((stop, i) => (
+                        <StopCard key={stop.id} stop={stop} lively={i === 0} edit={() => setEditor({ kind: 'stop', item: stop })} />
+                      ))
                     : routes.map((route) => (
                         <RouteCard
                           key={route.id}

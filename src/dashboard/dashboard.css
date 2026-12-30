@@ -3977,6 +3977,25 @@
     border-radius: calc(var(--radius) * 0.75);
     background: color-mix(in srgb, var(--accent) 14%, var(--surface-2));
   }
+  .w-dep-top {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    justify-content: space-between;
+    gap: 2px 12px;
+  }
+  .w-dep-when {
+    display: none;
+  }
+  .w-dep-top > .w-dep-cd {
+    flex: none;
+  }
+  .w-dep-top > b {
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
   .w-dep-warning {
     font-weight: var(--fw-strong);
     color: var(--danger);
@@ -4179,7 +4198,34 @@
       padding: 4px 16px 10px;
     }
   }
+  /* medium tile: the time moves next to the line, so the track keeps its room */
+  @container (max-height: 230px) {
+    .w-dep-top + .w-dep-meta {
+      display: none;
+    }
+    .w-dep-when {
+      display: inline;
+    }
+    .w-dep-row:has(.w-dep-top) {
+      gap: 3px;
+      padding-block: 5px;
+    }
+    .w-dep-top > .w-dep-cd {
+      font-size: 1.2rem;
+    }
+  }
   @container (max-height: 180px) {
+    .w-route-card:not(:only-child) {
+      gap: 2px;
+      padding-block: 4px;
+    }
+    .w-dep-row:has(.w-dep-top) {
+      gap: 1px;
+      padding-block: 4px;
+    }
+    .w-dep-top > .w-dep-cd {
+      font-size: 1.05rem;
+    }
     .w-dep-row {
       padding: 6px 12px;
       font-size: 0.78rem;
