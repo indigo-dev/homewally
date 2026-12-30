@@ -1,6 +1,6 @@
 import L from 'leaflet';
 import 'leaflet/dist/leaflet.css';
-import { useLayoutEffect, useMemo, useRef } from 'react';
+import { useEffect, useLayoutEffect, useMemo, useRef } from 'react';
 import { useLanguage } from '../i18n';
 import { PRODUCT_META, type LiveJourney, type MapStyleId, type SavedRoute } from '../lib/departures';
 import type { LiveRoadRoute, TrafficProvider } from '../lib/roadRouting';
@@ -14,11 +14,24 @@ interface Props {
   tomtomKey: string;
   mapStyle?: MapStyleId;
   className?: string;
+  /** Place on the route someone is looking at */
+  at?: [number, number];
 }
 
 /** Lightweight, non-interactive Leaflet mini-map for the Dashboard Route Map widget and Departures route cards. */
-export default function RouteMiniMap({ route, road, journey, trafficProvider, tomtomKey, mapStyle, className = 'w-rmap-canvas' }: Props) {
+export default function RouteMiniMap({
+  route,
+  road,
+  journey,
+  trafficProvider,
+  tomtomKey,
+  mapStyle,
+  className = 'w-rmap-canvas',
+  at,
+}: Props) {
   const elRef = useRef<HTMLDivElement | null>(null);
+  const mapRef = useRef<L.Map | null>(null);
+  const spotRef = useRef<L.CircleMarker | null>(null);
   const dark = useResolvedDarkMode();
   const lang = useLanguage();
 
@@ -50,6 +63,7 @@ export default function RouteMiniMap({ route, road, journey, trafficProvider, to
       keyboard: false,
     });
     map.attributionControl?.setPrefix(false);
+    mapRef.current = map;
 
     const detachTiles = attachMapTiles(L, map, tileCfg, el);
 
@@ -201,8 +215,21 @@ export default function RouteMiniMap({ route, road, journey, trafficProvider, to
       ro?.disconnect();
       detachTiles();
       map.remove();
+      mapRef.current = null;
+      spotRef.current = null;
     };
   }, [dark, journey, road, route, tileCfg]);
+
+  // Only the point moves; the map itself is never rebuilt while dragging.
+  useEffect(() => {
+    const map = mapRef.current;
+    if (!map) return;
+    if (!at) {
+      spotRef.current?.remove();
+      spotRef.current = null;
+    } else if (spotRef.current) spotRef.current.setLatLng(at);
+    else spotRef.current = L.circleMarker(at, { radius: 10, color: '#ffffff', weight: 4, fillColor: '#111827', fillOpacity: 1 }).addTo(map);
+  }, [at, dark, journey, road, route, tileCfg]);
 
   return <div ref={elRef} className={className} data-tile-filter={tileCfg.needsDarkFilter ? 'invert' : 'none'} aria-hidden />;
 }

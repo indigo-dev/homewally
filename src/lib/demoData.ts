@@ -724,6 +724,8 @@ export function loadDemo(today = new Date()): { members: Member[]; photos: Promi
         ...cur.stops,
         {
           id: demoId(),
+          // A real station, so the demo shows live rides.
+          stopId: 'de-VBB_de:11000:900003201',
           name: isDe ? 'Berlin Hauptbahnhof' : 'Berlin Central Station',
           label: isDe ? 'Hauptbahnhof' : 'Central Station',
           walkMin: 6,

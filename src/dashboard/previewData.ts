@@ -500,6 +500,13 @@ export function buildPreviewDashData(members: Member[], lang: string): DashData 
   };
 
   const inMinIso = (m: number) => new Date(now.getTime() + m * 60_000).toISOString();
+  const previewRoad: [number, number][] = [
+    [52.52, 13.405],
+    [52.517, 13.398],
+    [52.516, 13.388],
+    [52.516, 13.38],
+    [52.5096, 13.3761],
+  ];
   const previewDepartures: { stop: DepartureStop; list: LiveDeparture[]; routes: { route: SavedRoute; road: LiveRoadRoute }[] } = {
     stop: {
       id: 'p-stop',
@@ -560,8 +567,11 @@ export function buildPreviewDashData(members: Member[], lang: string): DashData 
           distanceM: 14_200,
           traffic: 'slow',
           hasLiveTraffic: true,
-          coords: [],
-          segments: [],
+          coords: previewRoad,
+          segments: [
+            { coords: previewRoad, level: 'free' },
+            { coords: previewRoad.slice(1, 3), level: 'slow' },
+          ],
         },
       },
       {
@@ -582,8 +592,8 @@ export function buildPreviewDashData(members: Member[], lang: string): DashData 
           distanceM: 5_400,
           traffic: 'free',
           hasLiveTraffic: true,
-          coords: [],
-          segments: [],
+          coords: previewRoad,
+          segments: [{ coords: previewRoad, level: 'free' }],
         },
       },
     ],

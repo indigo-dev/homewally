@@ -298,6 +298,17 @@ export function attachMapTiles(leaflet: typeof L, map: L.Map, cfg: MapTileConfig
             attributionControl: false,
           });
           glLayer = layer;
+          // A map that failed half way throws while it is taken down. Leaflet must still forget its events,
+          // or the next zoom breaks the fallback tiles and, on unmount, the whole view.
+          const takeDown = layer.onRemove.bind(layer);
+          layer.onRemove = (target) => {
+            try {
+              takeDown(target);
+            } catch {
+              // nothing left to clean up
+            }
+            return layer;
+          };
           layer.addTo(map);
           map.attributionControl?.addAttribution(cfg.attribution);
 
@@ -345,6 +356,8 @@ export function attachMapTiles(leaflet: typeof L, map: L.Map, cfg: MapTileConfig
           if (!fellBack && !disposed) {
             fellBack = true;
             window.clearTimeout(loadTimer);
+            if (glLayer) map.removeLayer(glLayer);
+            glLayer = null;
             fallbackToOsm();
           }
         });
