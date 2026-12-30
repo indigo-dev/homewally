@@ -38,6 +38,7 @@
 - Gesundheits- und Facharztdaten sind deutlich vertraulicher als gewöhnliche Haushaltstermine: Während organisatorische Erinnerungen („Zahnarzt-Kontrolle fällig“) im Familienalltag hilfreich sind, dürfen sensible Diagnosen, Facharzt-Notizen oder Befunde einzelner Erwachsener nicht offen für Kinder oder Gäste ausliegen.
 - Eltern verwalten gemeinsam die Impfungen und Vorsorgen ihrer Kinder; erwachsene Haushaltsmitglieder (und ältere Jugendliche) entscheiden selbst, ob eigene Arzttermine und Notizen privat bleiben oder geteilt werden.
 - Verlässliche Langzeit-Aufbewahrung und Datensicherung sind zentral: Impf- und Vorsorgedaten wachsen über viele Jahre und dürfen bei Gerätewechsel oder Updates niemals verloren gehen.
+- **Bekannte Grenze:** Mit aktiver Familienverbindung lassen sich einzelne Termine und Notizen noch nicht vom Teilen ausnehmen ([Entscheidung und Merkposten](../product.md#teilen-in-der-familienverbindung)).
 
 ## 7. Prüfszenarien
 1. **Impfstatus vor dem Urlaub prüfen:** Ein Elternteil wählt ein Kind aus und sieht innerhalb von Sekunden alle bisherigen FSME- und Tetanus-Impfungen sowie sofort, ob eine Auffrischung fällig ist.

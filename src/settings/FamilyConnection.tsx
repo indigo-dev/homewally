@@ -67,6 +67,16 @@ function PrivacySummary({ expandedByDefault = false }: { expandedByDefault?: boo
   );
 }
 
+/** Shown before a device connects and before the admin lets one in. There are no rights per area (specs/product.md). */
+function SharingNote() {
+  return (
+    <div className="fs-callout" data-pilot="sharing">
+      <strong>{t('familyPilot.sharingTitle')}</strong>
+      <p>{t('familyPilot.sharingBody')}</p>
+    </div>
+  );
+}
+
 export function FamilyConnection() {
   const s = usePilot();
   const { config, members, deviceMemberId, setDeviceMember } = useStore();
@@ -301,6 +311,7 @@ export function FamilyConnection() {
                 <strong>{s.project}</strong>
               </div>
             )}
+            <SharingNote />
             <div className="fs-callout warn">
               <strong>{t('familyPilot.guestResetTitle')}</strong>
               <p>{t('familyPilot.guestResetBody')}</p>
@@ -342,6 +353,7 @@ export function FamilyConnection() {
                 <strong>{s.project}</strong>
               </div>
             )}
+            <SharingNote />
             <PrivacySummary />
             <div className="fs-actions">
               {actionBtn('enroll', { variant: 'primary' })}
@@ -692,6 +704,7 @@ export function FamilyConnection() {
                                 <option value="editor">{t('familyPilot.editor')}</option>
                               </select>
                             </label>
+                            <SharingNote />
                             <div className="fs-actions">
                               {actionBtn('approve', { variant: 'primary', arg: { role, code: s.approval } })}
                               {actionBtn('cancelInvite', { variant: 'ghost' })}

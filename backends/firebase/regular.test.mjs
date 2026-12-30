@@ -46,6 +46,7 @@ test('production web build isolates demo, project preview and enrollment', async
     assert.equal(await el('enroll').count(), 0);
     await upload({ projectId: 'private-household', appId: '1:123456:web:abcdef123456', apiKey: 'AIza' + 'x'.repeat(35) });
     await el('enroll').waitFor();
+    await el('sharing').waitFor();
     await el('clearProject').click();
     await el('camera').waitFor();
     assert.equal(await page.evaluate(() => localStorage.getItem('fc.family.pilot.binding')), null);

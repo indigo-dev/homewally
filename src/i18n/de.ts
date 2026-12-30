@@ -65,7 +65,7 @@ export const de = {
     costShort: 'Kostenloser Spark-Tarif ohne automatisches Upgrade; Zyklus, Fotos, Geräteeinstellungen & API-Schlüssel bleiben lokal.',
     privacyMore: 'Alle Hinweise zu Datenschutz & Kontingenten anzeigen',
     privacyNote:
-      'Daten gehen direkt an dein eigenes Firebase-Projekt (Google Cloud Firestore & Auth). Keine Ende-zu-Ende-Verschlüsselung: Projektinhaber und aktive Familiengeräte sehen alle synchronisierten Wapp-Daten (u. a. Einkauf, Mitglieder, Pinnwand, eigene Termine, Essensplan, Geburtstage, Schule, Müll, Vorrat, Putzplan, Reminder, WG, Spiele-Highscores, Wetter-Orte, Abfahrten, Studium, Timer-Sitzungen, Finanzen, Medikamente und Training). Zyklus, Fotos & Foto-Avatare, App-Launcher, Geräteeinstellungen, externe Kalenderlinks und API-Schlüssel bleiben dauerhaft lokal.',
+      'Daten gehen direkt an dein eigenes Firebase-Projekt (Google Cloud Firestore & Auth). Keine Ende-zu-Ende-Verschlüsselung: Projektinhaber und aktive Familiengeräte sehen alle synchronisierten Wapp-Daten (u. a. Einkauf, Mitglieder, Pinnwand, eigene Termine, Essensplan, Geburtstage, Schule, Müll, Vorrat, Putzplan, Reminder, Haustiere, Gesundheit, Mein Tag, WG, Spiele-Highscores, Wetter-Orte, Abfahrten, Studium, Timer-Sitzungen, Finanzen, Medikamente und Training). Zyklus, Fotos & Foto-Avatare, App-Launcher, Geräteeinstellungen, externe Kalenderlinks und API-Schlüssel bleiben dauerhaft lokal.',
     costNote:
       'Im kostenlosen Firebase-Spark-Tarif gelten Tageskontingente (Richtwert: 50.000 Lese- und 20.000 Schreibzugriffe/Tag). HomeWally führt keinen automatischen Tarifwechsel durch.',
     copyId: 'ID kopieren',
@@ -129,6 +129,9 @@ export const de = {
     scan: 'Einladung als PNG wählen',
     destination: 'Familienprojekt · {project}',
     consent: 'Stimmt diese Projekt-ID mit dem Admin-Gerät überein?',
+    sharingTitle: 'Alle Geräte sehen alles Geteilte',
+    sharingBody:
+      'Jedes verbundene Gerät kann alles aus den geteilten Wapps lesen, auch Gesundheit, Medikamente und Ausgaben. Das gilt auch für „Nur lesen“ und unabhängig davon, wem das Gerät gehört. Zyklus und Fotos werden nie geteilt.',
     guestResetTitle: 'Lokale Wapp-Daten werden ersetzt',
     guestResetBody:
       'Beim Beitritt übernimmt dieses Gerät sauber den gemeinsamen Familienstand – vorherige lokale Einträge synchronisierter Wapps werden ersetzt. Design, Sprache, Fotos, Zyklus, Kalender-Links und API-Schlüssel bleiben erhalten.',
@@ -175,7 +178,7 @@ export const de = {
     errorTitle: 'Aktion nicht möglich',
     error: 'Prüfe Verbindung, Freigabe oder ausgewählte Datei und versuche es erneut.',
     preview: 'Erstabgleich starten',
-    hint: 'Standardmäßig bleibt alles privat. Wähle nur aus, welche Mengen du teilen möchtest.',
+    hint: 'Hier geht es nur um deine Einkaufsliste. Sie bleibt privat, bis du Mengen zum Teilen auswählst.',
     privateOnly: 'Bleiben privat · {count}',
     keep: 'Familie behalten · {qty}',
     personal: 'Privat übernehmen · {qty}',

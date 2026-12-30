@@ -63,7 +63,7 @@ export const en: Messages = {
     costShort: 'Free Spark plan with no automatic upgrade; cycle tracking, photos, device settings & API keys stay local.',
     privacyMore: 'Show full privacy & quota details',
     privacyNote:
-      'Data is sent directly to your own Firebase project (Google Cloud Firestore & Auth). No end-to-end encryption: the project owner and active family devices can read all synced Wapp data (including shopping, members, pinboard, local events, meal plan, birthdays, school, waste, prepping, cleaning schedule, long-term reminders, flatshare, game scores, weather places, departures, study, timer sessions, finances, medications and training). Cycle tracking, photos & photo avatars, app launcher, device settings, external calendar links and API keys stay strictly local.',
+      'Data is sent directly to your own Firebase project (Google Cloud Firestore & Auth). No end-to-end encryption: the project owner and active family devices can read all synced Wapp data (including shopping, members, pinboard, local events, meal plan, birthdays, school, waste, prepping, cleaning schedule, long-term reminders, pets, health, My Day, flatshare, game scores, weather places, departures, study, timer sessions, finances, medications and training). Cycle tracking, photos & photo avatars, app launcher, device settings, external calendar links and API keys stay strictly local.',
     costNote:
       'The free Firebase Spark plan includes daily quotas (reference: 50,000 reads and 20,000 writes/day). HomeWally never triggers an automatic billing upgrade.',
     copyId: 'Copy ID',
@@ -126,6 +126,9 @@ export const en: Messages = {
     scan: 'Choose invitation PNG',
     destination: 'Family project · {project}',
     consent: 'Does this project ID match the admin device?',
+    sharingTitle: 'All devices see everything shared',
+    sharingBody:
+      'Every connected device can read everything in the shared Wapps, including health, medications and expenses. This also applies to “Read only”, no matter who the device belongs to. Cycle data and photos are never shared.',
     guestResetTitle: 'Local Wapp data will be replaced',
     guestResetBody:
       'Joining replaces previous local entries in synced Wapps with your family’s shared state so nothing duplicates. Design, language, photos, cycle tracking, calendar links and API keys stay untouched.',
@@ -172,7 +175,7 @@ export const en: Messages = {
     errorTitle: 'Action failed',
     error: 'Check your connection, approval or selected file and try again.',
     preview: 'Start first sync',
-    hint: 'Nothing is shared by default. Choose only the items you want to copy to the family list.',
+    hint: 'This is only about your shopping list. It stays private until you choose items to share.',
     privateOnly: 'Kept private · {count}',
     keep: 'Keep family quantity · {qty}',
     personal: 'Use private quantity · {qty}',

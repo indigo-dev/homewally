@@ -40,6 +40,7 @@
 - Persönliche, sensible Präparate müssen sich auf dem gemeinsam genutzten Gerät vor fremden Blicken abschirmen lassen, während gemeinsam betreute Kinder- oder Hausapotheken-Einträge bewusst geteilt werden können.
 - Kinder dürfen fremde Einnahmen nicht versehentlich abhaken oder Vorräte verändern; bei geteilter Verantwortung (Eltern, Pflege) muss erkennbar sein, ob und wann eine Gabe bereits erfolgt ist.
 - Höchste Datenverlässlichkeit ist Pflicht: Eine verlorene oder verspätet angezeigte Bestätigung kann im Ernstfall zu einer doppelten Einnahme führen.
+- **Bekannte Grenze:** Mit aktiver Familienverbindung lassen sich einzelne Präparate noch nicht vom Teilen ausnehmen ([Entscheidung und Merkposten](../product.md#teilen-in-der-familienverbindung)).
 
 ## 7. Prüfszenarien
 1. **Schichtwechsel beim fiebernden Kind:** Ein Elternteil trägt um 11:30 Uhr eine Gabe Fiebersaft für das Kind ein. Drei Stunden später prüft der andere Elternteil die Übersicht, erkennt sofort Uhrzeit und Dosierung der letzten Gabe und verhindert eine zu frühe Wiederholung.

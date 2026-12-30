@@ -75,6 +75,8 @@ test('private guest scans local camera frames or PNG and sends nothing before co
   await el('join').waitFor();
   assert.equal(await page.evaluate(() => globalThis.testTrack.readyState), 'ended');
   await page.getByText(/family-test/).waitFor();
+  // Everyone learns before the request that all devices see everything shared.
+  await el('sharing').waitFor();
   await el('dropScan').click();
   await el('scan').setInputFiles({ name: 'invite.png', mimeType: 'image/png', buffer: Buffer.from(png.split(',')[1], 'base64') });
   await el('join').waitFor();

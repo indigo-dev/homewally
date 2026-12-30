@@ -61,6 +61,19 @@ Einen zentralen HomeWally-Server gibt es in keinem Modus. Die öffentliche Demo 
 
 Genau ein Gerät ist Admin, empfohlen ist das persönliche Handy eines Erwachsenen. Das Wand-Tablet hängt offen und bekommt **Bearbeiten**. Neue Geräte starten mit **Nur lesen**. App, Anleitungen und Bilder nennen das Tablet nie als Ort zum Einladen oder Sperren. Rollen gelten für Geräte, nicht für Personen ([Backend](backend.md#weitere-geräte)).
 
+## Teilen in der Familienverbindung
+
+**Ein Haushalt teilt alles.** Jedes verbundene Gerät liest alle geteilten Bereiche, auch mit **Nur lesen** und unabhängig davon, wem es gehört. Die App sagt das, bevor sich ein Gerät verbindet und bevor der Admin eines freigibt. Nie geteilt werden die Bereiche in `EXCLUDED_LOCAL_DOMAINS`, etwa Zyklus und Fotos. Verdeckte Anzeigen am Wand-Tablet schützen vor Blicken, nicht vor Zugriff.
+
+Entschieden am 30.12.2026, bewusst nicht gebaut:
+
+| Idee | Warum nicht |
+|---|---|
+| Leserechte pro Bereich oder Person | Bräuchte personenbezogene Einladungen und eine feste Person je Gerät. Das Wand-Tablet gehört niemandem, und wer das Firebase-Projekt besitzt, sieht trotzdem alles. |
+| Schalter „Mit Familie teilen“ pro Wapp | Ausgeschaltet entstehen zwei getrennte Bestände. Beim Umentscheiden drohen doppelte Einträge, Widersprüche und ungewolltes Teilen. |
+
+**Merkposten** · Einzelne Einträge „Nur auf diesem Gerät“ für Gesundheit und Medikamente. Das vermeidet getrennte Bestände, muss aber in Kalender, Widgets, Sprache und Sicherung beachtet werden. Erst bauen, wenn Haushalte es wirklich brauchen.
+
 ## Erklärmaterial
 
 Die [Einstiegsanleitung](../docs/GETTING_STARTED.de.md) ([English](../docs/GETTING_STARTED.md)) erklärt das Zusammenspiel für Anwender. Die Bilder unter `docs/images/` entstehen mit `npm run images:explain` aus der echten Demo. Nach sichtbaren Änderungen an Übersicht, Mein Tag oder Betriebsmodi neu erzeugen. Texte und Status stehen in `scripts/explain-scenes.mjs`.

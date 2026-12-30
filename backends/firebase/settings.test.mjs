@@ -98,6 +98,7 @@ test('settings pair two isolated devices and sync shopping', { timeout: 300000 }
   await el(b, 'request').setInputFiles({ name: 'invite.png', mimeType: 'image/png', buffer: Buffer.from(qr.split(',')[1], 'base64') });
   const code = await b.locator('.family-body p strong').textContent();
   await click(a, 'inspect');
+  await el(a, 'sharing').waitFor();
   assert.equal(await a.locator('.family-body p strong').textContent(), code);
   await a.locator('.family-body select').selectOption('editor');
   await click(a, 'approve');
