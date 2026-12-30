@@ -1,41 +1,67 @@
-import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
+import { useCallback, useEffect, useMemo, useState, type ReactNode } from 'react';
 import { Avatar } from '../components/Avatar';
 import { ModuleHeader } from '../components/Header';
 import { Modal } from '../components/Modal';
 import { OverlayToast } from '../components/OverlayToast';
 import { PersonPicker } from '../components/PersonPicker';
 import { WappToolbar } from '../components/ViewTabs';
-import { t, useLanguage } from '../i18n';
-import { useToday } from '../lib/clock';
-import { addDays, dayKey, fmt } from '../lib/dates';
+import { t, useLanguage, type MessageKey } from '../i18n';
 import {
   canUndoCleaning,
   changeCleaningCycle,
   cleaningAssignee,
   cleaningCycle,
+  cleaningDust,
   cleaningMembers,
-  computeFairness,
+  creditCleaningLog,
+  frequencyDays,
+  isOnPlan,
   newCleaningTask,
+  noticeCleaningTask,
   orderedCleaningTasks,
-  parseYmd,
   seedCleaningStarter,
+  toggleCleaningThanks,
   useCleaning,
+  type CleaningIconId,
+  type CleaningLog,
   type CleaningTask,
 } from '../lib/cleaning';
-import { pendingCleaning, requestCleaning } from '../lib/cleaningNav';
+import { onCleaningViewRequest, pendingCleaning, requestCleaning, type CleaningView } from '../lib/cleaningNav';
+import { cleaningPace, isMilestone, lastCleaned, newestFirst } from '../lib/cleaningStats';
+import { useToday } from '../lib/clock';
+import { addDays, dayKey, parseYmd } from '../lib/dates';
+import { bump, calm, FLIGHT_MS, lift } from '../lib/flight';
 import { haptic } from '../lib/haptics';
-import { useSessionScroll, useSessionState, useSessionTab } from '../lib/hooks';
+import { useIsDarkMode, useSessionScroll, useSessionState, useSessionTab } from '../lib/hooks';
 import { playSound } from '../lib/sounds';
 import { useCheckOff } from '../lib/useCheckOff';
+import { useLifeSign } from '../lib/useLifeSign';
 import { useMiniApps } from '../modules/miniAppsStore';
 import { useStore } from '../store';
 import { CleaningIcon } from './CleaningIcon';
 import { CleaningTaskEditor } from './CleaningTaskEditor';
+import { CleaningWork } from './CleaningWork';
+import { DustRow } from './DustRow';
+import { ago, dateLabel, paceLabel, rhythmLabel } from './format';
 import './cleaning.css';
 
 type Notice = { message: string; undo?: () => boolean; error?: boolean };
-type Action = { task: CleaningTask; kind: 'complete' | 'transfer' | 'more'; person: string | null; customDate?: string };
-const dateLabel = (date: string) => fmt(parseYmd(date), { weekday: 'short', day: 'numeric', month: 'short' });
+type Dialog = { kind: 'task' | 'assign'; taskId: string } | { kind: 'credit'; logId: string } | { kind: 'log' };
+
+/** Things people notice, offered while the household has few chores of its own. */
+const IDEAS: { icon: CleaningIconId; title: MessageKey }[] = [
+  { icon: 'vacuum', title: 'cleaning.ideas.vacuum' },
+  { icon: 'trash', title: 'cleaning.ideas.trash' },
+  { icon: 'dishes', title: 'cleaning.ideas.dishes' },
+  { icon: 'laundry', title: 'cleaning.ideas.laundry' },
+  { icon: 'bed', title: 'cleaning.ideas.bed' },
+  { icon: 'fridge', title: 'cleaning.ideas.fridge' },
+  { icon: 'window', title: 'cleaning.ideas.window' },
+];
+const QUICK = 5;
+const DONE_SHOWN = 8;
+/** An unanswered "who was it?" goes back to dust, so nothing looks done that was never saved. */
+const ASK_MS = 30_000;
 
 function Panel({ title, close, children }: { title: string; close: () => void; children: ReactNode }) {
   return (
@@ -57,87 +83,143 @@ export function CleaningModule({ onSettings }: { onSettings: () => void }) {
   const lang = useLanguage();
   const today = useToday();
   const todayKey = dayKey(today);
-  const { members, deviceMemberId } = useStore();
+  const { members, deviceMemberId, settings: look } = useStore();
+  const dark = useIsDarkMode();
   const allowed = useMiniApps().builtInMembers?.cleaning;
-  const { state, settings, upsertTask, removeTask, toggleStep, completeTask, undoLog } = useCleaning();
+  const { state, upsertTask, removeTask, toggleStep, completeTask, undoLog } = useCleaning();
   const people = useMemo(() => cleaningMembers(members, allowed), [members, allowed]);
   const ids = useMemo(() => people.map((m) => m.id), [people]);
   const byId = new Map(people.map((m) => [m.id, m]));
   const [target] = useState(pendingCleaning);
-  const [view, setView] = useSessionTab<'upcoming' | 'people'>('cleaning', 'upcoming', undefined, target ? 'upcoming' : undefined);
-  const [filter, setFilter] = useSessionState<string | null>('cleaning:filter', () => deviceMemberId ?? null, target ? null : undefined);
+  const [view, setView] = useSessionTab<CleaningView>('cleaning', 'todo', undefined, target ? 'todo' : undefined);
+  // Most chores are open to everyone, so the phone starts with the whole household here, too.
+  const [filter, setFilter] = useSessionState<string | null>('cleaning:filter', null, target ? null : undefined);
   const selected = filter && byId.has(filter) ? filter : null;
   const [editing, setEditing] = useState<{ task: CleaningTask; isNew: boolean } | null>(null);
-  const [action, setAction] = useState<Action | null>(null);
-  const [panel, setPanel] = useState<'log' | 'fairness' | null>(null);
-  const [drag, setDrag] = useState<CleaningTask | null>(null);
-  const [over, setOver] = useState<string | null>(null);
-  const sorted = useMemo(() => orderedCleaningTasks(state.tasks, today), [state.tasks, today]);
-  const pausedTasks = useMemo(() => state.tasks.filter((task) => !task.active), [state.tasks]);
-  const person = (task: CleaningTask) => byId.get(cleaningAssignee(task) ?? '');
-  const visible = sorted.filter(({ task }) => !selected || !person(task) || person(task)?.id === selected);
-  const due = visible.filter((x) => x.days <= 0);
-  const [expanded, setExpanded] = useSessionState<string | null>('cleaning:expanded', null, target ?? undefined);
+  const [dialog, setDialog] = useState<Dialog | null>(() =>
+    // Usually the row itself comes into view. What is not on the list shows its details instead.
+    target && state.tasks.some((x) => x.id === target && !isOnPlan(x)) ? { kind: 'task', taskId: target } : null,
+  );
+  const [asking, setAsking] = useState<CleaningTask | null>(null);
+  const [fresh, setFresh] = useState<string | null>(target ?? null);
   const scrollRef = useSessionScroll<HTMLDivElement>(target ? null : `cleaning:scroll:${view}:${selected ?? 'all'}`);
-  const targetButton = useRef<HTMLButtonElement>(null);
   const [notice, setNotice] = useState<Notice | null>(() =>
-    target && !sorted.some((x) => x.task.id === target) ? { message: t('cleaning.changed'), error: true } : null,
+    target && !state.tasks.some((x) => x.id === target) ? { message: t('cleaning.changed'), error: true } : null,
   );
   const { trigger: triggerCheckOff, isCompleting } = useCheckOff();
   useEffect(() => {
     requestCleaning();
-    if (target) {
-      targetButton.current?.focus({ preventScroll: true });
-      targetButton.current?.scrollIntoView({ block: 'start' });
-    }
+    if (!target) return;
+    const row = document.querySelector<HTMLElement>(`.cl-row[data-task="${CSS.escape(target)}"]`);
+    row?.scrollIntoView({ block: 'center' });
+    row?.querySelector<HTMLElement>('.cl-row-main')?.focus({ preventScroll: true });
   }, [target]);
+  useEffect(
+    () =>
+      onCleaningViewRequest((next, memberId) => {
+        setView(next);
+        setFilter(memberId ?? null);
+      }),
+    [setView, setFilter],
+  );
   useEffect(() => {
     if (!notice) return;
     const timer = window.setTimeout(() => setNotice(null), notice.undo ? 8000 : 4500);
     return () => window.clearTimeout(timer);
   }, [notice]);
-  const logs = useMemo(() => [...state.logs].sort((a, b) => b.completedAt - a.completedAt), [state.logs]);
-  const fairness = useMemo(
-    () => computeFairness(logs, ids, settings.fairnessWindowDays, today),
-    [logs, ids, settings.fairnessWindowDays, today],
-  );
-  const balance = fairness.totalCount ? `${fairness.balancePct} %` : t('cleaning.logEmpty');
+  useEffect(() => {
+    if (!asking) return;
+    const timer = window.setTimeout(() => setAsking(null), ASK_MS);
+    return () => window.clearTimeout(timer);
+  }, [asking]);
+
+  const logs = useMemo(() => newestFirst(state.logs), [state.logs]);
+  const last = useMemo(() => lastCleaned(state.logs), [state.logs]);
+  const person = (task: CleaningTask) => byId.get(cleaningAssignee(task) ?? '');
+  const forSelected = (task: CleaningTask) => !selected || !person(task) || person(task)?.id === selected;
+  const sorted = useMemo(() => orderedCleaningTasks(state.tasks, today), [state.tasks, today]);
+  const visible = sorted.filter(({ task }) => forSelected(task));
+  const due = visible.filter((x) => x.days <= 0);
+  const noticed = due.filter((x) => x.task.noticedAt !== undefined).sort((a, b) => b.task.noticedAt! - a.task.noticedAt!);
+  const again = due
+    .filter((x) => x.task.noticedAt === undefined)
+    .sort((a, b) => cleaningDust(b.task, today) - cleaningDust(a.task, today) || a.days - b.days);
+  const still = visible.filter((x) => x.days > 0);
+  const paused = state.tasks.filter((task) => !task.active);
+  const done = logs.filter((l) => !selected || l.memberId === selected);
+  const bunnyHome = (again[0] ?? noticed[0])?.task.id;
+  const bunny = useLifeSign(view === 'todo' && !!bunnyHome && !asking, () => true) === true;
+
+  const counts = useMemo(() => {
+    const n = new Map<string, number>();
+    for (const l of state.logs) n.set(l.taskId, (n.get(l.taskId) ?? 0) + 1);
+    return n;
+  }, [state.logs]);
+  // What is not on the list yet, the most frequent chores first.
+  const quick = [
+    ...state.tasks
+      .filter((task) => task.active && task.noticedAt === undefined && !(isOnPlan(task) && task.dueDate <= todayKey))
+      .sort((a, b) => (counts.get(b.id) ?? 0) - (counts.get(a.id) ?? 0) || a.createdAt - b.createdAt)
+      .map((task) => ({ key: task.id, title: task.title, icon: task.icon, task })),
+    ...IDEAS.filter((idea) => !state.tasks.some((task) => task.icon === idea.icon)).map((idea) => ({
+      key: idea.icon,
+      title: t(idea.title),
+      icon: idea.icon,
+      task: undefined,
+    })),
+  ].slice(0, QUICK);
+
   const changed = () => setNotice({ message: t('cleaning.changed'), error: true });
-  const close = () => {
-    setPanel(null);
-    setAction(null);
-  };
+  const close = useCallback(() => setDialog(null), []);
   const edit = (task: CleaningTask, isNew = false) => {
     close();
     setEditing({ task, isNew });
   };
-  const transfer = (task: CleaningTask, id: string | null = person(task)?.id ?? null) => setAction({ kind: 'transfer', task, person: id });
-  const completed = (task: CleaningTask) => logs.some((l) => l.taskId === task.id && l.date === todayKey);
+
   function finish(task: CleaningTask, id: string) {
-    close();
+    setAsking(null);
+    const symbol = document.querySelector<HTMLElement>(`.cl-row[data-task="${CSS.escape(task.id)}"] [data-symbol]`);
+    const from = symbol ?? document.querySelector<HTMLElement>(`.cl-row[data-task="${CSS.escape(task.id)}"] .cl-who-btn`);
+    const fly = from && !calm() ? lift(from) : undefined;
     const log = completeTask(task.id, id, ids, today, task);
     if (!log) {
       changed();
       return;
     }
+    const count = (counts.get(task.id) ?? 0) + 1;
     const name = byId.get(id)?.name;
-    playSound('todoDone');
-    haptic('match');
-    setExpanded(null);
     setNotice({
-      message: name
-        ? settings.fairnessEnabled
-          ? t('cleaning.completedToastPts', { name, title: task.title, pts: task.points })
-          : t('cleaning.completedToast', { name, title: task.title })
-        : t('cleaning.completedToastPlain', { title: task.title }),
+      message: isMilestone(count)
+        ? t('cleaning.milestone', { n: count, title: task.title })
+        : name
+          ? t('cleaning.completedToast', { name, title: task.title })
+          : t('cleaning.completedToastPlain', { title: task.title }),
       undo: () => undoLog(log.id),
     });
+    if (!fly) return;
+    requestAnimationFrame(() => {
+      const goal = document.querySelector<HTMLElement>(`.cl-log[data-log="${CSS.escape(log.id)}"]`);
+      const box = goal?.querySelector('.cl-log-who')?.getBoundingClientRect();
+      if (!goal || !box || box.top < 0 || box.bottom > window.innerHeight) return;
+      fly(box, { scale: 0.7 });
+      goal.animate([{ opacity: 0 }, { opacity: 0 }], { duration: FLIGHT_MS });
+      bump(goal, FLIGHT_MS);
+    });
   }
-  function complete(task: CleaningTask, days: number) {
-    const id = person(task)?.id ?? (!cleaningAssignee(task) && people.length === 1 ? ids[0] : undefined);
-    const actor = id ?? (!members.length && !allowed?.length ? 'household' : null);
-    if (days > 0 || task.stepsDone.length < task.steps.length || !actor) setAction({ kind: 'complete', task, person: actor });
-    else triggerCheckOff(task.id, () => finish(task, actor));
+  /** On a phone of its own and with a fixed person the answer is known. Otherwise ask, right in the row. */
+  function complete(task: CleaningTask) {
+    const known = [deviceMemberId, cleaningAssignee(task), people.length === 1 ? ids[0] : undefined].find((id) => id && byId.has(id));
+    const actor = known ?? (!members.length && !allowed?.length ? 'household' : undefined);
+    if (actor) {
+      triggerCheckOff(task.id, () => finish(task, actor));
+      return;
+    }
+    if (!people.length) {
+      setNotice({ message: t('cleaning.invalidPerson'), error: true });
+      return;
+    }
+    haptic('tap');
+    setAsking(task);
   }
   function change(task: CleaningTask, patch: Parameters<typeof changeCleaningCycle>[1], message: string) {
     close();
@@ -149,282 +231,283 @@ export function CleaningModule({ onSettings }: { onSettings: () => void }) {
     haptic('tap');
     setNotice({ message, undo });
   }
-  function forecast(task: CleaningTask, actor: string) {
-    const next = cleaningCycle(task, actor, ids, today, settings, logs);
-    const name = byId.get(next.assigneeId ?? '')?.name ?? t(task.taskAssign === 'open' ? 'cleaning.openLabel' : 'cleaning.reassign');
-    return (
-      <div className="cl-forecast">
-        <strong>
-          {t(`cleaning.taskAssign.${task.taskAssign}`)} · {t('cleaning.nextCycle', { name, date: dateLabel(next.dueDate) })}
-        </strong>
-        <small>{t('cleaning.ifToday', { name: byId.get(actor)?.name ?? t('cleaning.openLabel') })}</small>
-      </div>
-    );
+  function markNeeded(task: CleaningTask) {
+    close();
+    const undo = noticeCleaningTask(task, today);
+    if (!undo) {
+      changed();
+      return;
+    }
+    haptic('tap');
+    playSound('eventSaved');
+    setFresh(task.id);
+    setNotice({ message: t('cleaning.noticedToast', { title: task.title }), undo });
   }
-  function card({ task, days }: (typeof sorted)[number]) {
-    const m = person(task);
-    const open = expanded === task.id;
-    const invalid =
-      (!!cleaningAssignee(task) && !m) || (!cleaningAssignee(task) && task.taskAssign !== 'open' && task.substituteId !== null);
-    const done = completed(task);
+  function noticeIdea(icon: CleaningIconId, title: string) {
+    const task: CleaningTask = { ...newCleaningTask(undefined, today), frequency: 'demand', icon, title };
+    upsertTask(task, today);
+    haptic('tap');
+    playSound('eventSaved');
+    setFresh(task.id);
+    setNotice({
+      message: t('cleaning.noticedToast', { title }),
+      undo: () => {
+        removeTask(task.id);
+        return true;
+      },
+    });
+  }
+
+  function meta({ task, days }: (typeof sorted)[number]) {
+    const log = last.get(task.id);
+    const name = log && byId.get(log.memberId)?.name;
+    const when = log ? [t('cleaning.last', { when: ago(log.date, today) }), name].filter(Boolean).join(' · ') : t('cleaning.never');
+    if (task.noticedAt !== undefined) {
+      const seen = dayKey(new Date(task.noticedAt));
+      return `${t('cleaning.seen', { when: ago(seen, today) })}${log ? ` · ${when}` : ''}`;
+    }
+    // A fixed weekday or a rotation is a plan: then the date matters.
+    const planned = days > 0 && (task.weekday !== undefined || task.taskAssign === 'rotation');
+    return planned ? `${when} · ${days === 1 ? t('cleaning.dueTomorrow') : t('cleaning.dueOn', { date: dateLabel(task.dueDate) })}` : when;
+  }
+  function row(entry: (typeof sorted)[number]) {
+    const { task } = entry;
+    const ask = asking?.id === task.id;
     return (
-      <article
-        className={`cl-card ${days < 0 ? 'overdue' : ''}`}
-        key={task.id}
-        draggable={view === 'people'}
-        onDragStart={() => setDrag(task)}
-        onDragEnd={() => {
-          setDrag(null);
-          setOver(null);
-        }}
-      >
-        <button
-          ref={task.id === target ? targetButton : undefined}
-          className="cl-card-top"
-          aria-expanded={open}
-          onClick={() => setExpanded(open ? null : task.id)}
-        >
-          <span className="cl-card-ico">
-            <CleaningIcon icon={task.icon} size={23} />
-          </span>
-          <span className="cl-card-main">
-            <strong className="cl-card-title">{task.title}</strong>
-            <span className="cl-card-meta">
-              {m ? (
-                <>
-                  <Avatar member={m} ring={false} size={22} />
-                  {m.name}
-                </>
-              ) : (
-                t(invalid ? 'cleaning.reassign' : 'cleaning.openLabel')
-              )}
-              {task.substituteId !== undefined && <small>{t('cleaning.once')}</small>}
-              {!!task.steps.length && <span>{t('cleaning.progress', { n: task.stepsDone.length, total: task.steps.length })}</span>}
-              {settings.fairnessEnabled && <span className="cl-pts-pill">{task.points} ★</span>}
-              <span className={`cl-due-pill ${days < 0 ? 'danger' : ''}`}>
-                {days < 0
-                  ? t('cleaning.overdueDays', { n: -days })
-                  : days === 0
-                    ? t('common.today')
-                    : days === 1
-                      ? t('common.tomorrow')
-                      : dateLabel(task.dueDate)}
-              </span>
-            </span>
-          </span>
-          <span aria-hidden>{open ? '⌃' : '›'}</span>
-        </button>
-        {open && (
-          <>
-            {!!task.steps.length && (
-              <>
-                <div className="cl-meter" aria-hidden>
-                  <i style={{ width: `${(100 * task.stepsDone.length) / task.steps.length}%`, background: 'var(--accent)' }} />
-                </div>
-                <ul className="cl-steps">
-                  {task.steps.map((s, i) => {
-                    const checked = task.stepsDone.includes(i);
-                    return (
-                      <li key={i}>
-                        <button
-                          className={`cl-step ${checked ? 'done' : ''}`}
-                          aria-pressed={checked}
-                          onClick={() => {
-                            toggleStep(task.id, i);
-                            haptic(checked ? 'tap' : 'match');
-                            playSound(checked ? 'shopPop' : 'todoDone');
-                          }}
-                        >
-                          <span className="cl-step-box" aria-hidden>
-                            {checked ? '✓' : ''}
-                          </span>
-                          {s}
-                        </button>
-                      </li>
-                    );
-                  })}
-                </ul>
-              </>
-            )}
-            {task.notes && <p className="cl-card-note muted small">{task.notes}</p>}
-            <small className="muted">
-              {t(`cleaning.freq.${task.frequency}`)} · {dateLabel(task.dueDate)}
-            </small>
-            {m && !done ? (
-              forecast(task, m.id)
-            ) : (
-              <strong>{done ? t('cleaning.doneToday') : t(`cleaning.taskAssign.${task.taskAssign}`)}</strong>
-            )}
-            <div className="cl-card-actions">
-              <button
-                className={`btn primary cl-done-btn ${isCompleting(task.id) ? 'done' : ''}`}
-                disabled={done || isCompleting(task.id)}
-                onClick={() => complete(task, days)}
-              >
-                ✓ {t('cleaning.doneBtn')}
-              </button>
-              {!!people.length && (
-                <button className="btn" onClick={() => transfer(task)}>
-                  {t('cleaning.transfer')}
-                </button>
-              )}
-              <button
-                className="icon-btn"
-                aria-label={t('cleaning.more')}
-                onClick={() => setAction({ task, kind: 'more', person: null, customDate: dayKey(addDays(today, 3)) })}
-              >
-                •••
-              </button>
-            </div>
-          </>
-        )}
-      </article>
+      <li key={task.id} className={fresh === task.id ? 'cl-new' : undefined}>
+        <DustRow
+          task={task}
+          dust={cleaningDust(task, today)}
+          look={`${look.style}:${dark}`}
+          meta={meta(entry)}
+          member={person(task)}
+          assignable={people.length > 1}
+          clean={ask || isCompleting(task.id)}
+          people={ask && !isCompleting(task.id) ? people : undefined}
+          doneToday={task.noticedAt === undefined && last.get(task.id)?.date === todayKey}
+          bunny={bunny && bunnyHome === task.id}
+          onOpen={() => setDialog({ kind: 'task', taskId: task.id })}
+          onAssign={() => setDialog({ kind: 'assign', taskId: task.id })}
+          onDone={() => complete(task)}
+          onWho={(id) => triggerCheckOff(task.id, () => finish(asking ?? task, id))}
+          onCancel={() => setAsking(null)}
+        />
+      </li>
     );
   }
   function group(title: string, items: typeof sorted) {
     return (
       items.length > 0 && (
         <section className="cl-group">
-          <div className="cl-group-head">
-            <h3>{title}</h3>
-            <span className="cl-group-count">{items.length}</span>
-          </div>
-          {items.map(card)}
+          <h3>{title}</h3>
+          <ul className="cl-rows">{items.map(row)}</ul>
         </section>
       )
     );
   }
-  function history() {
+  /** `own`: inside the dialog of its chore, the title is already there. */
+  function logRow(log: CleaningLog, undoable: boolean, own = false) {
+    const m = byId.get(log.memberId);
+    const title = state.tasks.find((x) => x.id === log.taskId)?.title ?? log.taskTitle;
     return (
-      <ul className="cl-recent-list">
-        {logs.map((log) => (
-          <li key={log.id} className="cl-recent-item">
-            <span style={{ color: 'var(--accent-ink, var(--accent))' }}>
-              <CleaningIcon icon={log.icon} size={20} />
-            </span>
-            <div className="cl-recent-text">
-              <strong>{log.taskTitle}</strong>
-              <span className="muted small">
-                {[byId.get(log.memberId)?.name, dateLabel(log.date), settings.fairnessEnabled ? `${log.points} ★` : null]
-                  .filter(Boolean)
-                  .join(' · ')}
-              </span>
-            </div>
-            {canUndoCleaning(state, log) && (
-              <button
-                className="btn small"
-                onClick={() => {
-                  close();
-                  if (!undoLog(log.id)) changed();
-                  else setNotice({ message: t('cleaning.restored') });
-                }}
-              >
-                {t('dashboard.undo')}
-              </button>
-            )}
-          </li>
-        ))}
-      </ul>
+      <li key={log.id} className="cl-log" data-log={log.id}>
+        <button
+          type="button"
+          className="cl-log-who"
+          aria-label={t('cleaning.creditLabel', { title, name: m?.name ?? t('cleaning.household') })}
+          disabled={people.length < 2}
+          onClick={() => setDialog({ kind: 'credit', logId: log.id })}
+        >
+          {m ? <Avatar member={m} size={36} ring={false} /> : <CleaningIcon icon={log.icon} size={24} />}
+        </button>
+        <span className="cl-row-text">
+          <strong>{own ? (m?.name ?? t('cleaning.household')) : title}</strong>
+          <small>{[own ? dateLabel(log.date) : m?.name, ago(log.date, today)].filter(Boolean).join(' · ')}</small>
+        </span>
+        {undoable && canUndoCleaning(state, log) && (
+          <button
+            type="button"
+            className="btn small"
+            onClick={() => {
+              if (undoLog(log.id)) setNotice({ message: t('cleaning.restored') });
+              else changed();
+            }}
+          >
+            {t('dashboard.undo')}
+          </button>
+        )}
+        <button
+          type="button"
+          className={`cl-thanks ${log.thanked ? 'on' : ''}`}
+          aria-pressed={!!log.thanked}
+          aria-label={t('cleaning.thanks', { title })}
+          onClick={(e) => {
+            toggleCleaningThanks(log.id);
+            haptic(log.thanked ? 'tap' : 'match');
+            playSound(log.thanked ? 'shopPop' : 'todoDone');
+            if (!log.thanked && !calm()) bump(e.currentTarget, 0);
+          }}
+        >
+          <svg viewBox="0 0 24 24" width="22" height="22" aria-hidden>
+            <path d="M12 20s-7.5-4.6-7.5-10.2A4.2 4.2 0 0 1 12 7.4a4.2 4.2 0 0 1 7.5 2.4C19.5 15.4 12 20 12 20z" />
+          </svg>
+        </button>
+      </li>
     );
   }
-  function actionPanel({ task, kind, person: id, customDate }: Action) {
-    const stale = !state.tasks.includes(task);
-    const isDone = kind === 'complete';
+
+  function taskDialog(task: CleaningTask) {
+    const history = logs.filter((l) => l.taskId === task.id);
+    const pace = cleaningPace(history, today);
+    const actor = person(task)?.id;
+    const next = task.taskAssign === 'rotation' && actor ? cleaningCycle(task, actor, ids, today, state.logs) : undefined;
+    const nextName = byId.get(next?.assigneeId ?? '')?.name;
     const tomorrow = dayKey(addDays(today, 1));
-    const nextDay = dayKey(addDays(parseYmd(task.dueDate), 1));
-    const chosenDate = customDate || tomorrow;
-    const canAct = id === null ? !isDone : byId.has(id) || (id === 'household' && !members.length && !allowed?.length);
+    const nextWeek = dayKey(addDays(parseYmd(todayKey), 7));
+    const planned = isOnPlan(task);
     return (
-      <Panel title={kind === 'more' ? task.title : t(isDone ? 'cleaning.whoDidTitle' : 'cleaning.swapTitle')} close={close}>
-        {stale ? (
-          <p role="alert">{t('cleaning.changed')}</p>
-        ) : kind === 'more' ? (
-          <>
-            <button className="btn" onClick={() => edit(task)}>
-              {t('common.edit')}
-            </button>
-            {[nextDay, ...(task.dueDate < todayKey ? [tomorrow] : [])].map((date) => (
-              <button
-                className="btn"
-                key={date}
-                onClick={() => change(task, { dueDate: date }, t('cleaning.moved', { date: dateLabel(date) }))}
-              >
-                {date === tomorrow ? t('common.tomorrow') : t('cleaning.snoozeBtn')} · {dateLabel(date)}
-              </button>
-            ))}
-            <div className="cl-date-row">
-              <input
-                type="date"
-                aria-label={t('cleaning.pickDateLabel')}
-                min={todayKey}
-                value={chosenDate}
-                onChange={(e) => setAction({ task, kind, person: id, customDate: e.target.value })}
-              />
-              <button
-                type="button"
-                className="btn"
-                disabled={!chosenDate || chosenDate === task.dueDate}
-                onClick={() => change(task, { dueDate: chosenDate }, t('cleaning.moved', { date: dateLabel(chosenDate) }))}
-              >
-                {t('cleaning.moveToDateBtn')}
-              </button>
-            </div>
-            <button
-              type="button"
-              className="btn"
-              onClick={() => change(task, { active: false }, t('cleaning.pausedToast', { title: task.title }))}
-            >
-              ⏸ {t('cleaning.pauseTaskBtn')}
-            </button>
-          </>
-        ) : (
-          <>
-            <strong>{task.title}</strong>
-            {isDone && task.dueDate > todayKey && <span>{t('cleaning.early', { date: dateLabel(task.dueDate) })}</span>}
-            {isDone && task.steps.length > task.stepsDone.length && (
-              <span>{t('cleaning.unfinished', { n: task.steps.length - task.stepsDone.length })}</span>
-            )}
-            {!isDone && <span>{t('cleaning.onceHint')}</span>}
-            {people.length ? (
-              <PersonPicker
-                mode="single"
-                label={t(isDone ? 'cleaning.whoDidTitle' : 'cleaning.swapTitle')}
-                members={people}
-                value={id}
-                allOption={isDone ? undefined : { label: t('cleaning.openLabel') }}
-                onChange={(person) => setAction({ task, kind, person })}
-              />
-            ) : (
-              !canAct && <p role="alert">{t('cleaning.invalidPerson')}</p>
-            )}
-            {id && byId.has(id) && forecast(task, id)}
-            <button
-              className="btn primary"
-              disabled={!canAct || (isDone && completed(task))}
-              onClick={() => {
-                if (isDone && id) finish(task, id);
-                else if (!isDone)
-                  change(
-                    task,
-                    { substituteId: id },
-                    id
-                      ? t('cleaning.swappedToast', { title: task.title, name: byId.get(id)?.name ?? '' })
-                      : t('cleaning.movedToOpenToast', { title: task.title }),
-                  );
-              }}
-            >
-              {t(isDone ? 'cleaning.doneBtn' : 'cleaning.once')}
-            </button>
-            {!isDone && (
-              <button className="btn" onClick={() => edit(task)}>
-                {t('cleaning.changeRule')}
-              </button>
-            )}
-          </>
+      <Panel title={task.title} close={close}>
+        <p className="cl-facts-line">
+          {[rhythmLabel(task), pace && paceLabel(pace), history.length > 0 && t('cleaning.timesDone', { n: history.length })]
+            .filter(Boolean)
+            .join(' · ') || t('cleaning.never')}
+        </p>
+        {task.notes && <p className="muted">{task.notes}</p>}
+        {!!task.steps.length && (
+          <ul className="cl-steps">
+            {task.steps.map((s, i) => {
+              const checked = task.stepsDone.includes(i);
+              return (
+                <li key={i}>
+                  <button
+                    className={`cl-step ${checked ? 'done' : ''}`}
+                    aria-pressed={checked}
+                    onClick={() => {
+                      toggleStep(task.id, i);
+                      haptic(checked ? 'tap' : 'match');
+                      playSound(checked ? 'shopPop' : 'todoDone');
+                    }}
+                  >
+                    <span className="cl-step-box" aria-hidden>
+                      {checked ? '✓' : ''}
+                    </span>
+                    {s}
+                  </button>
+                </li>
+              );
+            })}
+          </ul>
         )}
+        {history.length > 0 && (
+          <ul className="cl-log-list" aria-label={t('cleaning.doneTitle')}>
+            {history.slice(0, 3).map((l) => logRow(l, true, true))}
+          </ul>
+        )}
+        {nextName && next && <p className="muted">{t('cleaning.nextCycle', { name: nextName, date: dateLabel(next.dueDate) })}</p>}
+        <div className="cl-actions">
+          {!(planned && task.dueDate <= todayKey) && (
+            <button className="btn primary" onClick={() => markNeeded(task)}>
+              {t('cleaning.noticeBtn')}
+            </button>
+          )}
+          {planned &&
+            [tomorrow, nextWeek]
+              .filter((date) => date !== task.dueDate)
+              .map((date) => (
+                <button
+                  key={date}
+                  className="btn"
+                  onClick={() =>
+                    // A chore without rhythm stays on the list, only for another day.
+                    change(
+                      task,
+                      { dueDate: date, noticedAt: frequencyDays(task.frequency) ? undefined : task.noticedAt },
+                      t('cleaning.moved', { date: dateLabel(date) }),
+                    )
+                  }
+                >
+                  {date === tomorrow ? t('cleaning.moveTomorrow') : t('cleaning.moveWeek')}
+                </button>
+              ))}
+          {task.noticedAt !== undefined && !frequencyDays(task.frequency) && (
+            <button
+              className="btn"
+              onClick={() => change(task, { noticedAt: undefined }, t('cleaning.droppedToast', { title: task.title }))}
+            >
+              {t('cleaning.dropBtn')}
+            </button>
+          )}
+          {frequencyDays(task.frequency) > 0 && (
+            <button className="btn" onClick={() => change(task, { active: false }, t('cleaning.pausedToast', { title: task.title }))}>
+              {t('cleaning.pauseTaskBtn')}
+            </button>
+          )}
+          <button className="btn" onClick={() => edit(task)}>
+            {t('common.edit')}
+          </button>
+        </div>
       </Panel>
     );
   }
+  function openDialog(d: Dialog) {
+    if (d.kind === 'log')
+      return (
+        <Panel title={t('cleaning.doneTitle')} close={close}>
+          <ul className="cl-log-list">{done.slice(0, 100).map((l) => logRow(l, true))}</ul>
+          {done.length > 100 && <small className="muted">{t('cleaning.work.newest', { n: 100 })}</small>}
+        </Panel>
+      );
+    if (d.kind === 'credit') {
+      const log = state.logs.find((l) => l.id === d.logId);
+      return (
+        log && (
+          <Panel title={t('cleaning.whoDidTitle')} close={close}>
+            <strong>{log.taskTitle}</strong>
+            <PersonPicker
+              mode="single"
+              label={t('cleaning.whoDidTitle')}
+              members={people}
+              value={log.memberId}
+              onChange={(id) => {
+                if (id) creditCleaningLog(log.id, id);
+                haptic('tap');
+                close();
+              }}
+            />
+          </Panel>
+        )
+      );
+    }
+    const task = state.tasks.find((x) => x.id === d.taskId);
+    if (!task) return null;
+    if (d.kind === 'task') return taskDialog(task);
+    return (
+      <Panel title={t('cleaning.swapTitle')} close={close}>
+        <strong>{task.title}</strong>
+        <PersonPicker
+          mode="single"
+          label={t('cleaning.swapTitle')}
+          members={people}
+          value={person(task)?.id ?? null}
+          allOption={{ label: t('cleaning.openLabel') }}
+          onChange={(id) =>
+            change(
+              task,
+              { substituteId: id },
+              id
+                ? t('cleaning.swappedToast', { title: task.title, name: byId.get(id)?.name ?? '' })
+                : t('cleaning.movedToOpenToast', { title: task.title }),
+            )
+          }
+        />
+        <span className="muted">{t(task.taskAssign === 'open' ? 'cleaning.onceOpenHint' : 'cleaning.onceHint')}</span>
+        <button className="btn" onClick={() => edit(task)}>
+          {t('cleaning.changeRule')}
+        </button>
+      </Panel>
+    );
+  }
+
   return (
     <>
       <ModuleHeader
@@ -445,39 +528,18 @@ export function CleaningModule({ onSettings }: { onSettings: () => void }) {
         }
       />
       <div className="cl-mod">
-        <WappToolbar<'upcoming' | 'people'>
-          tabs={
-            state.tasks.length
-              ? [
-                  { id: 'upcoming', label: `${t('cleaning.views.upcoming')} · ${due.length}` },
-                  { id: 'people', label: t('cleaning.views.people') },
-                ]
-              : undefined
-          }
+        <WappToolbar<CleaningView>
+          tabs={[
+            { id: 'todo', label: due.length ? `${t('cleaning.views.todo')} · ${due.length}` : t('cleaning.views.todo') },
+            { id: 'work', label: t('cleaning.views.work') },
+          ]}
           value={view}
           ariaLabel={t('titles.cleaning')}
-          onChange={(next) => {
-            setView(next);
-            setExpanded(null);
-          }}
-          secondary={
-            <>
-              {settings.fairnessEnabled && !!state.tasks.length && (
-                <button className="btn" onClick={() => setPanel('fairness')}>
-                  {t('cleaning.fairnessBtn')}
-                </button>
-              )}
-              {!!logs.length && (
-                <button className="btn" onClick={() => setPanel('log')}>
-                  {t('cleaning.logBtn')}
-                </button>
-              )}
-            </>
-          }
+          onChange={setView}
           primary={{
             label: t('cleaning.addTaskBtn'),
             icon: 'wappPlus',
-            onClick: () => edit(newCleaningTask(selected ?? (settings.fairnessEnabled ? fairness.nextRecommendedId : ids[0]), today), true),
+            onClick: () => edit({ ...newCleaningTask(undefined, today), frequency: 'demand' }, true),
           }}
         />
         {notice && (
@@ -502,130 +564,91 @@ export function CleaningModule({ onSettings }: { onSettings: () => void }) {
           </OverlayToast>
         )}
         <div className="cl-scroll" ref={scrollRef} key={`${view}:${selected}`}>
-          {!state.tasks.length ? (
-            <div className="cl-empty">
-              <div className="cl-empty-orb" aria-hidden>
-                🧽
-              </div>
-              <h3>{t('cleaning.emptyTitle')}</h3>
-              <p>{t('cleaning.emptyHint')}</p>
-              <button
-                className="btn primary"
-                onClick={() => {
-                  seedCleaningStarter(ids, lang, today);
-                  playSound('eventSaved');
-                }}
-              >
-                {t('cleaning.seedStarterBtn')}
-              </button>
-            </div>
-          ) : view === 'upcoming' ? (
+          {view === 'work' ? (
+            <CleaningWork
+              state={state}
+              people={people}
+              member={selected ? byId.get(selected) : undefined}
+              today={today}
+              onOpenTask={(task) => setDialog({ kind: 'task', taskId: task.id })}
+            />
+          ) : (
             <div className="cl-split">
               <div className="cl-main-col">
-                {!due.length && (
-                  <section className="cl-calm-banner">
-                    <span className="cl-calm-check">✓</span>
-                    <div>
-                      <strong>{t('cleaning.allCaughtUp')}</strong>
-                      <span className="muted small">{t('cleaning.allCaughtUpHint')}</span>
-                    </div>
+                <section className="cl-group">
+                  <h3>{t('cleaning.quickTitle')}</h3>
+                  <div className="cl-quick">
+                    {quick.map((q) => (
+                      <button key={q.key} type="button" onClick={() => (q.task ? markNeeded(q.task) : noticeIdea(q.icon, q.title))}>
+                        <CleaningIcon icon={q.icon} size={22} />
+                        <span>{q.title}</span>
+                      </button>
+                    ))}
+                  </div>
+                </section>
+                {!state.tasks.length && (
+                  <section className="cl-empty">
+                    <h3>{t('cleaning.emptyTitle')}</h3>
+                    <p>{t('cleaning.emptyHint')}</p>
+                    <button
+                      className="btn primary"
+                      onClick={() => {
+                        seedCleaningStarter(ids, lang, today);
+                        playSound('eventSaved');
+                      }}
+                    >
+                      {t('cleaning.seedStarterBtn')}
+                    </button>
                   </section>
                 )}
-                {group(
-                  t('cleaning.overdue'),
-                  due.filter((x) => x.days < 0),
+                {!!state.tasks.length && !due.length && (
+                  <p className="cl-calm">
+                    <strong>{t('cleaning.allCaughtUp')}</strong>
+                    <span>{t('cleaning.allCaughtUpHint')}</span>
+                  </p>
                 )}
-                {group(
-                  t('common.today'),
-                  due.filter((x) => x.days === 0),
-                )}
-              </div>
-              <aside className="cl-side-col">
-                {group(
-                  t('cleaning.groups.week'),
-                  visible.filter((x) => x.days > 0 && x.days <= 7),
-                )}
-                {group(
-                  t('cleaning.groups.later'),
-                  visible.filter((x) => x.days > 7),
-                )}
-                {settings.fairnessEnabled && (
-                  <button className="cl-side-card cl-side-btn" onClick={() => setPanel('fairness')}>
-                    <strong>
-                      {t('cleaning.fairnessScoreLabel')} · {balance}
-                    </strong>
-                  </button>
-                )}
-                {pausedTasks.length > 0 && (
-                  <details className="cl-side-card cl-paused">
-                    <summary>{t('cleaning.pausedSectionTitle', { n: pausedTasks.length })}</summary>
-                    <ul className="cl-recent-list">
-                      {pausedTasks.map((task) => (
-                        <li key={task.id} className="cl-recent-item">
-                          <span style={{ color: 'var(--muted)' }}>
-                            <CleaningIcon icon={task.icon} size={20} />
-                          </span>
-                          <div className="cl-recent-text">
+                {group(t('cleaning.groups.noticed'), noticed)}
+                {group(t('cleaning.groups.again'), again)}
+                {group(t('cleaning.groups.fresh'), still)}
+                {paused.length > 0 && (
+                  <details className="cl-paused">
+                    <summary>{t('cleaning.pausedSectionTitle', { n: paused.length })}</summary>
+                    <ul className="cl-log-list">
+                      {paused.map((task) => (
+                        <li key={task.id} className="cl-log">
+                          <CleaningIcon icon={task.icon} size={24} />
+                          <span className="cl-row-text">
                             <strong>{task.title}</strong>
-                            <span className="muted small">{t(`cleaning.freq.${task.frequency}`)}</span>
-                          </div>
+                            <small>{rhythmLabel(task)}</small>
+                          </span>
                           <button
                             type="button"
                             className="btn small"
                             onClick={() => change(task, { active: true }, t('cleaning.resumedToast', { title: task.title }))}
                           >
-                            ▶ {t('cleaning.resumeTaskBtn')}
+                            {t('cleaning.resumeTaskBtn')}
                           </button>
                         </li>
                       ))}
                     </ul>
                   </details>
                 )}
+              </div>
+              <aside className="cl-side-col">
+                <section className="cl-group">
+                  <h3>{t('cleaning.doneTitle')}</h3>
+                  {done.length ? (
+                    <ul className="cl-log-list">{done.slice(0, DONE_SHOWN).map((l) => logRow(l, false))}</ul>
+                  ) : (
+                    <p className="muted">{t('cleaning.logEmpty')}</p>
+                  )}
+                  {done.length > DONE_SHOWN && (
+                    <button className="btn" onClick={() => setDialog({ kind: 'log' })}>
+                      {t('cleaning.logBtn')}
+                    </button>
+                  )}
+                </section>
               </aside>
-            </div>
-          ) : (
-            <div className="cl-swimlanes">
-              {[...people.filter((m) => !selected || m.id === selected), null].map((m) => {
-                const key = m?.id ?? 'open';
-                const items = visible.filter(({ task }) => person(task)?.id === m?.id);
-                const row = fairness.rows.find((r) => r.memberId === m?.id);
-                return (
-                  <section
-                    key={key}
-                    className={`cl-lane ${m ? '' : 'is-open'} ${over === key ? 'drop-over' : ''}`}
-                    onDragOver={(e) => {
-                      if (drag) {
-                        e.preventDefault();
-                        setOver(key);
-                      }
-                    }}
-                    onDragLeave={() => setOver(null)}
-                    onDrop={(e) => {
-                      e.preventDefault();
-                      if (drag) transfer(drag, m?.id ?? null);
-                      setDrag(null);
-                      setOver(null);
-                    }}
-                  >
-                    <div className="cl-lane-head">
-                      {m && <Avatar member={m} size={36} ring={false} />}
-                      <div className="cl-lane-meta">
-                        <strong>{m?.name ?? t('cleaning.openLabel')}</strong>
-                        <small>
-                          {!m
-                            ? t('cleaning.openLaneHint')
-                            : settings.fairnessEnabled && row
-                              ? `${row.points} ★ · ${t('cleaning.completedCount', { n: row.count })}`
-                              : t('cleaning.memberTasksCount', { n: items.length })}
-                        </small>
-                      </div>
-                    </div>
-                    <div className="cl-lane-track">
-                      {items.length ? items.map(card) : <span className="muted">{t('cleaning.laneEmpty')}</span>}
-                    </div>
-                  </section>
-                );
-              })}
             </div>
           )}
         </div>
@@ -635,66 +658,19 @@ export function CleaningModule({ onSettings }: { onSettings: () => void }) {
             isNew={editing.isNew}
             stale={!editing.isNew && !state.tasks.includes(editing.task)}
             members={people}
-            fairnessEnabled={settings.fairnessEnabled}
             today={today}
-            onSave={upsertTask}
+            onSave={(task) => {
+              upsertTask(task, today);
+              if (editing.isNew) {
+                setFresh(task.id);
+                setView('todo');
+              }
+            }}
             onDelete={removeTask}
             onClose={() => setEditing(null)}
           />
         )}
-        {action && actionPanel(action)}
-        {panel === 'log' && (
-          <Panel title={t('cleaning.logBtn')} close={close}>
-            {people.length > 1 && fairness.totalCount > 0 && (
-              <div className="cl-tally" aria-label={t('cleaning.factualTallyLabel')}>
-                {fairness.rows.map((r) => {
-                  const member = byId.get(r.memberId);
-                  return (
-                    member && (
-                      <span key={r.memberId} className="cl-tally-chip">
-                        <Avatar member={member} size={18} ring={false} />
-                        {member.name}: <b>{r.count}×</b>
-                      </span>
-                    )
-                  );
-                })}
-              </div>
-            )}
-            <span className="muted small">{t('cleaning.undoHint')}</span>
-            <h4>{t('cleaning.recentTitle')}</h4>
-            {history()}
-          </Panel>
-        )}
-        {panel === 'fairness' && (
-          <Panel title={t('cleaning.fairnessBtn')} close={close}>
-            <strong>{balance}</strong>
-            <small>
-              {settings.fairnessWindowDays ? t('cleaning.windowDays', { n: settings.fairnessWindowDays }) : t('cleaning.windowAll')} ·{' '}
-              {t('cleaning.fairnessWindowSummary', { pts: fairness.totalPoints, n: fairness.totalCount })}
-            </small>
-            {fairness.rows.map((row) => {
-              const m = byId.get(row.memberId);
-              return (
-                m && (
-                  <div className="cl-fair-row" key={m.id}>
-                    <Avatar member={m} size={32} ring={false} />
-                    <div className="cl-fair-info">
-                      <div className="cl-fair-top">
-                        <strong>{m.name}</strong>
-                        <small>
-                          {row.points} ★ · {t('cleaning.completedCount', { n: row.count })}
-                        </small>
-                      </div>
-                      <div className="cl-meter" aria-hidden>
-                        <i style={{ width: `${row.barPct}%`, background: 'var(--accent)' }} />
-                      </div>
-                    </div>
-                  </div>
-                )
-              );
-            })}
-          </Panel>
-        )}
+        {dialog && openDialog(dialog)}
       </div>
     </>
   );

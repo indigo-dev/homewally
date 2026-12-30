@@ -461,7 +461,7 @@ describe('HomeWally design & native bridge guardrails (AGENTS.md)', () => {
 
     // Monochrome vector icon tile classes must use --tile-mono-bg + --accent-ink
     const monoTileChecks = [
-      ['src/cleaning/cleaning.css', ['.cl-card-ico', '.cl-log-ico', '.cl-editor-ico']],
+      ['src/cleaning/cleaning.css', ['.cl-row-ico', '.cl-editor-ico']],
       ['src/pets/pets.css', ['.pet-dossier-badge', '.pet-species-ico', '.pet-editor-ico']],
       ['src/reminders/reminders.css', ['.rm-card-ico', '.rm-kind-ico', '.rm-ent-badge', '.rm-editor-ico']],
       ['src/myday/myday.css', ['.myday-empty-orb']],

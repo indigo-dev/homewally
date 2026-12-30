@@ -7,7 +7,8 @@ import { shoppingSaved, BUILTIN, useShopping } from '../lib/shopping';
 import { usePinboardNotes } from '../lib/pinboard';
 import { schoolFreeMap, useLocalEvents } from '../lib/localEvents';
 import { useBirthdays } from '../lib/birthdays';
-import { cleaningMembers, cleaningStore, completeCleaningTask, undoCleaningLog } from '../lib/cleaning';
+import { cleaningMembers, cleaningStore, completeCleaningTask, noteCleaning, undoCleaningLog } from '../lib/cleaning';
+import { requestCleaningView } from '../lib/cleaningNav';
 import { completeReminderItem, remindersStore, scopedReminders, undoReminderLog } from '../lib/reminders';
 import { reviewReminderCommand, type ReminderDraft } from './reminderDraft';
 import { SNOOZE_MINUTES } from '../lib/reminderSnooze';
@@ -392,6 +393,7 @@ export function VoiceButton({
           cleaningMembers(members, miniApps.builtInMembers?.cleaning).map((m) => m.id),
         ),
       undoCleaning: undoCleaningLog,
+      noteCleaning,
       remindersEnabled: isAnyModuleEnabled('reminders', settings.schoolEnabled, games.enabled, miniApps),
       remindersState: scopedReminders(remindersStore.get(), miniApps.builtInMembers?.reminders),
       completeReminder: (itemId) => completeReminderItem(itemId),
@@ -446,6 +448,7 @@ export function VoiceButton({
         if (module === 'meds' && cmd.show.medView) requestMedView(cmd.show.medView);
         if (module === 'waste') requestWasteView(cmd.show.wasteView ?? 'upcoming');
         if (module === 'weather' && cmd.show.weatherView) requestWeatherDetail(cmd.show.weatherView);
+        if (module === 'cleaning') requestCleaningView(cmd.show.cleaningView ?? 'todo', who.length === 1 ? who[0].id : undefined);
         if (module === 'flatshare' && cmd.show.flatshareView) requestFlatshareView(cmd.show.flatshareView);
         // "Stundenplan von Jan": update person filter and explicitly target TimetableModule (never overwrite global filter for games)
         if (module !== 'games' && who.length) selectMembers(who.map((m) => m.id));

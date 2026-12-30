@@ -8,7 +8,15 @@ import { shopping, type ListEntry } from './shopping';
 import { birthdays, type Birthday } from './birthdays';
 import { allowancePeriod, financeStore } from './finance';
 import { defaultEmergencyPlan, preppingStore } from './prepping';
-import { CLEANING_ICON_COLORS, cleaningStore } from './cleaning';
+import {
+  CLEANING_ICON_COLORS,
+  cleaningStore,
+  frequencyDays,
+  type CleaningFrequency,
+  type CleaningIconId,
+  type CleaningLog,
+  type CleaningTask,
+} from './cleaning';
 import { REMINDER_KIND_COLORS, remindersStore } from './reminders';
 import { buildDemoPets, petsStore } from './pets';
 import { buildDemoHealth, healthStore } from './health';
@@ -1020,161 +1028,80 @@ export function loadDemo(today = new Date()): { members: Member[]; photos: Promi
     }));
   }
 
-  // Demo cleaning schedule (Putzplan): family-friendly chores & recent completions
+  // Demo cleaning schedule (Putzplan): what is due, what somebody noticed, and three months of done work
   if (!cleaningStore.get().tasks.some((x) => isDemoId(x.id))) {
-    const clMembers = [parent1, parent2, kid1].filter((m): m is Member => Boolean(m));
-    const clIds = clMembers.map((m) => m.id);
-    const r0 = clIds[0];
-    const r1 = clIds[1] ?? r0;
-    const r2 = clIds[2] ?? r0;
-    const tBathId = demoId();
-    const tKitchenId = demoId();
-    const tVacuumId = demoId();
-    const tTrashId = demoId();
-    const tRoomId = demoId();
+    const who = [parent1, parent2, kid1].filter((m): m is Member => Boolean(m)).map((m) => m.id);
     const nowTs = Date.now();
-    cleaningStore.set((cur) => ({
-      ...cur,
-      tasks: [
-        ...cur.tasks,
-        {
-          id: tBathId,
-          title: isDe ? 'Bad & WC putzen' : 'Clean bathroom & WC',
-          icon: 'bath',
-          color: CLEANING_ICON_COLORS.bath,
-          points: 4,
-          frequency: 'weekly',
-          weekday: 6,
-          dueDate: dayKey(todayStart),
-          taskAssign: 'rotation',
-          assigneeId: r0,
-          rotationOrder: [r0, r1].filter(Boolean),
-          steps: isDe
-            ? ['Waschbecken & Spiegel', 'Dusche & Armaturen', 'WC reinigen', 'Boden wischen']
-            : ['Sink & mirror', 'Shower & taps', 'Clean toilet', 'Mop floor'],
-          stepsDone: [0],
-          active: true,
-          createdAt: nowTs,
-        },
-        {
-          id: tKitchenId,
-          title: isDe ? 'Küche, Herd & Arbeitsflächen' : 'Kitchen, stove & counters',
-          icon: 'kitchen',
-          color: CLEANING_ICON_COLORS.kitchen,
-          points: 3,
-          frequency: 'weekly',
-          weekday: 6,
-          dueDate: dayKey(addDays(todayStart, 1)),
-          taskAssign: 'rotation',
-          assigneeId: r1,
-          rotationOrder: clIds,
-          steps: isDe
-            ? ['Herd & Spüle', 'Arbeitsflächen abwischen', 'Mikrowelle prüfen']
-            : ['Stove & sink', 'Wipe counters', 'Check microwave'],
-          stepsDone: [],
-          active: true,
-          createdAt: nowTs + 1,
-        },
-        {
-          id: tTrashId,
-          title: isDe ? 'Müll, Bio, Papier & Pfand' : 'Trash, recycling & bottles',
-          icon: 'trash',
-          color: CLEANING_ICON_COLORS.trash,
+    const tasks: CleaningTask[] = [];
+    const logs: CleaningLog[] = [];
+    /** `done` = days ago, `by` = whose turn, as positions in `who` */
+    const chore = (
+      icon: CleaningIconId,
+      title: string,
+      frequency: CleaningFrequency,
+      done: number[],
+      by: number[],
+      more: Partial<CleaningTask> = {},
+    ) => {
+      const id = demoId();
+      const color = CLEANING_ICON_COLORS[icon];
+      const last = Math.min(...done);
+      tasks.push({
+        id,
+        title,
+        icon,
+        color,
+        points: 2,
+        frequency,
+        dueDate: dayKey(addDays(todayStart, (frequencyDays(frequency) || last) - last)),
+        taskAssign: 'open',
+        rotationOrder: [],
+        steps: [],
+        stepsDone: [],
+        active: true,
+        createdAt: nowTs + tasks.length,
+        ...more,
+      });
+      done.forEach((days, i) => {
+        const memberId = who[by[i % by.length] % Math.max(1, who.length)];
+        if (!memberId) return;
+        const date = addDays(todayStart, -days);
+        logs.push({
+          id: demoId(),
+          taskId: id,
+          taskTitle: title,
+          icon,
+          color,
+          memberId,
           points: 2,
-          frequency: 'every3days',
-          dueDate: dayKey(addDays(todayStart, 2)),
-          taskAssign: 'rotation',
-          assigneeId: r2,
-          rotationOrder: clIds,
-          steps: isDe ? ['Rest- & Biomüll raus', 'Neue Beutel einlegen'] : ['Take out trash & compost', 'Insert fresh bags'],
-          stepsDone: [],
-          active: true,
-          createdAt: nowTs + 2,
-        },
-        {
-          id: tVacuumId,
-          title: isDe ? 'Wohnzimmer & Flur saugen' : 'Vacuum living room & hallway',
-          icon: 'vacuum',
-          color: CLEANING_ICON_COLORS.vacuum,
-          points: 3,
-          frequency: 'weekly',
-          weekday: 3,
-          dueDate: dayKey(addDays(todayStart, 4)),
-          taskAssign: 'rotation',
-          assigneeId: r0,
-          rotationOrder: clIds,
-          steps: [],
-          stepsDone: [],
-          active: true,
-          createdAt: nowTs + 3,
-        },
-        {
-          id: tRoomId,
-          title: isDe ? 'Kinderzimmer aufräumen' : 'Tidy kids room',
-          icon: 'kidsroom',
-          color: CLEANING_ICON_COLORS.kidsroom,
-          points: 2,
-          frequency: 'weekly',
-          weekday: 0,
-          dueDate: dayKey(addDays(todayStart, 5)),
-          taskAssign: 'fixed',
-          assigneeId: r2,
-          rotationOrder: [],
-          steps: isDe ? ['Schreibtisch & Boden freiräumen', 'Wäsche in den Korb'] : ['Clear desk & floor', 'Laundry into basket'],
-          stepsDone: [],
-          active: true,
-          createdAt: nowTs + 4,
-        },
-      ],
-      logs: [
-        ...cur.logs,
-        ...(r1
-          ? [
-              {
-                id: demoId(),
-                taskId: tBathId,
-                taskTitle: isDe ? 'Bad & WC putzen' : 'Clean bathroom & WC',
-                icon: 'bath' as const,
-                color: CLEANING_ICON_COLORS.bath,
-                memberId: r1,
-                points: 4,
-                date: dayKey(addDays(todayStart, -7)),
-                completedAt: nowTs - 7 * 86_400_000,
-              },
-            ]
-          : []),
-        ...(r2
-          ? [
-              {
-                id: demoId(),
-                taskId: tKitchenId,
-                taskTitle: isDe ? 'Küche, Herd & Arbeitsflächen' : 'Kitchen, stove & counters',
-                icon: 'kitchen' as const,
-                color: CLEANING_ICON_COLORS.kitchen,
-                memberId: r2,
-                points: 3,
-                date: dayKey(addDays(todayStart, -5)),
-                completedAt: nowTs - 5 * 86_400_000,
-              },
-            ]
-          : []),
-        ...(r0
-          ? [
-              {
-                id: demoId(),
-                taskId: tVacuumId,
-                taskTitle: isDe ? 'Wohnzimmer & Flur saugen' : 'Vacuum living room & hallway',
-                icon: 'vacuum' as const,
-                color: CLEANING_ICON_COLORS.vacuum,
-                memberId: r0,
-                points: 3,
-                date: dayKey(addDays(todayStart, -3)),
-                completedAt: nowTs - 3 * 86_400_000,
-              },
-            ]
-          : []),
-      ],
-    }));
+          date: dayKey(date),
+          completedAt: days === 0 ? nowTs - 60_000 * (logs.length + 1) : date.getTime() + (17 * 60 + i) * 60_000,
+          thanked: (days + i) % 5 === 0 ? true : undefined,
+        });
+      });
+    };
+    const every = (step: number, first: number, until = 90) => {
+      const out: number[] = [];
+      for (let d = first, i = 0; d <= until; d += step + (i++ % 3 === 1 ? 1 : 0)) out.push(d);
+      return out;
+    };
+    chore('vacuum', isDe ? 'Staubsaugen' : 'Vacuum', 'demand', every(4, 3), [0, 1, 0, 2], {
+      dueDate: dayKey(todayStart),
+      noticedAt: nowTs - 5 * 60_000,
+    });
+    chore('bed', isDe ? 'Betten beziehen' : 'Change the beds', 'biweekly', every(16, 19), [1, 1, 0]);
+    chore('bath', isDe ? 'Bad & WC putzen' : 'Clean bathroom & WC', 'weekly', every(7, 7), [1, 0, 1], {
+      substituteId: who[0],
+      steps: isDe
+        ? ['Waschbecken & Spiegel', 'Dusche & Armaturen', 'WC reinigen', 'Boden wischen']
+        : ['Sink & mirror', 'Shower & taps', 'Clean toilet', 'Mop floor'],
+      stepsDone: [0],
+    });
+    chore('trash', isDe ? 'Müll rausbringen' : 'Take out the trash', 'every3days', every(2, 0), [2, 0, 2, 1]);
+    chore('kitchen', isDe ? 'Küche wischen' : 'Mop the kitchen', 'weekly', every(5, 1), [1, 1, 0]);
+    chore('fridge', isDe ? 'Kühlschrank auswischen' : 'Wipe out the fridge', 'monthly', [16, 58], [1, 0]);
+    chore('window', isDe ? 'Fenster putzen' : 'Clean the windows', 'quarterly', [26], [0]);
+    cleaningStore.set((cur) => ({ ...cur, tasks: [...cur.tasks, ...tasks], logs: [...cur.logs, ...logs] }));
   }
 
   // Demo long-term reminders (entities: caravan, car, documents, contracts, insurance — health checkups live in Health)

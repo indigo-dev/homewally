@@ -877,6 +877,16 @@ describe('provider selection and local actions', () => {
     expect(isEmpty(command)).toBe(false);
   });
 
+  it('notes a needed chore for the named person and opens the records', () => {
+    const show = (cleaningView: string, module = 'cleaning') => parseCommand({ show: { module, cleaningView } }).show?.cleaningView;
+    expect(show('work')).toBe('work');
+    expect(show('other')).toBeUndefined();
+    expect(show('work', 'waste')).toBeUndefined();
+    const cmd = parseCommand({ noteCleaning: [{ task: 'Fenster putzen', members: ['Anna'] }, { task: '' }] });
+    expect(cmd.noteCleaning).toEqual([{ task: 'Fenster putzen', members: ['Anna'] }]);
+    expect(isEmpty(cmd)).toBe(false);
+  });
+
   it('opens the cleaning schedule, asks about due chores, and checks off chores with undo', () => {
     const open = parseCommand({ transcript: 'Zeig den Putzplan', show: { module: 'cleaning' } });
     expect(open.show).toMatchObject({ module: 'cleaning' });

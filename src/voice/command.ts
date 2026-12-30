@@ -59,6 +59,12 @@ export interface CheckCleaningRequest {
   members: string[];
 }
 
+/** "Es muss mal wieder gesaugt werden" / "Papa soll die Fenster putzen" */
+export interface NoteCleaningRequest {
+  task: string;
+  members: string[];
+}
+
 /** "Was muss heute geputzt werden?" / "Wer muss putzen?" */
 export interface CleaningQuestion {
   members: string[];
@@ -185,6 +191,7 @@ export interface ShowRequest {
   wasteView?: WasteDestination;
   weatherView?: WeatherDetail;
   flatshareView?: import('../lib/flatshareNav').BoardView;
+  cleaningView?: import('../lib/cleaningNav').CleaningView;
   dashboardPage?: string;
   dashboardScreen?: 'previous' | 'next';
   financeTab?: 'allowance' | 'chores' | 'expenses';
@@ -209,6 +216,7 @@ export interface Command {
   addHomework: HomeworkRequest[];
   checkTodos: CheckTodoRequest[];
   checkCleaning: CheckCleaningRequest[];
+  noteCleaning: NoteCleaningRequest[];
   checkReminders: CheckReminderRequest[];
   checkPets: CheckPetRequest[];
   addEvents: AddEventRequest[];
@@ -319,6 +327,10 @@ export const ACTION_ARGUMENTS = {
     type: 'array',
     items: { type: 'object', properties: { task: { type: 'string' }, members: NAMES }, required: ['task'] },
   },
+  noteCleaning: {
+    type: 'array',
+    items: { type: 'object', properties: { task: { type: 'string' }, members: NAMES }, required: ['task'] },
+  },
   checkReminders: {
     type: 'array',
     items: { type: 'object', properties: { query: { type: 'string' } }, required: ['query'] },
@@ -418,6 +430,11 @@ export const ACTION_ARGUMENTS = {
         type: 'string',
         enum: [...WEATHER_DETAILS],
         description: 'Only when explicitly opening weather details, not for forecast questions',
+      },
+      cleaningView: {
+        type: 'string',
+        enum: ['todo', 'work'],
+        description: 'Cleaning only: what needs doing, or what has been done with records',
       },
       flatshareView: {
         type: 'string',
@@ -544,6 +561,7 @@ function germanPrompt(ctx: VoiceContext): string {
     '  members nur, wenn ein Kind genannt wurde. due nur bei ausdrücklich genanntem Tag, NIE selbst ausrechnen oder erfragen – ohne due nimmt die App die nächste Stunde des Fachs. Fehlt Fach oder Aufgabe, nachfragen.',
     '- checkTodos: erledigte Aufgaben ("Müll rausbringen ist erledigt") – text möglichst genau wie bei den offenen To-dos.',
     '- checkCleaning: erledigte Putzplan-Aufgaben ("Küche ist geputzt", "Bad putzen als erledigt markieren", "Ich habe gestaubsaugt") – task möglichst wie bei den Putzplan-Aufgaben, members falls genannt.',
+    '- noteCleaning: Hausarbeit, die wieder nötig ist oder in den Putzplan soll ("es muss mal wieder gesaugt werden", "trag Fenster putzen in den Putzplan ein", "Papa soll das Bad putzen"). Nicht addTodos verwenden, außer die Pinnwand wird genannt. task möglichst wie bei den Putzplan-Aufgaben, sonst kurz. members nur, wenn genannt.',
     '- checkReminders: erledigte langfristige Reminder ("Zahnreinigung ist erledigt", "Wohnwagen Gasprüfung abhaken", "TÜV ist gemacht") – query möglichst wie bei den Remindern.',
     '- checkPets: erledigte Haustier-Pflegeaufgaben ("Kiwi Käfig gereinigt", "Bello Wurmkur als erledigt markieren") – query aus genanntem Tiernamen und Aufgabentitel ohne Datum. Niemals das Tier erraten oder einen genannten Namen ersetzen. Bei Mehrdeutigkeit nachfragen.',
     '- addEvents: neue Termine im lokalen Familienkalender ("trag Dienstag 15 Uhr Fußball für Jan ein", "jeden Montag Schwimmen").',
@@ -591,7 +609,7 @@ function germanPrompt(ctx: VoiceContext): string {
     '  „Zeig das Taschengeld“, „Zeig die Hausarbeiten“ oder „Öffne die Ausgaben“ → show.module "finance", financeTab "allowance", "chores" bzw. "expenses".',
     '  „Öffne die Notfallvorsorge“ → show.module "prepping". „Zeig unsere Vorräte“ → zusätzlich prepView "inventory", „Was tun bei Stromausfall?“ → prepView "blackout". Nur öffnen.',
     '  „Öffne Mein Tag“, „Zeig meinen Tag“, „Zeig Mias Tag“ → show.module "myday" (mit members falls eine Person genannt wird).',
-    '  „Zeig den Putzplan“, „Öffne den Putzplan“ → show.module "cleaning".',
+    '  „Zeig den Putzplan“, „Öffne den Putzplan“ → show.module "cleaning", cleaningView "todo". „Zeig, was wir geschafft haben“, „Zeig unsere Putzrekorde“ → cleaningView "work", mit members, wenn eine Person genannt wird.',
     '  „Zeig meine Reminder“, „Öffne die Reminder“, „Zeig Verträge & Fristen“ → show.module "reminders".',
     '  „Zeig die Haustiere“, „Öffne Haustiere“ → show.module "pets". Für „Zeige die Tierakten“ petView "profiles", für die Tagespflege "care".',
     '  „Zeig die Gesundheit“, „Öffne den Impfpass“, „Zeig die Arzttermine“ → show.module "health".',
@@ -657,6 +675,7 @@ function englishPrompt(ctx: VoiceContext): string {
     '  members only if a child was named. due only if a day was named explicitly, NEVER work it out or ask for it – without due the app uses the next lesson of that subject. Ask if the subject or the task is missing.',
     '- checkTodos: tasks that are done ("taking out the rubbish is done") – text as close as possible to the open to-dos.',
     '- checkCleaning: completed cleaning chores ("kitchen is cleaned", "mark vacuuming as done", "I cleaned the bathroom") – task as close as possible to the cleaning chores, members if named.',
+    '- noteCleaning: housework that is needed again or should go on the cleaning schedule ("the floor needs vacuuming again", "put cleaning the windows on the cleaning schedule", "Dad should clean the bathroom"). Not addTodos unless the pinboard is named. task as close as possible to the cleaning chores, otherwise short. members only if named.',
     '- checkReminders: completed long-term reminders ("dental cleaning is done", "check off caravan gas inspection", "MOT is done") – query close to the reminders list.',
     '- checkPets: completed pet care tasks ("Kiwi cage is cleaned", "mark Bello deworming as done") – query using the stated pet name and task title without dates. Never guess or replace a pet name. Ask if ambiguous.',
     '- addEvents: new events in the local family calendar ("add football for Jan on Tuesday at 3pm", "swimming every Monday").',
@@ -704,7 +723,7 @@ function englishPrompt(ctx: VoiceContext): string {
     '  “Show allowance”, “Show chores” or “Open expenses” → show.module "finance", financeTab "allowance", "chores" or "expenses", respectively.',
     '  “Open emergency prep” → show.module "prepping". “Show emergency supplies” → also prepView "inventory", “What to do in a power outage?” → prepView "blackout". Navigation only.',
     '  “Open My Day”, “Show my day”, “Show Mia’s day” → show.module "myday" (with members if a person is named).',
-    '  “Show the cleaning schedule”, “Open cleaning” → show.module "cleaning".',
+    '  “Show the cleaning schedule”, “Open cleaning” → show.module "cleaning", cleaningView "todo". “Show what we have got done”, “Show our cleaning records” → cleaningView "work", with members if a person is named.',
     '  “Show my reminders”, “Open reminders” → show.module "reminders".',
     '  “Show my pets”, “Open pets” → show.module "pets". Set petView to "profiles" for pet records or "care" for today.',
     '  “Show health”, “Open vaccination records”, “Show doctor appointments” → show.module "health".',
@@ -786,6 +805,7 @@ function parseShow(raw: unknown): ShowRequest | undefined {
     dashboardPage: module === 'dashboard' ? str(raw.dashboardPage)?.trim() || undefined : undefined,
     wasteView: module === 'waste' ? WASTE_DESTINATIONS.find((v) => v === raw.wasteView) : undefined,
     weatherView: module === 'weather' ? weatherDetail(raw.weatherView) : undefined,
+    cleaningView: module === 'cleaning' && (raw.cleaningView === 'todo' || raw.cleaningView === 'work') ? raw.cleaningView : undefined,
     flatshareView:
       module === 'flatshare' && (raw.flatshareView === 'supplies' || raw.flatshareView === 'rules') ? raw.flatshareView : undefined,
     dashboardScreen:
@@ -839,6 +859,9 @@ export function parseCommand(raw: unknown): Command {
     .filter((t) => t.text);
   const checkCleaning = objs(r.checkCleaning)
     .map((c): CheckCleaningRequest => ({ task: str(c.task), members: strs(c.members) }))
+    .filter((c) => c.task);
+  const noteCleaning = objs(r.noteCleaning)
+    .map((c): NoteCleaningRequest => ({ task: str(c.task), members: strs(c.members) }))
     .filter((c) => c.task);
   const checkReminders = objs(r.checkReminders)
     .map((x): CheckReminderRequest => ({ query: str(x.query) }))
@@ -919,6 +942,7 @@ export function parseCommand(raw: unknown): Command {
     addHomework,
     checkTodos,
     checkCleaning,
+    noteCleaning,
     checkReminders,
     checkPets,
     addEvents,
@@ -956,6 +980,7 @@ export const isEmpty = (c: Command) =>
   !c.addHomework.length &&
   !c.checkTodos.length &&
   !c.checkCleaning.length &&
+  !c.noteCleaning.length &&
   !c.checkReminders.length &&
   !c.checkPets.length &&
   !c.addEvents.length &&

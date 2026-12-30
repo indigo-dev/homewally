@@ -31,7 +31,6 @@ export function CleaningTaskEditor({
   isNew,
   stale,
   members,
-  fairnessEnabled,
   today,
   onSave,
   onDelete,
@@ -41,7 +40,6 @@ export function CleaningTaskEditor({
   isNew: boolean;
   stale: boolean;
   members: readonly Member[];
-  fairnessEnabled: boolean;
   today: Date;
   onSave: (task: CleaningTask) => void;
   onDelete?: (id: string) => void;
@@ -49,7 +47,6 @@ export function CleaningTaskEditor({
 }) {
   const [title, setTitle] = useState(initial.title);
   const [icon, setIcon] = useState<CleaningIconId>(initial.icon);
-  const [points, setPoints] = useState(initial.points);
   const [frequency, setFrequency] = useState<CleaningFrequency>(initial.frequency);
   const [weekday, setWeekday] = useState<number | undefined>(initial.weekday);
   const [dueDate, setDueDate] = useState(initial.dueDate);
@@ -93,7 +90,6 @@ export function CleaningTaskEditor({
       title: title.trim(),
       icon,
       color: CLEANING_ICON_COLORS[icon],
-      points,
       frequency,
       weekday: supportsWeekday(frequency) ? weekday : undefined,
       dueDate,
@@ -229,10 +225,14 @@ export function CleaningTaskEditor({
               </div>
             )}
 
-            <label className="field">
-              <span>{t('cleaning.nextDueLabel')}</span>
-              <input required type="date" value={dueDate} onChange={(e) => setDueDate(e.target.value)} />
-            </label>
+            {frequency === 'demand' ? (
+              isNew && <small className="muted">{t('cleaning.demandHint')}</small>
+            ) : (
+              <label className="field">
+                <span>{t('cleaning.nextDueLabel')}</span>
+                <input required type="date" value={dueDate} onChange={(e) => setDueDate(e.target.value)} />
+              </label>
+            )}
 
             {(members.length > 0 || initial.taskAssign !== 'open') && (
               <>
@@ -286,32 +286,23 @@ export function CleaningTaskEditor({
             )}
 
             {!validPerson && <p role="alert">{t('cleaning.invalidPerson')}</p>}
-            {fairnessEnabled && (
-              <div className="field">
-                <span>{t('cleaning.pointsLabel')}</span>
-                <OptionGroup
-                  label={t('cleaning.pointsLabel')}
-                  value={points}
-                  onChange={setPoints}
-                  options={[1, 2, 3, 4, 5].map((p) => ({ value: p, label: `${p} ★` }))}
+            <details className="cl-design">
+              <summary>{t('cleaning.moreLabel')}</summary>
+              <label className="field">
+                <span>{t('cleaning.stepsLabel')}</span>
+                <textarea
+                  rows={3}
+                  value={stepsText}
+                  onChange={(e) => setStepsText(e.target.value)}
+                  placeholder={t('cleaning.stepsPlaceholder')}
                 />
-              </div>
-            )}
+              </label>
 
-            <label className="field">
-              <span>{t('cleaning.stepsLabel')}</span>
-              <textarea
-                rows={3}
-                value={stepsText}
-                onChange={(e) => setStepsText(e.target.value)}
-                placeholder={t('cleaning.stepsPlaceholder')}
-              />
-            </label>
-
-            <label className="field">
-              <span>{t('cleaning.notesLabel')}</span>
-              <input type="text" value={notes} onChange={(e) => setNotes(e.target.value)} placeholder={t('cleaning.notesPlaceholder')} />
-            </label>
+              <label className="field">
+                <span>{t('cleaning.notesLabel')}</span>
+                <input type="text" value={notes} onChange={(e) => setNotes(e.target.value)} placeholder={t('cleaning.notesPlaceholder')} />
+              </label>
+            </details>
           </div>
 
           {stale && <p role="alert">{t('cleaning.changed')}</p>}

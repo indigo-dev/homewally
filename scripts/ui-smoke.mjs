@@ -288,6 +288,28 @@ async function checkFrame(cdp, sessionId, cfg, mod) {
       if(find('.wx-wd.on')!==days[0])throw new Error('Weather did not return to today');
     `);
   }
+  if (mod === 'cleaning') {
+    await evaluate(`
+      const logs=()=>JSON.parse(localStorage.getItem('fc.cleaning')||'{"logs":[]}').logs;
+      const row=find('.cl-row');
+      row.setPointerCapture=()=>{};
+      const box=row.getBoundingClientRect();
+      const send=(type,part)=>row.dispatchEvent(new PointerEvent(type,{bubbles:true,isPrimary:true,pointerId:7,button:0,clientX:box.left+box.width*part,clientY:box.top+box.height/2}));
+      send('pointerdown',.05);send('pointermove',.3);send('pointerup',.3);await paint();
+      if(document.querySelector('.cl-who')) throw new Error('A short wipe already finished the chore');
+      send('pointerdown',.05);for(let x=.1;x<.95;x+=.1)send('pointermove',x);send('pointerup',.95);await paint();
+      if(logs().length) throw new Error('Saved before anyone said who it was');
+      await click('.cl-who-btn');
+      for(let i=0;i<80&&!logs().length;i++) await paint();
+      if(logs().length!==1||!document.querySelector('.cl-log')) throw new Error('Wiping did not complete the chore');
+      await click('.app-toast-action button');
+      if(logs().length||document.querySelector('.cl-log')) throw new Error('Undo keeps the completed chore');
+      const small=[...document.querySelectorAll('.cl-mod button')].filter(b=>b.offsetWidth<44||b.offsetHeight<44);
+      if(small.length) throw new Error('Small cleaning touch target: '+small[0].className);
+      const scroll=find('.cl-scroll');
+      if(scroll.scrollWidth>scroll.clientWidth+1) throw new Error('Cleaning view wider than its viewport');
+    `);
+  }
   if (mod === 'flatshare') {
     await evaluate(`
       const board=find('.wg-scroll');
@@ -672,6 +694,7 @@ async function main() {
       'waste',
       'meds',
       'flatshare',
+      'cleaning',
       'weather',
       'cycle',
     ];
@@ -774,6 +797,7 @@ async function main() {
             meds: true,
             waste: true,
             flatshare: true,
+            cleaning: true,
             weather: true,
             cycle: true,
           },
@@ -788,6 +812,20 @@ async function main() {
             schedule: { kind: 'dates', customDates: [days[1].date, days[2].date] },
           })),
           putOut: { ['bin0:' + days[1].date]: new Date().toISOString() },
+        },
+        cleaning: {
+          tasks: [
+            {
+              id: 'beds',
+              title: 'Betten beziehen',
+              icon: 'bed',
+              frequency: 'biweekly',
+              dueDate: '2020-01-01',
+              taskAssign: 'open',
+              active: true,
+            },
+          ],
+          logs: [],
         },
         flatshare: {
           notes: ['Paket liegt im Flur', 'Freitag Pasta-Abend in der WG'].map((text, i) => ({
