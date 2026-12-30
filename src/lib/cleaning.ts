@@ -21,6 +21,9 @@ export const CLEANING_ICONS = [
   'plants',
   'laundry',
   'living',
+  'bed',
+  'window',
+  'fridge',
 ] as const;
 export type CleaningIconId = (typeof CLEANING_ICONS)[number];
 
@@ -35,24 +38,28 @@ export const CLEANING_ICON_COLORS: Record<CleaningIconId, string> = {
   plants: '#22c55e',
   laundry: '#6366f1',
   living: '#ec4899',
+  bed: '#a855f7',
+  window: '#38bdf8',
+  fridge: '#14b8a6',
 };
 
-export const CLEANING_FREQUENCIES = ['daily', 'every3days', 'weekly', 'biweekly', 'monthly'] as const;
+/** Roughly how often. `demand` has no rhythm: it only shows up once somebody has noticed it. */
+export const CLEANING_FREQUENCIES = ['demand', 'daily', 'every3days', 'weekly', 'biweekly', 'monthly', 'quarterly', 'halfyearly'] as const;
 export type CleaningFrequency = (typeof CLEANING_FREQUENCIES)[number];
 
 /** Per-task responsibility mode: fixed person, rotating pool, or open/unassigned. */
 export const CLEANING_TASK_ASSIGN_MODES = ['fixed', 'rotation', 'open'] as const;
 export type CleaningTaskAssignMode = (typeof CLEANING_TASK_ASSIGN_MODES)[number];
 
-/** Global rotation tie-breaker when `fairnessEnabled` is active. */
-export type CleaningAssignMode = 'rotation' | 'fairness';
+/** About a year of daily chores: enough for averages and records, small enough for local storage. */
+export const CLEANING_LOG_LIMIT = 2000;
 
 export interface CleaningTask {
   id: string;
   title: string;
   icon: CleaningIconId;
   color: string;
-  /** Effort weight 1..5 used when fairness & points mode is enabled */
+  /** No longer shown. Kept so that devices with an older version keep sharing the same record. */
   points: number;
   frequency: CleaningFrequency;
   /** Optional preferred weekday (0 = Sun .. 6 = Sat) for weekly / biweekly chores */
@@ -66,6 +73,8 @@ export interface CleaningTask {
   /** One cycle only. null explicitly opens this cycle to everyone. */
   substituteId?: string | null;
   undoLogId?: string;
+  /** Somebody saw that it is needed (timestamp). Puts it on the list until it is done. */
+  noticedAt?: number;
   /** Ordered rotation queue of memberIds (falls back to all active scoped members when empty) */
   rotationOrder: string[];
   /** Optional sub-checklist items (e.g. sink, mirror, shower, floor) */
@@ -93,6 +102,9 @@ export interface CleaningLog {
   prevAssigneeId?: string;
   prevSubstituteId?: string | null;
   prevStepsDone?: number[];
+  prevNoticedAt?: number;
+  /** somebody said thank you */
+  thanked?: boolean;
 }
 
 export interface CleaningState {
@@ -101,12 +113,6 @@ export interface CleaningState {
 }
 
 export interface CleaningSettings {
-  /** Optional points & fairness scoring mode (off by default for a calm family start) */
-  fairnessEnabled: boolean;
-  /** Rotation strategy used when `fairnessEnabled` is on */
-  assignMode: CleaningAssignMode;
-  /** Window in days used to calculate fairness leaderboard (30 or 90, 0 = all time) */
-  fairnessWindowDays: 30 | 90 | 0;
   /** Show due cleaning chores in the main calendar */
   showInCalendar: boolean;
 }
@@ -123,9 +129,6 @@ export function defaultCleaningState(): CleaningState {
 
 export function defaultCleaningSettings(): CleaningSettings {
   return {
-    fairnessEnabled: false,
-    assignMode: 'fairness',
-    fairnessWindowDays: 30,
     showInCalendar: true,
   };
 }
@@ -142,6 +145,12 @@ export function frequencyDays(freq: CleaningFrequency): number {
       return 14;
     case 'monthly':
       return 30;
+    case 'quarterly':
+      return 91;
+    case 'halfyearly':
+      return 182;
+    case 'demand':
+      return 0;
   }
 }
 
@@ -161,9 +170,20 @@ export function cleaningAssignee(task: CleaningTask) {
   return task.substituteId === undefined ? task.assigneeId : (task.substituteId ?? undefined);
 }
 
+/** On the plan: not paused, and a chore without rhythm only while somebody has noticed it. */
+export const isOnPlan = (task: CleaningTask) => task.active && (task.frequency !== 'demand' || task.noticedAt !== undefined);
+
+/** 0 = just done, 0.75 = due again, 1 = long overdue. Drawn as dust, never as a warning. */
+export function cleaningDust(task: CleaningTask, today: Date): number {
+  if (task.noticedAt !== undefined) return 0.85;
+  const every = frequencyDays(task.frequency);
+  if (!every) return 0;
+  return Math.max(0, Math.min(1, 0.75 * (1 - daysUntilDue(task.dueDate, today) / every)));
+}
+
 export function orderedCleaningTasks(tasks: readonly CleaningTask[], today: Date) {
   return tasks
-    .filter((task) => task.active)
+    .filter(isOnPlan)
     .map((task) => ({ task, days: daysUntilDue(task.dueDate, today) }))
     .sort((a, b) => a.days - b.days || a.task.title.localeCompare(b.task.title));
 }
@@ -177,6 +197,8 @@ export function retainedSteps(task: CleaningTask, steps: string[]) {
       : [];
   });
 }
+
+const timestamp = (value: unknown) => (typeof value === 'number' && Number.isFinite(value) ? value : undefined);
 
 function substitute(value: unknown) {
   return value === null || (typeof value === 'string' && value) ? value : undefined;
@@ -249,6 +271,7 @@ export function sanitizeCleaningTask(raw: unknown): CleaningTask | null {
     assigneeId: taskAssign === 'open' ? undefined : assigneeId,
     substituteId: substitute(raw.substituteId),
     undoLogId: typeof raw.undoLogId === 'string' ? raw.undoLogId : undefined,
+    noticedAt: timestamp(raw.noticedAt),
     rotationOrder,
     steps,
     stepsDone,
@@ -284,6 +307,8 @@ export function sanitizeCleaningLog(raw: unknown): CleaningLog | null {
     prevStepsDone: Array.isArray(raw.prevStepsDone)
       ? raw.prevStepsDone.filter((n): n is number => Number.isInteger(n) && n >= 0)
       : undefined,
+    prevNoticedAt: timestamp(raw.prevNoticedAt),
+    thanked: raw.thanked === true ? true : undefined,
   };
 }
 
@@ -297,175 +322,32 @@ export function parseCleaningState(raw: unknown): CleaningState {
 export function parseCleaningSettings(raw: unknown): CleaningSettings {
   const def = defaultCleaningSettings();
   if (!isRecord(raw)) return def;
-  const fairnessEnabled = typeof raw.fairnessEnabled === 'boolean' ? raw.fairnessEnabled : def.fairnessEnabled;
-  const assignMode: CleaningAssignMode = raw.assignMode === 'rotation' ? 'rotation' : 'fairness';
-  const fairnessWindowDays: 30 | 90 | 0 = raw.fairnessWindowDays === 90 ? 90 : raw.fairnessWindowDays === 0 ? 0 : 30;
   const showInCalendar = typeof raw.showInCalendar === 'boolean' ? raw.showInCalendar : def.showInCalendar;
-  return { fairnessEnabled, assignMode, fairnessWindowDays, showInCalendar };
+  return { showInCalendar };
 }
 
 export const cleaningStore = persisted<CleaningState>(KEY, parseCleaningState);
 export const cleaningSettingsStore = persisted<CleaningSettings>(SETTINGS_KEY, parseCleaningSettings);
 
-/* ------------------------------------------------------------------ Fairness & Rotation Engine */
-
-export interface MemberFairnessRow {
-  memberId: string;
-  points: number;
-  count: number;
-  /** Delta vs household average points (+ means above avg, - means below avg) */
-  deltaFromAvg: number;
-  /** 0..100 visual bar width relative to max points in household */
-  barPct: number;
-  status: 'leader' | 'balanced' | 'next';
-}
-
-export interface FairnessReport {
-  /** 0..100 how evenly effort is distributed across members (100 = perfectly balanced) */
-  balancePct: number;
-  avgPoints: number;
-  totalPoints: number;
-  totalCount: number;
-  rows: MemberFairnessRow[];
-  /** Member with the fewest points in the window (recommended next assignee) */
-  nextRecommendedId?: string;
-}
-
-export function logsInWindow(logs: readonly CleaningLog[], windowDays: 30 | 90 | 0, today = new Date()): CleaningLog[] {
-  const cutoff = windowDays ? dayKey(addDays(startOfDay(today), 1 - windowDays)) : '';
-  const end = dayKey(today);
-  return logs.filter((l) => l.date >= cutoff && l.date <= end);
-}
-
-/**
- * Computes transparent fairness metrics for all active household members.
- * Uses points (effort-weighted) within the configured rolling window (30d / 90d / all).
- */
-export function computeFairness(
-  logs: readonly CleaningLog[],
-  memberIds: readonly string[],
-  windowDays: 30 | 90 | 0 = 30,
-  today = new Date(),
-): FairnessReport {
-  if (memberIds.length === 0) {
-    return { balancePct: 100, avgPoints: 0, totalPoints: 0, totalCount: 0, rows: [] };
-  }
-  const relevant = logsInWindow(logs, windowDays, today);
-  const ptsMap = new Map<string, number>();
-  const cntMap = new Map<string, number>();
-  for (const id of memberIds) {
-    ptsMap.set(id, 0);
-    cntMap.set(id, 0);
-  }
-  for (const log of relevant) {
-    if (!ptsMap.has(log.memberId)) continue;
-    ptsMap.set(log.memberId, (ptsMap.get(log.memberId) ?? 0) + log.points);
-    cntMap.set(log.memberId, (cntMap.get(log.memberId) ?? 0) + 1);
-  }
-
-  const totalPoints = [...ptsMap.values()].reduce((a, b) => a + b, 0);
-  const totalCount = [...cntMap.values()].reduce((a, b) => a + b, 0);
-  const avgPoints = Math.round((totalPoints / memberIds.length) * 10) / 10;
-  const maxPts = Math.max(1, ...ptsMap.values());
-  const minPts = Math.min(...ptsMap.values());
-
-  let balancePct = 100;
-  if (totalPoints > 0 && memberIds.length > 1) {
-    const meanAbsDev = memberIds.reduce((sum, id) => sum + Math.abs((ptsMap.get(id) ?? 0) - avgPoints), 0) / memberIds.length;
-    balancePct = Math.max(0, Math.min(100, Math.round((1 - meanAbsDev / Math.max(1, avgPoints)) * 100)));
-  }
-
-  const rows: MemberFairnessRow[] = memberIds
-    .map((memberId) => {
-      const points = ptsMap.get(memberId) ?? 0;
-      const count = cntMap.get(memberId) ?? 0;
-      const deltaFromAvg = Math.round((points - avgPoints) * 10) / 10;
-      const barPct = totalPoints === 0 ? 0 : Math.round((points / maxPts) * 100);
-      const status: MemberFairnessRow['status'] =
-        totalPoints === 0
-          ? 'balanced'
-          : points === maxPts && points > minPts
-            ? 'leader'
-            : points === minPts && maxPts - minPts >= 2
-              ? 'next'
-              : 'balanced';
-      return { memberId, points, count, deltaFromAvg, barPct, status };
-    })
-    .sort((a, b) => b.points - a.points || b.count - a.count);
-
-  const lowest = [...rows].sort((a, b) => a.points - b.points || a.count - b.count)[0];
-  return {
-    balancePct,
-    avgPoints,
-    totalPoints,
-    totalCount,
-    rows,
-    nextRecommendedId: lowest?.memberId,
-  };
-}
+/* ------------------------------------------------------------------ Rotation */
 
 /** Picks the next household member after `completedByMemberId` finishes a task. */
 export function pickNextAssignee(
   task: Pick<CleaningTask, 'taskAssign' | 'rotationOrder' | 'assigneeId'>,
   activeMemberIds: readonly string[],
-  settings: Pick<CleaningSettings, 'fairnessEnabled' | 'assignMode' | 'fairnessWindowDays'>,
-  logs: readonly CleaningLog[],
   completedByMemberId: string,
-  today = new Date(),
 ): string | undefined {
   if (task.taskAssign === 'open') return undefined;
   if (task.taskAssign === 'fixed') return task.assigneeId;
 
   const pool = task.rotationOrder.length > 0 ? task.rotationOrder.filter((id) => activeMemberIds.includes(id)) : [...activeMemberIds];
   if (pool.length === 0) return undefined;
-  if (pool.length === 1) return pool[0];
-
-  const useFairness = settings.fairnessEnabled && settings.assignMode === 'fairness';
-  if (!useFairness) {
-    const idx = pool.indexOf(task.assigneeId ?? completedByMemberId);
-    return pool[(idx + 1) % pool.length];
-  }
-
-  const report = computeFairness(logs, pool, settings.fairnessWindowDays, today);
-  const candidates = [...report.rows].sort((a, b) => a.points - b.points || a.count - b.count);
-  const different = candidates.find((c) => c.memberId !== completedByMemberId);
-  return (different ?? candidates[0])?.memberId;
+  const idx = pool.indexOf(task.assigneeId ?? completedByMemberId);
+  return pool[(idx + 1) % pool.length];
 }
 
 export function daysUntilDue(dueDate: string, today = new Date()): number {
   return Math.round((startOfDay(parseYmd(dueDate)).getTime() - startOfDay(today).getTime()) / 86_400_000);
-}
-
-export interface CleaningMetrics {
-  total: number;
-  overdueCount: number;
-  dueTodayCount: number;
-  dueSoonCount: number;
-  onTrackCount: number;
-  openCount: number;
-  fulfillmentPct: number;
-}
-
-export function computeCleaningMetrics(tasks: readonly CleaningTask[], memberIds: readonly string[], today = new Date()): CleaningMetrics {
-  const active = tasks.filter((x) => x.active);
-  const resSet = new Set(memberIds);
-  let overdueCount = 0;
-  let dueTodayCount = 0;
-  let dueSoonCount = 0;
-  let openCount = 0;
-  for (const task of active) {
-    const days = daysUntilDue(task.dueDate, today);
-    if (days < 0) overdueCount++;
-    else if (days === 0) {
-      dueTodayCount++;
-      dueSoonCount++;
-    } else if (days <= 1) dueSoonCount++;
-    const id = cleaningAssignee(task);
-    if (!id || !resSet.has(id)) openCount++;
-  }
-  const onTrackCount = active.length - overdueCount;
-  const fulfillmentPct = active.length === 0 ? 100 : Math.round((onTrackCount / active.length) * 100);
-  return { total: active.length, overdueCount, dueTodayCount, dueSoonCount, onTrackCount, openCount, fulfillmentPct };
 }
 
 /* ------------------------------------------------------------------ Voice Lookup */
@@ -523,7 +405,7 @@ export function newCleaningTask(assigneeId?: string, today = new Date()): Cleani
     color: CLEANING_ICON_COLORS.kitchen,
     points: 2,
     frequency: 'weekly',
-    dueDate: dayKey(addDays(startOfDay(today), 1)),
+    dueDate: dayKey(today),
     taskAssign: assigneeId ? 'rotation' : 'open',
     assigneeId,
     rotationOrder: [],
@@ -654,7 +536,7 @@ export function seedCleaningStarter(memberIds: readonly string[], lang = getLang
   }));
 }
 
-export function upsertCleaningTask(task: CleaningTask): void {
+export function upsertCleaningTask(task: CleaningTask, today = new Date()): void {
   const weekday =
     supportsWeekday(task.frequency) &&
     typeof task.weekday === 'number' &&
@@ -675,9 +557,41 @@ export function upsertCleaningTask(task: CleaningTask): void {
     points: Math.max(1, Math.min(5, Math.round(task.points))),
   };
   if (!clean.title || !validCleaningDate(clean.dueDate)) throw new Error('Invalid cleaning task');
+  cleaningStore.set((cur) => {
+    if (cur.tasks.some((x) => x.id === clean.id)) return { ...cur, tasks: cur.tasks.map((x) => (x.id === clean.id ? clean : x)) };
+    // Somebody writes down a chore without rhythm because it is needed now.
+    const added = clean.frequency === 'demand' && !clean.noticedAt ? { ...clean, ...noticed(today) } : clean;
+    return { ...cur, tasks: [...cur.tasks, added] };
+  });
+}
+
+const noticed = (today: Date) => ({ dueDate: dayKey(today), noticedAt: Date.now() });
+
+/** Puts a chore on the list because somebody saw that it is needed. Returns the way back. */
+export const noticeCleaningTask = (task: CleaningTask, today = new Date()) =>
+  changeCleaningCycle(task, { ...noticed(today), active: true });
+
+/** By voice: puts a known chore on the list, or a new one that has no rhythm yet. */
+export function noteCleaning(title: string, known: CleaningTask | null, memberId?: string): (() => void) | undefined {
+  if (known) {
+    const undo = changeCleaningCycle(known, { ...noticed(new Date()), ...(memberId ? { substituteId: memberId } : {}) });
+    return undo && (() => void undo());
+  }
+  if (!title.trim()) return undefined;
+  const task: CleaningTask = { ...newCleaningTask(), title, frequency: 'demand', substituteId: memberId };
+  upsertCleaningTask(task);
+  return () => removeCleaningTask(task.id);
+}
+
+/** Who really did it. The chore itself and its next turn stay as they are. */
+export function creditCleaningLog(logId: string, memberId: string): void {
+  cleaningStore.set((cur) => ({ ...cur, logs: cur.logs.map((l) => (l.id === logId ? { ...l, memberId } : l)) }));
+}
+
+export function toggleCleaningThanks(logId: string): void {
   cleaningStore.set((cur) => ({
     ...cur,
-    tasks: cur.tasks.some((x) => x.id === clean.id) ? cur.tasks.map((x) => (x.id === clean.id ? clean : x)) : [...cur.tasks, clean],
+    logs: cur.logs.map((l) => (l.id === logId ? { ...l, thanked: l.thanked ? undefined : true } : l)),
   }));
 }
 
@@ -704,7 +618,7 @@ export function toggleCleaningTaskStep(taskId: string, stepIndex: number): boole
 }
 
 /**
- * Completes a cleaning chore, logs the completion (for history & optional fairness),
+ * Completes a cleaning chore, logs the completion,
  * advances dueDate (honoring pinned weekday if set), resets sub-steps, and advances assignee.
  */
 export function cleaningCycle(
@@ -712,7 +626,6 @@ export function cleaningCycle(
   completedByMemberId: string,
   activeMemberIds: readonly string[],
   today: Date,
-  settings: CleaningSettings,
   logs: CleaningLog[],
 ) {
   const entry: CleaningLog = {
@@ -729,9 +642,10 @@ export function cleaningCycle(
     prevAssigneeId: task.assigneeId,
     prevSubstituteId: task.substituteId,
     prevStepsDone: task.stepsDone,
+    prevNoticedAt: task.noticedAt,
   };
-  const nextLogs = [entry, ...[...logs].sort((a, b) => b.completedAt - a.completedAt).slice(0, 249)];
-  const assigneeId = pickNextAssignee(task, activeMemberIds, settings, nextLogs, completedByMemberId, today);
+  const nextLogs = [entry, ...[...logs].sort((a, b) => b.completedAt - a.completedAt).slice(0, CLEANING_LOG_LIMIT - 1)];
+  const assigneeId = pickNextAssignee(task, activeMemberIds, completedByMemberId);
   const dueDate = computeNextDueDate(task.frequency, task.weekday, today);
   return { entry, nextLogs, assigneeId, dueDate };
 }
@@ -744,12 +658,12 @@ export function completeCleaningTask(
   expected?: CleaningTask,
 ): CleaningLog | null {
   const cur = cleaningStore.get();
-  const settings = cleaningSettingsStore.get();
   const task = cur.tasks.find((x) => x.id === taskId);
   if (!task?.active || (expected && expected !== task) || !validCleaningDate(task.dueDate)) return null;
   if (activeMemberIds.length ? !activeMemberIds.includes(completedByMemberId) : completedByMemberId !== 'household') return null;
-  if (cur.logs.some((l) => l.taskId === taskId && l.date === dayKey(today))) return null;
-  const { entry, nextLogs, assigneeId, dueDate } = cleaningCycle(task, completedByMemberId, activeMemberIds, today, settings, cur.logs);
+  // Once a day, unless somebody noticed that it is needed again.
+  if (task.noticedAt === undefined && cur.logs.some((l) => l.taskId === taskId && l.date === dayKey(today))) return null;
+  const { entry, nextLogs, assigneeId, dueDate } = cleaningCycle(task, completedByMemberId, activeMemberIds, today, cur.logs);
   entry.id = uid();
   entry.completedAt = Date.now();
 
@@ -757,7 +671,9 @@ export function completeCleaningTask(
     ...cur,
     logs: nextLogs,
     tasks: cur.tasks.map((x) =>
-      x.id === taskId ? { ...x, dueDate, assigneeId, substituteId: undefined, undoLogId: entry.id, stepsDone: [] } : x,
+      x.id === taskId
+        ? { ...x, dueDate, assigneeId, substituteId: undefined, undoLogId: entry.id, noticedAt: undefined, stepsDone: [] }
+        : x,
     ),
   });
   return entry;
@@ -783,7 +699,15 @@ export function undoCleaningLog(logId: string) {
     logs: cur.logs.filter((l) => l.id !== logId),
     tasks: cur.tasks.map((task) =>
       task.id === log.taskId
-        ? { ...task, dueDate, stepsDone, assigneeId: log.prevAssigneeId, substituteId: log.prevSubstituteId, undoLogId: undefined }
+        ? {
+            ...task,
+            dueDate,
+            stepsDone,
+            assigneeId: log.prevAssigneeId,
+            substituteId: log.prevSubstituteId,
+            noticedAt: log.prevNoticedAt,
+            undoLogId: undefined,
+          }
         : task,
     ),
   });
@@ -792,10 +716,10 @@ export function undoCleaningLog(logId: string) {
 
 export function changeCleaningCycle(
   expected: CleaningTask,
-  patch: Pick<CleaningTask, 'substituteId'> | Pick<CleaningTask, 'dueDate'> | Pick<CleaningTask, 'active'>,
+  patch: Partial<Pick<CleaningTask, 'substituteId' | 'dueDate' | 'active' | 'noticedAt'>>,
 ) {
   const state = cleaningStore.get();
-  if (!state.tasks.includes(expected) || ('dueDate' in patch && !validCleaningDate(patch.dueDate))) return;
+  if (!state.tasks.includes(expected) || (patch.dueDate !== undefined && !validCleaningDate(patch.dueDate))) return;
   const next = { ...expected, ...patch, undoLogId: undefined };
   cleaningStore.set({ ...state, tasks: state.tasks.map((t) => (t === expected ? next : t)) });
   return () => {
@@ -806,7 +730,7 @@ export function changeCleaningCycle(
   };
 }
 
-/** Reassigns a task to another member (or `undefined` for open) without affecting fairness history. */
+/** Reassigns a task to another member (or `undefined` for open) without affecting the history. */
 export function reassignCleaningTask(taskId: string, nextMemberId?: string): void {
   cleaningStore.set((cur) => ({
     ...cur,
@@ -885,7 +809,7 @@ export function expandCleaningEvents(
   const calName = t('titles.cleaning');
   const out: CalEvent[] = [];
   for (const task of state.tasks) {
-    if (!task.active || task.dueDate < startKey || task.dueDate >= endKey) continue;
+    if (!isOnPlan(task) || task.dueDate < startKey || task.dueDate >= endKey) continue;
     const start = parseYmd(task.dueDate);
     const id = cleaningAssignee(task);
     out.push({

@@ -68,6 +68,8 @@ export interface ApplyDeps {
   cleaningScoped?: boolean;
   completeCleaning?: (taskId: string, byMemberId: string) => CleaningLog | null;
   undoCleaning?: (logId: string) => void;
+  /** puts a chore on the list and returns the way back */
+  noteCleaning?: (title: string, task: CleaningTask | null, memberId?: string) => (() => void) | undefined;
   remindersEnabled?: boolean;
   remindersState?: RemindersState;
   completeReminder?: (itemId: string) => ReminderLog | null;
@@ -283,6 +285,7 @@ type Changes = Pick<Command, 'addShopping' | 'checkShopping' | 'addTodos' | 'che
       Command,
       | 'clearShopping'
       | 'checkCleaning'
+      | 'noteCleaning'
       | 'checkReminders'
       | 'checkPets'
       | 'addEvents'
@@ -481,6 +484,26 @@ export function applyCommand(cmd: Changes, deps: ApplyDeps): Applied {
         ? t('voice.cleaningCheckedSpeechBy', { task: found.title, name: whoName })
         : t('voice.cleaningCheckedSpeech', { task: found.title }),
     );
+  }
+
+  /* chores somebody noticed */
+  for (const req of cmd.noteCleaning ?? []) {
+    const participants = deps.cleaningMembers ?? deps.members;
+    const named = whoOf(participants, req.members);
+    const who = named.length === 1 ? named[0] : undefined;
+    const found = findCleaningTaskByQuery(deps.cleaningTasks ?? [], req.task);
+    const undo = deps.cleaningEnabled === false ? undefined : deps.noteCleaning?.(req.task, found, who?.id);
+    if (!undo) {
+      const msg = deps.cleaningEnabled === false ? t('voice.moduleOff', { module: t('titles.cleaning') }) : t('cleaning.changed');
+      lines.push({ icon: '🧽', text: msg });
+      speech.push(msg);
+      continue;
+    }
+    undos.push(undo);
+    const task = found?.title ?? req.task;
+    const msg = who ? t('voice.cleaningNotedFor', { task, name: who.name }) : t('voice.cleaningNoted', { task });
+    lines.push({ icon: '🧽', text: msg });
+    speech.push(msg);
   }
 
   /* done long-term reminders */

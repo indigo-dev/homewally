@@ -1,6 +1,6 @@
 import type { CleaningIconId } from '../lib/cleaning';
 
-/** Pictorial 10-icon SVG pack for family & household cleaning chores (adapts to theme & accent color). */
+/** Pictorial SVG pack for family & household cleaning chores (adapts to theme & accent color). */
 export function CleaningIcon({ icon, size = 24 }: { icon: CleaningIconId; size?: number }) {
   return (
     <svg
@@ -89,6 +89,24 @@ export function CleaningIcon({ icon, size = 24 }: { icon: CleaningIconId; size?:
           <path d="M4 12v-2a3 3 0 0 1 3-3h10a3 3 0 0 1 3 3v2" />
           <path d="M3 12h18v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4z" />
           <path d="M6 18v2M18 18v2" />
+        </>
+      )}
+      {icon === 'bed' && (
+        <>
+          <path d="M3 5v14M3 16h18v3M21 16v-3a3 3 0 0 0-3-3h-7v6" />
+          <circle cx="7" cy="11.5" r="1.9" />
+        </>
+      )}
+      {icon === 'window' && (
+        <>
+          <rect x="4.5" y="3.5" width="15" height="15" rx="2" />
+          <path d="M12 3.5v15M4.5 11h15M3 21h18" />
+        </>
+      )}
+      {icon === 'fridge' && (
+        <>
+          <rect x="6" y="3" width="12" height="17" rx="2.5" />
+          <path d="M6 9.5h12M9 6v1.2M9 12.5v2.5M8 20v1.2M16 20v1.2" />
         </>
       )}
     </svg>

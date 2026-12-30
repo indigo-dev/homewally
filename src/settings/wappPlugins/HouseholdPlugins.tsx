@@ -311,36 +311,6 @@ export function CleaningSettingsPlugin() {
               label={t('cleaning.settingsShowInCalendar')}
             />
           </Row>
-          <Row label={t('cleaning.settingsFairnessEnabled')} hint={t('cleaning.settingsFairnessEnabledHint')}>
-            <Switch
-              checked={settings.fairnessEnabled}
-              onChange={(fairnessEnabled) => updateSettings({ fairnessEnabled })}
-              label={t('cleaning.settingsFairnessEnabled')}
-            />
-          </Row>
-          {settings.fairnessEnabled && (
-            <>
-              <Row label={t('cleaning.settingsAssignMode')} hint={t('cleaning.settingsAssignModeHint')}>
-                <OptionGroup
-                  label={t('cleaning.settingsAssignMode')}
-                  value={settings.assignMode}
-                  onChange={(assignMode) => updateSettings({ assignMode })}
-                  options={(['fairness', 'rotation'] as const).map((mode) => ({ value: mode, label: t(`cleaning.assignModes.${mode}`) }))}
-                />
-              </Row>
-              <Row label={t('cleaning.settingsFairnessWindow')} hint={t('cleaning.settingsFairnessWindowHint')}>
-                <OptionGroup
-                  label={t('cleaning.settingsFairnessWindow')}
-                  value={settings.fairnessWindowDays}
-                  onChange={(fairnessWindowDays) => updateSettings({ fairnessWindowDays })}
-                  options={([30, 90, 0] as const).map((days) => ({
-                    value: days,
-                    label: days === 0 ? t('cleaning.windowAll') : t('cleaning.windowDays', { n: days }),
-                  }))}
-                />
-              </Row>
-            </>
-          )}
         </div>
       </Group>
     </div>

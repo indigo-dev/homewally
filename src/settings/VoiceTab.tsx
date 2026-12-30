@@ -280,6 +280,11 @@ export const VOICE_COMMAND_GROUPS: readonly CommandGroupDef[] = [
         exampleKey: 'settings.voice.commands.cleaning.check.example',
       },
       {
+        id: 'note',
+        labelKey: 'settings.voice.commands.cleaning.note.label',
+        exampleKey: 'settings.voice.commands.cleaning.note.example',
+      },
+      {
         id: 'open',
         labelKey: 'settings.voice.commands.cleaning.open.label',
         exampleKey: 'settings.voice.commands.cleaning.open.example',

@@ -7,8 +7,12 @@ import {
   cleaningSettingsStore,
   cleaningStore,
   completeCleaningTask,
-  computeCleaningMetrics,
-  computeFairness,
+  cleaningDust,
+  creditCleaningLog,
+  isOnPlan,
+  noteCleaning,
+  noticeCleaningTask,
+  toggleCleaningThanks,
   computeNextDueDate,
   defaultCleaningSettings,
   defaultCleaningState,
@@ -26,7 +30,6 @@ import {
   undoCleaningLog,
   updateCleaningSettings,
   upsertCleaningTask,
-  type CleaningLog,
 } from './cleaning';
 
 describe('cleaning (Familien-Putzplan)', () => {
@@ -34,11 +37,6 @@ describe('cleaning (Familien-Putzplan)', () => {
     localStorage.clear();
     cleaningStore.restore(defaultCleaningState());
     cleaningSettingsStore.restore(defaultCleaningSettings());
-  });
-
-  it('defaults fairnessEnabled to false for a calm family start', () => {
-    expect(defaultCleaningSettings().fairnessEnabled).toBe(false);
-    expect(cleaningSettingsStore.get().fairnessEnabled).toBe(false);
   });
 
   it('credits a substitute once, keeps the regular rotation and restores progress after reload', () => {
@@ -80,7 +78,7 @@ describe('cleaning (Familien-Putzplan)', () => {
     for (const dueDate of ['', '2026-02-29']) expect(() => upsertCleaningTask({ ...task, dueDate })).toThrow();
   });
 
-  it('limits calendar assignments and counts exactly 30 or 90 days including today', () => {
+  it('limits calendar assignments to the participants', () => {
     const task = { ...newCleaningTask('a'), title: 'Bad', dueDate: '2026-05-20', substituteId: 'b' };
     upsertCleaningTask(task);
     const today = new Date(2026, 4, 20);
@@ -93,10 +91,6 @@ describe('cleaning (Familien-Putzplan)', () => {
       );
     expect(events(['a'])[0]).toMatchObject({ cleaningTaskId: task.id, memberIds: [] });
     expect(events(['b'])[0].memberIds).toEqual(['b']);
-    const log = completeCleaningTask(task.id, 'b', ['b'], today)!;
-    const logs = ['2026-02-19', '2026-02-20', '2026-04-20', '2026-04-21', '2026-05-20', '2026-05-21'].map((date) => ({ ...log, date }));
-    expect(computeFairness(logs, ['b'], 30, today).totalCount).toBe(2);
-    expect(computeFairness(logs, ['b'], 90, today).totalCount).toBe(4);
   });
 
   it('computes next due dates for flexible intervals and optional pinned weekdays', () => {
@@ -119,92 +113,74 @@ describe('cleaning (Familien-Putzplan)', () => {
     expect(nextDateForWeekday(6, wed, true)).toBe('2026-05-23');
   });
 
-  it('supports fixed, rotating (strict or fairness), and open task assignments', () => {
+  it('supports fixed, rotating and open task assignments', () => {
+    const ids = ['m1', 'm2', 'm3'];
+    expect(pickNextAssignee({ taskAssign: 'fixed', assigneeId: 'm2', rotationOrder: [] }, ids, 'm2')).toBe('m2');
+    expect(pickNextAssignee({ taskAssign: 'open', assigneeId: undefined, rotationOrder: [] }, ids, 'm1')).toBeUndefined();
+    expect(pickNextAssignee({ taskAssign: 'rotation', assigneeId: 'm1', rotationOrder: ids }, ids, 'm1')).toBe('m2');
+    expect(pickNextAssignee({ taskAssign: 'rotation', assigneeId: 'm3', rotationOrder: ids }, ids, 'm1')).toBe('m1');
+  });
+
+  it('shows a chore without rhythm only while somebody has noticed it', () => {
     const today = new Date(2026, 4, 20);
-    const logs: CleaningLog[] = [
-      {
-        id: 'l1',
-        taskId: 't1',
-        taskTitle: 'Bad',
-        icon: 'bath',
-        color: '#0ea5e9',
-        memberId: 'm1',
-        points: 4,
-        date: '2026-05-18',
-        completedAt: 1,
-      },
-      {
-        id: 'l2',
-        taskId: 't2',
-        taskTitle: 'Küche',
-        icon: 'kitchen',
-        color: '#f97316',
-        memberId: 'm2',
-        points: 5,
-        date: '2026-05-18',
-        completedAt: 2,
-      },
-      {
-        id: 'l3',
-        taskId: 't3',
-        taskTitle: 'Müll',
-        icon: 'trash',
-        color: '#64748b',
-        memberId: 'm3',
-        points: 1,
-        date: '2026-05-19',
-        completedAt: 3,
-      },
-    ];
+    const range = { start: today, end: new Date(2026, 4, 21) };
+    upsertCleaningTask({ ...newCleaningTask(undefined, today), title: 'Saugen', frequency: 'demand' }, today);
+    const get = () => cleaningStore.get().tasks[0];
+    const events = () => expandCleaningEvents(cleaningStore.get(), defaultCleaningSettings(), range);
+    expect(isOnPlan(get())).toBe(true);
+    expect(events()).toHaveLength(1);
+    const log = completeCleaningTask(get().id, 'a', ['a', 'b'], today)!;
+    expect(isOnPlan(get())).toBe(false);
+    expect(events()).toHaveLength(0);
+    // the same day once more, because it is needed again
+    expect(completeCleaningTask(get().id, 'b', ['a', 'b'], today)).toBeNull();
+    const undoNotice = noticeCleaningTask(get(), today)!;
+    expect(isOnPlan(get())).toBe(true);
+    expect(undoNotice()).toBe(true);
+    expect(undoCleaningLog(log.id)).toBe(true);
+    expect(isOnPlan(get())).toBe(true);
+    completeCleaningTask(get().id, 'a', ['a', 'b'], today);
+    noticeCleaningTask(get(), today);
+    expect(completeCleaningTask(get().id, 'b', ['a', 'b'], today)?.memberId).toBe('b');
+    expect(cleaningStore.get().logs).toHaveLength(2);
+  });
 
-    // Fixed always stays on the same person
-    expect(
-      pickNextAssignee(
-        { taskAssign: 'fixed', assigneeId: 'm2', rotationOrder: [] },
-        ['m1', 'm2', 'm3'],
-        defaultCleaningSettings(),
-        logs,
-        'm2',
-        today,
-      ),
-    ).toBe('m2');
+  it('gathers dust until the chore is due and beyond, and is clean right after', () => {
+    const today = new Date(2026, 4, 20);
+    const task = { ...newCleaningTask(undefined, today), title: 'Betten', frequency: 'biweekly' as const };
+    expect(cleaningDust({ ...task, dueDate: '2026-06-03' }, today)).toBe(0);
+    expect(cleaningDust({ ...task, dueDate: '2026-05-27' }, today)).toBeCloseTo(0.375);
+    expect(cleaningDust(task, today)).toBe(0.75);
+    expect(cleaningDust({ ...task, dueDate: '2026-01-01' }, today)).toBe(1);
+    expect(cleaningDust({ ...task, frequency: 'demand' }, today)).toBe(0);
+  });
 
-    // Open stays unassigned
-    expect(
-      pickNextAssignee(
-        { taskAssign: 'open', assigneeId: undefined, rotationOrder: [] },
-        ['m1', 'm2', 'm3'],
-        defaultCleaningSettings(),
-        logs,
-        'm1',
-        today,
-      ),
-    ).toBeUndefined();
+  it('corrects the person, says thank you and takes it back without touching the next turn', () => {
+    const today = new Date(2026, 4, 20);
+    const task = { ...newCleaningTask('a', today), title: 'Bad', rotationOrder: ['a', 'b'] };
+    upsertCleaningTask(task);
+    const log = completeCleaningTask(task.id, 'a', ['a', 'b'], today)!;
+    const after = cleaningStore.get().tasks;
+    creditCleaningLog(log.id, 'b');
+    toggleCleaningThanks(log.id);
+    expect(cleaningStore.get().logs[0]).toMatchObject({ memberId: 'b', thanked: true });
+    toggleCleaningThanks(log.id);
+    expect(cleaningStore.get().logs[0].thanked).toBeUndefined();
+    expect(cleaningStore.get().tasks).toEqual(after);
+  });
 
-    // Rotation with fairnessEnabled=false uses strict order even if assignMode is fairness
-    const rotTask = { taskAssign: 'rotation' as const, assigneeId: 'm1', rotationOrder: ['m1', 'm2', 'm3'] };
-    expect(
-      pickNextAssignee(
-        rotTask,
-        ['m1', 'm2', 'm3'],
-        { fairnessEnabled: false, assignMode: 'fairness', fairnessWindowDays: 30 },
-        logs,
-        'm1',
-        today,
-      ),
-    ).toBe('m2');
-
-    // Rotation with fairnessEnabled=true picks lowest-point member (m3)
-    expect(
-      pickNextAssignee(
-        rotTask,
-        ['m1', 'm2', 'm3'],
-        { fairnessEnabled: true, assignMode: 'fairness', fairnessWindowDays: 30 },
-        logs,
-        'm1',
-        today,
-      ),
-    ).toBe('m3');
+  it('notes a chore by voice, known or new, and undoes both', () => {
+    const task = { ...newCleaningTask(), title: 'Bad', dueDate: '2999-01-01' };
+    upsertCleaningTask(task);
+    const undoKnown = noteCleaning('Bad', cleaningStore.get().tasks[0], 'b')!;
+    expect(cleaningStore.get().tasks[0]).toMatchObject({ substituteId: 'b', noticedAt: expect.any(Number) });
+    undoKnown();
+    expect(cleaningStore.get().tasks[0].dueDate).toBe('2999-01-01');
+    expect(cleaningStore.get().tasks[0].noticedAt).toBeUndefined();
+    const undoNew = noteCleaning('Fenster', null)!;
+    expect(cleaningStore.get().tasks[1]).toMatchObject({ title: 'Fenster', frequency: 'demand', taskAssign: 'open' });
+    undoNew();
+    expect(cleaningStore.get().tasks).toHaveLength(1);
   });
 
   it('completes a task, advances dueDate & assignee, and cleanly undoes it', () => {
@@ -246,7 +222,7 @@ describe('cleaning (Familien-Putzplan)', () => {
     expect(findCleaningTaskByQuery(tasks, 'unbekanntes ding')).toBeNull();
   });
 
-  it('computes fairness, metrics, snooze, reassign, calendar events, and prunes removed members', () => {
+  it('snoozes, reassigns, expands, calendar events, and prunes removed members', () => {
     const today = new Date(2026, 4, 20);
     seedCleaningStarter(['m1', 'm2'], 'de', today);
     const id = cleaningStore.get().tasks[0].id;
@@ -257,12 +233,6 @@ describe('cleaning (Familien-Putzplan)', () => {
     reassignCleaningTask(id, undefined);
     expect(cleaningStore.get().tasks[0].taskAssign).toBe('open');
     expect(cleaningStore.get().tasks[0].assigneeId).toBeUndefined();
-
-    const metrics = computeCleaningMetrics(cleaningStore.get().tasks, ['m1', 'm2'], today);
-    expect(metrics.total).toBeGreaterThan(0);
-
-    const report = computeFairness([], ['m1', 'm2'], 30, today);
-    expect(report.balancePct).toBe(100);
 
     const events = expandCleaningEvents(cleaningStore.get(), cleaningSettingsStore.get(), {
       start: new Date(2026, 4, 19),

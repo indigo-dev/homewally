@@ -18,7 +18,7 @@ import {
   type ScheduledDose,
 } from '../lib/meds';
 import { completePlannedWorkout, participantTraining, plannedLog, removeWorkoutLog, trainingStore } from '../lib/training';
-import { canUndoCleaning, cleaningAssignee, cleaningStore, completeCleaningTask, undoCleaningLog } from '../lib/cleaning';
+import { canUndoCleaning, cleaningAssignee, cleaningStore, completeCleaningTask, isOnPlan, undoCleaningLog } from '../lib/cleaning';
 import { canUndoPetCare, petSlots, petsStore, scopedPets, undoPetCareLog } from '../lib/pets';
 import { completeReminderItem, remindersStore, scopedReminders, undoReminderLog } from '../lib/reminders';
 import { collectionsInRange, toggleWastePutOut, wasteStore } from '../lib/waste';
@@ -322,7 +322,7 @@ registerDayTaskProvider({
 
     // Open due tasks
     for (const task of state.tasks) {
-      if (!task.active || seenTaskIds.has(task.id)) continue;
+      if (!isOnPlan(task) || (seenTaskIds.has(task.id) && !task.noticedAt)) continue;
       if (!matchesViewedDay(task.dueDate, ymd, todayYmd)) continue;
       const assignee = cleaningAssignee(task);
       if (allowed && assignee && !allowed.includes(assignee)) continue;

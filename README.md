@@ -156,7 +156,7 @@ Developers can [simulate a read-only Firebase inventory check](docs/BACKENDS.md#
     and a lazy-loaded interactive Leaflet route map with selectable free map styles and traffic segments. Older saved stops are
     looked up by name. If a stop cannot be matched, edit the existing board and select the stop again to keep its settings.
   - **Emergency Prep:** supply inventory with expiry tracking, BBK/NINA alerts, crisis action guides (power outage, water, storm, heat, etc.), preparedness checklist and offline emergency plan.
-  - **Cleaning:** rotating household chore schedule with fairness tracking, checklists and one-tap completion with undo.
+  - **Cleaning:** chores gather dust until somebody wipes them clean; note what you notice, see who got what done, and keep household records.
   - **Reminders:** recurring maintenance & deadline tracker (car, appliances, contracts, documents) with configurable lead times.
   - **Pets:** per-pet profiles, feeding/care schedules, vet & chip info and completion logs.
   - **Health:** discreet per-person health records (vaccines, checkups, allergies, conditions, appointments) with privacy-first single-profile view.

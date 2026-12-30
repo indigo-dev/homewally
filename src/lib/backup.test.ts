@@ -366,13 +366,21 @@ describe('full backup export & import', () => {
       active: true,
       createdAt: 1,
     };
-    const nextCleaning = { ...defaultCleaningState(), tasks: [task] };
-    const nextCleaningSettings = {
-      fairnessEnabled: true,
-      assignMode: 'rotation' as const,
-      showInCalendar: false,
-      fairnessWindowDays: 90 as const,
+    const noticed = { ...task, id: 'cl-t2', frequency: 'demand' as const, weekday: undefined, noticedAt: 5 };
+    const log = {
+      id: 'cl-l1',
+      taskId: 'cl-t1',
+      taskTitle: 'Bad & WC',
+      icon: 'bath' as const,
+      color: '#0ea5e9',
+      memberId: 'm1',
+      points: 4,
+      date: '2026-05-17',
+      completedAt: 3,
+      thanked: true,
     };
+    const nextCleaning = { ...defaultCleaningState(), tasks: [task, noticed], logs: [log] };
+    const nextCleaningSettings = { showInCalendar: false };
     const nextFlatshare = {
       ...defaultFlatshareState(),
       supplies: [{ id: 'wg-s1', name: 'Toilettenpapier', emoji: '🧻', status: 'low' as const }],
@@ -394,7 +402,7 @@ describe('full backup export & import', () => {
 
     // Older backup without cleaning/flatshare leaves existing state intact
     backup.applyBackup(backup.parseBackup(defaultConfig()), vi.fn());
-    expect(cleaningStore.get().tasks).toEqual([task]);
+    expect(cleaningStore.get().tasks).toEqual([task, noticed]);
 
     // Legacy backup that still stored tasks inside `flatshare` migrates them cleanly into `cleaning`
     cleaningStore.restore({});
