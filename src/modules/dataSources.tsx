@@ -81,6 +81,12 @@ export interface SharedMoney {
   hasEntries: boolean;
 }
 
+/** Members who said where they are. Whoever said nothing is in neither list. */
+export interface Presence {
+  home: string[];
+  out: string[];
+}
+
 /** Consecutive days from `from` on. Keep the date stable between renders (`useToday`, `useMemo`). */
 interface Days {
   from: Date;
@@ -105,6 +111,7 @@ interface Contracts {
   birthdays: { query: OneDay; data: string[] };
   cleaning: { query: object; data: CleaningDue };
   finance: { query: object; data: SharedMoney };
+  presence: { query: object; data: Presence };
 }
 export type SourceKind = keyof Contracts;
 

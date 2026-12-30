@@ -383,8 +383,23 @@ describe('full backup export & import', () => {
     const nextCleaningSettings = { showInCalendar: false };
     const nextFlatshare = {
       ...defaultFlatshareState(),
-      supplies: [{ id: 'wg-s1', name: 'Toilettenpapier', emoji: '🧻', status: 'low' as const }],
-      notes: [{ id: 'wg-n1', text: 'Paket im Flur', color: 'amber' as const, authorId: 'm1', pinned: true, createdAt: 100 }],
+      supplies: [{ id: 'wg-s1', name: 'Toilettenpapier', emoji: '🧻', status: 'low' as const, claimedBy: 'm1' }],
+      rules: [{ id: 'wg-r1', title: 'Ruhe', body: '', emoji: '🤫', quiet: { from: '22:00', to: '07:00', weekdays: true } }],
+      notes: [
+        { id: 'wg-n1', text: 'Paket im Flur', color: 'amber' as const, authorId: 'm1', pinned: true, createdAt: 100 },
+        {
+          id: 'wg-n2',
+          text: 'Party',
+          color: 'amber' as const,
+          authorId: 'm1',
+          pinned: false,
+          createdAt: 200,
+          from: Date.now() + 3_600_000,
+          to: Date.now() + 7_200_000,
+          level: 'loud' as const,
+        },
+      ],
+      replies: { 'wg-n2': { m2: 'join' as const } },
       presence: { m1: 'home' as const },
     };
     cleaningStore.set(nextCleaning);

@@ -871,6 +871,14 @@ const createFlatshareAdapter = () =>
       for (const [memberId, status] of Object.entries(state.presence)) {
         if (!isDemoId(memberId) && validRecordId(memberId)) out[`presence:${memberId}`] = { kind: 'presence', memberId, status };
       }
+      // one record per answer, so that two people can answer at the same time
+      for (const [noteId, answers] of Object.entries(state.replies)) {
+        for (const [memberId, reply] of Object.entries(answers)) {
+          const id = `reply:${noteId}:${memberId}`;
+          if (!isDemoId(noteId) && !isDemoId(memberId) && !noteId.includes(':') && validRecordId(id))
+            out[id] = { kind: 'reply', noteId, memberId, reply };
+        }
+      }
       return out;
     },
     merge(cur, activeRecords, removedSet) {
@@ -885,11 +893,23 @@ const createFlatshareAdapter = () =>
           if (validRecordId(mid)) presence[mid] = rec.status;
         }
       }
+      const replies: Record<string, Record<string, unknown>> = {};
+      for (const [noteId, answers] of Object.entries(cur.replies)) {
+        replies[noteId] = Object.fromEntries(Object.entries(answers).filter(([mid]) => !removedSet.has(`reply:${noteId}:${mid}`)));
+      }
+      for (const [id, raw] of Object.entries(activeRecords)) {
+        const rec = asRecord(raw);
+        const [prefix, noteId, ...rest] = id.split(':');
+        const mid = rest.join(':');
+        if (prefix !== 'reply' || rec?.kind !== 'reply' || !validRecordId(noteId) || !validRecordId(mid)) continue;
+        replies[noteId] = { ...replies[noteId], [mid]: rec.reply };
+      }
       return {
         supplies: mergeIdList(cur.supplies, activeRecords, removedSet, { prefix: 'supply:', tagKey: 'kind', tagValue: 'supply' }),
         rules: mergeIdList(cur.rules, activeRecords, removedSet, { prefix: 'rule:', tagKey: 'kind', tagValue: 'rule' }),
         notes: mergeIdList(cur.notes, activeRecords, removedSet, { prefix: 'note:', tagKey: 'kind', tagValue: 'note' }),
         presence,
+        replies,
       };
     },
   });
@@ -1328,7 +1348,7 @@ export function clearSyncedDomainStores(): void {
     remindersStore.restore({ entities: [], items: [], logs: [] });
     petsStore.restore({ pets: [], tasks: [], logs: [] });
     healthStore.restore({ profiles: {}, vaccines: [], allergies: [], conditions: [], checkups: [], appointments: [] });
-    flatshareStore.restore({ supplies: [], rules: [], notes: [], presence: {} });
+    flatshareStore.restore({ supplies: [], rules: [], notes: [], presence: {}, replies: {} });
     gamesRecordsStore.restore({});
     weatherSettings.set(() => ({ places: [], activeId: undefined }));
     departuresStore.set((cur) => ({ ...cur, stops: [], routes: [], home: undefined }));

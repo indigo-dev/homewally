@@ -160,7 +160,7 @@ Developers can [simulate a read-only Firebase inventory check](docs/BACKENDS.md#
   - **Reminders:** recurring maintenance & deadline tracker (car, appliances, contracts, documents) with configurable lead times.
   - **Pets:** per-pet profiles, feeding/care schedules, vet & chip info and completion logs.
   - **Health:** discreet per-person health records (vaccines, checkups, allergies, conditions, appointments) with privacy-first single-profile view.
-  - **Flatshare board:** tap a flatmate to set or clear their status. The widget counts only people marked at home or hosting guests.
+  - **Flatshare board:** pull the line up for “getting louder” or down for “quiet please”, and flatmates answer with a tap. Tap a flatmate to send them home or out. The widget counts only people marked at home or hosting guests.
     Pin shared or signed notes, send low supplies to the shopping list and open **All supplies** or **All house rules** to manage entries.
     Delete from the editor and use **Undo** to restore an entry.
   - See the [Wapp SDK guide](docs/WAPPS.md) and [submission instructions](CONTRIBUTING.md).
