@@ -18,7 +18,8 @@ export const AgendaView = memo(function AgendaView({
   marks,
   onCreateEvent,
   singleDay,
-}: ViewProps & { singleDay?: boolean }) {
+  span,
+}: ViewProps & { singleDay?: boolean; /** Shows exactly this many days, including free ones. */ span?: number }) {
   const { memberById } = useStore();
   useLanguage(); // memo: re-render on a language change, too
   const minuteNow = useMinute();
@@ -28,7 +29,7 @@ export const AgendaView = memo(function AgendaView({
   // One pass over the events, bucketed by day (instead of filtering all events for every day).
   const groups = useMemo(() => {
     const start = startOfDay(date);
-    const days = singleDay ? 1 : AGENDA_DAYS;
+    const days = singleDay ? 1 : (span ?? AGENDA_DAYS);
     const end = addDays(start, days);
     const buckets = new Map<string, CalEvent[]>();
     for (const e of events) {
@@ -42,8 +43,8 @@ export const AgendaView = memo(function AgendaView({
     }
     return Array.from({ length: days }, (_, i) => addDays(start, i))
       .map((d) => ({ d, list: buckets.get(dayKey(d)) ?? [] }))
-      .filter((g) => singleDay || g.list.length > 0 || dayKey(g.d) === todayKey || !!marks.get(dayKey(g.d))?.publicNames.length);
-  }, [date, events, todayKey, marks, singleDay]);
+      .filter((g) => singleDay || span || g.list.length > 0 || dayKey(g.d) === todayKey || !!marks.get(dayKey(g.d))?.publicNames.length);
+  }, [date, events, todayKey, marks, singleDay, span]);
 
   return (
     <div className="agenda">
@@ -56,6 +57,7 @@ export const AgendaView = memo(function AgendaView({
         return (
           <section
             key={d.toISOString()}
+            data-day={dayKey(d)}
             className={`agenda-day ${today ? 'today' : ''}`}
             onPointerDown={(e) => dayPress.onPointerDown(d, e)}
             onPointerMove={dayPress.onPointerMove}

@@ -298,6 +298,7 @@ export const de = {
     wappStore: 'Wapps Store öffnen',
     addWapp: 'Wapp hinzufügen',
     wapps: 'Wapps',
+    allWapps: 'Alle Wapps',
     noActiveWapps: 'Noch keine weiteren Wapps aktiv.',
     moreActions: 'Weitere Aktionen',
     memberSelect: 'Person auswählen',

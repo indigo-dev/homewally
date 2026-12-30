@@ -291,7 +291,7 @@
   }
   .bday-grid {
     display: grid;
-    grid-template-columns: repeat(auto-fill, minmax(min(100%, 310px), 1fr));
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, 350px), 1fr));
     gap: 16px;
   }
   .bday-card {
@@ -362,7 +362,7 @@
     opacity: 0.78;
   }
   .bday-card-cal-yr {
-    font-size: 0.62rem;
+    font-size: 0.7rem;
     font-weight: 700;
     opacity: 0.65;
   }
@@ -862,6 +862,25 @@
     }
   }
 
+  /* Portrait tablets: the search moves below, so both tabs stay visible */
+  @media (min-width: 641px) and (max-width: 900px) {
+    .bday-mod .wapp-toolbar:has(.vtabs) {
+      display: grid;
+      grid-template-columns: minmax(0, 1fr) auto auto;
+      gap: 10px 8px;
+    }
+    .bday-mod .vtabs {
+      justify-self: start;
+      max-width: 100%;
+    }
+    .bday-mod .vtabs + .wapp-toolbar-actions {
+      display: contents;
+    }
+    .bday-mod .vtabs + .wapp-toolbar-actions .bday-search-wrap {
+      grid-area: 2 / 1 / 3 / -1;
+      max-width: none;
+    }
+  }
   @media (max-width: 640px) {
     .bday-mod .wapp-toolbar:has(.vtabs) {
       display: grid;

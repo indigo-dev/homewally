@@ -144,6 +144,29 @@
     -webkit-user-select: none;
     touch-action: pan-x pan-y;
   }
+  /* Landscape tablets: the weekly evaluation fits below the timeline */
+  @media (min-width: 641px) and (max-height: 920px) {
+    .trn-track .trn-day-card {
+      min-height: 236px;
+      padding: 14px 18px;
+    }
+    .trn-track .trn-day-head {
+      padding-bottom: 8px;
+      margin-bottom: 8px;
+    }
+    .trn-track .trn-day-orb {
+      width: 48px;
+      height: 48px;
+      border-radius: 14px;
+      font-size: 1.6rem;
+    }
+    .trn-track .trn-day-single {
+      gap: 4px;
+    }
+    .trn-track .trn-single-body {
+      gap: 3px;
+    }
+  }
   .trn-track::-webkit-scrollbar {
     display: none;
   }
@@ -602,7 +625,7 @@
     font-weight: 500;
     color: var(--muted);
   }
-  .trn-cat-grid {
+  .trn-wcat-grid {
     display: grid;
     grid-template-columns: repeat(2, minmax(0, 1fr));
     gap: 12px 20px;
@@ -701,7 +724,7 @@
     .trn-week-hero .trn-ring {
       align-self: center;
     }
-    .trn-cat-grid {
+    .trn-wcat-grid {
       grid-template-columns: minmax(0, 1fr);
     }
   }

@@ -1004,6 +1004,22 @@
     font-weight: 700;
     color: var(--muted);
   }
+  @media (min-width: 861px) and (max-width: 1180px) {
+    /* Unequal columns: do not stretch the event tiles to the neighbour's height */
+    .prep-overview-cols {
+      align-items: start;
+    }
+    .prep-incident-col,
+    .prep-house-section {
+      height: auto;
+    }
+    .prep-num-grid {
+      grid-template-columns: 1fr 0.8fr 1.3fr;
+    }
+    .prep-num-grid .prep-num-tile {
+      padding-inline: 4px;
+    }
+  }
   .prep-house-grid {
     flex: 1;
     display: grid;

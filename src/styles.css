@@ -701,12 +701,11 @@
   }
   .tg-allday .tg-gutter {
     font-size: 0.7rem;
-    padding: 6px 6px 6px 4px;
+    letter-spacing: -0.02em;
+    padding: 6px 2px 6px 4px;
     text-align: left;
     white-space: nowrap;
     overflow: hidden;
-    mask-image: linear-gradient(to right, #000 0%, #000 calc(100% - 10px), transparent 100%);
-    -webkit-mask-image: linear-gradient(to right, #000 0%, #000 calc(100% - 10px), transparent 100%);
   }
   .tg-dayhead {
     min-height: 44px;
@@ -1227,6 +1226,65 @@
     content-visibility: auto;
     contain-intrinsic-size: auto 260px;
     contain: layout paint style;
+  }
+  /* Week on narrow tablets: day strip above the agenda of these seven days */
+  .week-agenda {
+    height: 100%;
+    display: flex;
+    flex-direction: column;
+  }
+  .week-agenda .agenda {
+    flex: 1;
+    min-height: 0;
+    height: auto;
+  }
+  /* Seven days only; skipped off-screen days would make jumps to a day inexact */
+  .week-agenda .agenda-day {
+    content-visibility: visible;
+  }
+  .week-strip {
+    flex: none;
+    display: grid;
+    grid-template-columns: repeat(7, minmax(0, 1fr));
+    gap: 6px;
+    padding: 12px 14px;
+    border-bottom: 1px solid var(--line);
+  }
+  .week-strip-day {
+    min-height: 64px;
+    padding: 6px 2px;
+    border-radius: 14px;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 2px;
+    color: var(--muted);
+    font-size: 0.8rem;
+    font-weight: 600;
+  }
+  .week-strip-day strong {
+    color: var(--text);
+    font-size: 1.2rem;
+    line-height: 1.1;
+    font-variant-numeric: tabular-nums;
+  }
+  .week-strip-day.today {
+    background: color-mix(in srgb, var(--accent) 14%, var(--surface-2));
+  }
+  .week-strip-day.today strong {
+    color: var(--accent-ink, var(--accent));
+  }
+  .week-strip-dots {
+    height: 6px;
+    display: flex;
+    gap: 3px;
+  }
+  .week-strip-dots i {
+    width: 6px;
+    height: 6px;
+    border-radius: 50%;
+    background: var(--muted);
   }
   .agenda-date {
     display: flex;
@@ -3644,6 +3702,60 @@
     .module-nav-scroll::-webkit-scrollbar {
       display: none;
     }
+    .module-nav-rail {
+      --rail-bg: var(--sidebar, var(--sheet, var(--surface)));
+      position: relative;
+      flex: 0 1 auto;
+      min-height: 0;
+      display: flex;
+      flex-direction: column;
+    }
+    /* Overlays instead of a mask on the scroller, which would repaint on every scroll frame */
+    .module-nav-rail::before,
+    .module-nav-rail::after {
+      content: '';
+      position: absolute;
+      inset-inline: 0;
+      z-index: 2;
+      height: 30px;
+      pointer-events: none;
+      opacity: 0;
+      transition: opacity 0.16s ease;
+    }
+    .module-nav-rail::before {
+      top: 0;
+      background: linear-gradient(var(--rail-bg), transparent);
+    }
+    .module-nav-rail::after {
+      bottom: 0;
+      background: linear-gradient(transparent, var(--rail-bg));
+    }
+    .module-nav-rail:is([data-more='up'], [data-more='both'])::before,
+    .module-nav-rail:is([data-more='down'], [data-more='both'])::after {
+      opacity: 1;
+    }
+    /* This rail has no surface of its own */
+    [data-style='classic'] .module-nav-rail {
+      --rail-bg: var(--bg);
+    }
+    /* Same place and height for "+" and "All" */
+    .module-nav-foot {
+      flex: none;
+      margin-top: auto;
+      display: flex;
+      justify-content: center;
+    }
+    .module-nav .module-nav-foot .module-btn {
+      height: 64px;
+    }
+    /* May use the full rail width, so names such as „Medikamente“ stay complete */
+    .module-nav .module-label {
+      flex: none;
+      width: 82px;
+      max-width: none;
+      font-size: 0.75rem;
+      letter-spacing: -0.02em;
+    }
     .module-nav.compact {
       gap: 6px;
     }
@@ -3655,12 +3767,32 @@
       gap: 2px;
     }
     .module-nav.compact .module-btn {
-      padding: 6px 4px 5px;
+      padding: 6px 0 5px;
       gap: 2px;
-      font-size: 0.7rem;
     }
     .module-btn {
       flex: none;
+    }
+  }
+  /* Phones in landscape: leave room for the open Wapp between the fixed places */
+  @media (min-width: 641px) and (max-height: 480px) {
+    .module-nav.compact .module-nav-pinned {
+      gap: 0;
+      padding-block: 2px;
+    }
+    .module-nav.compact .module-nav-pinned .module-btn {
+      min-height: 44px;
+      height: 44px;
+      padding-block: 0;
+    }
+    .module-nav.compact {
+      gap: 2px;
+    }
+    .module-nav.compact .module-nav-foot .module-btn {
+      height: 44px;
+    }
+    .module-nav.compact .module-nav-foot .module-label {
+      display: none;
     }
   }
   .module-btn {
@@ -3960,7 +4092,7 @@
     font-weight: 650;
   }
   .tt-off {
-    font-size: 0.66rem;
+    font-size: 0.7rem;
     font-weight: 650;
     color: var(--school-text);
     background: color-mix(in srgb, var(--school-text) 12%, transparent);
@@ -3997,7 +4129,7 @@
     border: 1px solid var(--line);
   }
   .tt-time small {
-    font-size: 0.66rem;
+    font-size: 0.7rem;
     color: var(--muted);
     font-variant-numeric: tabular-nums;
   }
@@ -4017,7 +4149,7 @@
     background: linear-gradient(90deg, transparent, var(--line-strong), transparent);
   }
   .tt-break-pill {
-    font-size: 0.65rem;
+    font-size: 0.7rem;
     font-weight: 650;
     letter-spacing: 0.03em;
     color: var(--muted);
@@ -4149,7 +4281,7 @@
     letter-spacing: -0.01em;
   }
   .tt-double {
-    font-size: 0.62rem;
+    font-size: 0.7rem;
     font-weight: 750;
     font-variant-numeric: tabular-nums;
     padding: 1px 6px;
@@ -6121,6 +6253,25 @@
     font-weight: 700;
   }
 
+  @media (min-width: 641px) {
+    /* With or without the person bar: title and tabs keep their height when the Wapp changes */
+    .topbar {
+      min-height: 54px;
+    }
+  }
+  @media (min-width: 641px) and (max-width: 900px) {
+    /* All calendar views stay visible in portrait */
+    .cal-toolbar .vtabs-btn {
+      padding-inline: 10px;
+    }
+    .cal-toolbar .wapp-primary-btn {
+      width: 44px;
+      padding: 0;
+    }
+    .cal-toolbar .wapp-primary-label {
+      display: none;
+    }
+  }
   @media (max-width: 640px) {
     .wapp-toolbar {
       gap: 8px;
@@ -6303,6 +6454,26 @@
     box-shadow: 0 -16px 48px rgba(0, 0, 0, 0.28);
     padding: 10px 16px 14px;
     animation: hwSheetUp 0.22s cubic-bezier(0.2, 0.8, 0.2, 1);
+  }
+  /* Tablet: the same selection opens beside the rail, next to the button that opened it */
+  .wapps-sheet-backdrop.from-rail {
+    justify-content: flex-start;
+    padding: 18px 18px max(18px, env(safe-area-inset-bottom)) calc(116px + env(safe-area-inset-left));
+  }
+  .wapps-sheet-rail {
+    max-width: 600px;
+    max-height: min(100%, 680px);
+    padding: 16px 18px 14px;
+    border: 1px solid var(--line-strong);
+    border-radius: 24px;
+    box-shadow: 0 18px 56px rgba(0, 0, 0, 0.28);
+  }
+  .wapps-sheet-rail .wapps-sheet-head {
+    cursor: default;
+    touch-action: auto;
+  }
+  .wapps-sheet-rail .wapps-sheet-grid {
+    grid-template-columns: repeat(auto-fill, minmax(118px, 1fr));
   }
   .wapps-sheet-head {
     display: flex;

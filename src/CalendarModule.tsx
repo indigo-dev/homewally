@@ -37,6 +37,7 @@ import { TimeGridView } from './views/TimeGridView';
 import { MonthView } from './views/MonthView';
 import { YearView } from './views/YearView';
 import { AgendaView } from './views/AgendaView';
+import { WeekAgendaView } from './views/WeekAgendaView';
 import { onMinute, useToday } from './lib/clock';
 import { onCalendarRequest } from './lib/calendarNav';
 import { t } from './i18n';
@@ -56,6 +57,8 @@ export function CalendarModule({ reloadKey, settingsOpen, onSettings, onOpenTime
   const [liveDays, setLiveDays] = useState<number | null>(null);
   const nDays = liveDays ?? settings.multiDays;
   const phone = useIsPhone();
+  /** Seven columns are unreadable on portrait tablets: the week becomes a day strip with an agenda. */
+  const narrow = useIsPhone(900);
   const [view, setView] = useSessionTab<ViewMode>('calendar', settings.defaultView);
   const activeView: ViewMode = phone && view === 'week' ? 'agenda' : view;
   const [date, setDate] = useSessionState('calendar:date', () => anchorForView(activeView, new Date(), settings.weekStartsOn));
@@ -210,7 +213,7 @@ export function CalendarModule({ reloadKey, settingsOpen, onSettings, onOpenTime
       if (n <= 1) {
         setLiveDays(null);
         setView('day');
-      } else if (n >= 7 && !phone) {
+      } else if (n >= 7 && !narrow) {
         setLiveDays(null);
         setView('week');
       } else {
@@ -223,7 +226,7 @@ export function CalendarModule({ reloadKey, settingsOpen, onSettings, onOpenTime
         }
       }
     },
-    [phone, settings.multiDays, updateSettings, setDate, setView],
+    [narrow, settings.multiDays, updateSettings, setDate, setView],
   );
 
   // is today currently visible on screen?
@@ -297,9 +300,9 @@ export function CalendarModule({ reloadKey, settingsOpen, onSettings, onOpenTime
           {banner} <span className="muted">{t('common.tapToClose')}</span>
         </div>
       )}
-      <main className="view" data-vt-section {...(activeView === 'agenda' ? swipe : {})}>
+      <main className="view" data-vt-section {...(activeView === 'agenda' || (narrow && activeView === 'week') ? swipe : {})}>
         {/* one slot for all time-grid views so a pinch gesture survives switching between them */}
-        {(activeView === 'day' || activeView === 'days' || activeView === 'week') && (
+        {(activeView === 'day' || activeView === 'days' || (activeView === 'week' && !narrow)) && (
           <TimeGridView
             {...viewProps}
             days={activeView === 'day' ? 1 : activeView === 'week' ? 7 : nDays}
@@ -308,6 +311,7 @@ export function CalendarModule({ reloadKey, settingsOpen, onSettings, onOpenTime
             onOpenTimetable={onOpenTimetable}
           />
         )}
+        {activeView === 'week' && narrow && <WeekAgendaView {...viewProps} jumpNonce={jumpNonce} />}
         {activeView === 'month' && <MonthView key={jumpNonce} {...viewProps} />}
         {activeView === 'year' && <YearView key={jumpNonce} {...viewProps} yearCols={yearCols} />}
         {activeView === 'agenda' && <AgendaView {...viewProps} />}

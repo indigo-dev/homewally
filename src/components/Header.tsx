@@ -92,7 +92,10 @@ export function Header({
   }, []);
 
   const phone = useIsPhone();
+  const narrow = useIsPhone(1000);
   const isDaysActive = view === 'day' || view === 'days';
+  // Day stepper and arrows together would push tabs out of view on portrait tablets.
+  const stepsInMenu = phone || (narrow && isDaysActive);
   const activeDays = view === 'day' ? 1 : multiDays;
   const activeTab: ViewMode = isDaysActive ? 'days' : view;
   const views = phone ? VIEWS.filter((v) => v !== 'week') : VIEWS;
@@ -136,7 +139,7 @@ export function Header({
           <ViewTabs<ViewMode> options={viewOptions} value={activeTab} ariaLabel={t('nav.calendar')} onChange={onView} />
         </div>
         <div className="wapp-toolbar-actions">
-          {phone ? (
+          {stepsInMenu ? (
             <>
               <button
                 type="button"

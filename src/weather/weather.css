@@ -779,7 +779,7 @@
     display: flex;
     justify-content: space-between;
     margin-top: 4px;
-    font-size: 0.64rem;
+    font-size: 0.7rem;
     font-weight: 700;
     opacity: 0.75;
   }
@@ -1090,7 +1090,7 @@
     overflow: hidden;
     text-overflow: ellipsis;
     white-space: nowrap;
-    font-size: 0.66rem;
+    font-size: 0.7rem;
     font-weight: 800;
     color: var(--accent-ink, var(--accent));
   }
@@ -1134,7 +1134,7 @@
     align-items: center;
     justify-content: space-between;
     gap: 8px;
-    font-size: 0.66rem;
+    font-size: 0.7rem;
     font-weight: 700;
     color: var(--muted);
     font-variant-numeric: tabular-nums;
@@ -1157,7 +1157,7 @@
     min-width: 0;
   }
   .wx-mini-val {
-    font-size: 0.56rem;
+    font-size: 0.7rem;
     font-weight: 800;
     line-height: 1;
     min-height: 0.65rem;
@@ -1220,7 +1220,7 @@
     background: var(--lvl-4);
   }
   .wx-mini-lbl {
-    font-size: 0.6rem;
+    font-size: 0.7rem;
     font-weight: 700;
     color: var(--muted);
     line-height: 1;
@@ -1274,7 +1274,7 @@
     min-width: 0;
   }
   .wx-stats dt {
-    font-size: 0.64rem;
+    font-size: 0.7rem;
     font-weight: 700;
     color: var(--muted);
     white-space: nowrap;
@@ -1292,7 +1292,7 @@
     color: var(--muted);
   }
   .wx-stat-sub {
-    font-size: 0.66rem;
+    font-size: 0.7rem;
     font-weight: 700;
     color: var(--muted);
   }
@@ -1345,7 +1345,7 @@
   }
   .wx-sun-times small {
     display: block;
-    font-size: 0.62rem;
+    font-size: 0.7rem;
     font-weight: 700;
     color: var(--muted);
   }
@@ -1475,7 +1475,7 @@
   }
   .wx-pollen-tag {
     margin: 2px 4px 0 0;
-    font-size: 0.66rem;
+    font-size: 0.7rem;
   }
 
   /* ---------------------------------------------------------------- seven days: a compact list */
@@ -1520,7 +1520,7 @@
     white-space: nowrap;
   }
   .wx-wd-name small {
-    font-size: 0.64rem;
+    font-size: 0.7rem;
     font-weight: 600;
     color: var(--muted);
   }
@@ -1540,7 +1540,7 @@
     white-space: nowrap;
   }
   .wx-wd-rain small {
-    font-size: 0.62rem;
+    font-size: 0.7rem;
     font-weight: 600;
   }
   .wx-wd-rain.on {

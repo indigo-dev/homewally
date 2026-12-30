@@ -28,7 +28,7 @@ HomeWally hilft Familien und WGs, ihren Alltag auf einen Blick zu organisieren. 
 
 ## 2. Aufbau und Orientierung
 
-Auf großen Tablets bleibt der Kern links erreichbar. Übersicht, Kalender und Mein Tag haben feste Plätze, der Launcher erscheint auf unterstützten Geräten. Die sortierbaren aktiven Wapps scrollen separat, auch bei 20 Einträgen. Der Zugang zu weiteren Wapps und Designs im HomeWally Store bleibt eindeutig erreichbar. Auf dem Smartphone rücken die wichtigsten Ziele nach unten, die Wapp-Auswahl bleibt direkt zugänglich.
+Auf großen Tablets bleibt der Kern links erreichbar. Übersicht, Kalender und Mein Tag haben feste Plätze, der Launcher erscheint auf unterstützten Geräten. Die sortierbaren aktiven Wapps scrollen separat, auch bei 20 Einträgen. Weiche Kanten zeigen weitere Einträge, und die geöffnete Wapp ist immer sichtbar. Der unterste Platz ist fest: Passen alle Wapps in die verfügbare Höhe, steht dort das Plus zum HomeWally Store. Passen sie nicht, steht dort „Alle“ und öffnet sämtliche Wapps als Kacheln samt „Wapp hinzufügen“. Entscheidend ist der tatsächliche Platz, keine feste Anzahl. Beschriftungen bleiben auch kompakt mindestens 12 px groß. Der Zugang zu weiteren Wapps und Designs im HomeWally Store bleibt eindeutig erreichbar. Auf dem Smartphone rücken die wichtigsten Ziele nach unten, die Wapp-Auswahl bleibt direkt zugänglich.
 
 | Bereich | Anordnung und Verhalten |
 | --- | --- |

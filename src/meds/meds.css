@@ -1046,11 +1046,6 @@
     gap: 16px;
     align-items: start;
   }
-  .med-support:has(> :only-child) {
-    max-width: 780px;
-    width: 100%;
-    align-self: center;
-  }
   .med-low-name,
   .med-low-actions,
   .med-stock-top {

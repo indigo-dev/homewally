@@ -516,7 +516,26 @@ async function checkFrame(cdp, sessionId, cfg, mod) {
     await key('Escape', 27);
     await evaluate("await paint();find('.phone-nav-wapps:focus');await click('.phone-nav-wapps')");
     await resize(1024, 768);
-    await evaluate("find('.module-nav-scroll')");
+    // Rail: the open Wapp is visible and the last place stays inside. Too little height turns "+" into "All" with the same tiles.
+    const checkRail = `
+      for (let i=0;i<30;i++) await paint();
+      const box = find('.module-nav-scroll').getBoundingClientRect();
+      const open = find('.module-nav-scroll .module-btn.active').getBoundingClientRect();
+      if (open.top < box.top - 1 || open.bottom > box.bottom + 1) throw new Error('Open Wapp is outside the visible rail');
+      const last = find('.module-nav-foot .module-btn').getBoundingClientRect();
+      if (last.height < 44 || last.bottom > innerHeight || last.top < box.bottom - 1) throw new Error('Last rail place is not reachable');
+    `;
+    await evaluate(checkRail);
+    await resize(1024, 420);
+    await evaluate(
+      checkRail +
+        "await click('.module-btn-all');find('.wapps-sheet-rail .wapps-sheet-add');find('.wapps-sheet-close:focus');find('.wapps-sheet-tile.active');",
+    );
+    await key('Escape', 27);
+    // Focus returns once the closing animation has ended.
+    await evaluate(
+      "for (let i=0;i<60 && !document.querySelector('.module-btn-all:focus');i++) await paint();find('.module-btn-all:focus')",
+    );
     await resize(cfg.width, cfg.height);
     await evaluate("find('.phone-nav-wapps[aria-expanded=false]')");
     // Swiping the bar opens the neighbour, swiping back returns; neither may trigger the button underneath.

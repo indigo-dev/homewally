@@ -346,7 +346,7 @@ export function TrainingModule({ onSettings }: { onSettings: () => void }) {
             {stats.weekByCategory.length === 0 ? (
               <p className="muted small">{t('training.trendsEmpty')}</p>
             ) : (
-              <div className="trn-cat-grid">
+              <div className="trn-wcat-grid">
                 {stats.weekByCategory.map((row) => {
                   const meta = CATEGORY_META[row.category];
                   const planPct = Math.round((row.totalMinutes / maxWeekCatMinutes) * 100);

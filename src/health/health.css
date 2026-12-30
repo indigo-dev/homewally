@@ -86,6 +86,12 @@
     grid-template-columns: repeat(auto-fit, minmax(min(100%, 156px), 1fr));
     gap: 12px;
   }
+  @media (min-width: 641px) {
+    /* Four people share one row */
+    .hlth-private-grid {
+      grid-template-columns: repeat(auto-fit, minmax(136px, 1fr));
+    }
+  }
   .hlth-private-card {
     min-height: 124px;
     padding: 18px 14px;

@@ -295,6 +295,7 @@ export const en: Messages = {
     wappStore: 'Open Wapps Store',
     addWapp: 'Add Wapp',
     wapps: 'Wapps',
+    allWapps: 'All Wapps',
     noActiveWapps: 'No additional active Wapps yet.',
     moreActions: 'More actions',
     memberSelect: 'Select person',
