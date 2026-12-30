@@ -214,35 +214,50 @@ async function checkFrame(cdp, sessionId, cfg, mod) {
   }
   if (mod === 'timer') {
     await evaluate(`
-      const state = () => JSON.parse(localStorage.getItem('fc.timer'));
-      await click('.tm-preset');
-      if(state().activeTimers.length!==1 || state().activeTimers[0].started) throw new Error('Preset ignored disabled auto-start');
-      await click('.tm-start-btn');
-      if(state().activeTimers.length!==1 || !state().activeTimers[0].started || state().activeTimers[0].paused) throw new Error('Explicit start on big dial failed');
-      const viewport = find('.tm-scroll').getBoundingClientRect();
-      const buttons = [...document.querySelectorAll('.tm-ctrl-btn,.tm-start-btn,.tm-step-pill')];
-      for(const el of buttons){
+      const state = () => JSON.parse(localStorage.getItem('fc.timer')||'{"activeTimers":[],"sessions":[]}');
+      const svg = find('.tm-disc svg'), box = svg.getBoundingClientRect();
+      svg.setPointerCapture=()=>{};
+      const send=(type,min)=>{const a=min/60*Math.PI*2,r=box.width*0.4;svg.dispatchEvent(new PointerEvent(type,{bubbles:true,pointerId:7,button:0,clientX:box.left+box.width/2+Math.sin(a)*r,clientY:box.top+box.height/2-Math.cos(a)*r}))};
+      send('pointerdown',15);send('pointermove',20);await paint();
+      if(state().activeTimers.length) throw new Error('Timer started before the disc was let go');
+      send('pointerup',20);await paint();await paint();
+      if(state().activeTimers.length!==1||state().activeTimers[0].totalSec!==1200) throw new Error('Winding up did not start 20 minutes');
+      for(const el of document.querySelectorAll('.tm-controls button,.tm-hub')){
         const r=el.getBoundingClientRect();
-        if(r.width<44 || r.height<44 || r.bottom>viewport.bottom+1 || r.top<viewport.top-1)
-          throw new Error('Timer action too small or out of view: '+el.textContent);
+        if(r.width<44||r.height<44||r.bottom>innerHeight+1||r.top<0) throw new Error('Timer action too small or out of view: '+el.textContent);
       }
-      await click('.tm-finish-btn');
-      if(state().activeTimers.length!==0 || state().sessions.length!==1) throw new Error('Finishing single dial timer failed');
-      await click('.tm-history-trigger');
-      await click('.tm-row-btn:last-child');
-      if(state().sessions.length) throw new Error('Timer history single deletion failed');
-      await click('dialog .app-toast-action button');
-      if(state().sessions.length!==1) throw new Error('Timer history undo failed');
-      await click('.tm-clear-btn');
-      if(document.querySelectorAll('dialog[open]').length!==1) throw new Error('Stacked timer dialogs');
-      await click('.confirm-actions button');
-      await click('.tm-row-btn');
-      if(state().activeTimers.length!==1 || state().activeTimers[0].started) throw new Error('Timer repeat ignored auto-start or single-timer mode');
-      await click('.tm-history-trigger');
-      await click('.tm-clear-btn');
+      const running=state().activeTimers[0].id;
+      await click('.tm-quick');
+      if(state().activeTimers[0].id!==running) throw new Error('A quick start replaced the running timer without asking');
       await click('.confirm-actions .danger');
-      if(state().sessions.length!==0) throw new Error('Timer clear all history failed');
-      if(document.querySelector('.tm-history-modal')) throw new Error('Timer history modal stayed open after clearing');
+      if(state().activeTimers.length!==1||state().activeTimers[0].id===running) throw new Error('Replacing the timer failed');
+      await click('.tm-cancel');
+      if(state().activeTimers.length) throw new Error('Cancelling failed');
+      await click('.app-toast-action button');
+      if(state().activeTimers.length!==1) throw new Error('Undo of cancelling failed');
+      await click('.tm-cancel');
+    `);
+  }
+  if (mod === 'cycle') {
+    await evaluate(`
+      if(document.querySelector('.cyc-rings')) throw new Error('Cycle data visible before a profile was chosen');
+      const logs=()=>JSON.parse(localStorage.getItem('fc.cycle')||'{"logs":[]}').logs;
+      await click('.cyc-private-card');
+      const drop=find('.cyc-drop');
+      drop.setPointerCapture=()=>{};
+      const box=drop.getBoundingClientRect(),x=box.left+box.width/2,y=box.top+box.height/2;
+      const send=(type,dy)=>drop.dispatchEvent(new PointerEvent(type,{bubbles:true,pointerId:7,button:0,clientX:x,clientY:y-dy}));
+      send('pointerdown',0);send('pointermove',4);send('pointermove',72);await paint();
+      if(logs().length) throw new Error('The drop saved before it was let go');
+      send('pointerup',72);await paint();
+      if(logs().length!==1||logs()[0].flow!=='medium') throw new Error('Pulling the drop did not record the bleeding');
+      if(document.querySelectorAll('.cyc-ring').length!==1) throw new Error('First start does not form a ring');
+      await click('.app-toast-action button');
+      if(logs().length||document.querySelector('.cyc-ring')) throw new Error('Undo keeps the recorded bleeding');
+      const small=[...document.querySelectorAll('.cyc-mod button')].filter(b=>b.offsetWidth<44||b.offsetHeight<44);
+      if(small.length) throw new Error('Small cycle touch target: '+small[0].textContent);
+      const scroll=find('.cyc-scroll');
+      if(scroll.scrollWidth>scroll.clientWidth+1) throw new Error('Cycle view wider than its viewport');
     `);
   }
   if (mod === 'weather') {
@@ -264,6 +279,12 @@ async function checkFrame(cdp, sessionId, cfg, mod) {
       find('dialog .wx-tile-wind .wx-tile-head > h3:first-child');
       await click('.wx-detail-head button');
       await click('.wx-now-reset');
+      const nowText=find('.wx-now-read').innerText,cardHeight=find('.wx-now').offsetHeight;
+      document.querySelectorAll('.wx-tl-col')[3].click();await paint();
+      if(find('.wx-now-read').innerText===nowText||!find('.wx-now-reset').matches('.back'))throw new Error('Weather window does not follow the chosen hour');
+      if(find('.wx-now').offsetHeight!==cardHeight)throw new Error('Weather window changes its height with the hour');
+      await click('.wx-now-reset');
+      if(find('.wx-now-read').innerText!==nowText)throw new Error('Weather window did not return to now');
       if(find('.wx-wd.on')!==days[0])throw new Error('Weather did not return to today');
     `);
   }
@@ -358,7 +379,7 @@ async function checkFrame(cdp, sessionId, cfg, mod) {
       const tabs = [...document.querySelectorAll('.med-mod .vtabs-btn')];
       if (tabs.length !== 2 || tabs.some(tab=>tab.textContent.includes('Verlauf'))) throw new Error('History must stay outside the tab list');
       await click('.med-date button:last-child');
-      if (document.querySelector('.med-box-dose .btn') || !find('.med-preview')) throw new Error('Future date must be read only');
+      if (document.querySelector('.med-box-dose button') || !find('.med-preview')) throw new Error('Future date must be read only');
       await click('.med-return');
       await click('.med-mod .vtabs-btn:last-child');
       find('.med-plan-grid');
@@ -374,7 +395,7 @@ async function checkFrame(cdp, sessionId, cfg, mod) {
         throw new Error('Closing history lost the plan context');
       await click('.med-mod .vtabs-btn:first-of-type');
       if (JSON.stringify(state()) !== initialMeds) throw new Error('Navigation changed doses or supplies');
-      const confirm = '.med-box-dose .btn';
+      const confirm = '.med-box-dose .med-pack';
       await click(confirm);
       await click(confirm);
       if (!find('.med-box-dose').innerText.includes('Morning') || state().logs.length !== 1 ||
@@ -641,7 +662,19 @@ async function main() {
       { name: 'phone-minimum-dark', width: 360, height: 740, mobile: true, style: 'minimum', mode: 'dark' },
     ];
 
-    const modulesToCheck = ['dashboard', 'calendar', 'myday', 'pinboard', 'shopping', 'timer', 'waste', 'meds', 'flatshare', 'weather'];
+    const modulesToCheck = [
+      'dashboard',
+      'calendar',
+      'myday',
+      'pinboard',
+      'shopping',
+      'timer',
+      'waste',
+      'meds',
+      'flatshare',
+      'weather',
+      'cycle',
+    ];
 
     for (const cfg of matrix) {
       await cdp.send(
@@ -732,7 +765,7 @@ async function main() {
         },
         selectedMembers: [],
         timer: { activeTimers: [], sessions: [] },
-        'timer.settings': { autoStart: false, announceOnFinish: false },
+        'timer.settings': { announceOnFinish: false },
         miniapps: {
           builtInEnabled: {
             pinboard: true,
@@ -742,6 +775,7 @@ async function main() {
             waste: true,
             flatshare: true,
             weather: true,
+            cycle: true,
           },
           builtInMembers: { meds: ['m0', 'm2'], flatshare: ['m0', 'm1', 'm2'] },
         },

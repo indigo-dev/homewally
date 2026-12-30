@@ -1,7 +1,7 @@
 import { isBuiltInMiniAppEnabled, miniAppsStore } from '../modules/miniAppsStore';
 import { onMinute } from './clock';
 import { configStore } from './config';
-import { fetchIcs, proxyOf } from './events';
+import { fetchIcs, proxyOf } from './icsFetch';
 import { WASTE_ICS_SYNC_INTERVAL_MS, sanitizeWasteSettings, syncWasteFromIcs, wasteSettingsStore, wasteStore } from './waste';
 
 /** Pause after a failed attempt, so an offline device neither hammers the server nor waits 12 hours. */

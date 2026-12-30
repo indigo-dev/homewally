@@ -28,7 +28,9 @@ Niemanden aus Familie, Freundes- oder Nachbarschaftskreis vergessen – und vor 
 - **Geschenke direkt am Anlass mitdenken:** Ideen sammeln, Favoriten markieren, Beschaffungsstand festhalten (z. B. Idee, geplant, gekauft, verpackt) und klären, wer sich im Haushalt kümmert.
 - **Offen für alle Festtage:** Neben Geburtstagen auch Hochzeitstage, Namenstage, Weihnachten oder andere wiederkehrende Familientermine ohne Verrenkungen abbilden.
 - **Unkomplizierte Pflege ohne Pflichtballast:** Ein Eintrag funktioniert auch dann sauber, wenn nur Tag und Monat, aber kein Geburtsjahr bekannt sind; kurze persönliche Notizen (Vorlieben, Kleidergröße, Allergien) finden direkt Platz.
-- **Zuverlässiger Spoiler-Schutz:** Geschenkpläne für Haushaltsmitglieder bleiben vor den jeweils Beschenkten verborgen.
+- **Zuverlässiger Spoiler-Schutz:** Geschenkpläne für Haushaltsmitglieder bleiben vor den jeweils Beschenkten verborgen. Auf einem gemeinsamen Gerät erscheinen sie erst nach bewusstem Öffnen, vorher auch ohne Hinweis auf ihre Anzahl.
+- **Ein Leben in Geburtstagen:** Frühere Geburtstage lassen sich durchgehen und mit dem Geschenk von damals ergänzen. Kurz nach dem Fest wird einmal unaufdringlich danach gefragt.
+- **Der Tag selbst ist etwas Besonderes:** Am Geburtstag gibt es gemeinsam etwas zu tun, das zum Feiern gehört und nicht nur anzeigt, dass gefeiert wird.
 
 ## 5. Ausdrückliche Nicht-Erwartungen
 - **Kein Kontakt- oder CRM-System:** Keine Adressverwaltung mit Berufsdaten, Sozialprofilen, Beziehungsgraphen oder Zwangsimporten aus fremden Netzwerken.

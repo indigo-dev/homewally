@@ -5,7 +5,7 @@ const nativeGetText = vi.fn();
 vi.mock('../native/platform', () => ({ capabilities: { nativeHttp: true } }));
 vi.mock('../native/http', () => ({ nativeGetText: (url: string) => nativeGetText(url) }));
 
-const { fetchIcs } = await import('./events');
+const { fetchIcs } = await import('./icsFetch');
 const ICS = 'BEGIN:VCALENDAR\r\nEND:VCALENDAR\r\n';
 
 afterEach(() => nativeGetText.mockReset());

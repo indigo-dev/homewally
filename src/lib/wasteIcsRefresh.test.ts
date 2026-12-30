@@ -1,10 +1,10 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { miniAppsStore } from '../modules/miniAppsStore';
-import { fetchIcs } from './events';
+import { fetchIcs } from './icsFetch';
 import { defaultWasteSettings, defaultWasteState, wasteSettingsStore, wasteStore } from './waste';
 import { refreshWasteIcsIfDue, startWasteIcsRefresh } from './wasteIcsRefresh';
 
-vi.mock('./events', async (original) => ({ ...(await original<typeof import('./events')>()), fetchIcs: vi.fn() }));
+vi.mock('./icsFetch', async (original) => ({ ...(await original<typeof import('./events')>()), fetchIcs: vi.fn() }));
 
 const fetchMock = vi.mocked(fetchIcs);
 const HOUR = 60 * 60_000;

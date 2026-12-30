@@ -1,6 +1,7 @@
 import { dayKey, fmt, isoWeek } from '../../lib/dates';
-
-import { canShowWeather, deg, describe, useHomeWeather, weatherIsStale } from '../../lib/weather';
+import { SourceIcon } from '../../components/SourceIcon';
+import { useSourceData } from '../../modules/dataSources';
+import '../../modules/registerDataSources';
 import { hhmm, useDash, type WidgetProps } from './shared';
 import { useMinute } from '../../lib/clock';
 import { t } from '../../i18n';
@@ -8,14 +9,14 @@ import { t } from '../../i18n';
 export function ClockWidget({ size }: WidgetProps) {
   const { marks } = useDash();
   const now = useMinute();
-  const { data } = useHomeWeather();
+  const { data: weather, feed } = useSourceData('weather');
   const today = dayKey(now);
   const m = marks.get(today);
   const special = m?.publicNames[0] ?? m?.schoolNames[0];
-  const freshData = data && canShowWeather(data, today) && !weatherIsStale(data, now) ? data : null;
-  const cur = freshData && describe(freshData.current.code, freshData.current.isDay);
+  const cur = weather?.now;
   return (
     <div className={`dw-clock ${size}`}>
+      {size !== 's' && feed}
       <div className="dw-clock-time">{hhmm(now)}</div>
       <div className="dw-clock-day">{fmt(now, { weekday: 'long' })}</div>
       <div className="dw-clock-date">
@@ -24,9 +25,9 @@ export function ClockWidget({ size }: WidgetProps) {
       </div>
       {size !== 's' && (special || cur) && (
         <div className="dw-clock-extra">
-          {cur && freshData && (
+          {cur && (
             <span>
-              {cur.icon} {deg(freshData.current.temp)}
+              <SourceIcon icon={cur.icon} /> {Math.round(cur.temp)}°
             </span>
           )}
           {special && <span className="dw-clock-special">🎉 {special}</span>}

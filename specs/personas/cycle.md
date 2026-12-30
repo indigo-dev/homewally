@@ -24,7 +24,8 @@
 
 ## 4. Kern-Erwartungen
 - **Sekundenschnelles Erfassen und Korrigieren:** Beginn, Dauer und Ende einer Blutung lassen sich direkt eintragen, verschieben oder wieder entfernen, ohne Rechenfehler in der Historie.
-- **Ehrliche Historie und realistische Prognose:** Zeigt vergangene Zyklen mit tatsächlicher Dauer und leitet daraus eine nachvollziehbare Vorschau ab, die Schwankungsbreiten transparent macht statt falsche Exaktheit vorzutäuschen.
+- **Ehrliche Historie und realistische Prognose:** Zeigt vergangene Zyklen mit tatsächlicher Dauer und leitet daraus eine nachvollziehbare Vorschau ab, die Schwankungsbreiten transparent macht statt falsche Exaktheit vorzutäuschen. Der nächste Beginn wird als Zeitraum genannt.
+- **Eigene Muster wiederfinden:** Zu jedem Zyklustag ist ablesbar, was um diesen Tag in früheren Zyklen eingetragen war, als reine Zählung („in 5 von 6 Zyklen“) ohne Deutung.
 - **Freiwillige Zusatznotizen ohne Pflichtballast:** Blutungsstärke, Befinden oder eigene Stichworte sind jederzeit optional erfassbar, werden aber niemals erzwungen.
 - **Sachlicher, respektvoller Umgang:** Neutrale Sprache ohne Klischees, ohne Unterstellung eines Kinderwunsches und ohne belehrende Kommentare bei Abweichungen.
 - **Strenge Trennung pro Person:** Mehrere Personen im selben Haushalt können die Wapp unabhängig voneinander nutzen, ohne gegenseitige Sichtbarkeit.
@@ -39,6 +40,7 @@
 - Zyklusdaten genießen die höchste Vertraulichkeitsstufe im gesamten Haushalt und gehören ausschließlich der jeweiligen Person.
 - Standardmäßig sind keinerlei Zyklusinformationen auf dem gemeinsamen Wand-Tablet, in allgemeinen Tagesübersichten, in der Suche oder über Sprachausgabe sichtbar.
 - Der Zugang muss vor neugierigen Blicken von Kindern, Mitbewohnern oder Gästen geschützt sein; selbst eine Erinnerung darf auf gemeinsamen Geräten nichts Intimes preisgeben.
+- Wer am gemeinsamen Gerät einträgt, kann das eigene Profil freiwillig mit einer PIN schließen. Eine vergessene PIN öffnet niemand anderem die Daten und erlaubt auch kein Löschen im Vorbeigehen. Zuerst wird das eigene Smartphone empfohlen.
 - Eine mögliche Freigabe einzelner Hinweise (etwa für eine Partnerperson) darf ausschließlich aktiv, selektiv und jederzeit widerrufbar erfolgen – niemals als Voreinstellung.
 - Vollständige Datenhoheit im eigenen Haushalt: kein stilles Abfließen an Dritte, klare Export- und vollständige Löschmöglichkeit.
 

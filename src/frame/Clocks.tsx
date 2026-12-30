@@ -1,10 +1,6 @@
-import { useEffect, useMemo, useState, type CSSProperties } from 'react';
+import { useMemo, type CSSProperties } from 'react';
 import type { ClockFace } from '../lib/frame';
-import { useStore } from '../store';
-import { proxyOf, useEvents } from '../lib/events';
-import { useMinute, useToday } from '../lib/clock';
-import { addDays, fmtTime, uses12h } from '../lib/dates';
-import type { CalEvent } from '../types';
+import { uses12h } from '../lib/dates';
 import { wordTime } from '../lib/wordTime';
 import { t } from '../i18n';
 
@@ -158,56 +154,3 @@ function Analog({ face, now, seconds, still }: { face: ClockFace; now: Date; sec
 }
 
 /* ------------------------------------------------------------------ upcoming events */
-
-const MAX_EVENTS = 5;
-
-/** Today's remaining and tomorrow's events of the family, for the screensaver. */
-export function FrameEvents() {
-  const { settings, members, calendars } = useStore();
-  const now = useMinute();
-  const today = useToday();
-  const range = useMemo(() => ({ start: today, end: addDays(today, 2) }), [today]);
-  const [nonce, setNonce] = useState(0);
-  useEffect(() => {
-    const t = setInterval(() => setNonce((n) => n + 1), settings.refreshMinutes * 60_000);
-    return () => clearInterval(t);
-  }, [settings.refreshMinutes]);
-  const { events } = useEvents(range, members, calendars, proxyOf(settings), nonce);
-
-  const colorOf = (e: CalEvent) => members.find((m) => e.memberIds.includes(m.id))?.color;
-  const tomorrow = addDays(today, 1);
-  const visible = events.filter((e) => Boolean(e.birthdayId) || e.memberIds.some((id) => members.some((m) => m.id === id)));
-  const groups: [string, CalEvent[]][] = [
-    [t('common.today'), visible.filter((e) => e.end > now && e.start < tomorrow)],
-    [t('common.tomorrow'), visible.filter((e) => e.start >= tomorrow && e.start < addDays(tomorrow, 1))],
-  ];
-  let left = MAX_EVENTS;
-  const shown = groups
-    .map(([label, list]) => {
-      const take = list.slice(0, left);
-      left -= take.length;
-      return [label, take] as [string, CalEvent[]];
-    })
-    .filter(([, list]) => list.length > 0);
-
-  if (shown.length === 0) return <div className="pf-events pf-events-none">{t('frame.noEvents')}</div>;
-  return (
-    <div className="pf-events">
-      {shown.map(([label, list]) => (
-        <div key={label} className="pf-ev-group">
-          <div className="pf-ev-label">{label}</div>
-          {list.map((e) => {
-            const running = !e.allDay && e.start <= now && e.end > now;
-            return (
-              <div key={e.key} className="pf-ev">
-                <i style={{ background: colorOf(e) }} />
-                <span className="pf-ev-time">{e.allDay ? t('frame.allDay') : running ? t('dashboard.now') : fmtTime(e.start)}</span>
-                <span className="pf-ev-title">{e.title}</span>
-              </div>
-            );
-          })}
-        </div>
-      ))}
-    </div>
-  );
-}

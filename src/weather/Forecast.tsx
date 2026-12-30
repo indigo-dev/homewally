@@ -1,4 +1,4 @@
-import { useMemo, useRef, useState, type CSSProperties } from 'react';
+import { useMemo, useRef, useState, type CSSProperties, type RefObject } from 'react';
 import { softly } from '../lib/transition';
 import { dateFormat, dayKey } from '../lib/dates';
 import { locale, t } from '../i18n';
@@ -7,15 +7,29 @@ import { WEATHER_DETAILS, type WeatherDetail } from '../lib/weatherNav';
 import { forecastWindow, localIso } from '../lib/weather';
 import { GlyphIcon } from '../components/Icon';
 import { Modal, useModalClose } from '../components/Modal';
-import { SEVERITY_LABEL, activeAlerts, deg, describe, fmtTime, nowcast, type Alert, type Day, type WeatherData } from '../lib/weather';
-import { skyOf, weatherKey } from '../lib/weatherIcons';
-import { WxIcon } from './WxIcon';
+import {
+  SEVERITY_LABEL,
+  activeAlerts,
+  deg,
+  describe,
+  fmtTime,
+  nowcast,
+  type Alert,
+  type Current,
+  type Day,
+  type Hour,
+  type WeatherData,
+} from '../lib/weather';
+import { moodOf, sceneAt, sceneOf, type Scene } from '../lib/weatherScene';
+import { SkyCanvas } from './SkyCanvas';
+import type { SkyWindow } from './skyWindow';
 import { AirTile, PrecipTile, QualityTile, SunTile, Timeline, UvTile, Week, WindTile, dayLabel } from './WeatherTiles';
 
 /*
  * The weather module as a cockpit: everything important on one landscape screen.
- *   now      – the sky right now, the next two hours of precipitation (15-minute nowcast), warnings
- *   timeline – hour by hour: temperature curve, precipitation bars, wind; tap an hour to select it
+ *   now      – a window on the sky of the selected hour, the next two hours of precipitation (15-minute nowcast), warnings
+ *   timeline – hour by hour: temperature curve, precipitation bars, wind; tap an hour or drag
+ *              through the day to select it; the window follows
  *   tiles    – wind, precipitation, air, sun, UV, air quality & pollen for the selected hour / day
  *   week     – seven days as columns; tap a day to select it
  */
@@ -37,6 +51,15 @@ export function Forecast({ data, now, stale, detail, onDetail }: ForecastProps) 
   const [selectedTime, setTime] = useState<string | null>(null);
   const hourKey = localIso(now).slice(0, 13);
   const window = useMemo(() => forecastWindow(data, hourKey, selectedDay, selectedTime), [data, hourKey, selectedDay, selectedTime]);
+  const [dragging, setDragging] = useState(false);
+  const sky = useRef<SkyWindow | null>(null);
+  const scenes = useMemo(() => {
+    if (!window) return [];
+    const dayOf = (h: Hour) => window.days.find((d) => h.time.startsWith(d.date)) ?? window.day;
+    return window.hours.map((h, i) =>
+      window.rolling && i === 0 ? sceneOf(data.current, dayOf(h), now.getTime()) : sceneOf(h, dayOf(h), Date.parse(h.time)),
+    );
+  }, [window, data, now]);
   if (!window) return <div className="wx-empty">{t('weather.expired')}</div>;
   const { day, dayHours, hour, days, timelineDay, rolling, hours, isNow } = window;
   const today = hourKey.slice(0, 10);
@@ -70,13 +93,31 @@ export function Forecast({ data, now, stale, detail, onDetail }: ForecastProps) 
         }
       }}
     >
-      <NowCard data={data} now={now} today={days[0]} stale={stale} onNow={() => pickDay(0)} />
+      <NowCard
+        data={data}
+        now={now}
+        day={day}
+        reading={isNow ? data.current : hour}
+        when={isNow ? null : when}
+        at={at.getTime()}
+        scene={scenes[hours.indexOf(hour)]}
+        dragging={dragging}
+        sky={sky}
+        stale={stale}
+        onNow={() => pickDay(0)}
+      />
       <Week days={days} today={today} active={days.indexOf(day)} onPick={pickDay} showHead={false} />
       <Timeline
         selectedLabel={isNow ? undefined : when}
         hours={hours}
         selected={hour.time}
         onSelect={setTime}
+        onScrub={(pos, done) => {
+          setDragging(!done);
+          setTime(hours[Math.round(pos)].time);
+          const scene = done ? null : sceneAt(scenes, pos);
+          if (scene) sky.current?.show(scene, true);
+        }}
         isToday={rolling}
         today={today}
         day={timelineDay}
@@ -120,7 +161,13 @@ function DetailClose({ onClose }: { onClose: () => void }) {
 function NowCard({
   data,
   now,
-  today,
+  day,
+  reading: cur,
+  when,
+  at,
+  scene,
+  dragging,
+  sky,
   stale,
   onNow,
 }: {
@@ -128,36 +175,44 @@ function NowCard({
   onNow: () => void;
   data: WeatherData;
   now: Date;
-  today: Day | undefined;
+  day: Day;
+  /** the present, or the hour chosen in the timeline */
+  reading: Current | Hour;
+  /** name of the chosen hour; null for now */
+  when: string | null;
+  at: number;
+  scene: Scene;
+  dragging: boolean;
+  sky: RefObject<SkyWindow | null>;
 }) {
-  const cur = data.current;
   const [open, setOpen] = useState<Alert | null>(null);
   const alerts = activeAlerts(data, now).sort(
     (a, b) => SEVERITY_ORDER.indexOf(b.severity) - SEVERITY_ORDER.indexOf(a.severity) || a.onset.localeCompare(b.onset),
   );
   return (
-    <section className={`wx-now sky-${skyOf(weatherKey(cur.code, cur.isDay))}`}>
+    <section className={`wx-now sky-${moodOf(cur, cur.isDay, day, at)}`}>
+      <SkyCanvas scene={scene} dragging={dragging} skyRef={sky} />
       <div className="wx-now-main">
-        <WxIcon code={cur.code} isDay={cur.isDay} className="wx-now-icon" />
         <div className="wx-now-read">
           <div className="wx-now-temp">
             {deg(cur.temp)}
-            <button type="button" className="wx-now-reset" onClick={onNow} aria-label={t('weather.toNow')}>
+            <button type="button" className={`wx-now-reset ${when ? 'back' : ''}`} onClick={onNow} aria-label={t('weather.toNow')}>
+              {when && <GlyphIcon name="wappLeft" glyph="‹" />}
               {stale ? t('weather.stale') : t('weather.now')}
             </button>
           </div>
+          {/* always there: the timeline must not move under the finger that drags it */}
+          <div className="wx-now-when">{when ?? dayLabel(day.date, dayKey(now))}</div>
           <div className="wx-now-text">{describe(cur.code, cur.isDay).text}</div>
-          {today && (
-            <div className="wx-now-sub">
-              <span>
-                {t('weather.high')} {deg(today.max)}
-              </span>
-              <span>
-                {t('weather.low')} {deg(today.min)}
-              </span>
-              <span>{t('weather.feels', { temp: deg(cur.feels) })}</span>
-            </div>
-          )}
+          <div className="wx-now-sub">
+            <span>
+              {t('weather.high')} {deg(day.max)}
+            </span>
+            <span>
+              {t('weather.low')} {deg(day.min)}
+            </span>
+            <span>{t('weather.feels', { temp: deg(cur.feels) })}</span>
+          </div>
         </div>
       </div>
       <NowcastStrip data={data} now={now} />

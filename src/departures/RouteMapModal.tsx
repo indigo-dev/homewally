@@ -6,7 +6,7 @@ import { t, useLanguage } from '../i18n';
 import { fmtTime } from '../lib/dates';
 import { PRODUCT_META, googleMapsDirectionsUrl, useDeparturesStore, type LiveJourney, type SavedRoute } from '../lib/departures';
 import { formatDistanceKm, useTrafficSecrets, type LiveRoadRoute } from '../lib/roadRouting';
-import { TRAFFIC_COLORS, attachMapTiles, resolveMapTileConfig, useResolvedDarkMode } from './mapTiles';
+import { TRAFFIC_COLORS, attachMapTiles, resolveMapTileConfig, useResolvedDarkMode } from '../lib/mapTiles';
 
 interface Props {
   route: SavedRoute;

@@ -117,6 +117,13 @@ export function DeviceTab() {
               label={t('settings.device.wallDiscreet')}
             />
           </Row>
+          <Row label={t('settings.device.surprises')} hint={t('settings.device.surprisesHint')}>
+            <Switch
+              checked={settings.surprises}
+              onChange={(surprises) => updateSettings({ surprises })}
+              label={t('settings.device.surprises')}
+            />
+          </Row>
         </div>
       </Group>
     </div>

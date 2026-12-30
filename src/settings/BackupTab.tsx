@@ -1,11 +1,12 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { OverlayToast } from '../components/OverlayToast';
 import { useStore } from '../store';
-import { applyBackup, exportBackup, readBackupFile, type BackupPayload } from '../lib/backup';
+import { applyBackup, exportBackup, protectedCycleMembers, readBackupFile, type BackupPayload } from '../lib/backup';
 import { fmt } from '../lib/dates';
 import { storage } from '../lib/persisted';
 import { hasDemoData, loadDemo, removeDemo, resetApp, useDemoSummary, type DemoSummary } from '../lib/demoData';
 import { ConfirmDialog } from '../components/ConfirmDialog';
+import { BackupPins } from './BackupPins';
 import { Group } from './controls';
 import { t } from '../i18n';
 import { capabilities } from '../native/platform';
@@ -29,6 +30,7 @@ export function BackupTab() {
   const [pendingImport, setPendingImport] = useState<{ backup: BackupPayload; message: string } | null>(null);
   const [busy, setBusy] = useState(false);
   const [exporting, setExporting] = useState(false);
+  const [askPins, setAskPins] = useState(false);
   const [lastBackupAt, setLastBackupAt] = useState<number | null>(() => {
     const raw = storage.read('fc.backup.lastExportAt');
     return typeof raw === 'number' && Number.isFinite(raw) ? raw : null;
@@ -56,6 +58,31 @@ export function BackupTab() {
       setMsg({ ok: false, text: e instanceof Error ? e.message : String(e) });
     } finally {
       if (fileRef.current) fileRef.current.value = '';
+    }
+  };
+
+  const save = async (opened: ReadonlySet<string>) => {
+    setAskPins(false);
+    setMsg(null);
+    setExporting(true);
+    const missing = protectedCycleMembers(config).filter((m) => !opened.has(m.id));
+    try {
+      const saved = await exportBackup(config, opened);
+      if (saved) {
+        const ts = Date.now();
+        storage.write('fc.backup.lastExportAt', ts);
+        setLastBackupAt(ts);
+        setMsg({
+          ok: true,
+          text: missing.length
+            ? t('pin.backup.savedWithout', { names: missing.map((m) => m.name).join(', ') })
+            : t('settings.backup.exported'),
+        });
+      }
+    } catch {
+      setMsg({ ok: false, text: t('settings.backup.exportFailed') });
+    } finally {
+      setExporting(false);
     }
   };
 
@@ -106,23 +133,7 @@ export function BackupTab() {
         <button
           className="btn primary"
           disabled={exporting}
-          onClick={async () => {
-            setMsg(null);
-            setExporting(true);
-            try {
-              const saved = await exportBackup(config);
-              if (saved) {
-                const ts = Date.now();
-                storage.write('fc.backup.lastExportAt', ts);
-                setLastBackupAt(ts);
-                setMsg({ ok: true, text: t('settings.backup.exported') });
-              }
-            } catch {
-              setMsg({ ok: false, text: t('settings.backup.exportFailed') });
-            } finally {
-              setExporting(false);
-            }
-          }}
+          onClick={() => (protectedCycleMembers(config).length ? setAskPins(true) : void save(new Set()))}
         >
           {t('settings.backup.export')}
         </button>
@@ -208,6 +219,9 @@ export function BackupTab() {
         </Group>
       </details>
 
+      {askPins && (
+        <BackupPins members={protectedCycleMembers(config)} onSave={(opened) => void save(opened)} onClose={() => setAskPins(false)} />
+      )}
       {pendingImport && (
         <ConfirmDialog
           title={t('settings.backup.import')}

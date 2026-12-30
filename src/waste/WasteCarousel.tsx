@@ -4,8 +4,9 @@ import { t } from '../i18n';
 import { fmt } from '../lib/dates';
 import { haptic } from '../lib/haptics';
 import { canMarkWaste, parseYmd, wasteBinBodyColor, wasteCountdown, wasteStatus, type WasteCollection, type WasteDay } from '../lib/waste';
+import { useLifeSign } from '../lib/useLifeSign';
 import { useStore } from '../store';
-import { WasteBinSvg } from './WasteBinSvg';
+import { WasteBinSvg, type WasteLife } from './WasteBinSvg';
 
 interface DaysProps {
   days: WasteDay[];
@@ -70,11 +71,58 @@ export function WasteList({ days, index, today, select }: DaysProps) {
   );
 }
 
+/** Mostly just the lid, now and then two eyes, very rarely the tentacle. */
+function pickLife(): { life: WasteLife; place: number } {
+  const roll = Math.random();
+  return { life: roll < 0.55 ? 'lid' : roll < 0.9 ? 'eyes' : 'tentacle', place: Math.random() };
+}
+
+const LID_OPEN_MS = 1100;
+const PEEK_MS = 2600;
+
+/** The large bin of the current day: a tap opens the lid, and sometimes someone is at home. */
+function LiveBin({ col, life, rolling, onRolled }: { col: WasteCollection; life?: WasteLife; rolling: boolean; onRolled: () => void }) {
+  const { settings } = useStore();
+  const [tapped, setTapped] = useState<WasteLife | 'open' | null>(null);
+  const timer = useRef(0);
+  const taps = useRef(0);
+  useEffect(() => () => window.clearTimeout(timer.current), []);
+  const open = () => {
+    haptic('tap');
+    taps.current += 1;
+    // Someone who keeps knocking gets an answer on the third tap.
+    const answer = settings.surprises && taps.current % 3 === 0;
+    const next = answer ? (taps.current % 9 === 0 ? 'tentacle' : 'eyes') : 'open';
+    window.clearTimeout(timer.current);
+    setTapped(next);
+    timer.current = window.setTimeout(() => setTapped(null), answer ? PEEK_MS : LID_OPEN_MS);
+  };
+  return (
+    <WasteBinSvg
+      {...col.bin}
+      bodyColor={wasteBinBodyColor(col.bin)}
+      size={210}
+      putOut={col.putOut}
+      life={tapped ?? life}
+      className={rolling ? 'is-rolling' : ''}
+      onClick={() => {
+        if (tapped === null || tapped === 'open') open();
+      }}
+      onRolled={onRolled}
+    />
+  );
+}
+
 // Keep rows stationary when a check changes. Re-evaluate the open-first order on entry.
-function DayBins({ day, today, assign, toggle, shift }: Actions & { day: WasteDay; today: Date }) {
+function DayBins({ day, today, current, assign, toggle, shift }: Actions & { day: WasteDay; today: Date; current: boolean }) {
   const { memberById } = useStore();
   const [outside] = useState(() => new Set(day.list.filter((c) => c.putOut).map((c) => c.bin.id)));
   const rows = [...day.list].sort((a, b) => Number(outside.has(a.bin.id)) - Number(outside.has(b.bin.id)));
+  const [rolling, setRolling] = useState<string | null>(null);
+  // Only bins still at home stir, and only one of them at a time.
+  const atHome = rows.filter((c) => !c.putOut);
+  const sign = useLifeSign(current && atHome.length > 0, pickLife);
+  const stirring = sign && atHome[Math.floor(sign.place * atHome.length)]?.bin.id;
   return (
     <div className="waste-items">
       {rows.map((c) => {
@@ -83,7 +131,12 @@ function DayBins({ day, today, assign, toggle, shift }: Actions & { day: WasteDa
         const canToggle = canMarkWaste(today, c.date, c.putOut);
         return (
           <div key={bin.id} className="waste-item">
-            <Bin col={c} size={210} />
+            <LiveBin
+              col={c}
+              life={sign && stirring === bin.id ? sign.life : undefined}
+              rolling={rolling === bin.id}
+              onRolled={() => setRolling(null)}
+            />
             <div className="waste-details">
               <strong>{bin.name}</strong>
               {member && (
@@ -110,7 +163,10 @@ function DayBins({ day, today, assign, toggle, shift }: Actions & { day: WasteDa
                   className={'btn waste-check ' + (c.putOut ? 'done' : 'primary')}
                   aria-pressed={c.putOut}
                   aria-label={bin.name + ' · ' + t(c.putOut ? 'waste.putOutDone' : 'waste.markPutOut')}
-                  onClick={() => toggle(c)}
+                  onClick={() => {
+                    setRolling(c.putOut ? null : bin.id);
+                    toggle(c);
+                  }}
                 >
                   {c.putOut ? '✓ ' + t('waste.putOutDone') : t('waste.markPutOut')}
                 </button>
@@ -443,7 +499,7 @@ export function WasteCarousel({ days, index, today, select, openList, ...actions
                   </span>
                   {list.length > 1 && <b className="small">{wasteStatus(day)}</b>}
                 </header>
-                <DayBins day={day} today={today} {...actions} />
+                <DayBins day={day} today={today} current={current} {...actions} />
               </article>
             );
           })}

@@ -6,7 +6,7 @@ import { WappToolbar } from '../components/ViewTabs';
 import { t } from '../i18n';
 import { useMinute } from '../lib/clock';
 import { addDays, dayKey, fmt, startOfWeek } from '../lib/dates';
-import { proxyOf } from '../lib/events';
+import { proxyOf } from '../lib/icsFetch';
 import { haptic } from '../lib/haptics';
 import { useIsPhone, useSessionScroll, useSessionState, useSessionTab } from '../lib/hooks';
 import { playSound } from '../lib/sounds';

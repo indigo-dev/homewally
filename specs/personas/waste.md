@@ -26,6 +26,7 @@ Nie wieder frühmorgens im Schlafanzug dem Müllwagen hinterherlaufen oder zwei 
 - **Realistische Abfuhrmuster:** Unterstützt unterschiedliche Rhythmen (wöchentlich, 14-tägig, monatlich, saisonale Wechsel wie Sommer-/Winter-Biotonne), einmalige Feiertagsverschiebungen, Sondertermine und eine zügige Übernahme kommunaler Jahrespläne.
 - **Status „Rausgestellt“ pro Termin:** Ein gemeinsamer, unkomplizierter Haken für die anstehende Leerung verhindert Missverständnisse und doppelte Wege – und setzt sich nach der Abholung sauber zurück.
 - **Praxisnahe Erinnerungszeit:** Erinnerung am Vorabend zu einer sinnvollen Uhrzeit statt erst morgens, wenn die Müllabfuhr längst durch ist.
+- **Eine lästige Pflicht mit Augenzwinkern:** Rausstellen und Nachsehen dürfen Spaß machen, gerade Kindern. Ab und zu regt sich etwas in der Tonne. Das lenkt nie vom Termin ab und lässt sich abschalten.
 - **Vorausschau auf die nächsten Wochen:** Kurzer Blick nach vorn für seltenere Abholungen wie Sperrmüll, Weihnachtsbaum oder Grünschnitt.
 
 ## 5. Ausdrückliche Nicht-Erwartungen

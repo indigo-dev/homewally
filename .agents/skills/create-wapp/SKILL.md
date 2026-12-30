@@ -29,6 +29,8 @@ For large layouts, follow the [tablet patterns and approved header](../../../DES
 
 For phones, follow the [mobile patterns and reference screenshot](../../../DESIGN_SYSTEM.md#mobile-design-patterns). Keep the title, optional avatar menu and settings on one row. Place tabs and the local action directly below. Use the host’s fixed bottom navigation with a single Wapps picker. Preserve each Wapp’s own workspace, including the movable To-do notes.
 
+Ask **“Is it fun to use?”** for every Wapp: do the most frequent task three times in a row and make that one action respond instantly, show what was achieved and never slow anyone down. If a view shows the same things twice, such as a list and a calendar, let one lead and the other answer while it moves ([Zusammenspiel](../../../DESIGN_SYSTEM.md#zusammenspiel)).
+
 Use the brief in §9 of the design system. Answer it from the request and existing product behavior. Record the decisions in the task or PR. Identify the main question, first action, characteristic object or interaction, useful context and content that belongs behind an action. Define the entry view, deeper views, return path, person scope and compact layout. Keep the shared controls consistent and preserve useful mechanics such as moving and resizing notes. Sketch the typical first screen without scrolling. Pick the dominant colour role per view. Adapt person and category colours at render time, preserve original object colours and use the shared style accent for controls.
 
 ### Verify the same task across entry points

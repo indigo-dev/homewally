@@ -1,6 +1,7 @@
 import { describe, expect, it, vi } from 'vitest';
 import type { CalEvent, CalendarSource } from '../types';
-import { fetchIcs, cachedEventsOf, calendarRefreshFallback, filterCalendarEvents, merge, readOverlappingCache, writeCache } from './events';
+import { cachedEventsOf, calendarRefreshFallback, filterCalendarEvents, merge, readOverlappingCache, writeCache } from './events';
+import { fetchIcs } from './icsFetch';
 
 const cal = (id: string, name: string, memberIds: string[]): CalendarSource => ({
   id,

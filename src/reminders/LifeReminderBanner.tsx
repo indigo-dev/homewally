@@ -18,9 +18,7 @@ import {
   remindersStore,
 } from '../lib/reminders';
 import { isQuietTime, playSound, useSoundSettings } from '../lib/sounds';
-import { useMiniApps } from '../modules/miniAppsStore';
-import { isAnyModuleEnabled } from '../modules/registry';
-import { useGamesSettings } from '../games/store';
+import { isBuiltInMiniAppEnabled, useMiniApps } from '../modules/miniAppsStore';
 import { useStore } from '../store';
 import { ReminderIcon } from './ReminderIcon';
 import { requestReminder } from '../lib/reminderNav';
@@ -32,7 +30,6 @@ import { fmt, fmtTime } from '../lib/dates';
  */
 export function LifeReminderBanner({ onOpenReminders }: { onOpenReminders: () => void }) {
   const { settings: appSettings, memberById } = useStore();
-  const games = useGamesSettings();
   const miniApps = useMiniApps();
   const sound = useSoundSettings();
   const now = useMinute();
@@ -43,7 +40,7 @@ export function LifeReminderBanner({ onOpenReminders }: { onOpenReminders: () =>
   const settings = usePersisted(remindersSettingsStore);
   const nudgeMap = usePersisted(reminderNudgesStore);
 
-  const enabled = isAnyModuleEnabled('reminders', appSettings.schoolEnabled, games.enabled, miniApps);
+  const enabled = isBuiltInMiniAppEnabled('reminders', miniApps, appSettings.schoolEnabled, true);
   const quiet = isQuietTime(sound, now);
 
   const due = useMemo(() => {

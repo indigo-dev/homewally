@@ -771,6 +771,10 @@
     --sky-a: #686c98;
     --sky-b: #b0b3d2;
   }
+  [data-style='wally'] .wx-now.sky-dusk {
+    --sky-a: #3f3a8c;
+    --sky-b: #e2875f;
+  }
   [data-style='wally'] .wx-now.sky-night {
     --sky-a: #15123d;
     --sky-b: #3b2f8f;

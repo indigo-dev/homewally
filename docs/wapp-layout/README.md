@@ -95,7 +95,7 @@ Die erste Spalte nach dem Namen beschreibt die bevorzugte Basisansicht. Der letz
 | Schule | Woche · Teilnahme | Stunden mit Fach und Avatar. Arbeiten und Schulmittel als Listen, Packliste für den nächsten Schultag. | Nächste Stunde oder Arbeit |
 | Training | Fokus · Teilnahme | Nächste Einheit und letzte Aktivitäten. Trainingsplan als Woche, Fortschritt und Gewicht als getrennte Verläufe. | Nächste Einheit, kein Gewicht als Vorgabe |
 | Studium | Woche · Teilnahme | Vorlesungen, Klausuren und Abgaben. ECTS als Fortschritt, Fokus-Timer als eigene Fokusansicht. | Nächste Veranstaltung oder Frist |
-| Timer | Fokus · Familie | Kürzeste Restzeit groß, parallele Timer einzeln bedienbar. Küche, Alltag und Pomodoro als Vorlagen. | Nächster Ablauf mit Bezeichnung |
+| Timer | Fokus · Familie | Eine Zeitscheibe, ein Timer. Küche, Fokus, Alltag und eigene Zeiten als Schnellwahl. | Nächster Ablauf mit Bezeichnung |
 
 ### Werkzeuge
 

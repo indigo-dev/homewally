@@ -108,6 +108,8 @@ export interface Settings {
   minimumAccent: string;
   /** how emoji symbols are drawn (shopping list, ...) */
   symbols: SymbolSet;
+  /** own order of the departments in the pantry (category ids); empty = the usual way through the store */
+  pantryOrder: string[];
   /** how weather conditions are drawn */
   weatherIcons: WeatherIconSet;
   /** school area: timetables, bell times, subjects (off = hidden everywhere) */
@@ -118,6 +120,8 @@ export interface Settings {
   localCalendarEnabled: boolean;
   /** hide sensitive medication names and finance amounts on shared wall dashboard tiles */
   wallDiscreet: boolean;
+  /** small, rare surprises on the main object of a view (`useLifeSign`) */
+  surprises: boolean;
 }
 
 export type UiStyle = 'wally' | 'classic' | 'clear' | 'flow' | 'aurora' | 'minimal' | 'robot' | 'minimum';

@@ -530,8 +530,9 @@ describe('full backup export & import', () => {
     m.miniAppsMod.setBuiltInMiniAppEnabled('weather', false);
     m.miniAppsMod.setBuiltInMiniAppEnabled('timer', true);
     m.miniAppsMod.writeMiniAppStateKey('demo-ext', 'minutesToday', 45);
-    m.timerMod.addTimer({ label: 'Nudeln', icon: '🍝', category: 'kitchen', minutes: 10, autoStart: false }, 1_700_000_000_000);
-    m.timerMod.updateTimerSettings({ defaultCategory: 'focus', autoStart: true, announceOnFinish: false });
+    m.timerMod.toggleTimer(m.timerMod.startTimer({ label: 'Nudeln', icon: '🍝', category: 'kitchen', minutes: 10 }).id);
+    m.timerMod.saveTimerFavorite({ label: 'Stoßlüften', icon: '🪟', minutes: 8 });
+    m.timerMod.updateTimerSettings({ defaultCategory: 'own', announceOnFinish: false });
     m.voiceMod.updateVoiceSettings({
       provider: 'openai',
       enabled: true,
@@ -625,9 +626,9 @@ describe('full backup export & import', () => {
     expect(target.miniAppsMod.readMiniAppState('demo-ext')).toEqual({ minutesToday: 45 });
     expect(target.timerMod.timerStore.get().activeTimers).toHaveLength(1);
     expect(target.timerMod.timerStore.get().activeTimers[0].label).toBe('Nudeln');
+    expect(target.timerMod.timerStore.get().favorites).toMatchObject([{ label: 'Stoßlüften', icon: '🪟', minutes: 8 }]);
     expect(target.timerMod.timerSettingsStore.get()).toEqual({
-      defaultCategory: 'focus',
-      autoStart: true,
+      defaultCategory: 'own',
       announceOnFinish: false,
     });
     expect(target.voiceMod.getVoiceSettings()).toEqual({
@@ -805,8 +806,9 @@ describe('full backup export & import', () => {
     });
     schoolSettingsStore.set({
       featureOrder: ['teachers', 'timetable', 'tasks', 'grades', 'supplies', 'pack'],
-      enabledFeatures: { timetable: true, teachers: true, tasks: true, grades: false, supplies: true, pack: false },
+      enabledFeatures: { overview: true, timetable: true, teachers: true, tasks: true, grades: false, supplies: true, pack: false },
       subjectDisplay: 'short',
+      homeworkInCalendar: false,
     });
     wasteStore.set({
       bins: [
@@ -977,7 +979,9 @@ describe('full backup export & import', () => {
     expect(schoolExtrasStore.get().grades[1]).toMatchObject({ kind: 'test', term: '2026-1' });
     expect(schoolExtrasStore.get().reportCards[0].term).toBe('2025-1');
     expect(schoolSettingsStore.get().subjectDisplay).toBe('short');
-    expect(schoolSettingsStore.get().featureOrder[0]).toBe('teachers');
+    expect(schoolSettingsStore.get().homeworkInCalendar).toBe(false);
+    // A backup from before the overview existed: it moves in front, the rest keeps its order.
+    expect(schoolSettingsStore.get().featureOrder.slice(0, 3)).toEqual(['overview', 'teachers', 'timetable']);
     expect(schoolSettingsStore.get().enabledFeatures.tasks).toBe(true);
     expect(wasteStore.get().bins[0].name).toBe('Papier');
     expect(wasteStore.get().bins[0].overrides).toEqual({ '2026-06-09': '2026-06-10' });

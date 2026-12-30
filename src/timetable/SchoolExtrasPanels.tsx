@@ -413,7 +413,8 @@ export function PackHintField({ value, onChange, autoFocus }: { value: string; o
 }
 
 /** Checklist for the next school day. Hints belong to the subject and are maintained there. */
-export function SchoolPackCard({ kids, dateFor }: { kids: Member[]; dateFor: (kid: Member) => Date | undefined }) {
+/** Packing list of a school day: things with a hint first, books and folders below. */
+export function SchoolPackList({ kids, dateFor }: { kids: Member[]; dateFor: (kid: Member) => Date | undefined }) {
   const { school, paint } = useStore();
   const { packHints, packChecked = {}, dayOverrides = [], togglePackChecked } = useSchoolExtras();
   const { trigger, isCompleting } = useCheckOff();
@@ -421,8 +422,7 @@ export function SchoolPackCard({ kids, dateFor }: { kids: Member[]; dateFor: (ki
   const today = useToday();
 
   return (
-    <section className="sx-card">
-      <h3 className="sx-sec-head">{t('schoolExtras.packTitle')}</h3>
+    <>
       {kids.map((kid) => {
         if (!kid.timetable) return null;
         const date = dateFor(kid);
@@ -431,6 +431,7 @@ export function SchoolPackCard({ kids, dateFor }: { kids: Member[]; dateFor: (ki
         const row = date ? (timetableCellsForDate(kid.timetable, date)[date.getDay() - 1] ?? []) : [];
         const ids = new Set(row.filter((id, idx): id is string => Boolean(id) && !ov?.cancelledPeriods?.includes(idx)));
         const items = [...ids].flatMap((id) => subjects.get(id) ?? []);
+        const hinted = items.filter((s) => packHints[s.id]);
         const checked = new Set(packChecked[packCheckKey(kid.id, ymd)]);
         const renderItem = (sub: Subject) => {
           const key = `${kid.id}|${ymd}|${sub.id}`;
@@ -474,22 +475,20 @@ export function SchoolPackCard({ kids, dateFor }: { kids: Member[]; dateFor: (ki
                   {date ? fmt(date, { weekday: 'long', day: 'numeric', month: 'short' }) : t('schoolExtras.packNoDay')}
                 </span>
               </div>
-              {items.length > 0 && (
+              {hinted.length > 0 && (
                 <span className="sx-count">
-                  {items.filter((s) => checked.has(s.id)).length}/{items.length}
+                  {hinted.filter((s) => checked.has(s.id)).length}/{hinted.length}
                 </span>
               )}
             </header>
             {ov?.note && <p className="muted small">{ov.note}</p>}
-            {items.some((s) => packHints[s.id]) && (
-              <div className="sx-pack-hints">{items.filter((s) => packHints[s.id]).map(renderItem)}</div>
-            )}
+            {hinted.length > 0 && <div className="sx-pack-hints">{hinted.map(renderItem)}</div>}
             {items.some((s) => !packHints[s.id]) && (
               <div className="sx-pack-plain">{items.filter((s) => !packHints[s.id]).map(renderItem)}</div>
             )}
           </div>
         );
       })}
-    </section>
+    </>
   );
 }

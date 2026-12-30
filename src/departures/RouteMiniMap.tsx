@@ -4,7 +4,7 @@ import { useLayoutEffect, useMemo, useRef } from 'react';
 import { useLanguage } from '../i18n';
 import { PRODUCT_META, type LiveJourney, type MapStyleId, type SavedRoute } from '../lib/departures';
 import type { LiveRoadRoute, TrafficProvider } from '../lib/roadRouting';
-import { TRAFFIC_COLORS, attachMapTiles, resolveMapTileConfig, useResolvedDarkMode } from './mapTiles';
+import { TRAFFIC_COLORS, attachMapTiles, resolveMapTileConfig, useResolvedDarkMode } from '../lib/mapTiles';
 
 interface Props {
   route: SavedRoute;

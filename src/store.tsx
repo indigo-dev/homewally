@@ -9,6 +9,7 @@ import { pruneMedsMember } from './lib/meds';
 import { pruneSchoolExtrasMember } from './lib/schoolExtras';
 import { pruneWasteMember } from './lib/waste';
 import { pruneCycleMember } from './lib/cycle';
+import { removePin } from './lib/cyclePin';
 import { pruneMealsMember } from './lib/meals';
 import { pruneTrainingMember } from './lib/training';
 import { pruneStudyMember } from './lib/study';
@@ -89,6 +90,7 @@ const actions = {
       pruneSchoolExtrasMember(id);
       pruneWasteMember(id);
       pruneCycleMember(id);
+      removePin(id);
       pruneMealsMember(id);
       pruneTrainingMember(id);
       pruneStudyMember(id);

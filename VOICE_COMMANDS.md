@@ -83,9 +83,10 @@ Bei einer Familienverbindung beziehen sich die Befehle auf die aktive Liste. Mit
 
 | Aktion | Intent (`command.ts`) | Beispiele (DE) | Examples (EN) |
 | --- | --- | --- | --- |
+| Hausaufgabe ins Heft eintragen (ohne genannten Tag bis zur nächsten Stunde des Fachs, mit Undo; fragt nach, wenn Kind oder Fach offen ist) | `addHomework` | „Mathe Seite 42 Nummer 1 bis 4“, „Lena hat in Englisch Vokabeln Seite 12 auf“, „Deutsch Arbeitsblatt fertig machen bis Montag“ | “Maths page 42 numbers 1 to 4”, “Lena has English vocabulary page 12”, “Finish the German worksheet by Monday” |
 | Schulstunden & Schulende abfragen | `askTimetable` | „Was hat Jan morgen?“, „Wann hat Lena heute Schluss?“ | “What does Jan have tomorrow?”, “When does Lena finish today?” |
 | Stundenplan eines Kindes öffnen (gefiltert) | `show` (`timetable`) | „Zeig mir den Stundenplan von Jan“, „Öffne Lenas Stundenplan“ | “Show me Jan’s timetable”, “Open Lena’s timetable” |
-| Schulansicht öffnen (nur Navigation, keine Noten vorlesen oder ändern) | `show` (`timetable`, `schoolView`: `subjects`, `tasks`, `pack`, `supplies`, `timetable`) | „Zeig Mias Fächer und Noten“, „Öffne Bens Hausaufgaben“, „Zeig die Packhinweise“ | “Show Mia’s subjects and grades”, “Open Ben’s homework”, “Show packing hints” |
+| Schulansicht öffnen (nur Navigation, keine Noten vorlesen oder ändern) | `show` (`timetable`, `schoolView`: `overview`, `subjects`, `tasks`, `pack`, `supplies`, `timetable`) | „Zeig den Schul-Überblick“, „Öffne Bens Hausaufgabenheft“, „Was muss in den Ranzen?“, „Zeig Mias Fächer und Noten“ | “Show the school overview”, “Open Ben’s homework book”, “Show the packing list”, “Show Mia’s subjects and grades” |
 
 ---
 
@@ -112,7 +113,7 @@ Bei einer Familienverbindung beziehen sich die Befehle auf die aktive Liste. Mit
 | Haustier-Pflegeaufgaben abfragen | `askPets` | „Was steht bei den Haustieren an?“, „Wann braucht Bello seine Wurmkur?“ | “What pet care tasks are due?”, “When is Bello’s deworming due?” |
 | Haustier-Pflegeaufgabe abhaken *(eindeutige fällige Routine mit Geräteprofil. Bei geteilten Geräten, zwei Tagesgaben, Enddatum, vorzeitigen oder einmaligen Aufgaben in der Wapp bestätigen)* | `checkPets` | „Kiwi Käfig gereinigt“, „Bello Wurmkur als erledigt markieren“ | “Kiwi’s cage is cleaned”, “Mark Bello’s deworming as done” |
 | Arzttermine, Vorsorge & Impfungen abfragen (nur für die bewusst geöffnete Akte und aktive Bereiche; ein gesprochener Name öffnet keine Akte) | `askHealth` | „Welche Arzttermine stehen an?“, „Welche Impfungen laufen bei Jan bald ab?“ | “Which doctor appointments are coming up?”, “Are any of Jan’s vaccines expiring soon?” |
-| Timer direkt stellen & starten (max. acht Plätze, kein automatisches Ersetzen) | `startTimers` | „Stell einen Timer auf 10 Minuten Nudeln“, „Starte einen 25 Minuten Pomodoro für Max“ | “Set a 10 minute pasta timer”, “Start a 25 minute Pomodoro for Max” |
+| Timer direkt stellen & starten (ein Timer; läuft schon einer, bleibt er und HomeWally sagt es) | `startTimers` | „Stell einen Timer auf 10 Minuten Nudeln“, „Starte einen 25 Minuten Pomodoro für Max“ | “Set a 10 minute pasta timer”, “Start a 25 minute Pomodoro for Max” |
 | Erreichbare Abfahrten mit Aufbruchzeit (eigene vor gemeinsamen Halten) | `askDepartures` | „Wann fährt der nächste Bus?“, „Wann kommt die nächste S-Bahn?“ | “When is the next bus?”, “When does the next train leave?” |
 | Eigene oder gemeinsame Route mit Zielzeit abfragen, kein Ersatzziel bei unbekanntem Namen | `askRoute` | „Wie lange brauche ich zur Arbeit?“, „Wann muss ich zur Schule los?“ | “How long does it take to get to work?”, “When do I need to leave for school?” |
 | Installierte HomeWally Wally App (Wapp) öffnen | `openMiniApp` | „Öffne `<Wapp>`“, „Zeig mir `<Wapp>`“ | “Open `<Wapp>`”, “Show `<Wapp>`” |

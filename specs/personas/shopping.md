@@ -25,7 +25,8 @@ Schluss mit vergessenen Grundzutaten, doppelt gekaufter Milch und verstreuten Zu
 - **Hürdenloses Erfassen:** Einzelne Artikel in wenigen Sekunden aufnehmen, optional mit knapper Menge oder Hinweis (z. B. „2x“, „ungesüßt“, „vom Markt“), ohne Pflichtfelder-Hürden.
 - **Orientierung beim Einkaufen:** Sinnvolle Bündelung nach typischen Ladenbereichen oder Einkaufsorten, damit der Weg durch den Markt flüssig bleibt.
 - **Schnellwahl-Katalog („Vorrat“) ohne Abtippen:** Wiederkehrende Grundartikel und häufig gekaufte Produkte lassen sich per einem Tipp aus dem Katalog auf die Einkaufsliste übernehmen, ohne eine Hausbestands-Inventur führen zu müssen.
-- **Verlässliches Abhaken und Rückgängigmachen:** Erledigtes tritt aus dem Weg, ein Fehltipp im Gedränge lässt sich sofort korrigieren, und wiederkehrende Standardartikel stehen schnell wieder bereit.
+- **Verlässliches Abhaken und Rückgängigmachen:** Erledigtes tritt aus dem Weg, ein Fehltipp im Gedränge lässt sich sofort korrigieren, und wiederkehrende Standardartikel stehen schnell wieder bereit. Während des Einkaufs bleibt sichtbar, was schon im Wagen liegt, und lässt sich auch später noch einzeln zurücklegen.
+- **Vorrat nach eigenen Gewohnheiten:** Die Reihenfolge der Abteilungen im Vorrat lässt sich ändern, damit oft Gebrauchtes oben steht. Die Einkaufsliste folgt weiter dem Weg durch den Laden.
 - **Alltagstauglich im Funkloch:** Im Discounter ohne Mobilfunknetz muss das Abhaken und Ergänzen reibungslos weiterlaufen und sich danach verlustfrei mit den anderen Geräten abgleichen.
 
 ## 5. Ausdrückliche Nicht-Erwartungen

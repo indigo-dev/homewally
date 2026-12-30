@@ -3,6 +3,10 @@ import { fakeStorage } from '../test/fakeStorage';
 import {
   BASIC_BIRTHDAY_FEATURES,
   addGiftIdea,
+  addPastGift,
+  giftAccess,
+  lifeYears,
+  missingMemory,
   archiveGiftIdea,
   birthdaySettingsStore,
   birthdays,
@@ -25,6 +29,57 @@ import {
 } from './birthdays';
 import { getCalendarProviders } from '../modules/calendarProviders';
 import { registerPetLookup } from '../modules/petLookup';
+
+describe('years of life', () => {
+  const now = new Date(2026, 11, 30, 12);
+  const lena: Birthday = { id: 'l', name: 'Lena', month: 1, day: 4, year: 2018, memberId: 'm', createdAt: 0 };
+
+  it('has one entry per birthday up to the next one and keeps its presents secret', () => {
+    const years = lifeYears(
+      {
+        ...lena,
+        pastGifts: [
+          { year: 2026, title: 'Skates' },
+          { year: 2027, title: 'Surprise' },
+        ],
+      },
+      now,
+    );
+    expect(years).toHaveLength(9);
+    expect(years[0]).toEqual({ age: 1, year: 2019, gifts: [] });
+    expect(years[7]).toEqual({ age: 8, year: 2026, gifts: ['Skates'] });
+    expect(years[8]).toEqual({ age: 9, year: 2027, gifts: [] });
+  });
+
+  it('shows a single candle without a birth year or before the first birthday is known', () => {
+    expect(lifeYears({ ...lena, year: undefined }, now)).toEqual([{ gifts: [] }]);
+    expect(lifeYears({ ...lena, year: 2027 }, now)).toEqual([{ gifts: [] }]);
+    expect(lifeYears({ ...lena, year: 1800 }, now)).toHaveLength(1);
+  });
+
+  it('protects gift plans of people in the household', () => {
+    expect(giftAccess(lena, 'm')).toBe('hidden');
+    expect(giftAccess(lena, null)).toBe('covered');
+    expect(giftAccess(lena, 'papa')).toBe('open');
+    expect(giftAccess({ ...lena, memberId: undefined }, null)).toBe('open');
+  });
+
+  it('asks for a week what there was, until it is noted', () => {
+    const on = (day: number) => missingMemory([lena], new Date(2027, 0, day, 9));
+    expect(on(3)).toBeUndefined();
+    expect(on(4)).toBeUndefined();
+    expect(on(5)).toMatchObject({ birthday: { id: 'l' }, age: 9 });
+    expect(on(11)).toBeDefined();
+    expect(on(12)).toBeUndefined();
+    expect(missingMemory([{ ...lena, memberId: undefined }], new Date(2027, 0, 5))).toBeUndefined();
+    birthdays.set([lena]);
+    addPastGift('l', 2027, '  Skates ');
+    addPastGift('l', 2027, ' ');
+    expect(birthdays.get()[0].pastGifts).toEqual([{ year: 2027, title: 'Skates' }]);
+    expect(missingMemory(birthdays.get(), new Date(2027, 0, 5))).toBeUndefined();
+    birthdays.set([]);
+  });
+});
 
 describe('birthdays Mini-App logic', () => {
   beforeEach(() => {

@@ -1,33 +1,15 @@
-import { useCallback, useEffect, useRef, useState, type CSSProperties } from 'react';
+import { useCallback, useEffect, useLayoutEffect, useRef, useState, type CSSProperties } from 'react';
 import { useSize, useSwipe, useWakeLock } from '../lib/hooks';
 import { useMinute } from '../lib/clock';
 import { isQuietTime, useSoundSettings } from '../lib/sounds';
-import {
-  computeClockDrift,
-  isAnalog,
-  readPhoto,
-  retainLatestSlide,
-  resolveFramePresentation,
-  shuffle,
-  useFrameSettings,
-  type Photo,
-} from '../lib/frame';
-import { FrameWeather } from '../weather/WeatherChip';
-import { Clock, FrameEvents } from './Clocks';
+import { computeClockDrift, shuffle, useFrameSettings } from '../lib/frame';
+import { SceneView, useScene, useSlides } from './Scene';
 import './frame.css';
 import { t } from '../i18n';
-import { fmt } from '../lib/dates';
 
-const FADE_MS = 1600;
 const CONTROLS_MS = 4000;
 /** fade-out when the frame ends */
 const CLOSE_MS = 450;
-
-interface Slide {
-  key: number;
-  url: string;
-  photo: Photo;
-}
 
 export type FrameMode = 'manual' | 'screensaver';
 
@@ -55,7 +37,8 @@ export function PhotoFrame({
 
   // without photos (or when 'solo' is chosen) the frame shows the clock on a calm dark background,
   // still honouring the chosen clock placement ('corner' vs 'center' / 'solo')
-  const { noPhotos, layout, face } = resolveFramePresentation(cfg, ids.length);
+  const scene = useScene(ids.length, now);
+  const { noPhotos, layout } = scene;
 
   // fade out, then close
   const [closing, setClosing] = useState(false);
@@ -77,56 +60,14 @@ export function PhotoFrame({
 
   const [index, setIndex] = useState(0);
   const [paused, setPaused] = useState(false);
-  const [slides, setSlides] = useState<Slide[]>([]);
-  const slidesRef = useRef<Slide[]>([]);
+  const slides = useSlides(playlist[index]);
   const [controls, setControls] = useState(mode === 'manual');
-  const keyRef = useRef(0);
   const controlsTimer = useRef<number | undefined>(undefined);
 
   const go = useCallback(
     (dir: 1 | -1) => playlist.length > 1 && setIndex((i) => (i + dir + playlist.length) % playlist.length),
     [playlist.length],
   );
-
-  // load + decode the photo before it fades in, so there is never a half-drawn image
-  useEffect(() => {
-    const id = playlist[index];
-    if (!id) return;
-    let cancelled = false;
-    let decodingUrl: string | undefined;
-    void readPhoto(id)
-      .then(async (photo) => {
-        if (cancelled || !photo) return;
-        const url = URL.createObjectURL(photo.full);
-        decodingUrl = url;
-        const img = new Image();
-        img.src = url;
-        await img.decode().catch(() => undefined);
-        if (cancelled) return;
-        decodingUrl = undefined;
-        const key = ++keyRef.current;
-        slidesRef.current = [...retainLatestSlide(slidesRef.current), { key, url, photo }];
-        setSlides(slidesRef.current);
-      })
-      .catch(() => undefined);
-    return () => {
-      cancelled = true;
-      if (decodingUrl) URL.revokeObjectURL(decodingUrl);
-    };
-  }, [index, playlist]);
-
-  // after the fade only the newest slide stays
-  useEffect(() => {
-    if (slides.length < 2) return;
-    const t = window.setTimeout(() => {
-      if (slidesRef.current !== slides) return;
-      slidesRef.current = retainLatestSlide(slides);
-      setSlides(slidesRef.current);
-    }, FADE_MS + 100);
-    return () => window.clearTimeout(t);
-  }, [slides]);
-
-  useEffect(() => () => slidesRef.current.forEach((x) => URL.revokeObjectURL(x.url)), []);
 
   // next photo after the interval (a single photo or paused show just stays)
   const current = slides[slides.length - 1];
@@ -135,6 +76,37 @@ export function PhotoFrame({
     const t = window.setTimeout(() => go(1), cfg.intervalSec * 1000);
     return () => window.clearTimeout(t);
   }, [current, playlist.length, cfg.intervalSec, paused, go]);
+
+  // Started from the stage, the very same picture grows from there to the full screen.
+  const [growing, setGrowing] = useState<'wait' | 'grow' | null>(() =>
+    mode === 'manual' && document.querySelector('.fr-stage') && !matchMedia('(prefers-reduced-motion: reduce)').matches ? 'wait' : null,
+  );
+  const ready = noPhotos || !!current;
+  useLayoutEffect(() => {
+    if (growing !== 'wait') return;
+    const start = () => {
+      const from = document.querySelector('.fr-stage')?.getBoundingClientRect();
+      const el = rootRef.current;
+      if (from?.width && el) {
+        const to = el.getBoundingClientRect();
+        el.animate(
+          [
+            {
+              transformOrigin: '0 0',
+              transform: `translate(${from.left}px, ${from.top}px) scale(${from.width / to.width}, ${from.height / to.height})`,
+              borderRadius: '40px',
+            },
+            { transformOrigin: '0 0', transform: 'none', borderRadius: '0' },
+          ],
+          { duration: 520, easing: 'cubic-bezier(0.2, 0.8, 0.2, 1)' },
+        );
+      }
+      setGrowing('grow');
+    };
+    // a photo that takes long to decode must not hold back the start
+    const timer = window.setTimeout(start, ready ? 0 : 700);
+    return () => window.clearTimeout(timer);
+  }, [growing, ready, rootRef]);
 
   // full screen for the manual start (needs the tap that opened it)
   useEffect(() => {
@@ -192,9 +164,6 @@ export function PhotoFrame({
     else showControls();
   };
 
-  const date = fmt(now, { weekday: 'long', day: 'numeric', month: 'long' });
-  const meta = cfg.date || cfg.weather || cfg.events;
-  const cornerClock = (face !== 'none' || meta) && layout === 'corner';
   // without photos the clock wanders a little every minute so nothing stands still on the screen for hours
   const m = now.getHours() * 60 + now.getMinutes();
   const d = computeClockDrift(layout, noPhotos, m);
@@ -204,31 +173,16 @@ export function PhotoFrame({
     <div
       ref={rootRef}
       tabIndex={-1}
-      className={`pf pf-${noPhotos ? 'solo' : cfg.fit} pf-layout-${layout} pf-mode-${mode} ${cornerClock ? 'pf-with-clock' : ''} ${
-        controls ? 'pf-controls-on' : ''
-      } ${quiet ? 'pf-quiet' : ''} ${closing ? 'pf-closing' : ''}`}
+      className={`pf ${scene.className} pf-mode-${mode} ${controls ? 'pf-controls-on' : ''} ${quiet ? 'pf-quiet' : ''} ${closing ? 'pf-closing' : ''} ${
+        growing === 'wait' ? 'pf-wait' : growing === 'grow' ? 'pf-grown' : ''
+      }`}
+      style={scene.style}
       onClick={onTap}
       {...swipe}
       role="dialog"
       aria-label={t('frame.frame')}
     >
-      {slides.map((s) => (
-        <SlideView key={s.key} slide={s} fit={cfg.fit} motion={cfg.motion} clock={cornerClock} durationSec={cfg.intervalSec} size={size} />
-      ))}
-      {!noPhotos && layout === 'center' && (face !== 'none' || meta) && <div className="pf-scrim" />}
-
-      {(face !== 'none' || meta) && (
-        <div className={`pf-clock ${face !== 'none' && isAnalog(face) ? 'pf-analog' : 'pf-digital'}`} style={drift} aria-hidden>
-          {face !== 'none' && <Clock face={face} now={now} seconds={cfg.seconds} />}
-          {meta && (
-            <div className="pf-meta">
-              {cfg.date && <div className="pf-date">{date}</div>}
-              {cfg.weather && <FrameWeather />}
-              {cfg.events && <FrameEvents />}
-            </div>
-          )}
-        </div>
-      )}
+      <SceneView scene={scene} slides={slides} motion={cfg.motion} durationSec={cfg.intervalSec} size={size} drift={drift} now={now} />
 
       {current?.photo.credit && <div className="pf-credit">{t('frame.photoCredit', { credit: current.photo.credit })}</div>}
 
@@ -261,56 +215,6 @@ export function PhotoFrame({
           )}
         </div>
       )}
-    </div>
-  );
-}
-
-function SlideView({
-  slide,
-  fit,
-  motion,
-  clock,
-  durationSec,
-  size,
-}: {
-  slide: Slide;
-  fit: 'cover' | 'contain' | 'mat';
-  motion: boolean;
-  clock: boolean;
-  durationSec: number;
-  size: { width: number; height: number };
-}) {
-  const { url, photo, key } = slide;
-
-  if (fit === 'mat') {
-    // a framed picture with passe-partout, sized to the photo's aspect ratio
-    // until the first measurement arrives the window size is a good stand-in
-    const W = size.width || window.innerWidth;
-    const H = size.height || window.innerHeight;
-    const short = Math.min(W, H);
-    const mat = Math.round(short * 0.065);
-    const border = Math.round(short * 0.016);
-    const availW = W * 0.88 - 2 * (mat + border);
-    // with the clock the picture hangs a bit higher and leaves room for it below
-    const availH = H * (clock ? 0.76 : 0.86) - 2 * (mat + border);
-    const f = Math.min(availW / photo.width, availH / photo.height);
-    const w = Math.max(1, Math.round(photo.width * f));
-    const h = Math.max(1, Math.round(photo.height * f));
-    return (
-      <div className="pf-slide">
-        <div className="pf-wall" />
-        <div className="pf-picture" style={{ padding: mat, borderWidth: border }}>
-          <img src={url} alt="" width={w} height={h} draggable={false} />
-        </div>
-      </div>
-    );
-  }
-
-  const style = { ['--pf-dur' as string]: `${durationSec + FADE_MS / 1000}s` } as CSSProperties;
-  return (
-    <div className="pf-slide" style={style}>
-      {fit === 'contain' && <div className="pf-backdrop" style={{ backgroundImage: `url(${url})` }} />}
-      <img className={motion ? `pf-motion pf-motion-${key % 4}` : ''} src={url} alt="" draggable={false} />
     </div>
   );
 }

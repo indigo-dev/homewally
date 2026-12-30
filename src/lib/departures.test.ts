@@ -23,7 +23,7 @@ import {
 import { parseApiDepartures, parseApiJourneys, parseTransitPlaces } from './transitous';
 import { departureFeed } from './departureFeed';
 import { isEmpty, parseCommand } from '../voice/command';
-import { resolveMapTileConfig } from '../departures/mapTiles';
+import { resolveMapTileConfig } from './mapTiles';
 import { isNoticeableDelay } from '../departures/presentation';
 
 beforeEach(() => {

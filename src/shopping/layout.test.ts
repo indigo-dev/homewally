@@ -1,5 +1,37 @@
 import { describe, expect, it } from 'vitest';
-import { pickListDensity, planFullscreenLayout, stepPantrySize } from './layout';
+import { departmentAt, pickListDensity, planFullscreenLayout, stepPantrySize } from './layout';
+
+describe('department in front', () => {
+  const shelves = [
+    { id: 'produce', top: 300 },
+    { id: 'bread', top: 900 },
+    { id: 'dairy', top: 1500 },
+    { id: 'other', top: 1900 },
+  ];
+  const at = (scrollTop: number) => departmentAt(shelves, scrollTop, 600, 2000);
+
+  it('follows the scrolling and reaches the last department', () => {
+    expect(at(0)).toBeNull();
+    expect(at(200)).toBe('produce');
+    expect(at(800)).toBe('bread');
+    expect(at(1400)).toBe('other');
+  });
+
+  it('never steps back while scrolling down', () => {
+    const order = Array.from({ length: 141 }, (_, i) => shelves.findIndex((s) => s.id === at(i * 10)));
+    expect(order).toEqual([...order].sort((a, b) => a - b));
+    expect(new Set(order).size).toBe(5);
+  });
+
+  it('names the only department left by a filter', () => {
+    expect(departmentAt([{ id: 'bread', top: 200 }], 0, 600, 600)).toBe('bread');
+  });
+
+  it('stays silent without a layout', () => {
+    expect(departmentAt(shelves, 0, 0, 0)).toBeNull();
+    expect(departmentAt([], 100, 600, 2000)).toBeNull();
+  });
+});
 
 describe('shopping dynamic density layout', () => {
   it('stays normal when empty or dimensions are not measured yet', () => {

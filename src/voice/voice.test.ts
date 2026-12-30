@@ -680,6 +680,7 @@ it('allows only navigation to study views', () => {
 describe('timetable voice targeting & show-member fallback', () => {
   it('only accepts defined school views for school navigation', () => {
     expect(parseCommand({ show: { module: 'timetable', schoolView: 'subjects' } }).show?.schoolView).toBe('subjects');
+    expect(parseCommand({ show: { module: 'timetable', schoolView: 'overview' } }).show?.schoolView).toBe('overview');
     expect(parseCommand({ show: { module: 'calendar', schoolView: 'subjects' } }).show?.schoolView).toBeUndefined();
     expect(parseCommand({ show: { module: 'timetable', schoolView: 'changeGrade' } }).show?.schoolView).toBeUndefined();
   });
@@ -1098,7 +1099,6 @@ describe('provider selection and local actions', () => {
           remainingSec: input.minutes * 60,
           endsAt: Date.now() + input.minutes * 60_000,
           paused: false,
-          started: true,
           done: false,
         };
       },

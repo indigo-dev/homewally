@@ -4,7 +4,8 @@ import { addDays } from '../lib/dates';
 import { dayKey, type PinboardNote as Todo, type NotePosition } from '../lib/pinboard';
 import { Avatar } from '../components/Avatar';
 
-import { noteStyle, adjustPosition } from './layout';
+import { adjustPosition } from './layout';
+import { noteStyle } from '../lib/noteStyle';
 import { Modal } from '../components/Modal';
 import { OptionGroup } from '../components/OptionGroup';
 import { t } from '../i18n';

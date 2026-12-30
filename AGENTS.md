@@ -18,7 +18,7 @@ Diese Datei ist die kompakte Verfassung für **jede** Änderung in HomeWally. Al
 | **Plattform-Architektur (PWA & Android)** | [specs/multiplatform.md](specs/multiplatform.md) |
 | **Optionale Drittanbieter- & OS-Integrationen** | [specs/integrations.md](specs/integrations.md) |
 
-**Vor jeder neuen Wapp und jeder funktionalen Änderung zuerst die Persona (`specs/personas/<id>.md`) prüfen bzw. anlegen ([specs/personas.md](specs/personas.md)).** Vor jeder UI-Arbeit zusätzlich [DESIGN_SYSTEM.md](DESIGN_SYSTEM.md) lesen (insbesondere die 9 Entwurfsfragen + Abnahmeliste in §9 sowie die Regel-Matrix in §10).
+**Vor jeder neuen Wapp und jeder funktionalen Änderung zuerst die Persona (`specs/personas/<id>.md`) prüfen bzw. anlegen ([specs/personas.md](specs/personas.md)).** Vor jeder UI-Arbeit zusätzlich [DESIGN_SYSTEM.md](DESIGN_SYSTEM.md) lesen (insbesondere die 10 Entwurfsfragen mit „Is it fun to use?“ + Abnahmeliste in §9 sowie die Regel-Matrix in §10).
 
 ---
 

@@ -894,6 +894,7 @@ export function buildPreviewDashData(members: Member[], lang: string): DashData 
   const previewTimer = {
     members,
     state: {
+      favorites: [],
       activeTimers: [
         {
           id: 'p-tm1',
@@ -905,22 +906,7 @@ export function buildPreviewDashData(members: Member[], lang: string): DashData 
           remainingSec: 432,
           endsAt: nowMs + 432_000,
           paused: false,
-          started: true,
           done: false,
-        },
-        {
-          id: 'p-tm2',
-          label: isDe ? 'Hausaufgaben' : 'Homework',
-          icon: '📖',
-          category: 'focus' as const,
-          memberId: kidA.id,
-          totalSec: 1800,
-          remainingSec: 1140,
-          endsAt: null,
-          paused: true,
-          started: true,
-          done: false,
-          pomodoro: true,
         },
       ],
       sessions: [

@@ -2,8 +2,8 @@ import type L from 'leaflet';
 import { useEffect, useState } from 'react';
 import { getLanguage, t } from '../i18n';
 import { platform } from '../native/platform';
-import type { MapStyleId } from '../lib/departures';
-import type { TrafficLevel, TrafficProvider } from '../lib/roadRouting';
+import type { MapStyleId } from './departuresTypes';
+import type { TrafficLevel, TrafficProvider } from './roadRouting';
 
 export const OSM_TILE_URL = 'https://tile.openstreetmap.org/{z}/{x}/{y}.png';
 export const OSM_DE_TILE_URL = 'https://tile.openstreetmap.de/{z}/{x}/{y}.png';

@@ -1634,6 +1634,46 @@
     -webkit-user-select: text;
     user-select: text;
   }
+  /* symbol offered by another Wapp */
+  .src-icon {
+    display: inline-block;
+    width: 1em;
+    height: 1em;
+    flex: none;
+    vertical-align: middle;
+    object-fit: contain;
+    -webkit-user-drag: none;
+  }
+  .src-icon-padded {
+    width: 1.3em;
+    height: 1.3em;
+    margin: -0.15em;
+  }
+  .src-icon-mask {
+    background: currentColor;
+    -webkit-mask: var(--src-icon) center / contain no-repeat;
+    mask: var(--src-icon) center / contain no-repeat;
+  }
+  /* forecast in a calendar column */
+  .tg-wx {
+    flex-basis: 100%;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 3px;
+    font-size: 0.72rem;
+    font-weight: 600;
+    color: var(--muted);
+    font-variant-numeric: tabular-nums;
+    white-space: nowrap;
+  }
+  .tg-wx .src-icon {
+    font-size: 1.35rem;
+  }
+  .tg-wx b {
+    color: var(--text);
+    font-weight: 700;
+  }
   .modal-actions {
     display: flex;
     justify-content: flex-end;
@@ -6580,7 +6620,6 @@
   .sx-check-btn.checked,
   .sx-step-pill.done,
   .sx-slot-chip.done,
-  .med-check.taken,
   .med-box-pill-plate.taken,
   .note-check.on::before,
   .cl-done-btn.done,
@@ -6599,7 +6638,6 @@
     .sx-check-btn.checked,
     .sx-step-pill.done,
     .sx-slot-chip.done,
-    .med-check.taken,
     .med-box-pill-plate.taken,
     .note-check.on::before,
     .cl-done-btn.done,

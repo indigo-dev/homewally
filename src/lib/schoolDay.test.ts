@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import type { DayMarks, Member } from '../types';
 import { dayKey } from './dates';
 import { newTimetable } from './school';
-import { schoolDay } from './schoolDay';
+import { schoolDay, schoolDayEnd, schoolHoursByDay } from './schoolDay';
 
 function student(id = 'mia') {
   const timetable = newTimetable('gymnasium');
@@ -14,6 +14,25 @@ function student(id = 'mia') {
 describe('school day', () => {
   const tuesday = (h: number, m: number) => new Date(2026, 11, 22, h, m);
   const hints = { bi: 'Book', ma: 'Ruler' };
+
+  it('offers the hours of the days on which school takes place', () => {
+    const { kid } = student();
+    const at = (free?: Map<string, Map<string, string>>, overrides?: Parameters<typeof schoolHoursByDay>[5]) =>
+      schoolHoursByDay([kid], new Date(2026, 11, 21), 7, new Map(), free, overrides, new Map()).get('2026-12-22');
+    expect([...schoolHoursByDay([kid], new Date(2026, 11, 21), 7, new Map(), undefined, undefined, new Map()).keys()]).toEqual([
+      '2026-12-22',
+    ]);
+    expect(at()?.[0]).toMatchObject({ memberId: 'mia', start: '08:00', end: '11:30' });
+    expect(at(new Map([['2026-12-22', new Map([['mia', 'Free']])]]))).toBeUndefined();
+    const day = { id: 'o', memberId: 'mia', date: '2026-12-22' };
+    expect(at(undefined, [{ ...day, cancelledPeriods: [3] }])?.[0].end).toBe('10:40');
+    expect(at(undefined, [{ ...day, cancelledPeriods: [0, 1, 2, 3] }])).toBeUndefined();
+    expect(at(undefined, [{ ...day, cancelledPeriods: [0, 1, 2, 3], note: 'Trip', endTime: '15:00' }])?.[0]).toMatchObject({
+      start: '08:00',
+      end: '15:00',
+      lessons: [],
+    });
+  });
 
   it('combines consecutive periods but separates the same subject across a long break', () => {
     const { kid } = student();
@@ -56,6 +75,18 @@ describe('school day', () => {
     });
     timetable.cells[1] = [];
     expect(schoolDay(kid, monday, true, new Map(), new Map()).following).toBeUndefined();
+  });
+
+  it('keeps a trip day although every lesson is cancelled, but skips a day that is simply cancelled', () => {
+    const { kid } = student();
+    const day = tuesday(7, 0);
+    const base = { id: 'ov', memberId: kid.id, date: '2026-12-22' };
+    expect(schoolDayEnd(kid, day)).toBe('11:30');
+    expect(schoolDayEnd(kid, day, { ...base, cancelledPeriods: [3] })).toBe('10:40');
+    expect(schoolDayEnd(kid, day, { ...base, cancelledPeriods: [0, 1, 2, 3] })).toBeNull();
+    expect(schoolDayEnd(kid, day, { ...base, cancelledPeriods: [0, 1, 2, 3], note: 'Trip' })).toBe('11:30');
+    expect(schoolDayEnd(kid, day, { ...base, cancelledPeriods: [0, 1, 2, 3], endTime: '15:00' })).toBe('15:00');
+    expect(schoolDayEnd(kid, new Date(2026, 11, 23), undefined)).toBeNull();
   });
 
   it('resolves A/B week cells and applies single-day overrides to lessons, end time and note', () => {

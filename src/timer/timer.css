@@ -3,918 +3,605 @@
     flex: 1;
     min-width: 0;
     min-height: 0;
-    display: flex;
-    flex-direction: column;
-  }
-
-  .tm-scroll {
-    flex: 1;
-    min-width: 0;
-    min-height: 0;
     overflow-y: auto;
     overscroll-behavior: contain;
-    padding: 10px 14px 28px;
-    transform: translateZ(0);
   }
-
-  .tm-stack {
-    width: 100%;
-    max-width: 900px;
+  .tm-page {
+    min-height: 100%;
+    max-width: 1240px;
     margin: 0 auto;
-    display: flex;
-    flex-direction: column;
-    gap: 20px;
-    min-width: 0;
+    padding: 8px 14px 18px;
+    display: grid;
+    grid-template-columns: minmax(0, 1.25fr) minmax(0, 1fr);
+    grid-template-rows: minmax(0, 1fr);
+    gap: 16px 28px;
+    align-items: center;
+  }
+  @media (min-width: 861px) {
+    .tm-page {
+      height: 100%;
+    }
   }
 
-  .tm-card {
-    background: var(--surface);
-    border: 1px solid var(--line);
-    border-radius: calc(var(--radius) * 1.15);
-    box-shadow: var(--shadow);
-    padding: 20px 22px;
-    min-width: 0;
-  }
-
-  /* ---- 1. Centered Timer Spotlight ---- */
+  /* ---- the disc ---- */
   .tm-stage {
-    display: flex;
-    flex-direction: column;
     min-width: 0;
-    gap: 10px;
-  }
-
-  .tm-hero-empty {
-    width: min(100%, 520px);
+    height: 100%;
+    min-height: 330px;
     display: flex;
     flex-direction: column;
     align-items: center;
-    text-align: center;
     gap: 10px;
-    padding: 28px 26px;
-    border-radius: calc(var(--radius) * 1.25);
-    background: color-mix(in srgb, var(--accent) 7%, var(--surface));
-    border: 1px solid color-mix(in srgb, var(--accent) 24%, var(--line));
-    box-shadow: var(--shadow);
   }
-  .tm-hero-orb {
-    width: 64px;
-    height: 64px;
-    border-radius: 18px;
-    flex: none;
-    display: grid;
-    place-items: center;
-    font-size: 2.15rem;
-    background: var(--tile-obj-bg);
-    border: 1px solid var(--tile-obj-border);
-  }
-  .tm-hero-empty h2 {
-    margin: 2px 0 0;
-    font-size: 1.25rem;
-  }
-  .tm-hero-empty p {
-    margin: 0;
-    max-width: 38ch;
-    font-size: 0.92rem;
-    color: var(--muted);
-    line-height: 1.45;
-  }
-
-  .tm-timer-card {
-    display: grid;
-    grid-template-columns: auto minmax(0, 1fr) auto;
-    align-items: center;
-    gap: 16px;
-    padding: 14px 18px;
-    transition:
-      border-color 0.22s ease,
-      background 0.22s ease;
-  }
-  .tm-timer-card.is-done {
-    border-color: color-mix(in srgb, var(--ok) 55%, var(--line));
-    background: color-mix(in srgb, var(--ok) 10%, var(--surface));
-  }
-  .tm-timer-card.is-paused .tm-ring-fg {
-    stroke: var(--muted);
-  }
-
-  .tm-timer-top {
-    grid-column: 2;
-    grid-row: 1;
-    width: 100%;
-    display: flex;
-    flex-direction: column;
-    align-items: flex-start;
-    justify-content: space-between;
-    flex-wrap: wrap;
-    gap: 4px;
-  }
-  .tm-timer-title {
-    font-weight: 800;
-    font-size: 1.05rem;
+  .tm-name {
+    max-width: 100%;
+    min-height: 44px;
     display: inline-flex;
     align-items: center;
-    gap: 7px;
-    min-width: 0;
-    overflow-wrap: anywhere;
-    max-width: 100%;
+    gap: 8px;
+    font-size: 1.25rem;
+    font-weight: var(--fw-focus, 700);
+    cursor: text;
   }
-  .tm-cat-tag {
-    font-size: 0.88rem;
-    font-weight: 700;
+  .tm-name input {
+    field-sizing: content;
+    min-width: 7em;
+    max-width: min(100%, 18em);
+    min-height: 44px;
+    padding: 0 6px;
+    border: 0;
+    border-bottom: 1.5px dashed var(--line-strong);
+    border-radius: 0;
+    background: transparent;
+    color: var(--text);
+    font: inherit;
+    text-align: center;
+    outline-offset: 2px;
+  }
+  .tm-name input::placeholder {
     color: var(--muted);
+    font-weight: 500;
   }
-
-  .tm-ring-wrap {
-    position: relative;
-    width: 164px;
-    height: 164px;
+  .tm-disc-room {
+    flex: 1;
+    min-height: 0;
+    width: 100%;
+    container-type: size;
     display: grid;
     place-items: center;
   }
-  .tm-ring {
+  .tm-disc-size {
+    width: min(94cqw, 94cqh);
+    aspect-ratio: 1;
+  }
+  .at-live .tm-disc-size {
+    width: min(100cqw, 100cqh);
+  }
+  .tm-disc {
+    position: relative;
     width: 100%;
     height: 100%;
-    transform: rotate(-90deg);
+    container-type: inline-size;
   }
-  .tm-ring-bg {
-    fill: none;
-    stroke: var(--surface-2);
-    stroke-width: 10;
+  .tm-disc svg {
+    display: block;
+    width: 100%;
+    height: 100%;
+    border-radius: 50%;
+    touch-action: none;
+    cursor: grab;
+    user-select: none;
+    -webkit-user-select: none;
   }
-  .tm-ring-fg {
+  .tm-disc svg:focus {
+    outline: none;
+  }
+  .tm-disc svg:focus-visible {
+    outline: 3px solid var(--accent);
+    outline-offset: 3px;
+  }
+  .tm-disc.is-pulling svg,
+  .tm-disc.is-pulling svg:focus-visible {
+    outline: none;
+    cursor: grabbing;
+  }
+  .tm-disc-face {
+    fill: var(--sheet, var(--surface));
+    stroke: var(--line-strong);
+    stroke-width: 1.5;
+  }
+  .tm-disc-ticks line {
+    stroke: var(--muted);
+    stroke-width: 1.5;
+    stroke-linecap: round;
+  }
+  .tm-disc-ticks .major {
+    stroke: var(--text);
+    stroke-width: 3.5;
+  }
+  .tm-disc-area {
+    fill: var(--accent);
+  }
+  .is-idle .tm-disc-area {
+    fill: color-mix(in srgb, var(--accent) 55%, var(--surface));
+  }
+  .is-idle.is-pulling .tm-disc-area {
+    fill: var(--accent);
+  }
+  .is-paused .tm-disc-area {
+    fill: color-mix(in srgb, var(--accent) 45%, var(--surface));
+  }
+  .tm-disc-hour {
     fill: none;
     stroke: var(--accent);
-    stroke-width: 10;
-    stroke-linecap: round;
-    transition: stroke-dashoffset 0.35s ease;
+    stroke-width: 7;
+    stroke-dasharray: var(--share) 100;
   }
-  .tm-timer-card.is-done .tm-ring-fg {
-    stroke: var(--ok);
+  .tm-disc-knob circle {
+    fill: var(--sheet, var(--surface));
+    stroke: var(--accent);
+    stroke-width: 5;
   }
-  .tm-ring-center {
+  .tm-disc-knob .dot {
+    fill: var(--accent);
+    stroke: none;
+  }
+
+  /* the middle: time and the most important tap */
+  .tm-hub {
     position: absolute;
-    inset: 0;
+    inset: 27.5%;
     display: flex;
     flex-direction: column;
     align-items: center;
     justify-content: center;
-    gap: 2px;
-    text-align: center;
+    gap: 0.6cqw;
+    padding: 0;
+    border: 0;
+    border-radius: 50%;
+    background: var(--sheet, var(--surface));
+    color: var(--text);
+    cursor: pointer;
+  }
+  .tm-hub:active {
+    transform: scale(0.97);
+  }
+  .tm-hub-ico {
+    font-size: 7cqw;
+    line-height: 1.1;
   }
   .tm-clock {
-    font-size: 2.1rem;
+    font-size: 13.5cqw;
     font-weight: 800;
     line-height: 1.05;
     font-variant-numeric: tabular-nums;
     letter-spacing: -0.02em;
   }
-  .tm-ends {
-    font-size: 0.8rem;
+  .tm-clock.long {
+    font-size: 10cqw;
+  }
+  .tm-hub.is-last .tm-clock {
+    font-size: 27cqw;
+  }
+  .tm-hub.is-last :is(.tm-hub-ico, .tm-hub-sub) {
+    display: none;
+  }
+  .tm-hub-sub {
+    font-size: max(0.85rem, 4cqw);
     font-weight: 600;
     color: var(--muted);
+    white-space: nowrap;
   }
-
-  .tm-controls {
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    gap: 8px;
-  }
-  .tm-ctrl-btn {
-    min-height: 44px;
-    min-width: 44px;
-    padding: 0 14px;
-    font-size: 0.88rem;
+  .is-idle .tm-hub-sub,
+  .is-done .tm-hub-sub {
+    color: var(--accent-ink, var(--text));
     font-weight: 700;
   }
-  .tm-ctrl-btn.ok {
-    border-color: var(--ok);
-    color: var(--text);
-    background: color-mix(in srgb, var(--ok) 12%, var(--surface));
+  .tm-hint {
+    margin: 0;
+    color: var(--muted);
+    text-align: center;
   }
 
-  /* ---- 2. Categories & Quick-Start Builder ---- */
-  .tm-builder {
-    display: flex;
-    flex-direction: column;
+  /* ---- what can be done ---- */
+  .tm-side {
+    min-width: 0;
+    display: grid;
     gap: 16px;
   }
-  .tm-cats {
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    flex-wrap: wrap;
-    gap: 8px;
-  }
-
-  .tm-presets {
+  .tm-quicks {
     display: grid;
-    grid-template-columns: repeat(3, minmax(0, 1fr));
-    gap: 10px;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 12px;
   }
-  .tm-preset {
-    display: flex;
-    flex-direction: column;
-    align-items: flex-start;
-    gap: 8px;
-    padding: 12px 13px;
-    border-radius: calc(var(--radius) * 0.9);
-    background: var(--surface-2);
-    border: 1px solid var(--line);
-    color: var(--text);
-    text-align: left;
-    cursor: pointer;
-    transition:
-      transform 0.14s cubic-bezier(0.2, 0.8, 0.2, 1),
-      border-color 0.16s ease,
-      background 0.16s ease;
+  /* the page stays still when a tab holds fewer times */
+  @media (min-width: 641px) {
+    .at-idle .tm-quicks {
+      min-height: 246px;
+      align-content: start;
+    }
   }
-  .tm-preset:hover {
-    border-color: color-mix(in srgb, var(--accent) 55%, var(--line));
-    background: color-mix(in srgb, var(--accent) 8%, var(--surface-2));
-    transform: translateY(-1px);
-  }
-  .tm-preset:active {
-    transform: scale(0.98);
-  }
-  .tm-preset-top {
+  .tm-quick {
     width: 100%;
+    min-width: 0;
+    min-height: 74px;
+    display: grid;
+    grid-template-columns: auto minmax(0, 1fr);
+    grid-template-rows: auto auto;
+    align-content: center;
+    gap: 0 12px;
+    padding: 12px 16px;
+    text-align: left;
+    color: var(--text);
+    background: var(--surface);
+    border: 1px solid var(--line);
+    border-radius: var(--radius);
+    box-shadow: var(--shadow);
+    font: inherit;
+    cursor: pointer;
+  }
+  .tm-quick:active,
+  .tm-chip:active {
+    transform: scale(0.97);
+  }
+  .tm-quick-ico {
+    grid-row: 1 / 3;
+    align-self: center;
+    font-size: 1.7rem;
+    line-height: 1;
+  }
+  .tm-quick-name {
+    font-weight: 700;
+    line-height: 1.25;
+    overflow-wrap: anywhere;
+  }
+  .tm-quick-min {
+    color: var(--muted);
+    font-variant-numeric: tabular-nums;
+    white-space: nowrap;
+  }
+  .tm-quick.is-new {
+    border-style: dashed;
+    background: transparent;
+    box-shadow: none;
+  }
+  .tm-quick.is-new .tm-quick-name {
+    grid-row: 1 / 3;
+    align-self: center;
+  }
+  .tm-quick-own {
+    position: relative;
+    min-width: 0;
+  }
+  .tm-quick-own .tm-quick {
+    padding-right: 48px;
+  }
+  .tm-quick-edit {
+    position: absolute;
+    top: 50%;
+    right: 2px;
+    width: 44px;
+    height: 44px;
+    margin-top: -22px;
+    border: 0;
+    border-radius: 50%;
+    background: transparent;
+    color: var(--muted);
+    font-size: 1.2rem;
+    cursor: pointer;
+  }
+  .tm-recent-head {
     display: flex;
     align-items: center;
     justify-content: space-between;
-    gap: 6px;
+    gap: 10px;
   }
-  .tm-preset-ico {
-    font-size: 1.35rem;
-    line-height: 1;
-  }
-  .tm-preset-min {
-    font-size: 0.76rem;
-    font-weight: 800;
-    font-variant-numeric: tabular-nums;
-    padding: 2px 8px;
-    border-radius: 999px;
-    background: var(--surface);
-    border: 1px solid var(--line);
+  .tm-recent-head h2 {
+    margin: 0;
+    font-size: 0.95rem;
     color: var(--muted);
   }
-  .tm-preset-name {
-    overflow-wrap: anywhere;
-    font-size: 0.86rem;
-    font-weight: 700;
-    line-height: 1.25;
-  }
-
-  .tm-custom {
-    display: flex;
-    align-items: center;
-    flex-wrap: wrap;
-    gap: 10px;
-    padding-top: 12px;
-    border-top: 1px solid var(--line);
-  }
-  .tm-custom-input {
-    flex: none;
-    min-width: 0;
+  .tm-recent-clear {
     min-height: 44px;
-    padding: 0 14px;
-    border-radius: calc(var(--radius) * 0.85);
-    border: 1.5px solid var(--line-strong);
-    background: var(--surface-2);
+    background: transparent;
+    border-color: transparent;
+    box-shadow: none;
+    color: var(--muted);
+  }
+  .tm-recent-row {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+  }
+  .tm-chip {
+    min-height: 44px;
+    max-width: 100%;
+    padding: 4px 14px;
+    border: 1px solid var(--line);
+    border-radius: 999px;
+    background: var(--surface);
     color: var(--text);
     font: inherit;
     font-size: 0.92rem;
-    outline: none;
-  }
-  .tm-custom-input:focus {
-    border-color: var(--accent);
-  }
-  .tm-min-box {
-    display: inline-flex;
-    align-items: center;
-    gap: 6px;
-    padding: 3px 6px;
-    border-radius: calc(var(--radius) * 0.85);
-    background: var(--surface-2);
-    border: 1px solid var(--line);
-  }
-  .tm-step {
-    width: 36px;
-    height: 36px;
-    border-radius: 10px;
-    display: grid;
-    place-items: center;
-    background: var(--surface);
-    border: 1px solid var(--line);
-    color: var(--text);
-    font-size: 1.1rem;
-    font-weight: 800;
     cursor: pointer;
   }
-  .tm-num {
-    width: 52px;
-    text-align: center;
-    border: 0;
-    background: transparent;
-    color: var(--text);
-    font: inherit;
-    font-size: 1rem;
-    font-weight: 800;
-    font-variant-numeric: tabular-nums;
-    outline: none;
-  }
-  .tm-unit {
-    font-size: 0.82rem;
-    font-weight: 700;
-    color: var(--muted);
-    margin-right: 4px;
-  }
-
-  /* ---- 3. History & Statistics ---- */
-  .tm-history {
-    display: flex;
-    flex-direction: column;
-    gap: 14px;
-  }
-  .tm-history-head {
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-    flex-wrap: wrap;
-    gap: 10px 14px;
-  }
-  .tm-history-head h2 {
-    margin: 0;
-    font-size: 1.08rem;
-  }
-  .tm-sub {
-    margin: 3px 0 0;
-    font-size: 0.84rem;
+  .tm-chip small {
     color: var(--muted);
   }
-  .tm-history-actions {
-    display: flex;
-    align-items: center;
-    flex-wrap: wrap;
-    gap: 8px;
-  }
-  .tm-badge {
-    flex: none;
-    white-space: nowrap;
-    padding: 5px 12px;
-    border-radius: 999px;
-    background: color-mix(in srgb, var(--accent) 14%, var(--surface-2));
-    border: 1px solid color-mix(in srgb, var(--accent) 30%, var(--line));
-    color: var(--text);
-    font-size: 0.86rem;
-    font-weight: 800;
-    font-variant-numeric: tabular-nums;
-  }
-  .tm-clear-btn {
-    min-height: 44px;
-    padding: 0 12px;
-    font-size: 0.82rem;
-    font-weight: 700;
-    color: var(--danger);
-    border-color: color-mix(in srgb, var(--danger) 35%, var(--line));
-    background: color-mix(in srgb, var(--danger) 7%, var(--surface-2));
-    transition:
-      background 0.16s ease,
-      border-color 0.16s ease;
-  }
-  .tm-clear-btn:hover {
-    background: color-mix(in srgb, var(--danger) 15%, var(--surface-2));
-    border-color: color-mix(in srgb, var(--danger) 55%, var(--line));
-  }
 
-  .tm-list {
-    list-style: none;
-    margin: 0;
-    padding: 0;
+  /* ---- a timer counts: the page belongs to the disc ---- */
+  .tm-controls {
     display: grid;
-    grid-template-columns: repeat(auto-fill, minmax(min(100%, 340px), 1fr));
-    gap: 10px;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 12px;
+    align-self: center;
   }
-  .tm-list-empty {
-    text-align: center;
-    padding: 20px 12px;
+  .tm-controls .btn {
+    min-height: 56px;
+    font-size: 1.05rem;
+    font-weight: 700;
+  }
+  .tm-controls .tm-main,
+  .tm-controls .tm-cancel,
+  .is-done .tm-controls .btn {
+    grid-column: 1 / -1;
+  }
+  .tm-controls .tm-main {
+    min-height: 68px;
+    font-size: 1.2rem;
+  }
+  .tm-controls .tm-cancel {
+    background: transparent;
+    border-color: transparent;
+    box-shadow: none;
+    color: var(--muted);
+  }
+  .tm-page.at-live {
+    grid-template-columns: minmax(0, 1fr) minmax(200px, 270px);
+    grid-template-rows: minmax(0, 1fr) auto;
+  }
+  .at-live .tm-side {
+    grid-column: 1 / -1;
+  }
+  .at-live .tm-quicks {
+    display: flex;
+    gap: 8px;
+    overflow-x: auto;
+    scrollbar-width: none;
+    justify-content: safe center;
+  }
+  .at-live .tm-quick {
+    width: auto;
+    min-height: 44px;
+    flex: none;
+    display: flex;
+    align-items: center;
+    gap: 7px;
+    padding: 4px 14px;
+    border-radius: 999px;
+    background: transparent;
+    box-shadow: none;
     color: var(--muted);
     font-size: 0.88rem;
   }
-  .tm-row {
-    display: flex;
-    align-items: center;
-    gap: 10px;
-    padding: 10px 12px;
-    border-radius: calc(var(--radius) * 0.85);
-    background: var(--surface-2);
-    border: 1px solid var(--line);
-    min-width: 0;
-  }
-  .tm-row-ico {
-    font-size: 1.25rem;
-    line-height: 1;
-    flex: none;
-  }
-  .tm-row-main {
-    flex: 1;
-    min-width: 0;
-    display: flex;
-    flex-direction: column;
-    gap: 3px;
-  }
-  .tm-row-title {
-    font-weight: 700;
-    font-size: 0.9rem;
-    overflow: hidden;
-    text-overflow: ellipsis;
-    white-space: nowrap;
-  }
-  .tm-meta {
-    display: flex;
-    align-items: center;
-    flex-wrap: wrap;
-    gap: 5px;
-    font-size: 0.78rem;
-    color: var(--muted);
-  }
-  .tm-row-actions {
-    display: flex;
-    align-items: center;
-    gap: 4px;
-    flex: none;
-  }
-  .tm-row-btn {
-    min-width: 44px;
-    min-height: 44px;
-    padding: 0;
-    border-radius: 10px;
-    display: grid;
-    place-items: center;
-    font-size: 0.95rem;
-    font-weight: 700;
-  }
-
-  /* ---- Responsive Adaptation ---- */
-  @media (max-width: 520px) {
-    .tm-scroll {
-      padding: 6px 6px 24px;
-    }
-    .tm-stack {
-      gap: 14px;
-    }
-    .tm-card {
-      padding: 14px;
-    }
-    .tm-hero-empty {
-      padding: 20px 16px;
-      gap: 8px;
-    }
-    .tm-hero-orb {
-      width: 56px;
-      height: 56px;
-      font-size: 1.75rem;
-    }
-  }
-
-  @media (max-height: 660px) and (min-width: 861px) {
-    .tm-hero-empty {
-      padding: 20px 22px;
-    }
-    .tm-card {
-      padding: 16px 18px;
-    }
-  }
-
-  @media (prefers-reduced-motion: reduce) {
-    .tm-ring-fg,
-    .tm-preset,
-    .tm-timer-card,
-    .tm-clear-btn,
-    .tm-dial-knob {
-      transition: none;
-    }
-  }
-
-  /* ---- DESIGN_SYSTEM §8: Rotary Dial + 2-Column Wall-Tablet First Glance + History Modal ---- */
-  .tm-history-trigger {
-    display: inline-flex;
-    align-items: center;
-    gap: 7px;
-  }
-  @media (max-width: 400px) {
-    .tm-history-trigger > span[aria-hidden] {
-      display: none;
-    }
-    .tm-history-trigger .tm-badge {
-      padding-inline: 6px;
-    }
-  }
-  .tm-split {
-    width: 100%;
-    max-width: 1180px;
-    margin: 0 auto;
-    display: grid;
-    grid-template-columns: minmax(320px, 0.85fr) minmax(0, 1.15fr);
-    grid-template-rows: auto 1fr;
-    gap: 16px 20px;
-    align-items: start;
-  }
-  .tm-hint {
-    color: var(--muted);
-    text-align: center;
-  }
-  .tm-dial-card {
-    grid-row: 1/3;
-    display: flex;
-    flex-direction: column;
-    align-items: center;
-    gap: 12px;
-    padding: 18px;
-    transition:
-      border-color 0.22s ease,
-      background 0.22s ease;
-  }
-  .tm-dial-card.is-running {
-    border-color: color-mix(in srgb, var(--accent) 45%, var(--line));
-  }
-  .tm-dial-card.is-done {
-    border-color: color-mix(in srgb, var(--ok) 58%, var(--line));
-    background: color-mix(in srgb, var(--ok) 10%, var(--surface));
-  }
-  .tm-dial-header {
-    width: 100%;
-    max-width: 340px;
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-    gap: 8px;
-    padding: 6px 12px;
-    border-radius: calc(var(--radius) * 0.85);
-    background: var(--surface-2);
-    border: 1px solid var(--line);
-  }
-  .tm-dial-wrap {
-    position: relative;
-    width: min(244px, 100%);
-    aspect-ratio: 1;
-    display: grid;
-    place-items: center;
-  }
-  .tm-dial-svg {
-    width: 100%;
-    height: 100%;
-    touch-action: none;
-    cursor: grab;
-    user-select: none;
-    -webkit-user-select: none;
-    border-radius: 50%;
-  }
-  .tm-dial-svg.readonly {
-    cursor: default;
-  }
-  .tm-dial-svg:active {
-    cursor: grabbing;
-  }
-  .tm-dial-svg.readonly:active {
-    cursor: default;
-  }
-  .tm-dial-svg:focus-visible {
-    outline: 3px solid var(--accent);
-    outline-offset: 4px;
-  }
-  .tm-dial-plate {
-    fill: var(--surface-2);
-    stroke: var(--line);
-    stroke-width: 1.5;
-  }
-  .tm-dial-ticks line {
-    stroke: var(--line-strong);
-    stroke-width: 1.4;
-    stroke-linecap: round;
-    opacity: 0.6;
-  }
-  .tm-dial-ticks line.major {
-    stroke-width: 2.2;
-    opacity: 0.95;
-  }
-  .tm-dial-track {
-    fill: none;
-    stroke: color-mix(in srgb, var(--text) 8%, transparent);
-    stroke-width: 10;
-  }
-  .tm-dial-lap {
-    fill: none;
-    stroke: color-mix(in srgb, var(--accent) 28%, transparent);
-    stroke-width: 10;
-  }
-  .tm-dial-wrap.is-paused .tm-dial-lap {
-    stroke: color-mix(in srgb, var(--muted) 28%, transparent);
-  }
-  .tm-dial-arc {
-    fill: none;
-    stroke: var(--accent);
-    stroke-width: 10;
-    stroke-linecap: round;
-  }
-  .tm-dial-wrap.is-paused .tm-dial-arc {
-    stroke: var(--muted);
-  }
-  .tm-dial-wrap.is-paused .tm-dial-knob {
-    stroke: var(--muted);
-  }
-  .tm-dial-wrap.is-paused .tm-dial-knob-dot {
-    fill: var(--muted);
-  }
-  .tm-dial-wrap.is-done .tm-dial-arc {
-    stroke: var(--ok);
-  }
-  .tm-dial-wrap.is-done .tm-dial-clock {
-    color: var(--ok);
-  }
-  .tm-dial-knob {
-    fill: var(--surface);
-    stroke: var(--accent);
-    stroke-width: 3.5;
-    filter: drop-shadow(0 3px 8px rgba(0, 0, 0, 0.22));
-    transition: transform 0.12s ease;
-  }
-  .tm-dial-knob-dot {
-    fill: var(--accent);
-  }
-  .tm-dial-readout {
-    position: absolute;
-    inset: 0;
-    pointer-events: none;
-    display: flex;
-    flex-direction: column;
-    align-items: center;
-    justify-content: center;
-    gap: 2px;
-  }
-  .tm-dial-clock {
-    font-size: 2.55rem;
-    font-weight: 800;
-    font-variant-numeric: tabular-nums;
-    letter-spacing: -0.03em;
-    line-height: 1;
-  }
-  .tm-dial-clock.long {
-    font-size: 1.95rem;
-  }
-  .tm-dial-unit {
-    font-size: 0.85rem;
-    font-weight: 700;
-    color: var(--muted);
-  }
-  .tm-dial-steps {
-    display: grid;
-    grid-template-columns: repeat(2, 1fr) 64px repeat(2, 1fr);
-    max-width: 340px;
-    align-items: center;
-    justify-content: center;
-    gap: 6px;
-    width: 100%;
-  }
-  .tm-step-pill {
-    min-width: 44px;
-    min-height: 44px;
-    padding: 0;
-    font-weight: 700;
-    font-variant-numeric: tabular-nums;
-  }
-  .tm-num-field {
-    width: 100%;
-    min-width: 0;
-    min-height: 44px;
-    padding: 8px 2px;
-    border-radius: 12px;
-    border: 1.5px solid var(--line);
-    background: var(--surface-2);
-    color: var(--text);
-    text-align: center;
+  .at-live .tm-quick-ico {
     font-size: 1.05rem;
-    font-weight: 800;
-    font-variant-numeric: tabular-nums;
   }
-  .tm-num-field:focus {
-    outline: none;
-    border-color: var(--accent);
+  .at-live .tm-quick-name {
+    font-weight: 500;
   }
-  .tm-dial-form,
-  .tm-dial-controls {
-    max-width: 340px;
-    width: 100%;
-    display: flex;
-    flex-direction: column;
-    gap: 10px;
+
+  /* ---- own times ---- */
+  .tm-own {
+    padding: 24px;
+    width: min(100%, 440px);
+    display: grid;
+    gap: 16px;
   }
-  .tm-dial-subactions {
-    display: flex;
-    align-items: center;
-    gap: 8px;
-    flex-wrap: wrap;
+  .tm-own h2 {
+    margin: 0;
   }
-  .tm-dial-subactions .tm-ctrl-btn {
-    flex: 1 1 120px;
+  .tm-own-field {
+    display: grid;
+    gap: 6px;
+    font-weight: 600;
   }
-  .tm-start-btn {
+  .tm-own-field input {
     width: 100%;
     min-height: 48px;
-    font-size: 1rem;
-    font-weight: 800;
+    padding: 0 14px;
+    border: 1.5px solid var(--line-strong);
+    border-radius: calc(var(--radius) * 0.8);
+    background: var(--surface-2);
+    color: var(--text);
+    font: inherit;
   }
-  .tm-start-btn.ok {
-    background: var(--ok);
-    border-color: var(--ok);
-    color: #fff;
-  }
-  .tm-active-body {
-    display: contents;
-  }
-  .tm-ring-wrap.compact {
-    width: 110px;
-    height: 110px;
-    flex: none;
-  }
-  .tm-clock.sm {
-    font-size: 1.24rem;
-  }
-  .tm-clock.sm.long {
-    font-size: 1rem;
-  }
-  .tm-actions {
+  .tm-own-min {
     display: grid;
-    gap: 12px;
-    padding: 20px;
-    width: min(360px, 100%);
-    overflow-wrap: anywhere;
+    grid-template-columns: 56px minmax(0, 110px) 56px;
+    gap: 8px;
   }
-  .tm-actions button,
-  .tm-expand {
-    min-height: 44px;
+  .tm-own-min input {
+    text-align: center;
+    font-size: 1.2rem;
+    font-weight: 700;
   }
-  .tm-history-modal {
-    width: min(580px, 100%);
-    max-height: min(82dvh, 680px);
-    display: flex;
-    flex-direction: column;
-    background: var(--sheet, var(--surface));
-    overflow: hidden;
+  .tm-own-min .btn {
+    font-size: 1.3rem;
   }
-  .tm-history-modal-head {
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-    gap: 12px;
-    padding: 18px 20px 14px;
-    border-bottom: 1px solid var(--line);
-    flex: none;
+  .tm-own-icons {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(48px, 1fr));
+    gap: 6px;
   }
-  .tm-history-modal-body {
-    flex: 1;
-    min-height: 0;
-    overflow-y: auto;
-    overscroll-behavior: contain;
-    padding: 14px 20px 20px;
+  .tm-own-icons button {
+    height: 48px;
+    border: 2px solid transparent;
+    border-radius: 12px;
+    background: var(--tile-obj-bg);
+    font-size: 1.4rem;
+    cursor: pointer;
   }
-  @media (max-width: 1120px) {
-    .tm-timer-card {
-      gap: 8px;
-      padding: 10px;
+  .tm-own-icons .on {
+    border-color: var(--accent);
+  }
+  .tm-own-problem {
+    margin: 0;
+    color: var(--danger);
+  }
+  .tm-own-problem:empty {
+    display: none;
+  }
+
+  /* ---- movement ---- */
+  @media (prefers-reduced-motion: no-preference) {
+    .tm-hub {
+      transition: transform 0.12s ease;
     }
-    .tm-ring-wrap.compact {
-      width: 92px;
-      height: 92px;
+    .tm-hub.is-last .tm-clock {
+      animation: tm-beat 0.4s cubic-bezier(0.2, 1.4, 0.4, 1);
     }
-    .tm-clock.sm {
-      font-size: 1rem;
+    .tm-disc.is-done {
+      animation: tm-rattle 2.4s ease-in-out infinite;
     }
-    .tm-clock.sm.long {
-      font-size: 0.82rem;
+    .does-wobble {
+      transform-origin: 50% 90%;
+      animation: tm-wobble 1.3s ease-in-out 2;
     }
-    .tm-ctrl-btn {
-      padding: 0 8px;
+    .does-steam {
+      position: relative;
+    }
+    .does-steam::before,
+    .does-steam::after {
+      content: '';
+      position: absolute;
+      left: 38%;
+      bottom: 88%;
+      width: 0.09em;
+      height: 0.42em;
+      border-radius: 1em;
+      background: var(--muted);
+      opacity: 0;
+      animation: tm-steam 1.5s ease-out 0.1s 2;
+    }
+    .does-steam::after {
+      left: 58%;
+      animation-delay: 0.45s;
     }
   }
-  @media (max-width: 960px) {
-    .tm-split {
-      display: flex;
-      flex-direction: column;
-      align-items: stretch;
+  @keyframes tm-beat {
+    from {
+      transform: scale(1.35);
+    }
+  }
+  @keyframes tm-rattle {
+    0%,
+    32%,
+    100% {
+      transform: none;
+    }
+    4%,
+    12%,
+    20%,
+    28% {
+      transform: rotate(-2.6deg) translateX(-3px);
+    }
+    8%,
+    16%,
+    24% {
+      transform: rotate(2.6deg) translateX(3px);
+    }
+  }
+  @keyframes tm-wobble {
+    0%,
+    100% {
+      transform: none;
+    }
+    20%,
+    60% {
+      transform: rotate(-13deg);
+    }
+    40%,
+    80% {
+      transform: rotate(13deg);
+    }
+  }
+  @keyframes tm-steam {
+    30% {
+      opacity: 0.7;
+    }
+    100% {
+      opacity: 0;
+      transform: translateY(-0.45em) scaleY(1.3);
+    }
+  }
+
+  /* ---- upright tablet and phone: disc on top ---- */
+  @media (max-width: 860px) {
+    .tm-page,
+    .tm-page.at-live {
+      grid-template-columns: minmax(0, 1fr);
+      grid-template-rows: minmax(330px, 1fr) auto auto;
+      gap: 14px;
+      height: 100%;
+      min-height: 0;
+    }
+    .at-live .tm-controls {
+      width: min(100%, 460px);
+      justify-self: center;
+    }
+    .at-idle .tm-quicks {
+      grid-template-columns: repeat(auto-fill, minmax(min(100%, 200px), 1fr));
+    }
+  }
+  @media (max-width: 640px) {
+    .tm-page,
+    .tm-page.at-live {
+      padding: 2px 10px 12px;
       gap: 10px;
     }
-    .tm-stage {
-      order: -1;
-      gap: 8px;
+    .tm-side {
+      gap: 10px;
     }
-    .tm-timer-card {
-      grid-template-columns: 84px minmax(0, 1fr);
-      grid-template-rows: auto auto;
-      gap: 4px 8px;
-      padding: 8px 10px;
+    /* quick starts to swipe through */
+    .at-idle .tm-quicks,
+    .tm-recent-row {
+      display: flex;
+      flex-wrap: nowrap;
+      overflow-x: auto;
+      scrollbar-width: none;
+      margin: 0 -10px;
+      padding: 2px 10px 6px;
+      scroll-snap-type: x proximity;
+      scroll-padding: 10px;
     }
-    .tm-ring-wrap.compact {
-      grid-row: 1/3;
-      width: 84px;
-      height: 84px;
+    .at-idle .tm-quicks > * {
+      flex: 0 0 168px;
+      scroll-snap-align: start;
     }
-    .tm-timer-top {
-      flex-direction: row;
-      align-items: center;
+    .tm-chip {
+      flex: none;
     }
-    .tm-timer-title {
-      font-size: 1rem;
-    }
-    .tm-cat-tag {
-      font-size: 0.8rem;
-    }
-    .tm-controls {
-      gap: 5px;
-      grid-column: 2;
-      flex-wrap: wrap;
-    }
-    .tm-ctrl-btn {
-      flex: 1 0 auto;
-      padding: 0 6px;
-      font-size: 0.83rem;
-    }
-    .tm-ctrl-btn[aria-haspopup] {
-      flex: 0 0 44px;
-    }
-    .tm-dial-card,
-    .tm-builder {
-      padding: 12px;
-      gap: 8px;
-    }
-    .tm-dial-wrap {
-      width: 170px;
-    }
-    .tm-dial-clock {
-      font-size: 1.75rem;
+    .at-live .tm-quicks {
+      justify-content: flex-start;
     }
   }
-  @media (max-width: 540px) {
-    .tm-presets {
-      grid-template-columns: repeat(2, minmax(0, 1fr));
-    }
-  }
-  @media (max-width: 380px) {
-    .tm-timer-title {
-      font-size: 0.9rem;
-      line-height: 1.15;
-    }
-    .tm-timer-top {
-      gap: 2px;
-    }
-    .tm-timer-card {
-      padding: 6px 8px;
-    }
-    .tm-dial-card {
-      padding: 8px;
-      gap: 6px;
-    }
-    .tm-dial-wrap {
-      width: 130px;
-    }
-    .tm-dial-clock {
-      font-size: 1.32rem;
-    }
-    .tm-history-modal-head {
-      flex-wrap: wrap;
-      padding: 12px;
-    }
-    .tm-history-modal-body {
-      padding: 10px;
-    }
-  }
-  @media (min-width: 740px) and (max-width: 960px) and (max-height: 450px) {
-    .tm-split {
-      display: grid;
-      grid-template-columns: minmax(280px, 0.9fr) minmax(0, 1.1fr);
+  /* low windows, such as a phone held sideways */
+  @media (min-width: 641px) and (max-height: 520px) {
+    .tm-page,
+    .tm-page.at-live {
+      grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+      grid-template-rows: auto;
       align-items: start;
+      height: auto;
     }
-    .tm-dial-card {
-      grid-column: 1;
-      grid-row: 1;
-      padding: 8px;
-      gap: 6px;
+    .tm-stage {
+      height: max(240px, calc(100dvh - 130px));
+      min-height: 0;
+      position: sticky;
+      top: 0;
     }
-    .tm-builder {
-      grid-column: 2;
-      grid-row: 1;
-    }
-    .tm-dial-wrap {
-      width: 102px;
-    }
-    .tm-dial-clock {
-      font-size: 1.1rem;
-    }
-    .tm-dial-clock.long {
-      font-size: 0.92rem;
-    }
-    .tm-dial-unit {
+    .tm-hint {
       display: none;
     }
   }

@@ -1,13 +1,16 @@
+import { Sym } from '../../components/Sym';
 import { t } from '../../i18n';
 import { useCleaning } from '../../lib/cleaning';
-import { reorderFeatureBy, reorderFeatureToIndex } from '../../lib/featureOrder';
+import { inSavedOrder, reorderFeatureBy, reorderFeatureToIndex } from '../../lib/featureOrder';
 import { useMeals } from '../../lib/meals';
 import { NINA_REGION_PRESETS, normalizeNinaArs } from '../../lib/nina';
 import { petOrder, usePets } from '../../lib/pets';
 import { usePinboardSettings } from '../../lib/pinboard';
 import { isPreppingFeatureEnabled, usePrepping, type PreppingFeatureId } from '../../lib/prepping';
 import { useReminders } from '../../lib/reminders';
+import { CATEGORIES } from '../../lib/shopping';
 import { useWasteSettings } from '../../lib/waste';
+import { useShoppingCategoryExtras } from '../../modules/shoppingProviders';
 import { SymbolPicker } from '../../shopping/SymbolPicker';
 import { useStore } from '../../store';
 import { Group, OptionGroup, Row, Stepper, Switch } from '../controls';
@@ -56,8 +59,25 @@ export function PinboardSettingsPlugin() {
 
 export function ShoppingSettingsPlugin() {
   const { settings, updateSettings } = useStore();
+  const extras = useShoppingCategoryExtras();
+  const departments = inSavedOrder([...CATEGORIES, ...extras], settings.pantryOrder);
+  const ids: string[] = departments.map((c) => c.id);
+  const save = (pantryOrder: string[] | null) => pantryOrder && updateSettings({ pantryOrder });
   return (
     <div className="form">
+      <Group title={t('shopping.pantryOrder')} note={t('shopping.pantryOrderNote')}>
+        <FeatureOrderList
+          items={departments.map((c) => ({ id: c.id as string, label: c.label, icon: <Sym emoji={c.icon} />, enabled: true }))}
+          ariaLabel={t('shopping.pantryOrder')}
+          onMoveBy={(id, by) => save(reorderFeatureBy(ids, id, by))}
+          onMoveTo={(id, index) => save(reorderFeatureToIndex(ids, id, index))}
+        />
+        {settings.pantryOrder.length > 0 && (
+          <button type="button" className="btn" onClick={() => save([])}>
+            {t('shopping.pantryOrderReset')}
+          </button>
+        )}
+      </Group>
       <div className="field">
         <span>{t('settings.design.shoppingTitle')}</span>
         <SymbolPicker value={settings.symbols} onChange={(symbols) => updateSettings({ symbols })} />

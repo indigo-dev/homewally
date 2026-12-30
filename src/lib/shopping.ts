@@ -694,6 +694,15 @@ registerShoppingSink({
   addNamedItem: addNamedItemViaSink,
   removeItem: (itemId) => shoppingActions.setQty(itemId, 0),
   isOnList: (itemId) => currentShopping().list.some((entry) => entry.itemId === itemId),
+  describeItem: (itemId, cat) => {
+    const { list, custom } = currentShopping();
+    const item = BUILTIN.find((i) => i.id === itemId) ?? custom.find((i) => i.id === itemId);
+    return {
+      emoji: item?.emoji,
+      cat: CATEGORIES.find((c) => c.id === (item?.cat ?? cat)),
+      qty: list.find((e) => e.itemId === itemId)?.qty ?? 0,
+    };
+  },
   resolveItemId: resolveCatalogItemId,
   onItemChecked: (listener) => {
     checkedListeners.add(listener);

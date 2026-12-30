@@ -1,7 +1,7 @@
 import { useRef, useState, type ChangeEvent } from 'react';
 import { Modal } from './Modal';
 import { t } from '../i18n';
-import { fetchIcs, normalizeIcsUrl, type Proxy } from '../lib/events';
+import { fetchIcs, normalizeIcsUrl, type Proxy } from '../lib/icsFetch';
 import { capabilities } from '../native/platform';
 
 export function IcsImportModal({

@@ -2,27 +2,38 @@ import { memo, useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSPr
 import { persisted } from '../lib/persisted';
 import type { CalEvent, Member } from '../types';
 import { useStore } from '../store';
-import { addDays, dayKey, fmt, fmtClock, fmtHHMM, fmtTime, isSameDay, overlaps, startOfDay, TIMEGRID_BUF_DAYS } from '../lib/dates';
+import {
+  addDays,
+  dayKey,
+  fmt,
+  fmtClock,
+  fmtHHMM,
+  fmtTime,
+  isSameDay,
+  minutes,
+  overlaps,
+  startOfDay,
+  TIMEGRID_BUF_DAYS,
+} from '../lib/dates';
 import { t, useLanguage } from '../i18n';
 import { useMinute } from '../lib/clock';
 import { useSize } from '../lib/hooks';
-import { schoolHours, minutes as schoolMinutes } from '../lib/school';
-import { schoolFreeMap, useLocalEvents } from '../lib/localEvents';
 import { AvatarStack } from '../components/Avatar';
 import { LocalMark } from '../components/Icon';
 import { markClass, membersOf, stripe, tint, useLongPressCreate, useSnapScroll, type ViewProps } from './common';
 import { CREATE_LONG_PRESS_MS } from './common';
 import { AllDayChip } from './AllDayChip';
-import { deg, describe, useHomeDays, type Day } from '../lib/weather';
-import { WxIcon } from '../weather/WxIcon';
+import { SourceIcon } from '../components/SourceIcon';
+import { useSourceData, type WeatherDay } from '../modules/dataSources';
+import '../modules/registerDataSources';
 
 /** Forecast of the home place in a day column header: icon + max / min. */
-function DayWeather({ day }: { day?: Day }) {
+function DayWeather({ day }: { day?: WeatherDay }) {
   if (!day) return null;
-  const w = describe(day.code);
+  const deg = (n: number) => `${Math.round(n)}°`;
   return (
-    <span className="tg-wx" title={t('calendar.rainTitle', { text: w.text, max: deg(day.max), min: deg(day.min), rain: day.rainProb })}>
-      <WxIcon code={day.code} title="" /> <b>{deg(day.max)}</b> {deg(day.min)}
+    <span className="tg-wx" title={t('calendar.rainTitle', { text: day.text, max: deg(day.max), min: deg(day.min), rain: day.rain })}>
+      <SourceIcon icon={day.icon} /> <b>{deg(day.max)}</b> {deg(day.min)}
     </span>
   );
 }
@@ -321,24 +332,16 @@ export const TimeGridView = memo(function TimeGridView({
   onLiveDate,
   onCreateEvent,
 }: Props) {
-  const { settings, members, selectedIds, memberById } = useStore();
+  const { settings, selectedIds, memberById } = useStore();
   useLanguage();
-  const { events: localList } = useLocalEvents();
-  const wx = useHomeDays();
+  const { data: weather, feed: weatherFeed } = useSourceData('weather');
+  const wx = useMemo(() => new Map(weather?.days.map((d) => [d.date, d])), [weather]);
   const dayPress = useLongPressCreate(onCreateEvent);
   const first = useMemo(() => startOfDay(date), [date]);
   const bufStart = useMemo(() => addDays(first, -TIMEGRID_BUF_DAYS), [first]);
   const totalDays = days + TIMEGRID_BUF_DAYS * 2;
   const dayList = useMemo(() => Array.from({ length: totalDays }, (_, i) => addDays(bufStart, i)), [bufStart, totalDays]);
-  const freeByDay = useMemo(
-    () => schoolFreeMap(localList, { start: bufStart, end: addDays(bufStart, totalDays) }, settings.localCalendarEnabled),
-    [localList, bufStart, totalDays, settings.localCalendarEnabled],
-  );
-  const schoolKids = useMemo(() => {
-    if (!settings.schoolEnabled || !settings.showSchoolInCalendar) return [];
-    const kids = members.filter((m) => m.timetable);
-    return selectedIds.size > 0 ? kids.filter((k) => selectedIds.has(k.id)) : kids;
-  }, [settings.schoolEnabled, settings.showSchoolInCalendar, members, selectedIds]);
+  const { data: school, feed: schoolFeed } = useSourceData('school', { from: bufStart, days: totalDays });
   const h0 = settings.dayStartHour;
   const h1 = Math.max(settings.dayEndHour, h0 + 1);
   const hours = h1 - h0;
@@ -785,28 +788,14 @@ export const TimeGridView = memo(function TimeGridView({
       winEnd.setHours(h1, 0, 0, 0);
       const dk = dayKey(d);
       const mk = marks.get(dk);
-      const wd = d.getDay();
-      const isSchoolWeekday = wd >= 1 && wd <= 5 && !(mk && (mk.publicNames.length || mk.schoolNames.length));
-      const dayFree = freeByDay.get(dk);
-      const schoolBands: SchoolBand[] = isSchoolWeekday
-        ? schoolKids.flatMap((kid) => {
-            if (dayFree?.has(kid.id)) return [];
-            const span = schoolHours(kid.timetable!, wd - 1);
-            if (!span) return [];
-            const startMin = schoolMinutes(span.start);
-            const endMin = schoolMinutes(span.end);
-            if (endMin <= winStartMin || startMin >= winEndMin) return [];
-            return [
-              {
-                member: kid,
-                startMin,
-                endMin,
-                start: span.start,
-                end: span.end,
-              },
-            ];
-          })
-        : [];
+      const schoolBands: SchoolBand[] = ((settings.showSchoolInCalendar && school?.get(dk)) || []).flatMap(({ memberId, start, end }) => {
+        const member = memberById.get(memberId);
+        const startMin = minutes(start);
+        const endMin = minutes(end);
+        if (!member || (selectedIds.size > 0 && !selectedIds.has(memberId))) return [];
+        if (endMin <= winStartMin || startMin >= winEndMin) return [];
+        return [{ member, startMin, endMin, start, end }];
+      });
       const bandKidIds = new Set(schoolBands.map((b) => b.member.id));
       const dayStart = startOfDay(d);
       const dayNext = addDays(dayStart, 1);
@@ -828,7 +817,7 @@ export const TimeGridView = memo(function TimeGridView({
         dayEvents,
       };
     });
-  }, [dayList, events, h0, h1, winStartMin, winEndMin, marks, freeByDay, schoolKids, now]);
+  }, [dayList, events, h0, h1, winStartMin, winEndMin, marks, school, settings.showSchoolInCalendar, memberById, selectedIds, now]);
 
   // Unified non-overlapping column layout across all sources (events + school bands) at the current zoom scale.
   const dayColumns = useMemo(
@@ -848,6 +837,8 @@ export const TimeGridView = memo(function TimeGridView({
 
   return (
     <div className={`timegrid days-${days}`} ref={rootRef}>
+      {weatherFeed}
+      {settings.showSchoolInCalendar && schoolFeed}
       <div
         className="tg-scroll"
         ref={scrollRef}

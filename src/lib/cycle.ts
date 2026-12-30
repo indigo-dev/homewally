@@ -1,3 +1,4 @@
+import { cyclePinStore, type CyclePins } from './cyclePin';
 import { useCallback } from 'react';
 import { t } from '../i18n';
 import { registerCalendarProvider } from '../modules/calendarProviders';
@@ -344,15 +345,31 @@ export function expandCycleEvents(
 }
 
 let snapshot:
-  { state: CycleState; settings: CycleSettings; members: { id: string }[]; allowed?: string[]; participants: Set<string> } | undefined;
+  | {
+      state: CycleState;
+      settings: CycleSettings;
+      members: { id: string }[];
+      allowed?: string[];
+      pins: CyclePins;
+      participants: Set<string>;
+    }
+  | undefined;
 function getCalendarSnapshot() {
   const state = cycleStore.get();
   const settings = cycleSettingsStore.get();
   const { members } = configStore.get();
   const allowed = miniAppsStore.get().builtInMembers?.cycle;
-  if (snapshot?.state !== state || snapshot.settings !== settings || snapshot.members !== members || snapshot.allowed !== allowed) {
-    const participants = new Set(members.filter((m) => !allowed || allowed.includes(m.id)).map((m) => m.id));
-    snapshot = { state, settings, members, allowed, participants };
+  const pins = cyclePinStore.get();
+  if (
+    snapshot?.state !== state ||
+    snapshot.settings !== settings ||
+    snapshot.members !== members ||
+    snapshot.allowed !== allowed ||
+    snapshot.pins !== pins
+  ) {
+    // Anyone can switch the reminder on in the settings, so protected people are left out of it.
+    const participants = new Set(members.filter((m) => (!allowed || allowed.includes(m.id)) && !pins[m.id]).map((m) => m.id));
+    snapshot = { state, settings, members, allowed, pins, participants };
   }
   return snapshot;
 }
@@ -364,11 +381,13 @@ registerCalendarProvider({
     const u2 = cycleSettingsStore.subscribe(fn);
     const u3 = configStore.subscribe(fn);
     const u4 = miniAppsStore.subscribe(fn);
+    const u5 = cyclePinStore.subscribe(fn);
     return () => {
       u1();
       u2();
       u3();
       u4();
+      u5();
     };
   },
   getSnapshot: getCalendarSnapshot,

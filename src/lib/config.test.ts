@@ -62,6 +62,12 @@ describe('parseConfig', () => {
     expect(parseConfig({ ...base, settings: { minimumAccent: 'invalid' } }).settings.minimumAccent).toBe(DEFAULT_SETTINGS.minimumAccent);
   });
 
+  it('keeps the own pantry order and drops broken entries', () => {
+    const order = (pantryOrder: unknown) => parseConfig({ ...base, settings: { pantryOrder } }).settings.pantryOrder;
+    expect(order(undefined)).toEqual([]);
+    expect(order(['drinks', 3, 'drinks', 'ext:school'])).toEqual(['drinks', 'ext:school']);
+  });
+
   it('migrates legacy phosphor-duotone symbol set to phosphor', () => {
     const sym = (s: string) => parseConfig({ ...base, settings: { symbols: s } }).settings.symbols;
     expect(sym('phosphor')).toBe('phosphor');
@@ -100,6 +106,12 @@ describe('parseConfig', () => {
     const cfg = parseConfig({ ...base, schemaVersion: 1, members: [{ id: 'd', name: 'Demo', source: 'demo' }] });
     expect(cfg.schemaVersion).toBe(3);
     expect(cfg.members[0].demo).toBe(true);
+  });
+
+  it('has little surprises on for older backups and keeps them off once switched off', () => {
+    expect(parseConfig(base).settings.surprises).toBe(true);
+    const off = parseConfig({ ...base, settings: { ...DEFAULT_SETTINGS, surprises: false } });
+    expect(off.settings.surprises).toBe(false);
   });
 });
 

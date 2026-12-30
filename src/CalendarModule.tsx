@@ -14,7 +14,8 @@ import {
   startOfDay,
   stepAnchor,
 } from './lib/dates';
-import { filterCalendarEvents, proxyOf, useEvents } from './lib/events';
+import { filterCalendarEvents, useEvents } from './lib/events';
+import { proxyOf } from './lib/icsFetch';
 import {
   addLocalEventException,
   newLocalEvent,

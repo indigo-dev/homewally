@@ -4,7 +4,7 @@ import { useModalClose } from '../components/Modal';
 import { locale, t } from '../i18n';
 import { dayKey, fmt } from '../lib/dates';
 import { haptic } from '../lib/haptics';
-import { parseYmd } from '../lib/localEvents';
+import { parseYmd } from '../lib/dates';
 import { playSound } from '../lib/sounds';
 
 export const CHORE_ICONS = ['🗑️', '🍽️', '🧹', '🧽', '🪴', '🛏️', '🧺', '🐕', '🚗', '🌿', '🛒', '✨'] as const;

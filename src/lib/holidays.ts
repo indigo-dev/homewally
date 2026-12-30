@@ -95,7 +95,28 @@ function parseDay(s: string): Date {
   return new Date(y, m - 1, d);
 }
 
-/** dayKey → names of public/school holidays on that day, for the visible range. */
+/** dayKey → names of public/school holidays on that day. */
+export function holidayMarks(
+  list: readonly Holiday[],
+  { showPublic, showSchool }: Pick<HolidaySettings, 'showPublic' | 'showSchool'>,
+  range: DateRange,
+): Map<string, DayMarks> {
+  const map = new Map<string, DayMarks>();
+  for (const h of list) {
+    if (h.type === 'public' ? !showPublic : !showSchool) continue;
+    const end = parseDay(h.end);
+    for (let d = parseDay(h.start); d <= end; d = addDays(d, 1)) {
+      if (d < addDays(range.start, -1) || d > range.end) continue;
+      const k = dayKey(d);
+      const m = map.get(k) ?? { publicNames: [], schoolNames: [] };
+      (h.type === 'public' ? m.publicNames : m.schoolNames).push(h.name);
+      map.set(k, m);
+    }
+  }
+  return map;
+}
+
+/** The same marks for the visible range, loaded and kept up to date. */
 export function useHolidayMarks(range: DateRange, settings: HolidaySettings): { marks: Map<string, DayMarks>; error?: string } {
   const { region, showPublic, showSchool } = settings;
   const enabled = !!region && (showPublic || showSchool);
@@ -117,21 +138,10 @@ export function useHolidayMarks(range: DateRange, settings: HolidaySettings): { 
   }, [enabled, region, y0, y1, lang]);
 
   const list = enabled ? state.list : NO_HOLIDAYS;
-  const marks = useMemo(() => {
-    const map = new Map<string, DayMarks>();
-    for (const h of list) {
-      if (h.type === 'public' ? !showPublic : !showSchool) continue;
-      const end = parseDay(h.end);
-      for (let d = parseDay(h.start); d <= end; d = addDays(d, 1)) {
-        if (d < addDays(range.start, -1) || d > range.end) continue;
-        const k = dayKey(d);
-        const m = map.get(k) ?? { publicNames: [], schoolNames: [] };
-        (h.type === 'public' ? m.publicNames : m.schoolNames).push(h.name);
-        map.set(k, m);
-      }
-    }
-    return map;
-  }, [list, showPublic, showSchool, range.start, range.end]);
+  const marks = useMemo(
+    () => holidayMarks(list, { showPublic, showSchool }, { start: range.start, end: range.end }),
+    [list, showPublic, showSchool, range.start, range.end],
+  );
 
   return { marks, error: enabled ? state.error : undefined };
 }

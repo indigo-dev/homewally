@@ -9,7 +9,7 @@ import { PersonPicker } from '../components/PersonPicker';
 import { ViewTabs } from '../components/ViewTabs';
 import { locale, t } from '../i18n';
 import { fmt } from '../lib/dates';
-import { proxyOf } from '../lib/events';
+import { proxyOf } from '../lib/icsFetch';
 import {
   GROUP_ICONS,
   centsFromInput,

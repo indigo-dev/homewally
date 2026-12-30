@@ -56,12 +56,20 @@ export interface ShoppingSink {
   addNamedItem?: (name: string, qty?: number, meta?: { emoji?: string; cat?: ShoppingCategoryId }) => string | null;
   removeItem?: (itemId: string) => boolean | void;
   isOnList: (itemId: string) => boolean;
+  /** Look of an item in Shopping (own symbol, department) and how many are on the list. */
+  describeItem?: (itemId: string, cat?: ShoppingCategoryId) => ShoppingItemLook;
   /** Resolves a grocery name to an existing core/custom Shopping catalog item ID (prevents duplicates & keeps exact icons). */
   resolveItemId?: (name: string) => string | null;
   /** Fires whenever an item is checked off as bought in Shopping. */
   onItemChecked?: (listener: (itemId: string, qty: number) => void) => () => void;
   /** Fires whenever a previously checked-off item is restored (Undo) back onto the list. */
   onItemRestored?: (listener: (itemId: string, qty: number) => void) => () => void;
+}
+
+export interface ShoppingItemLook {
+  emoji?: string;
+  cat?: { icon: string; color: string };
+  qty: number;
 }
 
 const catalogProviders = new Map<BuiltInModuleId, ShoppingCatalogProvider>();
@@ -158,6 +166,10 @@ export function resolveShoppingItemId(name: string): string | null {
 export function isItemOnShoppingSink(itemId: string): boolean {
   if (!activeSink || !isBuiltInMiniAppEnabled(activeSink.moduleId, miniAppsStore.get(), true, true)) return false;
   return activeSink.isOnList(itemId);
+}
+
+export function describeShoppingItem(itemId: string, cat?: ShoppingCategoryId): ShoppingItemLook {
+  return activeSink?.describeItem?.(itemId, cat) ?? { qty: 0 };
 }
 
 /** Reactive hook: true when a Shopping sink is registered and enabled in Mini-Apps. */

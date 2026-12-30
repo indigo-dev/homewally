@@ -18,8 +18,9 @@ import { findReminderByQuery, type ReminderLog, type RemindersState } from '../l
 import { findPetCareTaskByQuery, type PetCareLog, type PetsState } from '../lib/pets';
 import type { Member } from '../types';
 import { EVERYONE, type CheckTodoRequest, type Command, type DeleteBirthdayRequest, type DeleteEventRequest } from './command';
+import type { HomeworkPlan } from './homework';
 import type { ActiveTimer } from '../timer/types';
-import type { AddTimerInput } from '../timer/store';
+import type { StartTimerInput } from '../timer/store';
 import { t, locale } from '../i18n';
 import { fmt } from '../lib/dates';
 
@@ -46,6 +47,10 @@ export interface ApplyDeps {
   todos: Todo[];
   upsertTodo: (t: Todo) => void;
   removeTodo: (id: string) => void;
+  /** homework of this command, already matched to child, subject and lesson */
+  homework?: readonly HomeworkPlan[];
+  addHomework?: (entry: HomeworkPlan['entry']) => { id: string };
+  removeHomework?: (id: string) => void;
   localCalendarEnabled?: boolean;
   localEvents?: LocalEvent[];
   upsertLocalEvent?: (e: LocalEvent) => void;
@@ -54,7 +59,8 @@ export interface ApplyDeps {
   birthdays?: Birthday[];
   upsertBirthday?: (b: Birthday) => void;
   removeBirthday?: (id: string) => void;
-  startTimer?: (input: AddTimerInput) => ActiveTimer | null;
+  /** `null` while another timer still counts */
+  startTimer?: (input: StartTimerInput) => ActiveTimer | null;
   cancelTimer?: (id: string) => void;
   cleaningEnabled?: boolean;
   cleaningTasks?: CleaningTask[];
@@ -410,6 +416,14 @@ export function applyCommand(cmd: Changes, deps: ApplyDeps): Applied {
     speech.push(t('voice.todoNoted', { text: req.text }));
   }
 
+  /* homework */
+  for (const { entry, text } of deps.addHomework ? (deps.homework ?? []) : []) {
+    const { id } = deps.addHomework!(entry);
+    undos.push(() => deps.removeHomework?.(id));
+    lines.push({ icon: '📓', text });
+    speech.push(text);
+  }
+
   /* done to-dos */
   for (const req of cmd.checkTodos) {
     const todo = findTodo(deps.todos, req, deps.members);
@@ -672,12 +686,11 @@ export function applyCommand(cmd: Changes, deps: ApplyDeps): Applied {
       category,
       memberId: member?.id ?? '',
       minutes: req.minutes,
-      autoStart: true,
       pomodoro: category === 'focus',
     });
     if (!created) {
-      lines.push({ icon: '⚠️', text: t('timer.full') });
-      speech.push(t('timer.full'));
+      lines.push({ icon: '⚠️', text: t('timer.busy') });
+      speech.push(t('timer.busy'));
       continue;
     }
     if (deps.cancelTimer) {

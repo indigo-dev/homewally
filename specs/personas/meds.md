@@ -25,7 +25,8 @@
 ## 4. Kern-Erwartungen
 - **Unmissverständliches Bestätigen mit Zeitstempel:** Einnahmen lassen sich in einem Schritt abhaken, rückgängig machen oder nachtragen; bei Bedarfsmedikamenten und Kindergaben ist der Zeitpunkt der letzten Gabe klar sichtbar, um Doppelgaben zu verhindern.
 - **Flexible Einnahmearten:** Unterstützt Dauermedikation (feste Tageszeiten oder Rhythmen), befristete Kuren mit klarem Enddatum sowie reine Bedarfs- und Hausapotheken-Artikel ohne täglichen Plan.
-- **Mitlaufende Vorratskontrolle:** Bestände zählen bei bestätigten Einnahmen auf Wunsch automatisch herunter, lassen sich bei Nachkauf unkompliziert korrigieren und warnen rechtzeitig vor niedrigem Bestand oder baldigem Ablaufdatum.
+- **Zeit seit der letzten Gabe:** Bei Bedarfsmitteln steht groß, wie lange die letzte Gabe her ist. Ob die nächste schon möglich ist, entscheidet der Mensch, die Wapp gibt keinen Rat.
+- **Mitlaufende Vorratskontrolle:** Man sieht, bis zu welchem Tag der Vorrat reicht, ohne zu rechnen. Bestände zählen bei bestätigten Einnahmen auf Wunsch automatisch herunter, lassen sich bei Nachkauf unkompliziert korrigieren und warnen rechtzeitig vor niedrigem Bestand oder baldigem Ablaufdatum.
 - **Personenzuordnung und klare Hinweise:** Jedes Mittel ist eindeutig einer Person oder der gemeinsamen Hausapotheke zugeordnet und zeigt Dosierung sowie kurze Hinweise (z. B. „nüchtern“, „zum Essen“, „vor Gebrauch schütteln“) ohne Suchen.
 - **Verlässlicher Überblick ohne Lärm:** Ruhige Unterscheidung zwischen heute noch offenen, bereits erledigten und pausierten oder beendeten Einnahmen.
 

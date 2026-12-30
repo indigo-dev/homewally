@@ -23,6 +23,10 @@
 
 ## 4. Kern-Erwartungen
 - **„Heute“ und „Morgen“ im direkten Zugriff:** Sobald der aktuelle Schultag vorbei ist, rückt automatisch der nächste Schultag für das Packen in den Vordergrund.
+- **Zusammenhänge auf einen Blick:** Unterricht, Hausaufgaben, Arbeiten und Packsachen eines Tages gehören zusammen. Wer auf ein Fach schaut, sieht, was dafür zu tun und einzupacken ist, ohne zwischen Bereichen zu wechseln.
+- **Eintragen in Sekunden:** Wer eine Hausaufgabe notiert, sagt nur, in welchem Fach und was. Bis wann sie fertig sein muss, weiß der Stundenplan: bis zur nächsten Stunde in diesem Fach. Mehrere Aufgaben nacheinander einzutragen ist genauso leicht wie eine. Das gilt auch beim Zuruf: Ist Kind oder Fach unklar, wird nachgefragt statt geraten.
+- **Ein gutes Gefühl am Ende:** Sind alle Hausaufgaben erledigt, ist das spürbar, ohne Punkte, Serien oder Lob mit erhobenem Zeigefinger.
+- **Ein Hausaufgabenheft:** Alles, was noch offen ist, steht nach Fälligkeit in einer Liste, auch über den nächsten Tag hinaus.
 - **Mehrere Kinder sauber trennbar und vergleichbar:** Jedes Kind findet seinen eigenen Plan sofort, und Eltern erkennen Endzeiten mehrerer Kinder ohne umständliche Suche.
 - **Wochenrhythmus plus Ausnahmen:** Regelmäßige Stundenpläne (auch mit A-/B-Wochen) bilden das stabile Fundament; einmalige Änderungen wie Ausflug, Ausfall oder Projekttag überschreiben nur diesen Tag.
 - **Praktische Vorbereitung statt bloßer Fachnamen:** Zu Fächern oder Tagen gehören konkrete Mitbringsel (Sportbeutel, Schwimmsachen, Geodreieck, Einverständniserklärung) als abhakbare Vorabend-Checkliste sowie anstehende Aufgaben oder Klassenarbeiten mit Fälligkeit.
@@ -38,7 +42,7 @@
 - **Keine Dopplung des allgemeinen Haushaltskalenders:** Arzttermine, Geburtstage oder Freizeitbesuche gehören nicht in den Schultags-Fokus.
 
 ## 6. Vertrauen, Rollen & Diskretion
-- **Offenheit für Organisation, Diskretion bei Leistung:** Wann ein Kind Unterricht hat und was in den Ranzen muss, ist im Haushalt bewusst sichtbar. Sensible Leistungsdetails (schlechte Noten, Förderbedarf, Konflikte) gehören nicht prominent auf einen Flur-Bildschirm, den Geschwister oder Besuch sehen.
+- **Offenheit für Organisation, Diskretion bei Leistung:** Wann ein Kind Unterricht hat und was in den Ranzen muss, ist im Haushalt bewusst sichtbar. Sensible Leistungsdetails (schlechte Noten, Förderbedarf, Konflikte) gehören nicht prominent auf einen Flur-Bildschirm, den Geschwister oder Besuch sehen. Der gemeinsame Überblick zeigt deshalb nie Noten.
 - **Schutz vor versehentlichem Verstellen:** Kinder sollen ihren Schultag eigenständig ansehen und Vorbereitungen abhaken können, ohne durch ein unbedachtes Tippen den Grundstundenplan zu löschen oder dauerhaft zu verschieben.
 - **Verlässliche Zeiten im Betreuungsalltag:** Wenn Abholzeiten oder Ausfälle eingetragen werden, verlassen sich Eltern und Großeltern darauf – veraltete Stände oder unklare A-/B-Wochen-Zuordnungen führen im Alltag direkt zu Stress vor dem Schultor.
 

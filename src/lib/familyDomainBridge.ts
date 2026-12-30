@@ -1062,12 +1062,14 @@ const createTimerAdapter = () =>
     read(state) {
       const out: Record<string, Record<string, unknown>> = {};
       readIdList(out, state.sessions, { prefix: 'session:', tagKey: 'kind', tagValue: 'session' });
+      readIdList(out, state.favorites, { prefix: 'favorite:', tagKey: 'kind', tagValue: 'favorite' });
       return out;
     },
     merge(cur, activeRecords, removedSet) {
       return {
         ...cur,
         sessions: mergeIdList(cur.sessions, activeRecords, removedSet, { prefix: 'session:', tagKey: 'kind', tagValue: 'session' }),
+        favorites: mergeIdList(cur.favorites, activeRecords, removedSet, { prefix: 'favorite:', tagKey: 'kind', tagValue: 'favorite' }),
       };
     },
   });
@@ -1342,7 +1344,7 @@ export function clearSyncedDomainStores(): void {
         targetCredits: def.targetCredits,
       };
     });
-    timerStore.set((cur) => ({ ...cur, sessions: [] }));
+    timerStore.set((cur) => ({ ...cur, sessions: [], favorites: [] }));
     financeStore.restore({ plans: [], paid: [], expenses: [], groups: [], chores: [], choreLogs: [], allowanceTxs: [] });
     medsStore.set((cur) => ({ ...cur, medications: [], logs: [] }));
     trainingStore.restore({ plan: [], logs: [] });

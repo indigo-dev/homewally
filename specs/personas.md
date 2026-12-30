@@ -20,7 +20,7 @@ Den gemeinsamen Rahmen setzt die [Produktausrichtung](product.md): Das **Wand-Ta
 5. **Saubere Trennung von Soll und Ist:**
    - **Soll-Zustand:** `specs/personas/<id>.md` (zeitlos, fachlich, nutzerzentriert).
    - **Ist-Abgleich & qualitative Bewertung:** [PERSONA_AUDIT.md](../PERSONA_AUDIT.md) (dokumentiert Lücken, Treffer, Verletzungen von Nicht-Erwartungen und positive Überraschungen).
-6. **Bewusste Produktgrenze – kein PIN- oder Passwortschutz:** HomeWally verzichtet bewusst auf PIN-Sperren, Kindersicherungs-Codes oder Admin-Passwörter im Alltag. Vertrauen, Fehlertoleranz und Diskretion entstehen stattdessen durch Bestätigungsdialoge (`<ConfirmDialog>`), Undo-Rücknahmen, gerätelokale Profile (`deviceMemberId`), ruhige visuelle Diskretion (z. B. Profilwahl, Spoiler-Schutz auf eigenen Geräten, neutrale Widgets) und klare Opt-in-Defaults.
+6. **Bewusste Produktgrenze – kein PIN- oder Passwortschutz:** HomeWally verzichtet bewusst auf PIN-Sperren, Kindersicherungs-Codes oder Admin-Passwörter im Alltag. Vertrauen, Fehlertoleranz und Diskretion entstehen stattdessen durch Bestätigungsdialoge (`<ConfirmDialog>`), Undo-Rücknahmen, gerätelokale Profile (`deviceMemberId`), ruhige visuelle Diskretion (z. B. Profilwahl, Spoiler-Schutz auf eigenen Geräten, neutrale Widgets) und klare Opt-in-Defaults. **Einzige Ausnahme (entschieden am 30. Dezember 2026): eine freiwillige PIN pro Person für „Zyklus“** (`src/lib/cyclePin.ts`), weil dort am gemeinsamen Tablet nur die Profilwahl zwischen Körperdaten und neugierigen Blicken steht. Standard aus, nur auf dem jeweiligen Gerät, kein Vorbild für weitere Sperren. Für „Gesundheit“ gesondert entscheiden.
 
 ---
 

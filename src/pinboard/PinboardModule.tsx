@@ -25,7 +25,7 @@ import { haptic } from '../lib/haptics';
 import { useSessionState, useSessionTab } from '../lib/hooks';
 import { reportCheckFailure, useCheckOff } from '../lib/useCheckOff';
 import './pinboard.css';
-import { noteStyle } from './layout';
+import { noteStyle } from '../lib/noteStyle';
 import { useBoard } from './useBoard';
 import { Canvas } from './Canvas';
 import { PinboardNoteEditor } from './PinboardNoteEditor';

@@ -1,3 +1,4 @@
+import type { ReactNode } from 'react';
 import { GlyphIcon } from '../components/Icon';
 import { Switch } from './controls';
 import { haptic } from '../lib/haptics';
@@ -10,7 +11,7 @@ export interface FeatureOrderItem<T extends string> {
   id: T;
   label: string;
   hint?: string;
-  icon: string;
+  icon: ReactNode;
   basic?: boolean;
   enabled: boolean;
 }
@@ -18,7 +19,8 @@ export interface FeatureOrderItem<T extends string> {
 /**
  * Reusable reorderable list for modular Wapp features (Basic vs. Advanced).
  * Mirrors `MiniAppsTab` drag-and-drop & up/down ordering; the first enabled
- * feature automatically acts as the Wapp's start view.
+ * feature automatically acts as the Wapp's start view. Without `onToggle` it only
+ * sorts (e.g. the pantry departments): no switches, no start view.
  */
 export function FeatureOrderList<T extends string>({
   items,
@@ -29,7 +31,7 @@ export function FeatureOrderList<T extends string>({
 }: {
   items: readonly FeatureOrderItem<T>[];
   ariaLabel: string;
-  onToggle: (id: T, enabled: boolean) => void;
+  onToggle?: (id: T, enabled: boolean) => void;
   onMoveBy: (id: T, by: -1 | 1) => void;
   onMoveTo: (id: T, toIndex: number) => void;
 }) {
@@ -53,7 +55,7 @@ export function FeatureOrderList<T extends string>({
     <ul className={`feat-order-list${shifting ? ' sorting' : ''}`} aria-label={ariaLabel}>
       {items.map((item, index) => {
         const active = item.basic || item.enabled;
-        const isStart = item.id === firstEnabledId;
+        const isStart = !!onToggle && item.id === firstEnabledId;
         const dragging = shifting?.id === item.id;
         const offset = rowOffset(item.id, index);
         return (
@@ -116,15 +118,17 @@ export function FeatureOrderList<T extends string>({
                   <GlyphIcon glyph="↓" name="wappDown" />
                 </button>
               </div>
-              <Switch
-                checked={active}
-                disabled={item.basic}
-                label={item.label}
-                onChange={(v) => {
-                  haptic('tap');
-                  onToggle(item.id, v);
-                }}
-              />
+              {onToggle && (
+                <Switch
+                  checked={active}
+                  disabled={item.basic}
+                  label={item.label}
+                  onChange={(v) => {
+                    haptic('tap');
+                    onToggle(item.id, v);
+                  }}
+                />
+              )}
             </div>
           </li>
         );

@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react';
 import { t } from '../i18n';
 import { haptic } from '../lib/haptics';
 import { playSound } from '../lib/sounds';
-import { dismissTimer, fmtTimerClock, useTimer } from './store';
+import { clearTimer, fmtTimerClock, useTimer } from './store';
 
 /**
  * Global banner shown inside the shared reminder stack whenever a timer finishes
@@ -45,7 +45,7 @@ export function TimerAlertBanner({ onOpenTimer }: { onOpenTimer: () => void }) {
                 type="button"
                 className="btn primary reminder-ok"
                 onClick={() => {
-                  dismissTimer(item.id);
+                  clearTimer(item.id);
                   playSound('shopPop');
                   haptic('tap');
                 }}

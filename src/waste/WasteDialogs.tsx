@@ -2,7 +2,7 @@ import { useMemo, useState, type ReactNode } from 'react';
 import { Modal, useModalClose } from '../components/Modal';
 import { t } from '../i18n';
 import { addDays, dayKey, fmt } from '../lib/dates';
-import { fetchIcs, type Proxy } from '../lib/events';
+import { fetchIcs, type Proxy } from '../lib/icsFetch';
 import { capabilities } from '../native/platform';
 import {
   WASTE_KINDS,

@@ -1,6 +1,10 @@
 export const TIMER_CATEGORY_IDS = ['kitchen', 'focus', 'family'] as const;
 export type TimerCategoryId = (typeof TIMER_CATEGORY_IDS)[number];
 
+/** Tabs of the quick starts: the household's own times and the built-in categories. */
+export const TIMER_TAB_IDS = [...TIMER_CATEGORY_IDS, 'own'] as const;
+export type TimerTabId = (typeof TIMER_TAB_IDS)[number];
+
 export type TimerPresetId =
   | 'tea'
   | 'egg'
@@ -83,7 +87,6 @@ export interface ActiveTimer {
   remainingSec: number;
   endsAt: number | null;
   paused: boolean;
-  started: boolean;
   done: boolean;
   pomodoro?: boolean;
 }
@@ -99,24 +102,33 @@ export interface TimerSession {
   at: number;
 }
 
+/** A quick start the household made itself. */
+export interface TimerFavorite {
+  id: string;
+  label: string;
+  icon: string;
+  minutes: number;
+}
+
 export interface TimerState {
+  /** at most one: HomeWally deliberately runs a single timer (specs/personas/timer.md) */
   activeTimers: ActiveTimer[];
   sessions: TimerSession[];
+  favorites: TimerFavorite[];
 }
 
 export interface TimerSettings {
-  defaultCategory: TimerCategoryId;
-  autoStart: boolean;
+  defaultCategory: TimerTabId;
   announceOnFinish: boolean;
 }
 
 export const DEFAULT_TIMER_STATE: TimerState = {
   activeTimers: [],
   sessions: [],
+  favorites: [],
 };
 
 export const DEFAULT_TIMER_SETTINGS: TimerSettings = {
   defaultCategory: 'kitchen',
-  autoStart: false,
   announceOnFinish: true,
 };

@@ -15,7 +15,7 @@ import { buildDemoHealth, healthStore } from './health';
 import { flatshareStore } from './flatshare';
 import { medsStore } from './meds';
 import { wasteStore } from './waste';
-import { cycleStore } from './cycle';
+import { cycleStore, type CycleDayLog, type CycleSymptom, type FlowLevel } from './cycle';
 import { mealsStore, planKey } from './meals';
 import { trainingSettingsStore, trainingStore } from './training';
 import { studyStore } from './study';
@@ -26,6 +26,7 @@ import { gamesRecordsStore } from '../games/store';
 import { removePlace, weatherSettings, type Place } from './weather';
 import { addDemoPhotos, deletePhotoDatabase, removeDemoPhotos, usePhotos } from './frame';
 import { demoId, isDemoId } from './id';
+import { timetableCellsForDate } from './school';
 import { addDays, dayKey, startOfDay, startOfWeek } from './dates';
 import { isRecord, persisted, storage, usePersisted } from './persisted';
 import { getLanguage, t, type Messages } from '../i18n';
@@ -86,6 +87,17 @@ interface DemoMarks {
   mealKeys?: string[];
   /** whether the demo populated an empty prepping emergency plan */
   preppingPlanDemo?: boolean;
+  /** packing hints added by the demo (only removed while unchanged) */
+  packHints?: Record<string, string>;
+}
+
+/** Next date from `from` on which this child has the subject, so that demo entries hang on a real lesson. */
+function nextLesson(kid: Member, subjectId: string, from: Date): string {
+  for (let i = 0; i < 14; i++) {
+    const day = addDays(from, i);
+    if (kid.timetable && timetableCellsForDate(kid.timetable, day)[day.getDay() - 1]?.includes(subjectId)) return dayKey(day);
+  }
+  return dayKey(from);
 }
 
 const marks = persisted<DemoMarks>('fc.demo', (raw) => {
@@ -93,7 +105,10 @@ const marks = persisted<DemoMarks>('fc.demo', (raw) => {
   const bought: Record<string, number> = {};
   if (isRecord(raw.bought)) for (const [k, v] of Object.entries(raw.bought)) if (typeof v === 'number') bought[k] = v;
   const mealKeys = Array.isArray(raw.mealKeys) ? raw.mealKeys.filter((x): x is string => typeof x === 'string') : [];
+  const packHints: Record<string, string> = {};
+  if (isRecord(raw.packHints)) for (const [k, v] of Object.entries(raw.packHints)) if (typeof v === 'string') packHints[k] = v;
   return {
+    packHints: Object.keys(packHints).length ? packHints : undefined,
     region: typeof raw.region === 'string' ? raw.region : undefined,
     bought: Object.keys(bought).length ? bought : undefined,
     mealKeys: mealKeys.length ? mealKeys : undefined,
@@ -191,6 +206,42 @@ function demoPinboardFacts(members: Member[]): PinboardFact[] {
  * Settings the family already chose (holiday region, weather places) are left alone. The photos are
  * downloaded in the background – the returned promise resolves with how many were added.
  */
+/** Six complete cycles of different length and the current one on day 13. */
+function demoCycleLogs(today: Date, memberId: string): CycleDayLog[] {
+  const cycles: { length: number; flow: FlowLevel[]; headache?: number[]; cramps?: number[]; tired?: number }[] = [
+    { length: 31, flow: ['medium', 'heavy', 'medium', 'medium', 'light', 'light'], headache: [26, 27], cramps: [1, 2, 3] },
+    { length: 26, flow: ['medium', 'heavy', 'medium', 'light'], headache: [24], cramps: [1, 2] },
+    { length: 29, flow: ['light', 'medium', 'heavy', 'medium', 'light'], headache: [14], cramps: [2], tired: 27 },
+    { length: 27, flow: ['medium', 'heavy', 'medium', 'light', 'light'], headache: [24, 25], cramps: [1, 2] },
+    { length: 30, flow: ['medium', 'medium', 'light', 'light'], headache: [26, 27], cramps: [1], tired: 25 },
+    { length: 28, flow: ['medium', 'heavy', 'medium', 'medium', 'light'], headache: [25, 26], cramps: [1, 2] },
+    { length: 12, flow: ['medium', 'heavy', 'medium', 'light', 'light'], cramps: [1, 2] },
+  ];
+  let start = addDays(today, -cycles.reduce((sum, c) => sum + c.length, 0));
+  const logs: CycleDayLog[] = [];
+  for (const c of cycles) {
+    for (let day = 1; day <= c.length; day++) {
+      const symptoms: CycleSymptom[] = [
+        ...(c.cramps?.includes(day) ? (['cramps'] as const) : []),
+        ...(c.headache?.includes(day) ? (['headache'] as const) : []),
+        ...(c.tired === day ? (['fatigue'] as const) : []),
+      ];
+      const flow = c.flow[day - 1];
+      if (flow || symptoms.length) {
+        logs.push({
+          date: dayKey(addDays(start, day - 1)),
+          memberId,
+          ...(flow && { flow }),
+          ...(symptoms.length > 0 && { symptoms }),
+          ...(day === 1 && { mood: 'calm' as const }),
+        });
+      }
+    }
+    start = addDays(start, c.length);
+  }
+  return logs;
+}
+
 export function loadDemo(today = new Date()): { members: Member[]; photos: Promise<number> } {
   const members = demoMembers();
   const setRegion = !configStore.get().settings.holidays.region;
@@ -234,12 +285,17 @@ export function loadDemo(today = new Date()): { members: Member[]; photos: Promi
       {
         id: demoId(),
         name: members[2]?.name ?? 'Mia',
+        memberId: members[2]?.id,
         month: b1.getMonth() + 1,
         day: b1.getDate(),
         year: today.getFullYear() - 8,
         group: 'family',
         notes: isDe ? 'Lieblingskuchen: Schokokuchen' : 'Favourite cake: chocolate cake',
         gifts: [{ id: demoId(), title: isDe ? 'Lego-Set' : 'Lego set', price: '35 €', status: 'idea' }],
+        pastGifts: (isDe
+          ? ['Inliner', 'Malset', 'Schulranzen', 'Fahrrad', 'Puppenhaus']
+          : ['Inline skates', 'Paint set', 'School bag', 'Bicycle', 'Doll’s house']
+        ).map((title, i) => ({ year: b1.getFullYear() - 1 - i, title })),
         celebration: {
           date: dayKey(addDays(b1, 2)),
           startTime: '15:00',
@@ -271,6 +327,27 @@ export function loadDemo(today = new Date()): { members: Member[]; photos: Promi
         createdAt: Date.now() + 2,
       },
     ];
+    // More people over the year, so that the year view has something to roll through.
+    const others: [name: string, inDays: number, age: number, memberId?: string][] = [
+      [members[1]?.name ?? 'Papa', 86, 41, members[1]?.id],
+      [isDe ? 'Opa Karl' : 'Grandpa Carl', 131, 73],
+      [members[0]?.name ?? 'Mama', 188, 39, members[0]?.id],
+      [isDe ? 'Tante Jule' : 'Aunt Julie', 243, 35],
+    ];
+    others.forEach(([name, inDays, age, memberId], i) => {
+      const date = addDays(today, inDays);
+      demoBdays.push({
+        id: demoId(),
+        name,
+        memberId,
+        month: date.getMonth() + 1,
+        day: date.getDate(),
+        year: date.getFullYear() - age,
+        group: 'family',
+        demo: true,
+        createdAt: Date.now() + 3 + i,
+      });
+    });
     birthdays.set((cur) => [...cur, ...demoBdays]);
   }
 
@@ -467,12 +544,7 @@ export function loadDemo(today = new Date()): { members: Member[]; photos: Promi
   if (parent2 && !cycleStore.get().logs.some((l) => l.memberId && isDemoId(l.memberId))) {
     cycleStore.set((cur) => ({
       ...cur,
-      logs: [
-        ...cur.logs,
-        { date: dayKey(addDays(todayStart, -12)), memberId: parent2.id, flow: 'medium', mood: 'calm' },
-        { date: dayKey(addDays(todayStart, -11)), memberId: parent2.id, flow: 'medium', mood: 'tired' },
-        { date: dayKey(addDays(todayStart, -10)), memberId: parent2.id, flow: 'light', mood: 'good' },
-      ],
+      logs: [...cur.logs, ...demoCycleLogs(todayStart, parent2.id)],
     }));
   }
 
@@ -668,10 +740,17 @@ export function loadDemo(today = new Date()): { members: Member[]; photos: Promi
 
   // Demo school extras (supplies, exams + study plan, presentation, homework, teachers, grades & report card)
   if (kid1 && kid2 && !schoolExtrasStore.get().supplies.some((s) => isDemoId(s.id))) {
-    const examDate = dayKey(addDays(todayStart, 6));
-    const presDate = dayKey(addDays(todayStart, 11));
+    const examDate = nextLesson(kid1, 'ma', addDays(todayStart, 5));
+    const presDate = nextLesson(kid1, 'bi', addDays(todayStart, 9));
+    const tomorrow = addDays(todayStart, 1);
+    const hints: Record<string, string> = isDe
+      ? { ma: 'Geodreieck', sp: 'Hallenschuhe', sw: 'Schwimmsachen', ku: 'Wasserfarben' }
+      : { ma: 'Set square', sp: 'Gym shoes', sw: 'Swimming things', ku: 'Watercolours' };
+    const added = Object.fromEntries(Object.entries(hints).filter(([id]) => !schoolExtrasStore.get().packHints[id]));
+    marks.set((cur) => ({ ...cur, packHints: added }));
     schoolExtrasStore.set((cur) => ({
       ...cur,
+      packHints: { ...cur.packHints, ...added },
       supplies: [
         ...cur.supplies,
         {
@@ -721,7 +800,7 @@ export function loadDemo(today = new Date()): { members: Member[]; photos: Promi
         {
           id: demoId(),
           title: isDe ? 'Arbeitsblatt S. 24 Nr. 1–4' : 'Worksheet p. 24 ex. 1–4',
-          dueDate: dayKey(addDays(todayStart, 1)),
+          dueDate: nextLesson(kid1, 'ma', tomorrow),
           memberId: kid1.id,
           subjectId: 'ma',
           done: false,
@@ -731,12 +810,22 @@ export function loadDemo(today = new Date()): { members: Member[]; photos: Promi
         {
           id: demoId(),
           title: isDe ? 'Englisch Vokabeln Unit 3 lernen' : 'Study English vocab Unit 3',
-          dueDate: dayKey(addDays(todayStart, 2)),
+          dueDate: nextLesson(kid1, 'en', addDays(todayStart, 2)),
           memberId: kid1.id,
           subjectId: 'en',
           done: false,
           showInCalendar: false,
           createdAt: Date.now() + 1,
+        },
+        {
+          id: demoId(),
+          title: isDe ? 'Lesetagebuch Kapitel 3' : 'Reading journal chapter 3',
+          dueDate: nextLesson(kid2, 'de', tomorrow),
+          memberId: kid2.id,
+          subjectId: 'de',
+          done: false,
+          showInCalendar: false,
+          createdAt: Date.now() + 2,
         },
       ],
       teachers: [
@@ -1300,26 +1389,26 @@ export function loadDemo(today = new Date()): { members: Member[]; photos: Promi
     }));
   }
 
-  // Demo timers: 1 ready kitchen timer + 3 completed family sessions today
+  // Demo timers: a paused kitchen timer, an own quick start and 3 finished timers
   if (!timerStore.get().activeTimers.some((x) => isDemoId(x.id)) && !timerStore.get().sessions.some((x) => isDemoId(x.id))) {
     const nowMs = today.getTime();
     timerStore.set((cur) => ({
-      activeTimers: [
-        ...cur.activeTimers,
-        {
-          id: demoId(),
-          label: isDe ? 'Nudeln' : 'Pasta',
-          icon: '🍝',
-          category: 'kitchen',
-          memberId: members[0]?.id ?? '',
-          totalSec: 600,
-          remainingSec: 600,
-          endsAt: null,
-          paused: true,
-          started: false,
-          done: false,
-        },
-      ],
+      activeTimers: cur.activeTimers.length
+        ? cur.activeTimers
+        : [
+            {
+              id: demoId(),
+              label: isDe ? 'Nudeln' : 'Pasta',
+              icon: '🍝',
+              category: 'kitchen',
+              memberId: members[0]?.id ?? '',
+              totalSec: 600,
+              remainingSec: 440,
+              endsAt: null,
+              paused: true,
+              done: false,
+            },
+          ],
       sessions: [
         ...cur.sessions,
         {
@@ -1353,6 +1442,7 @@ export function loadDemo(today = new Date()): { members: Member[]; photos: Promi
           at: nowMs - 6 * 3_600_000,
         },
       ],
+      favorites: [...cur.favorites, { id: demoId(), label: isDe ? 'Stoßlüften' : 'Airing', icon: '🪟', minutes: 8 }],
     }));
   }
 
@@ -1469,6 +1559,7 @@ export function demoSummary(photoIds: string[] = []): DemoSummary {
     std.courses.filter((x) => isDemoId(x.id)).length +
     tm.activeTimers.filter((x) => isDemoId(x.id)).length +
     tm.sessions.filter((x) => isDemoId(x.id)).length +
+    tm.favorites.filter((x) => isDemoId(x.id)).length +
     dep.stops.filter((x) => isDemoId(x.id)).length +
     sx.supplies.filter((x) => isDemoId(x.id)).length +
     sx.exams.filter((x) => isDemoId(x.id)).length +
@@ -1613,6 +1704,7 @@ export async function removeDemo(): Promise<void> {
     sessions: cur.sessions.filter((s) => !isDemoId(s.id)),
   }));
   timerStore.set((cur) => ({
+    favorites: cur.favorites.filter((x) => !isDemoId(x.id)),
     activeTimers: cur.activeTimers
       .filter((x) => !isDemoId(x.id))
       .map((x) => (x.memberId && isDemoId(x.memberId) ? { ...x, memberId: '' } : x)),
@@ -1625,6 +1717,7 @@ export async function removeDemo(): Promise<void> {
   }));
   schoolExtrasStore.set((cur) => ({
     ...cur,
+    packHints: Object.fromEntries(Object.entries(cur.packHints).filter(([id, hint]) => m.packHints?.[id] !== hint)),
     supplies: cur.supplies.filter((s) => !isDemoId(s.id)),
     exams: cur.exams.filter((e) => !isDemoId(e.id)),
     homework: cur.homework.filter((h) => !isDemoId(h.id)),

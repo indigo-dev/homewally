@@ -34,7 +34,7 @@ import {
   type WasteMove,
   type WasteSkip,
 } from '../lib/waste';
-import { fetchIcs, proxyOf } from '../lib/events';
+import { fetchIcs, proxyOf } from '../lib/icsFetch';
 import { onWasteRequest, type WasteDestination } from '../lib/wasteNav';
 import { useStore } from '../store';
 import { WasteBinSvg } from './WasteBinSvg';

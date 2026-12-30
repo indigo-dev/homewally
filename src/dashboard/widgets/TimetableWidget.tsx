@@ -13,7 +13,7 @@ export function TimetableWidget({ size }: WidgetProps) {
   const { members, deviceMemberId } = useStore();
   const allKids = members.filter((m) => m.timetable);
   const personal = allKids.find((kid) => kid.id === deviceMemberId);
-  const { days, tomorrow, current, subjects } = useSchoolDays(personal ? [personal] : allKids, marks, true);
+  const { feed, days, tomorrow, current, subjects } = useSchoolDays(personal ? [personal] : allKids, marks, true);
   const dayLabel = t(tomorrow ? 'common.tomorrow' : 'common.today');
   const showList = size === 'l' || size === 'xl';
   if (!days.length)
@@ -27,6 +27,7 @@ export function TimetableWidget({ size }: WidgetProps) {
     );
   return (
     <div className={`dw-tt ${size}`}>
+      {feed}
       <Head title={size === 's' ? dayLabel : t('dashboard.timetableDay', { day: dayLabel })} />
       <div className={`dw-body dw-tt-kids ${showList ? 'cols' : ''}`}>
         {days.map((day, index) => {

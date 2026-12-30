@@ -168,7 +168,6 @@ describe('native Android local notification planner', () => {
             remainingSec: 600,
             endsAt: now.getTime() + 600_000,
             paused: false,
-            started: true,
             done: false,
             pomodoro: false,
           },

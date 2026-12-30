@@ -418,6 +418,7 @@ describe('Live multi-domain sync bridge (all 6 extended family domains)', () => 
     timerStore.set({
       activeTimers: [],
       sessions: [{ id: 'ts-1', subject: 'Lesen', icon: '📚', category: 'family', memberId: '', minutes: 15, at: 100 }],
+      favorites: [{ id: 'fav-1', label: 'Stoßlüften', icon: '🪟', minutes: 8 }],
     });
     financeStore.set({
       plans: [],
@@ -524,7 +525,7 @@ describe('Live multi-domain sync bridge (all 6 extended family domains)', () => 
     expect(depKeys[0]).toMatch(/^stop:[a-zA-Z0-9:_-]+$/);
     expect(cloud.rowsByDomain.departures[depKeys[0]].payload.id).toBe('de:06412:10/A');
     expect(Object.keys(cloud.rowsByDomain.study)).toEqual(['course:c-1']);
-    expect(Object.keys(cloud.rowsByDomain.timer)).toEqual(['session:ts-1']);
+    expect(Object.keys(cloud.rowsByDomain.timer).sort()).toEqual(['favorite:fav-1', 'session:ts-1']);
     expect(Object.keys(cloud.rowsByDomain.finance)).toEqual(['expense:exp-1']);
     expect(Object.keys(cloud.rowsByDomain.meds)).toEqual(['med:med-1']);
     expect(Object.keys(cloud.rowsByDomain.training).sort()).toEqual(['log:wl-1', 'plan:wp-1']);

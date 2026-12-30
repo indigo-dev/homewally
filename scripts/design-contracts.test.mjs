@@ -359,6 +359,67 @@ describe('HomeWally design & native bridge guardrails (AGENTS.md)', () => {
     expect(toolbarInViewViolations).toEqual([]);
   });
 
+  it('lets a Wapp use data of other Wapps only through the providers (specs/engineering.md)', () => {
+    // Which Wapp owns a folder or a data file in src/lib. Shared tools (dates, icsFetch, locate, mapTiles …) belong to nobody.
+    const owner = {
+      views: 'calendar',
+      departuresTypes: 'departures',
+      departureFeed: 'departures',
+      events: 'calendar',
+      gamesNav: 'games',
+      localEvents: 'calendar',
+      mealDays: 'meals',
+      mealsCatalog: 'meals',
+      medPack: 'meds',
+      petNav: 'pets',
+      prepNav: 'prepping',
+      preppingCatalog: 'prepping',
+      rainRadar: 'weather',
+      roadRouting: 'departures',
+      school: 'timetable',
+      schoolDay: 'timetable',
+      schoolExtras: 'timetable',
+      schoolOverview: 'timetable',
+      useSchoolDays: 'timetable',
+      studyFocus: 'study',
+      weatherIcons: 'weather',
+      weatherTypes: 'weather',
+    };
+    const src = join(process.cwd(), 'src');
+    const shell = ['assets', 'components', 'dashboard', 'i18n', 'lib', 'modules', 'native', 'settings', 'voice', 'wapps'];
+    const folders = readdirSync(src, { withFileTypes: true })
+      .filter((d) => d.isDirectory() && !shell.includes(d.name))
+      .map((d) => d.name);
+    expect(folders).toContain('weather');
+    const ownerOf = (name) => {
+      if (owner[name]) return owner[name];
+      const wapp = name.replace(/Nav$/, '');
+      return folders.includes(wapp) ? wapp : undefined;
+    };
+    const files = folders.flatMap((folder) =>
+      readdirSync(join(src, folder), { recursive: true })
+        .map((f) => String(f).replaceAll('\\', '/'))
+        .filter((f) => /\.tsx?$/.test(f) && !/\.test\./.test(f))
+        .map((f) => ({ file: `${folder}/${f}`, wapp: ownerOf(folder) })),
+    );
+    files.push({ file: 'CalendarModule.tsx', wapp: 'calendar' });
+    // what the tools of a Wapp in src/lib load for it
+    files.push({ file: 'lib/useSchoolDays.ts', wapp: 'timetable' });
+    const violations = [];
+    for (const { file, wapp } of files) {
+      const code = readFileSync(join(src, file), 'utf8');
+      for (const [, path] of code.matchAll(/(?:from|import)\s*\(?\s*'(\.{1,2}\/[^']+)'/g)) {
+        const target = join(src, file, '..', path)
+          .slice(src.length + 1)
+          .replaceAll('\\', '/')
+          .split('/');
+        const foreign = target[0] === 'lib' ? ownerOf(target[1]) : target.length > 1 ? ownerOf(target[0]) : undefined;
+        if (foreign && foreign !== wapp) violations.push(`${file}: ${path}`);
+      }
+    }
+    expect(violations).toEqual([]);
+  });
+
   it('renders gallery previews inside the same size container as real widgets', () => {
     // Widgets scale with cqw/cqh of .dw-inner; without it Timer, Clock and others are drawn at viewport size.
     const src = readFileSync(join(process.cwd(), 'src/dashboard/WidgetGallery.tsx'), 'utf8');
@@ -428,6 +489,8 @@ describe('HomeWally design & native bridge guardrails (AGENTS.md)', () => {
       // calendar grid and the line of a journey
       '.tg-school-band',
       '.dep-leg-stem',
+      // connector between a lesson and the card that hangs on it, not an edge of the card
+      '.so-column .so-card::before',
       // navigation and focus of a style, never a card
       "[data-style='flow'] .nav .btn.today-active",
       "[data-style='flow'] .clock",

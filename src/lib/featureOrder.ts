@@ -41,6 +41,13 @@ export function normalizeFeatureEnabled<T extends string>(
   return next;
 }
 
+/** Sorts by a saved order of ids; whatever it does not know yet keeps its place behind. */
+export function inSavedOrder<T extends { id: string }>(items: readonly T[], order: readonly string[]): T[] {
+  const rank = new Map(order.map((id, i) => [id, i]));
+  const of = (item: T) => rank.get(item.id) ?? order.length;
+  return [...items].sort((a, b) => of(a) - of(b));
+}
+
 export function reorderFeatureBy<T extends string>(order: readonly T[], id: T, by: -1 | 1): T[] | null {
   const idx = order.indexOf(id);
   const target = idx + by;

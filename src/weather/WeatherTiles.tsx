@@ -1,5 +1,6 @@
 import { useStrip } from './useStrip';
-import { useId, type CSSProperties, type ReactNode } from 'react';
+import { useScrub } from './useScrub';
+import { useId, useLayoutEffect, useRef, useState, type CSSProperties, type ReactNode } from 'react';
 import { dayKey, fmt, hourLabel } from '../lib/dates';
 import { locale, t } from '../i18n';
 import {
@@ -58,6 +59,21 @@ function smooth(pts: [number, number][]): string {
   return d;
 }
 
+/** Puts the handle on the curve, also between two hours. */
+function placeKnob(knob: HTMLElement | null, curve: SVGPathElement | null, pos: number, count: number) {
+  if (!knob || !curve || !count) return;
+  const x = pos + 0.5;
+  let from = 0;
+  let to = curve.getTotalLength();
+  for (let i = 0; i < 14; i++) {
+    const mid = (from + to) / 2;
+    if (curve.getPointAtLength(mid).x < x) from = mid;
+    else to = mid;
+  }
+  knob.style.left = `${(x / count) * 100}%`;
+  knob.style.top = `${curve.getPointAtLength(to).y}%`;
+}
+
 /** precipitation of an hour → bar height 0…1 (2 mm/h fills the bar) */
 const rainHeight = (h: Hour) => (h.rain + h.snow > 0 ? Math.min(1, 0.12 + (h.rain + h.snow) / 2) : 0);
 
@@ -65,6 +81,7 @@ export function Timeline({
   hours,
   selected,
   onSelect,
+  onScrub,
   isToday,
   today,
   day,
@@ -77,6 +94,8 @@ export function Timeline({
   hours: Hour[];
   selected?: string | null;
   onSelect?: (time: string) => void;
+  /** Dragging through the hours: position in hours from the first one, `done` when the finger lets go. */
+  onScrub?: (pos: number, done: boolean) => void;
   isToday: boolean;
   today: string;
   day: Day;
@@ -86,8 +105,12 @@ export function Timeline({
   autoScroll?: boolean;
   selectedLabel?: string;
 }) {
+  const [dragging, setDragging] = useState(false);
+  const curve = useRef<SVGPathElement>(null);
+  const knob = useRef<HTMLElement>(null);
+  const chosen = hours.findIndex((h) => h.time === selected);
   const { ref, edges, arrow } = useStrip(
-    interactive && autoScroll ? hours.findIndex((h) => h.time === selected) : -1,
+    interactive && autoScroll && !dragging ? hours.findIndex((h) => h.time === selected) : -1,
     'hours',
     hours.length,
   );
@@ -101,6 +124,19 @@ export function Timeline({
   const pts = hours.map((h, i) => [i + 0.5, y(h.temp)] as [number, number]);
   const line = smooth(pts);
   const area = pts.length ? `${line} L${pts[pts.length - 1][0]},100 L${pts[0][0]},100 Z` : '';
+  const wide = useScrub(
+    ref,
+    hours.length,
+    onScrub &&
+      ((pos, done) => {
+        setDragging(!done);
+        if (!done) placeKnob(knob.current, curve.current, pos, hours.length);
+        onScrub(pos, done);
+      }),
+  );
+  useLayoutEffect(() => {
+    if (!dragging && chosen >= 0) placeKnob(knob.current, curve.current, chosen, hours.length);
+  }, [dragging, chosen, line, hours.length]);
   // label every hour when there is room, otherwise every second (CSS hides the odd ones)
   const maxI = temps.indexOf(hi);
   const minI = temps.indexOf(lo);
@@ -116,7 +152,7 @@ export function Timeline({
                 ? t('weather.hourly')
                 : t('weather.hourlyDay', { day: dayLabel(day.date, today, true) })}
           </h3>
-          {showHint && <span className="wx-tl-hint">{t('weather.tapHint')}</span>}
+          {showHint && <span className="wx-tl-hint">{t(onScrub ? 'weather.dragHint' : 'weather.tapHint')}</span>}
           {interactive && !!edges && (
             <span className="wx-tl-steps">
               {arrow(-1)}
@@ -125,7 +161,7 @@ export function Timeline({
           )}
         </header>
       )}
-      <div className="wx-tl-scroll" ref={ref}>
+      <div className={`wx-tl-scroll ${onScrub ? 'can-scrub' : ''} ${wide ? 'wide' : ''} ${dragging ? 'dragging' : ''}`} ref={ref}>
         <div className="wx-tl-grid" style={{ '--n': hours.length } as CSSProperties}>
           <svg className="wx-tl-curve" viewBox={`0 0 ${Math.max(1, hours.length)} 100`} preserveAspectRatio="none" aria-hidden>
             <defs>
@@ -135,8 +171,13 @@ export function Timeline({
               </linearGradient>
             </defs>
             <path d={area} fill={`url(#${gradId})`} />
-            <path d={line} className="wx-tl-line" />
+            <path ref={curve} d={line} className="wx-tl-line" />
           </svg>
+          {onScrub && (
+            <span className="wx-tl-track" aria-hidden>
+              <i ref={knob} className="wx-tl-knob" />
+            </span>
+          )}
           {hours.map((h, i) => {
             const hh = hourOf(h.time);
             const label = isToday && i === 0 ? t('weather.now') : hh === 0 ? fmt(new Date(h.time), { weekday: 'short' }) : hourLabel(hh);

@@ -1,7 +1,7 @@
 import type { Period, SchoolConfig, SchoolType, Subject, Timetable } from '../types';
 import { uid } from './id';
 import type { Paint } from './colors';
-import { isoWeek, weekdayNames } from './dates';
+import { isoWeek, minutes, weekdayNames } from './dates';
 import { t, type Messages } from '../i18n';
 
 /** school type → name in the active language */
@@ -169,10 +169,7 @@ export function schoolHours(t: Timetable, day: number, date?: Date): Period | nu
   return start && end ? { start, end } : null;
 }
 
-export function minutes(hhmm: string): number {
-  const [h, m] = hhmm.split(':').map(Number);
-  return (h || 0) * 60 + (m || 0);
-}
+export { minutes };
 
 /** Bring a timetable into shape (5 days, one cell per lesson). */
 export function normalizeTimetable(t: Timetable): Timetable {

@@ -215,6 +215,7 @@ describe('school extras (supplies, exams, study plan, homework, teachers & grade
     try {
       configStore.set({ ...previous, members: [kid] });
       addSchoolExam({ memberId: kid.id, date: '2026-06-14', title: 'Test' });
+      setSchoolFeatureEnabled('tasks', false);
       const disabled = provider.getSnapshot();
       expect(provider.expand(range)).toHaveLength(0);
       setSchoolFeatureEnabled('tasks', true);
@@ -255,14 +256,14 @@ describe('school extras (supplies, exams, study plan, homework, teachers & grade
       featureOrder: ['teachers', 'tasks', 'grades', 'timetable'],
       enabledFeatures: { teachers: false, grades: true, tasks: true },
     });
-    expect(visibleSchoolFeatures(schoolSettingsStore.get())).toEqual(['tasks', 'grades', 'timetable']);
+    expect(visibleSchoolFeatures(schoolSettingsStore.get())).toEqual(['overview', 'grades', 'timetable']);
     setSchoolFeatureEnabled('teachers', true);
-    expect(visibleSchoolFeatures(schoolSettingsStore.get())).toEqual(['tasks', 'grades', 'timetable']);
+    expect(visibleSchoolFeatures(schoolSettingsStore.get())).toEqual(['overview', 'grades', 'timetable']);
     moveSchoolFeatureInOrder('grades', -1);
     setSchoolFeatureEnabled('grades', false);
-    expect(visibleSchoolFeatures(schoolSettingsStore.get())).toEqual(['teachers', 'tasks', 'timetable']);
+    expect(visibleSchoolFeatures(schoolSettingsStore.get())).toEqual(['teachers', 'overview', 'timetable']);
     setSchoolFeatureEnabled('teachers', false);
-    expect(visibleSchoolFeatures(schoolSettingsStore.get())).toEqual(['tasks', 'timetable']);
+    expect(visibleSchoolFeatures(schoolSettingsStore.get())).toEqual(['overview', 'timetable']);
   });
 
   it('keeps packing hints with the subjects instead of a tab of their own', () => {
@@ -270,26 +271,30 @@ describe('school extras (supplies, exams, study plan, homework, teachers & grade
       featureOrder: ['pack', 'tasks', 'timetable', 'teachers', 'grades', 'supplies'],
       enabledFeatures: { teachers: false, grades: false, pack: true, tasks: true },
     });
-    // An older setup that started with „Packen“ falls back to the next view, and the hints stay editable.
-    expect(visibleSchoolFeatures(schoolSettingsStore.get())).toEqual(['tasks', 'timetable', 'teachers']);
+    // An older setup that started with „Packen“ starts with the overview, and the hints stay editable.
+    expect(visibleSchoolFeatures(schoolSettingsStore.get())).toEqual(['overview', 'timetable', 'teachers']);
     moveSchoolFeatureToIndex('timetable', 0);
     expect(schoolSettingsStore.get().featureOrder).toContain('pack');
-    expect(visibleSchoolFeatures(schoolSettingsStore.get())).toEqual(['timetable', 'tasks', 'teachers']);
+    expect(visibleSchoolFeatures(schoolSettingsStore.get())).toEqual(['timetable', 'overview', 'teachers']);
 
     setSchoolSubjectsEnabled(false);
-    expect(visibleSchoolFeatures(schoolSettingsStore.get())).toEqual(['timetable', 'tasks']);
+    expect(visibleSchoolFeatures(schoolSettingsStore.get())).toEqual(['timetable', 'overview']);
     schoolSettingsStore.restore(JSON.parse(JSON.stringify(schoolSettingsStore.get())));
     setSchoolSubjectsEnabled(true);
     expect(schoolSettingsStore.get().enabledFeatures).toMatchObject({ teachers: false, grades: false, pack: true });
   });
 
-  it('defaults School to basic timetable + teachers enabled, locks basic features, and derives start view from feature order', () => {
+  it('defaults School to basic overview + timetable and teachers enabled, locks basic features, and derives start view from feature order', () => {
     schoolSettingsStore.restore({});
     const initial = schoolSettingsStore.get();
-    expect(BASIC_SCHOOL_FEATURES).toEqual(['timetable']);
+    expect(BASIC_SCHOOL_FEATURES).toEqual(['overview', 'timetable']);
     expect(initial.subjectDisplay).toBe('name');
-    expect(visibleSchoolFeatures(initial)).toEqual(['timetable', 'teachers']);
-    expect(defaultSchoolFeature(initial)).toBe('timetable');
+    // Setups from before the switch keep their homework in the calendar.
+    expect(parseSchoolSettings({}).homeworkInCalendar).toBe(true);
+    expect(parseSchoolSettings({ homeworkInCalendar: false }).homeworkInCalendar).toBe(false);
+    expect(visibleSchoolFeatures(initial)).toEqual(['overview', 'timetable', 'teachers']);
+    expect(initial.enabledFeatures).toMatchObject({ tasks: true, pack: true, grades: false });
+    expect(defaultSchoolFeature(initial)).toBe('overview');
 
     // Basic feature 'timetable' can never be disabled (neither via setter nor via corrupted input)
     setSchoolFeatureEnabled('timetable', false);
@@ -299,17 +304,30 @@ describe('school extras (supplies, exams, study plan, homework, teachers & grade
     // Enabling advanced features & reordering changes the start view to the first enabled feature
     setSchoolFeatureEnabled('grades', true);
     moveSchoolFeatureToIndex('grades', 0);
-    expect(visibleSchoolFeatures(schoolSettingsStore.get())).toEqual(['grades', 'timetable']);
+    expect(visibleSchoolFeatures(schoolSettingsStore.get())).toEqual(['grades', 'overview', 'timetable']);
     expect(defaultSchoolFeature(schoolSettingsStore.get())).toBe('grades');
 
-    // Moving by +1 shifts grades back after timetable
+    // Moving by +1 shifts grades back after the overview
     moveSchoolFeatureInOrder('grades', 1);
-    expect(defaultSchoolFeature(schoolSettingsStore.get())).toBe('timetable');
+    expect(defaultSchoolFeature(schoolSettingsStore.get())).toBe('overview');
 
     // Subject display mode switches cleanly between 'name' and 'short'
     updateSchoolSettings({ subjectDisplay: 'short' });
     expect(schoolSettingsStore.get().subjectDisplay).toBe('short');
     expect(parseSchoolSettings({ subjectDisplay: 'invalid' }).subjectDisplay).toBe(DEFAULT_SCHOOL_SETTINGS.subjectDisplay);
+  });
+
+  it('puts the overview in front of older setups and respects switched-off parts', () => {
+    const old = {
+      featureOrder: ['teachers', 'timetable', 'tasks', 'grades', 'supplies', 'pack'],
+      enabledFeatures: { timetable: true, teachers: true, tasks: false, grades: false, supplies: true, pack: false },
+    };
+    const parsed = parseSchoolSettings(old);
+    expect(visibleSchoolFeatures(parsed)).toEqual(['overview', 'teachers', 'timetable', 'supplies']);
+    expect(parsed.enabledFeatures).toMatchObject({ tasks: false, pack: false });
+    // Moving it away later is a decision, not an old setup.
+    const moved = parseSchoolSettings({ ...old, featureOrder: ['timetable', 'overview', 'teachers'] });
+    expect(defaultSchoolFeature(moved)).toBe('timetable');
   });
 
   it('assigns, reuses, renames, toggles class-teacher flag, and detaches subject teachers cleanly', () => {

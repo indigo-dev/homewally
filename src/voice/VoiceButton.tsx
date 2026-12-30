@@ -5,7 +5,7 @@ import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, typ
 import { useStore } from '../store';
 import { shoppingSaved, BUILTIN, useShopping } from '../lib/shopping';
 import { usePinboardNotes } from '../lib/pinboard';
-import { useLocalEvents } from '../lib/localEvents';
+import { schoolFreeMap, useLocalEvents } from '../lib/localEvents';
 import { useBirthdays } from '../lib/birthdays';
 import { cleaningMembers, cleaningStore, completeCleaningTask, undoCleaningLog } from '../lib/cleaning';
 import { completeReminderItem, remindersStore, scopedReminders, undoReminderLog } from '../lib/reminders';
@@ -20,11 +20,22 @@ import { requestTraining } from '../lib/trainingNav';
 import { requestStudy } from '../lib/studyNav';
 import { requestGame } from '../lib/gamesNav';
 import { useGamesSettings } from '../games/store';
-import { addTimer, cancelTimer } from '../timer/store';
+import { clearTimer, startTimerIfFree } from '../timer/store';
 import { useMiniApps } from '../modules/miniAppsStore';
 import { pickLocalized } from '../modules/manifest';
 import { isAnyModuleEnabled, isMiniAppModuleId, miniAppIdOf, toMiniAppModuleId } from '../modules/registry';
-import { dayKey, fmt } from '../lib/dates';
+import { addDays, dayKey, fmt, startOfDay } from '../lib/dates';
+import { holidayMarks, loadHolidays, type Holiday } from '../lib/holidays';
+import { subjectMap } from '../lib/school';
+import { SCHOOL_LOOKAHEAD, schoolOffReason } from '../lib/schoolDay';
+import {
+  addSchoolHomework,
+  isSchoolFeatureEnabled,
+  removeSchoolHomework,
+  schoolExtrasStore,
+  schoolSettingsStore,
+} from '../lib/schoolExtras';
+import { planHomework, taughtSubjects, type HomeworkPlan } from './homework';
 import { MODULES, type ModuleId } from '../components/ModuleNav';
 import { OverlayToast } from '../components/OverlayToast';
 import { buildPrompt, parseCommand, isEmpty, resolveGameFromText, type Command } from './command';
@@ -72,6 +83,8 @@ type Phase =
 /** how long the "Hey Wally on/off" confirmation pill stays visible above the FAB */
 const WAKE_TOAST_MS = 2_500;
 const DRAFT_TTL_MS = 120_000;
+/** Holidays are usually on the device already; a slow network must not hold up the conversation. */
+const HOLIDAY_WAIT_MS = 3_000;
 
 const MicIcon = () => (
   <svg viewBox="0 0 24 24" width="26" height="26" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" aria-hidden>
@@ -139,7 +152,7 @@ export function VoiceButton({
   const voice = useVoiceSettings();
   const voiceKey = isVoiceConfigured(voice) ? activeApiKey(voice) : '';
 
-  const { members, memberById, settings, selectMembers, deviceMemberId } = useStore();
+  const { members, memberById, settings, selectMembers, deviceMemberId, school, paint } = useStore();
   const shop = useShopping();
   const pinboard = usePinboardNotes();
   const localCal = useLocalEvents();
@@ -319,8 +332,35 @@ export function VoiceButton({
     return MODULES.find((m) => m.id === id)?.label ?? id;
   };
 
+  const timetableOn = isAnyModuleEnabled('timetable', settings.schoolEnabled, games.enabled, miniApps);
+  /** spoken homework → entries with the next lesson as due date, or what has to be asked first */
+  const matchHomework = async (cmd: Command) => {
+    if (!timetableOn) return { clarify: t('voice.moduleOff', { module: moduleLabel('timetable') }) };
+    if (!isSchoolFeatureEnabled(schoolSettingsStore.get(), 'tasks')) return { clarify: t('voice.homeworkOff') };
+    const now = new Date();
+    const range = { start: startOfDay(now), end: addDays(startOfDay(now), SCHOOL_LOOKAHEAD + 1) };
+    const { region } = settings.holidays;
+    const years = [...new Set([range.start.getFullYear(), range.end.getFullYear()])];
+    const holidays: Holiday[] = region
+      ? await Promise.race([
+          loadHolidays(region, years).catch(() => []),
+          new Promise<Holiday[]>((resolve) => window.setTimeout(() => resolve([]), HOLIDAY_WAIT_MS)),
+        ])
+      : [];
+    const marks = holidayMarks(holidays, settings.holidays, range);
+    const free = schoolFreeMap(localCal.events, range, settings.localCalendarEnabled);
+    return planHomework(cmd.addHomework, {
+      members,
+      subjects: subjectMap(school, paint),
+      now,
+      offOn: (kid, date) => schoolOffReason(kid, date, marks, free),
+      dayOverrides: schoolExtrasStore.get().dayOverrides,
+      deviceMemberId,
+    });
+  };
+
   /** carries out a complete command: changes, screen, answers */
-  const finish = async (cmd: Command) => {
+  const finish = async (cmd: Command, homework: HomeworkPlan[] = []) => {
     const origin = session.current;
     const applied = applyCommand(cmd, {
       ...shoppingForCommand(),
@@ -328,6 +368,9 @@ export function VoiceButton({
       todos: pinboard.notes,
       upsertTodo: pinboard.upsert,
       removeTodo: pinboard.remove,
+      homework,
+      addHomework: (entry) => addSchoolHomework({ ...entry, showInCalendar: true }),
+      removeHomework: removeSchoolHomework,
       localCalendarEnabled: settings.localCalendarEnabled,
       localEvents: localCal.events,
       upsertLocalEvent: localCal.upsert,
@@ -336,8 +379,8 @@ export function VoiceButton({
       birthdays: bdays.birthdays,
       upsertBirthday: bdays.upsert,
       removeBirthday: bdays.remove,
-      startTimer: addTimer,
-      cancelTimer,
+      startTimer: startTimerIfFree,
+      cancelTimer: clearTimer,
       cleaningEnabled: isAnyModuleEnabled('cleaning', settings.schoolEnabled, games.enabled, miniApps),
       cleaningTasks: cleaningStore.get().tasks,
       cleaningMembers: cleaningMembers(members, miniApps.builtInMembers?.cleaning),
@@ -638,6 +681,13 @@ export function VoiceButton({
       }
     }
     if (missingWho(cmd, members)) return { clarify: t('voice.whoQuestion') };
+    if (cmd.addHomework.length) {
+      const origin = session.current;
+      const matched = await matchHomework(cmd);
+      // The conversation may have ended while the holidays were loading: then nothing may be written any more.
+      if (!origin || origin !== session.current || origin.signal.aborted) return { error: 'Closed' };
+      return 'clarify' in matched ? matched : finish(cmd, matched.plans);
+    }
     return finish(cmd);
   };
   const latest = useRef(handleTool);
@@ -705,6 +755,10 @@ export function VoiceButton({
                 .filter((x) => !x.done)
                 .slice(0, 40)
                 .map((x) => x.text),
+              schoolSubjects:
+                timetableOn && isSchoolFeatureEnabled(schoolSettingsStore.get(), 'tasks')
+                  ? [...new Set(members.flatMap((m) => taughtSubjects(m, subjectMap(school, paint)).map((s) => s.name)))]
+                  : [],
               cleaningTasks: isAnyModuleEnabled('cleaning', settings.schoolEnabled, games.enabled, miniApps)
                 ? cleaningStore
                     .get()

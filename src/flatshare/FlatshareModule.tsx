@@ -7,10 +7,9 @@ import type { ModuleId } from '../components/ModuleNav';
 import { OverlayToast } from '../components/OverlayToast';
 import { PersonPicker } from '../components/PersonPicker';
 import { t, useLanguage } from '../i18n';
-import { useToday } from '../lib/clock';
-import { cleaningStore, computeCleaningMetrics, daysUntilDue } from '../lib/cleaning';
 import { fmt } from '../lib/dates';
-import { financeStore, groupLedgers } from '../lib/finance';
+import { useSourceData } from '../modules/dataSources';
+import '../modules/registerDataSources';
 import {
   FLATSHARE_PRESENCES,
   PRESENCE_EMOJI,
@@ -27,13 +26,12 @@ import {
   type FlatshareSupply,
   type FlatshareState,
 } from '../lib/flatshare';
-import { noteStyle } from '../pinboard/layout';
+import { noteStyle } from '../lib/noteStyle';
 import { onFlatshareViewRequest, type BoardView } from '../lib/flatshareNav';
 import { haptic } from '../lib/haptics';
 import { useSessionScroll } from '../lib/hooks';
-import { usePersisted } from '../lib/persisted';
 import { playSound } from '../lib/sounds';
-import { isBuiltInMiniAppEnabled, useMiniApps } from '../modules/miniAppsStore';
+import { useMiniApps } from '../modules/miniAppsStore';
 import { addToShoppingSink, useHasShoppingSink } from '../modules/shoppingProviders';
 import { useStore } from '../store';
 import type { Member } from '../types';
@@ -45,36 +43,13 @@ type Notice = { text: string; undo?: () => void };
 
 export function FlatshareModule({ onSettings, onOpenModule }: { onSettings: () => void; onOpenModule?: (id: ModuleId) => void }) {
   const lang = useLanguage();
-  const { members, memberById, settings } = useStore();
+  const { members, memberById } = useStore();
   const miniApps = useMiniApps();
   const allowed = miniApps.builtInMembers?.flatshare;
   const residents = useMemo(() => flatshareResidents(members, allowed), [members, allowed]);
   const hasShopping = useHasShoppingSink(true);
-  const cleaningEnabled = Boolean(onOpenModule && isBuiltInMiniAppEnabled('cleaning', miniApps, settings.schoolEnabled, true));
-  const financeEnabled = Boolean(onOpenModule && isBuiltInMiniAppEnabled('finance', miniApps, settings.schoolEnabled, true));
-  const today = useToday();
-  const cleaningState = usePersisted(cleaningStore);
-  const financeState = usePersisted(financeStore);
-  const cleaningBridge = useMemo(() => {
-    if (!cleaningEnabled) return null;
-    const active = cleaningState.tasks.filter((task) => task.active);
-    const metrics = computeCleaningMetrics(
-      active,
-      residents.map((r) => r.id),
-      today,
-    );
-    const dueTasks = active
-      .filter((task) => daysUntilDue(task.dueDate, today) <= 0)
-      .sort((a, b) => a.dueDate.localeCompare(b.dueDate))
-      .slice(0, 2);
-    return { dueCount: metrics.overdueCount + metrics.dueTodayCount, total: metrics.total, dueTasks };
-  }, [cleaningEnabled, cleaningState.tasks, residents, today]);
-  const financeBridge = useMemo(() => {
-    if (!financeEnabled) return null;
-    const ledgers = groupLedgers(financeState);
-    const openTransfers = ledgers.reduce((sum, l) => sum + l.transfers.length, 0);
-    return { openTransfers, hasEntries: financeState.expenses.length > 0 };
-  }, [financeEnabled, financeState]);
+  const { data: cleaningBridge, feed: cleaningFeed } = useSourceData('cleaning');
+  const { data: financeBridge, feed: financeFeed } = useSourceData('finance');
   const { state, toggleNotePin } = useFlatshare();
   const notes = useMemo(() => boardNotes(state.notes), [state.notes]);
   const low = useMemo(() => state.supplies.filter((s) => s.status === 'low'), [state.supplies]);
@@ -250,14 +225,16 @@ export function FlatshareModule({ onSettings, onOpenModule }: { onSettings: () =
                   <GlyphIcon name="wappRight" glyph="›" />
                 </button>
               </section>
+              {onOpenModule && cleaningFeed}
+              {onOpenModule && financeFeed}
               {cleaningBridge && onOpenModule && (
                 <section className="wg-card wg-bridge">
                   <h3>
                     {t('nav.cleaning')}
-                    {cleaningBridge.dueCount > 0 && <small>{t('flatshare.bridgeCleaningDue', { n: cleaningBridge.dueCount })}</small>}
+                    {cleaningBridge.due > 0 && <small>{t('flatshare.bridgeCleaningDue', { n: cleaningBridge.due })}</small>}
                   </h3>
-                  {cleaningBridge.dueTasks.length > 0 ? (
-                    cleaningBridge.dueTasks.map((task) => (
+                  {cleaningBridge.next.length > 0 ? (
+                    cleaningBridge.next.map((task) => (
                       <div className="wg-extra-row" key={task.id}>
                         <span aria-hidden>🧹</span>
                         <strong>{task.title}</strong>

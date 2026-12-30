@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { checkProxy, fetchIcs } from './events';
+import { checkProxy, fetchIcs } from './icsFetch';
 
 const ICS = 'BEGIN:VCALENDAR\r\nEND:VCALENDAR\r\n';
 const W = 'https://w.example';

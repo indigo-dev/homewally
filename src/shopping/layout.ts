@@ -152,3 +152,23 @@ export function planFullscreenLayout<T>(
     cols: packColumns(groups, countOf, Math.min(groups.length, maxByWidth), last).columns,
   };
 }
+
+/**
+ * The department in front of the reader. The reading line sits in the upper quarter and sinks towards the end, so that
+ * the last departments are reached although they can never scroll to the top. `null` above the first one.
+ */
+export function departmentAt(
+  shelves: readonly { id: string; top: number }[],
+  scrollTop: number,
+  height: number,
+  scrollHeight: number,
+): string | null {
+  if (height <= 0) return null;
+  // Filtered down to one department: that is the one.
+  if (shelves.length === 1) return shelves[0].id;
+  const rest = Math.max(0, scrollHeight - height - scrollTop) / height;
+  // Only what was scrolled can sink the line: a short pantry at rest stays at its top.
+  const sink = Math.min(1, scrollTop / height) * Math.max(0, 1 - rest);
+  const line = scrollTop + height * (0.25 + 0.75 * sink);
+  return shelves.filter((s) => s.top <= line).at(-1)?.id ?? null;
+}

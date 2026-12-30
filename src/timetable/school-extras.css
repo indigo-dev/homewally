@@ -1,7 +1,6 @@
 @layer modules {
   .sx-view button,
   .sx-supplies-stage button,
-  .sx-sub-pills button,
   .sx-kid-pills button,
   .sx-plan-toggle {
     min-width: 44px;

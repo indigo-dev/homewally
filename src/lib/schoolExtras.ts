@@ -17,11 +17,11 @@ const KEY = 'fc.schoolExtras';
 const SETTINGS_KEY = 'fc.school.settings';
 
 /** All modular features of the School Wapp. */
-export const SCHOOL_FEATURES = ['timetable', 'teachers', 'tasks', 'grades', 'supplies', 'pack'] as const;
+export const SCHOOL_FEATURES = ['overview', 'timetable', 'teachers', 'tasks', 'grades', 'supplies', 'pack'] as const;
 export type SchoolFeatureId = (typeof SCHOOL_FEATURES)[number];
 
 /** Basic features that are always active and can never be disabled. */
-export const BASIC_SCHOOL_FEATURES: readonly SchoolFeatureId[] = ['timetable'];
+export const BASIC_SCHOOL_FEATURES: readonly SchoolFeatureId[] = ['overview', 'timetable'];
 
 export function isBasicSchoolFeature(id: SchoolFeatureId): boolean {
   return BASIC_SCHOOL_FEATURES.includes(id);
@@ -37,30 +37,38 @@ export interface SchoolSettings {
   enabledFeatures: Record<SchoolFeatureId, boolean>;
   /** How subjects render inside timetable cells (`name` = full name, `short` = centered styled short code). */
   subjectDisplay: SubjectDisplayMode;
+  /** open homework also appears in the family calendar */
+  homeworkInCalendar: boolean;
   savedSubjects?: { teachers: boolean; grades: boolean; pack?: boolean };
 }
 
 export const DEFAULT_SCHOOL_ENABLED_FEATURES: Record<SchoolFeatureId, boolean> = {
+  overview: true,
   timetable: true,
   teachers: true,
-  tasks: false,
+  tasks: true,
   grades: false,
   supplies: false,
-  pack: false,
+  pack: true,
 };
 
 export const DEFAULT_SCHOOL_SETTINGS: SchoolSettings = {
   featureOrder: [...SCHOOL_FEATURES],
   enabledFeatures: { ...DEFAULT_SCHOOL_ENABLED_FEATURES },
   subjectDisplay: 'name',
+  homeworkInCalendar: true,
 };
 
 function normalizeFeatureOrder(raw: unknown): SchoolFeatureId[] {
-  return normalizeGenericFeatureOrder(raw, SCHOOL_FEATURES);
+  // Setups from before the overview existed get it in front and keep their own order behind it.
+  const known = Array.isArray(raw) && !raw.includes('overview') ? ['overview', ...raw] : raw;
+  return normalizeGenericFeatureOrder(known, SCHOOL_FEATURES);
 }
 
 function normalizeEnabledFeatures(raw: unknown): Record<SchoolFeatureId, boolean> {
-  return normalizeFeatureEnabled(raw, SCHOOL_FEATURES, DEFAULT_SCHOOL_ENABLED_FEATURES, isBasicSchoolFeature);
+  // A saved setup without these entries comes from a time when they were off: never switch them on silently.
+  const defaults = isRecord(raw) ? { ...DEFAULT_SCHOOL_ENABLED_FEATURES, tasks: false, pack: false } : DEFAULT_SCHOOL_ENABLED_FEATURES;
+  return normalizeFeatureEnabled(raw, SCHOOL_FEATURES, defaults, isBasicSchoolFeature);
 }
 
 export function parseSchoolSettings(raw: unknown): SchoolSettings {
@@ -69,6 +77,7 @@ export function parseSchoolSettings(raw: unknown): SchoolSettings {
       featureOrder: [...DEFAULT_SCHOOL_SETTINGS.featureOrder],
       enabledFeatures: { ...DEFAULT_SCHOOL_ENABLED_FEATURES },
       subjectDisplay: DEFAULT_SCHOOL_SETTINGS.subjectDisplay,
+      homeworkInCalendar: true,
     };
   }
   return {
@@ -85,6 +94,7 @@ export function parseSchoolSettings(raw: unknown): SchoolSettings {
     featureOrder: normalizeFeatureOrder(raw.featureOrder),
     enabledFeatures: normalizeEnabledFeatures(raw.enabledFeatures),
     subjectDisplay: raw.subjectDisplay === 'short' ? 'short' : 'name',
+    homeworkInCalendar: raw.homeworkInCalendar !== false,
   };
 }
 
@@ -99,19 +109,22 @@ export function isSchoolSubjectsEnabled({ enabledFeatures: on }: Pick<SchoolSett
   return on.teachers || on.grades || on.pack;
 }
 
-/** Packing hints have no tab of their own: they are kept with the subjects. Older backups stored two independently positioned entries for the same tab. */
+/** Parts of the overview: they can be switched off, but have no tab of their own. */
+const OVERVIEW_PARTS: readonly SchoolFeatureId[] = ['tasks', 'pack'];
+
+/** Homework and packing are shown in the overview; packing hints are maintained with the subjects. Older backups stored two independently positioned entries for the same tab. */
 export function schoolTabOrder(settings: SchoolSettings): SchoolFeatureId[] {
   const order = settings.featureOrder;
   const anchor = order.find((id) => (id === 'teachers' || id === 'grades') && settings.enabledFeatures[id]) ?? 'teachers';
   return order
-    .filter((id) => id !== 'pack' && ((id !== 'teachers' && id !== 'grades') || id === anchor))
+    .filter((id) => !OVERVIEW_PARTS.includes(id) && ((id !== 'teachers' && id !== 'grades') || id === anchor))
     .map((id) => (id === anchor && settings.enabledFeatures.grades ? 'grades' : id));
 }
 
 function expandTabOrder(order: SchoolFeatureId[]) {
   return [
     ...order.flatMap((id): SchoolFeatureId[] => (id === 'grades' || id === 'teachers' ? ['teachers', 'grades'] : [id])),
-    'pack' as const,
+    ...OVERVIEW_PARTS,
   ];
 }
 
@@ -119,7 +132,7 @@ export function visibleSchoolFeatures(settings: SchoolSettings): SchoolFeatureId
   const list = schoolTabOrder(settings).filter((id) =>
     id === 'teachers' || id === 'grades' ? isSchoolSubjectsEnabled(settings) : isSchoolFeatureEnabled(settings, id),
   );
-  return list.length > 0 ? list : ['timetable'];
+  return list.length > 0 ? list : ['overview'];
 }
 
 /** Start view of the School Wapp: always the first enabled feature in `featureOrder`. */
@@ -1358,11 +1371,14 @@ export function expandSchoolExams(exams: SchoolExam[], range: DateRange): CalEve
   return expandSchoolEvents({ exams, homework: [] }, range);
 }
 
+const NO_HOMEWORK: SchoolHomework[] = [];
 let calendarData: { members: Member[]; exams: SchoolExam[]; homework: SchoolHomework[] } | undefined;
 function schoolCalendarSnapshot() {
-  if (!schoolSettingsStore.get().enabledFeatures.tasks) return null;
+  const { enabledFeatures, homeworkInCalendar } = schoolSettingsStore.get();
+  if (!enabledFeatures.tasks) return null;
   const { members } = configStore.get();
-  const { exams, homework } = schoolExtrasStore.get();
+  const { exams, homework: all } = schoolExtrasStore.get();
+  const homework = homeworkInCalendar ? all : NO_HOMEWORK;
   if (calendarData?.members !== members || calendarData.exams !== exams || calendarData.homework !== homework) {
     calendarData = { members, exams, homework };
   }

@@ -1,3 +1,15 @@
+/* The sky blends from one hour to the next instead of jumping. */
+@property --sky-a {
+  syntax: '<color>';
+  inherits: true;
+  initial-value: #3d8bf0;
+}
+@property --sky-b {
+  syntax: '<color>';
+  inherits: true;
+  initial-value: #8cc3fb;
+}
+
 /* Cascade layer "modules" (order: app, modules, themes – declared in index.html). Styles of one module. */
 @layer modules {
   /* ---------------------------------------------------------------- Wetter-Symbole */
@@ -267,6 +279,18 @@
     letter-spacing: normal;
     font-size: 0.86rem;
   }
+  .wx-now-reset.back {
+    display: inline-flex;
+    align-items: center;
+    gap: 2px;
+    padding: 0 14px 0 8px;
+    background: rgba(255, 255, 255, 0.18);
+    box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.3);
+  }
+  .wx-now-reset .ui-icon {
+    width: 18px;
+    height: 18px;
+  }
   .wx-board .wx-alert-chip {
     min-height: 44px;
     max-width: 100%;
@@ -383,9 +407,6 @@
     }
   }
   @container wx (min-width:560px) and (max-width:799.98px) {
-    .wx-board .wx-now-icon {
-      font-size: 4.7rem;
-    }
     .wx-board .wx-now-temp {
       font-size: 3.6rem;
     }
@@ -455,10 +476,6 @@
     }
     .wx-board .wx-now-temp {
       font-size: 3.1rem;
-    }
-    .wx-board .wx-now-icon {
-      width: 64px;
-      height: 64px;
     }
     .wx-board .wx-now-sub {
       font-size: 0.8rem;
@@ -587,7 +604,7 @@
     min-height: 0;
     gap: 4px;
   }
-  .wx-summary-chart :is(.wx-meter, .wx-sun-bar, .wx-uvbar, .wx-aqi-bar) {
+  .wx-summary-chart :is(.wx-meter, .wx-uvbar, .wx-aqi-bar) {
     width: 100%;
     height: 9px;
     margin: 0;
@@ -600,6 +617,98 @@
     padding: 16px 14px;
     min-height: 165px;
     min-width: 0;
+  }
+  /* small things that move only when their value changes */
+  .wx-board .wx-summary {
+    position: relative;
+  }
+  .wx-prop {
+    position: absolute;
+    right: 14px;
+    top: 42px;
+    height: 40px;
+  }
+  .wx-mill {
+    width: 40px;
+    overflow: visible;
+    fill: var(--tile-c);
+  }
+  .wx-mill-pole {
+    stroke: color-mix(in srgb, var(--text) 28%, transparent);
+    stroke-width: 2.5;
+    stroke-linecap: round;
+  }
+  .wx-mill-rotor {
+    transform-origin: 24px 24px;
+    rotate: var(--turn);
+  }
+  .wx-gauge {
+    width: 22px;
+    border: 2px solid color-mix(in srgb, var(--text) 28%, transparent);
+    border-top: 0;
+    border-radius: 0 0 7px 7px;
+    overflow: hidden;
+    background: repeating-linear-gradient(0deg, transparent 0 9px, color-mix(in srgb, var(--text) 22%, transparent) 9px 10px) right / 6px
+      100% no-repeat;
+  }
+  .wx-gauge i {
+    position: absolute;
+    inset: 0;
+    transform-origin: bottom;
+    background: color-mix(in srgb, var(--tile-c) 75%, transparent);
+  }
+  .wx-arc {
+    width: 100%;
+    height: 100%;
+    overflow: visible;
+    fill: none;
+    stroke-width: 4;
+    stroke-linecap: round;
+  }
+  .wx-arc-way {
+    stroke: color-mix(in srgb, var(--text) 12%, transparent);
+  }
+  .wx-arc-done {
+    stroke: #f59e0b;
+    stroke-dasharray: 100 200;
+  }
+  .wx-arc-sun {
+    fill: #fbbf24;
+    stroke: var(--surface);
+    stroke-width: 2;
+  }
+  .wx-arc.down .wx-arc-sun {
+    fill: var(--muted);
+  }
+  .wx-arc.down .wx-arc-done {
+    opacity: 0.35;
+  }
+  @media (prefers-reduced-motion: no-preference) {
+    .wx-mill-rotor {
+      transition: rotate 2.6s cubic-bezier(0.12, 0.6, 0.2, 1);
+    }
+    @starting-style {
+      .wx-mill-rotor {
+        rotate: calc(var(--turn) - var(--gust));
+      }
+    }
+    .wx-gauge i {
+      transition: transform 0.7s ease;
+    }
+    .wx-summary :is(.wx-meter i, .wx-mini-bar) {
+      transition:
+        width 0.5s ease,
+        height 0.5s ease;
+    }
+    .wx-summary :is(.wx-uvbar, .wx-aqi-bar) span {
+      transition: left 0.5s ease;
+    }
+    .wx-arc-sun {
+      transition: offset-distance 0.5s ease;
+    }
+    .wx-arc-done {
+      transition: stroke-dashoffset 0.5s ease;
+    }
   }
   .wx-board .wx-summary .wx-big {
     margin-top: auto;
@@ -660,7 +769,35 @@
   }
   .wx-now > * {
     position: relative;
+    z-index: 2;
+  }
+  .wx-now > .wx-sky {
+    position: absolute;
+    inset: 0;
+    z-index: 0;
+    width: 100%;
+    height: 100%;
+  }
+  /* keeps the reading legible in front of clouds, mist and sun */
+  .wx-now::before {
+    --scrim: color-mix(in srgb, var(--sky-a) 52%, #0b1530);
+    content: '';
+    position: absolute;
+    inset: 0;
     z-index: 1;
+    pointer-events: none;
+    background: radial-gradient(ellipse 74% 100% at 16% 46%, var(--scrim) 42%, transparent 100%);
+    opacity: 0.8;
+  }
+  .wx-now {
+    user-select: none;
+    -webkit-user-select: none;
+    -webkit-touch-callout: none;
+    touch-action: pan-y;
+  }
+  .wx-now.sky-dusk {
+    --sky-a: #4b4680;
+    --sky-b: #e08a5c;
   }
   .wx-now.sky-cloudy {
     --sky-a: #5f7fa6;
@@ -695,15 +832,9 @@
     gap: clamp(14px, 5cqw, 28px);
     padding: 4px 2px;
   }
-  .wx-now-icon {
-    font-size: clamp(4.8rem, 27cqw, 8.2rem);
-    filter: drop-shadow(0 10px 22px rgba(0, 0, 0, 0.2));
-  }
-  .wx-now-icon.wxi-mask {
-    background: #fff;
-  }
   .wx-now-read {
     min-width: 0;
+    text-shadow: 0 1px 6px color-mix(in srgb, var(--sky-a) 45%, #0b1530);
   }
   .wx-now-temp {
     font-size: clamp(3.8rem, 16cqw, 5.2rem);
@@ -711,6 +842,14 @@
     line-height: 0.9;
     letter-spacing: -0.05em;
     font-variant-numeric: tabular-nums;
+  }
+  .wx-now-when {
+    margin-top: 8px;
+    font-size: 0.94rem;
+    font-weight: 650;
+  }
+  .wx-now-when + .wx-now-text {
+    margin-top: 2px;
   }
   .wx-now-text {
     margin-top: 8px;
@@ -733,7 +872,7 @@
     margin-top: auto;
     padding: 8px 12px 6px;
     border-radius: 16px;
-    background: rgba(255, 255, 255, 0.16);
+    background: rgba(14, 24, 52, 0.42);
     box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.18);
   }
   .wx-nc-head {
@@ -910,6 +1049,57 @@
     overflow: visible;
     pointer-events: none;
     z-index: 1;
+  }
+  /* the handle that runs along the curve while a finger drags through the day */
+  .wx-tl-track {
+    position: absolute;
+    left: 0;
+    top: 60px;
+    width: 100%;
+    height: calc(100% - 141px);
+    pointer-events: none;
+    z-index: 3;
+  }
+  .wx-tl-knob {
+    position: absolute;
+    width: 18px;
+    height: 18px;
+    border-radius: 50%;
+    background: var(--tl-line);
+    border: 3px solid var(--surface);
+    box-shadow: 0 0 0 2px var(--tl-line);
+    transform: translate(-50%, -50%);
+  }
+  .can-scrub .wx-tl-col.on .wx-tl-dot {
+    visibility: hidden;
+  }
+  .can-scrub .wx-tl-col.on .wx-tl-temp {
+    transform: translate(-50%, calc(-100% - 15px));
+  }
+  .can-scrub.wide .wx-tl-grid,
+  .can-scrub .wx-tl-col.on {
+    touch-action: pan-y;
+  }
+  .can-scrub .wx-tl-col {
+    cursor: ew-resize;
+    user-select: none;
+    -webkit-user-select: none;
+    -webkit-touch-callout: none;
+  }
+  @media (prefers-reduced-motion: no-preference) {
+    .can-scrub:not(.dragging) .wx-tl-knob {
+      transition:
+        left 0.3s ease,
+        top 0.3s ease;
+    }
+    .can-scrub.dragging .wx-tl-knob {
+      scale: 1.3;
+    }
+    .wx-now {
+      transition:
+        --sky-a 0.5s ease,
+        --sky-b 0.5s ease;
+    }
   }
   .wx-tl-line {
     fill: none;
@@ -1871,52 +2061,10 @@
     font-size: 0.75rem;
     line-height: 1;
   }
-  .tg-wx {
-    flex-basis: 100%;
-    display: inline-flex;
-    align-items: center;
-    justify-content: center;
-    gap: 3px;
-    font-size: 0.72rem;
-    font-weight: 600;
-    color: var(--muted);
-    font-variant-numeric: tabular-nums;
-    white-space: nowrap;
-  }
-  .tg-wx .wxi {
-    font-size: 1.35rem;
-  }
-  .tg-wx b {
-    color: var(--text);
-    font-weight: 700;
-  }
   @media (max-width: 520px) {
     .wx-chip-t {
       display: none;
     }
-  }
-
-  /* ---------------------------------------------------------------- Wetter im Bildschirmschoner */
-  .pf-weather {
-    display: flex;
-    align-items: center;
-    gap: 0.45em;
-    margin-top: 0.5em;
-    font-size: clamp(1rem, 2.8vmin, 1.8rem);
-    font-weight: 500;
-    font-variant-numeric: tabular-nums;
-  }
-  .pf-weather-i {
-    font-size: 1.6em;
-    filter: drop-shadow(0 2px 8px rgba(0, 0, 0, 0.35));
-  }
-  .pf-weather small {
-    font-size: 0.75em;
-    opacity: 0.85;
-  }
-  .pf-mat .pf-weather {
-    margin-top: 0;
-    font-size: clamp(0.85rem, 1.8vmin, 1.2rem);
   }
 
   /* ---------------------------------------------------------------- Regenradar (DWD + Leaflet) */

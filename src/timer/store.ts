@@ -1,6 +1,6 @@
 import { publicDemo } from '../lib/publicDemo';
 import { uid } from '../lib/id';
-import { arrayOf, isRecord, oneOf, persisted, storage, usePersisted } from '../lib/persisted';
+import { isRecord, oneOf, persisted, storage, usePersisted } from '../lib/persisted';
 import { isQuietTime, playSound, soundSettings } from '../lib/sounds';
 import { haptic } from '../lib/haptics';
 import { speak } from '../native/speech';
@@ -9,8 +9,10 @@ import {
   DEFAULT_TIMER_SETTINGS,
   DEFAULT_TIMER_STATE,
   TIMER_CATEGORY_IDS,
+  TIMER_TAB_IDS,
   type ActiveTimer,
   type TimerCategoryId,
+  type TimerFavorite,
   type TimerSession,
   type TimerSettings,
   type TimerState,
@@ -19,14 +21,14 @@ import {
 const STATE_KEY = 'fc.timer';
 const SETTINGS_KEY = 'fc.timer.settings';
 const LEGACY_MINIAPP_KEY = 'fc.miniapp.study-timer';
-const MAX_ACTIVE = 8;
+const MAX_FAVORITES = 24;
+export const MAX_TIMER_MINUTES = 180;
 const MAX_SESSIONS = 60;
 
-const validCategory = (v: unknown): TimerCategoryId => oneOf(v, TIMER_CATEGORY_IDS, 'kitchen');
 const optionalCategory = (v: unknown): TimerCategoryId | undefined =>
   typeof v === 'string' && (TIMER_CATEGORY_IDS as readonly string[]).includes(v) ? (v as TimerCategoryId) : undefined;
 
-const clampMinutes = (m: number) => Math.max(1, Math.min(180, Math.round(m)));
+const clampMinutes = (m: number) => Math.max(1, Math.min(MAX_TIMER_MINUTES, Math.round(m)));
 
 function parseActiveTimer(raw: unknown): ActiveTimer | null {
   if (!isRecord(raw) || typeof raw.id !== 'string' || !raw.id) return null;
@@ -41,7 +43,8 @@ function parseActiveTimer(raw: unknown): ActiveTimer | null {
   const endsAt = typeof raw.endsAt === 'number' && Number.isFinite(raw.endsAt) ? raw.endsAt : null;
   const done = Boolean(raw.done);
   const paused = done ? true : raw.paused !== undefined ? Boolean(raw.paused) : endsAt === null;
-  const started = raw.started !== undefined ? Boolean(raw.started) : !paused || done;
+  // Earlier versions could load a quick start without starting it. That was only a choice, not a timer.
+  if (raw.started === false && !done) return null;
   const category = optionalCategory(raw.category);
   return {
     id: raw.id,
@@ -53,7 +56,6 @@ function parseActiveTimer(raw: unknown): ActiveTimer | null {
     remainingSec,
     endsAt,
     paused,
-    started,
     done,
     pomodoro: Boolean(raw.pomodoro),
   };
@@ -76,22 +78,37 @@ function parseTimerSession(raw: unknown): TimerSession | null {
   };
 }
 
+function parseFavorite(raw: unknown): TimerFavorite | null {
+  if (!isRecord(raw) || typeof raw.id !== 'string' || !raw.id || typeof raw.label !== 'string' || !raw.label.trim()) return null;
+  return {
+    id: raw.id,
+    label: raw.label.trim().slice(0, 40),
+    icon: typeof raw.icon === 'string' && raw.icon.trim() ? raw.icon.trim().slice(0, 8) : '⏱️',
+    minutes: typeof raw.minutes === 'number' && Number.isFinite(raw.minutes) ? clampMinutes(raw.minutes) : 5,
+  };
+}
+
+function parseList<T>(raw: unknown, parse: (item: unknown) => T | null): T[] {
+  return Array.isArray(raw) ? raw.map(parse).filter((item): item is T => item !== null) : [];
+}
+
 export function parseTimerState(raw: unknown): TimerState {
-  if (!isRecord(raw)) return { ...DEFAULT_TIMER_STATE, activeTimers: [], sessions: [] };
-  const activeTimers = arrayOf(raw.activeTimers, (item): item is ActiveTimer => parseActiveTimer(item) !== null)
-    .map((item) => parseActiveTimer(item)!)
-    .slice(0, MAX_ACTIVE);
-  const sessions = arrayOf(raw.sessions, (item): item is TimerSession => parseTimerSession(item) !== null)
-    .map((item) => parseTimerSession(item)!)
-    .slice(0, MAX_SESSIONS);
-  return { activeTimers, sessions };
+  if (!isRecord(raw)) return { ...DEFAULT_TIMER_STATE };
+  const timers = parseList(raw.activeTimers, parseActiveTimer);
+  // Earlier versions could store several: the running one that ends next is the one that matters.
+  const rank = (item: ActiveTimer) => (item.done ? 2 : item.paused ? 1 : 0);
+  const [only] = timers.sort((a, b) => rank(a) - rank(b) || (a.endsAt ?? 0) - (b.endsAt ?? 0));
+  return {
+    activeTimers: only ? [only] : [],
+    sessions: parseList(raw.sessions, parseTimerSession).slice(0, MAX_SESSIONS),
+    favorites: parseList(raw.favorites, parseFavorite).slice(0, MAX_FAVORITES),
+  };
 }
 
 export function parseTimerSettings(raw: unknown): TimerSettings {
   if (!isRecord(raw)) return { ...DEFAULT_TIMER_SETTINGS };
   return {
-    defaultCategory: validCategory(raw.defaultCategory),
-    autoStart: typeof raw.autoStart === 'boolean' ? raw.autoStart : DEFAULT_TIMER_SETTINGS.autoStart,
+    defaultCategory: oneOf(raw.defaultCategory, TIMER_TAB_IDS, 'kitchen'),
     announceOnFinish: typeof raw.announceOnFinish === 'boolean' ? raw.announceOnFinish : DEFAULT_TIMER_SETTINGS.announceOnFinish,
   };
 }
@@ -140,35 +157,19 @@ export function fmtTimeOfDay(ts: number): string {
   return `${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`;
 }
 
-export function localYmdOf(ts: number): string {
-  const d = new Date(ts);
-  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
-}
-
-export interface AddTimerInput {
+export interface StartTimerInput {
   label: string;
   icon?: string;
   category?: TimerCategoryId;
   memberId?: string;
   minutes: number;
-  autoStart?: boolean;
   pomodoro?: boolean;
 }
 
-export function orderedTimers(timers: readonly ActiveTimer[]) {
-  const priority = (item: ActiveTimer) => (item.done ? 0 : item.paused ? 2 : 1);
-  const sorted = [...timers].sort((a, b) => priority(a) - priority(b) || (a.endsAt ?? 0) - (b.endsAt ?? 0));
-  // Keep both the outstanding alert and the widget's countdown in the first two rows.
-  const next = sorted.findIndex((item) => !item.done);
-  if (next > 1) sorted.splice(1, 0, ...sorted.splice(next, 1));
-  return sorted;
-}
-
-function createTimerItem(input: AddTimerInput, now: number): ActiveTimer {
-  const mins = clampMinutes(input.minutes || 15);
-  const totalSec = mins * 60;
-  const autoStart = input.autoStart ?? timerSettingsStore.get().autoStart;
-  return {
+/** Starts the one timer and replaces whatever was there. Ask first when `busyTimer()` returns one. */
+export function startTimer(input: StartTimerInput, now = Date.now()): ActiveTimer {
+  const totalSec = clampMinutes(input.minutes || 15) * 60;
+  const item: ActiveTimer = {
     id: `tm-${uid()}`,
     label: input.label.trim().slice(0, 60) || t('timer.defaultLabel'),
     icon: input.icon?.trim() || '⏱️',
@@ -176,34 +177,24 @@ function createTimerItem(input: AddTimerInput, now: number): ActiveTimer {
     memberId: input.memberId ?? '',
     totalSec,
     remainingSec: totalSec,
-    endsAt: autoStart ? now + totalSec * 1000 : null,
-    paused: !autoStart,
-    started: autoStart,
+    endsAt: now + totalSec * 1000,
+    paused: false,
     done: false,
     pomodoro: Boolean(input.pomodoro),
   };
-}
-
-export function addTimer(input: AddTimerInput, now = Date.now()): ActiveTimer | null {
-  if (timerStore.get().activeTimers.length >= MAX_ACTIVE) return null;
-  const item = createTimerItem(input, now);
-  timerStore.set((cur) => ({
-    ...cur,
-    activeTimers: [item, ...cur.activeTimers],
-  }));
+  timerStore.set((cur) => ({ ...cur, activeTimers: [item] }));
   ensureTimerWatcher();
   return item;
 }
 
-/** Sets the single active rotary-dial timer, replacing any previous unstarted/active timer. */
-export function setSingleTimer(input: AddTimerInput, now = Date.now()): ActiveTimer {
-  const item = createTimerItem(input, now);
-  timerStore.set((cur) => ({
-    ...cur,
-    activeTimers: [item],
-  }));
-  ensureTimerWatcher();
-  return item;
+/** The timer that must not be replaced without asking: running or paused, but not finished. */
+export function busyTimer(): ActiveTimer | null {
+  return timerStore.get().activeTimers.find((item) => !item.done) ?? null;
+}
+
+/** For entries that cannot ask, such as voice: never replaces a timer that still counts. */
+export function startTimerIfFree(input: StartTimerInput): ActiveTimer | null {
+  return busyTimer() ? null : startTimer(input);
 }
 
 /** Restores a recently cancelled active timer (e.g. from an Undo toast). */
@@ -223,14 +214,14 @@ export function restoreActiveTimer(snapshot: ActiveTimer, now = Date.now()): voi
   ensureTimerWatcher();
 }
 
-/** Sets the active timer's remaining duration directly (e.g. by turning the rotary dial). */
+/** Sets the active timer's remaining duration directly, by turning the disc. */
 export function setActiveTimerDuration(id: string, minutes: number, now = Date.now()): void {
   const sec = clampMinutes(minutes) * 60;
   timerStore.set((cur) => ({
     ...cur,
     activeTimers: cur.activeTimers.map((item) => {
       if (item.id !== id || item.done) return item;
-      const totalSec = item.started ? Math.max(item.totalSec, sec) : sec;
+      const totalSec = Math.max(item.totalSec, sec);
       if (item.paused || item.endsAt === null) {
         return { ...item, totalSec, remainingSec: sec };
       }
@@ -247,8 +238,8 @@ export function adjustActiveTimer(id: string, deltaSec: number, now = Date.now()
     activeTimers: cur.activeTimers.map((item) => {
       if (item.id !== id || item.done) return item;
       const currentRem = remainingSecondsOf(item, now);
-      const nextRem = Math.max(60, Math.min(180 * 60, currentRem + deltaSec));
-      const totalSec = item.started ? Math.max(item.totalSec, Math.ceil(nextRem)) : Math.round(nextRem);
+      const nextRem = Math.max(60, Math.min(MAX_TIMER_MINUTES * 60, currentRem + deltaSec));
+      const totalSec = Math.max(item.totalSec, Math.ceil(nextRem));
       if (item.paused || item.endsAt === null) {
         return { ...item, totalSec, remainingSec: nextRem };
       }
@@ -265,7 +256,7 @@ export function toggleTimer(id: string, now = Date.now()): void {
       if (item.id !== id || item.done) return item;
       if (item.paused) {
         const rem = Math.max(1, item.remainingSec || item.totalSec);
-        return { ...item, started: true, paused: false, endsAt: now + rem * 1000 };
+        return { ...item, paused: false, endsAt: now + rem * 1000 };
       }
       return { ...item, paused: true, remainingSec: remainingSecondsOf(item, now), endsAt: null };
     }),
@@ -273,77 +264,63 @@ export function toggleTimer(id: string, now = Date.now()): void {
   ensureTimerWatcher();
 }
 
-export function extendTimer(id: string, extraSeconds = 300): void {
+export function renameTimer(id: string, label: string): void {
   timerStore.set((cur) => ({
     ...cur,
-    activeTimers: cur.activeTimers.map((item) => {
-      if (item.id !== id || item.done) return item;
-      const delta = Math.max(0, Math.min(180 * 60 - item.totalSec, extraSeconds));
-      const totalSec = item.totalSec + delta;
-      if (item.paused || item.endsAt === null) {
-        return { ...item, totalSec, remainingSec: item.remainingSec + delta };
-      }
-      return { ...item, totalSec, endsAt: item.endsAt + delta * 1000 };
-    }),
+    activeTimers: cur.activeTimers.map((item) =>
+      item.id === id ? { ...item, label: label.trim().slice(0, 60) || t('timer.defaultLabel') } : item,
+    ),
   }));
 }
 
-export function finishTimer(id: string, memberName?: string, now = Date.now()): void {
+/** Removes the timer, whether it is finished or cancelled. */
+export function clearTimer(id: string): void {
+  timerStore.set((cur) => ({ ...cur, activeTimers: cur.activeTimers.filter((item) => item.id !== id) }));
+}
+
+/** Empties "last used" and returns what was in it, for undo. */
+export function clearTimerSessions(): TimerSession[] {
+  const removed = timerStore.get().sessions;
+  if (removed.length) timerStore.set((cur) => ({ ...cur, sessions: [] }));
+  return removed;
+}
+
+export function restoreTimerSessions(entries: readonly TimerSession[]): void {
   timerStore.set((cur) => {
-    const target = cur.activeTimers.find((item) => item.id === id);
-    if (!target) return cur;
-    const elapsedMin = Math.max(1, Math.round((target.totalSec - remainingSecondsOf(target, now)) / 60));
-    const entry: TimerSession = {
-      id: `log-${uid()}`,
-      subject: target.label,
-      icon: target.icon,
-      ...(target.category ? { category: target.category } : {}),
-      memberId: target.memberId,
-      who: memberName,
-      minutes: elapsedMin,
-      at: now,
-    };
-    return {
-      activeTimers: cur.activeTimers.filter((item) => item.id !== id),
-      sessions: [entry, ...cur.sessions].slice(0, MAX_SESSIONS),
-    };
+    const known = new Set(cur.sessions.map((s) => s.id));
+    const back = entries.filter((s) => !known.has(s.id));
+    return { ...cur, sessions: [...cur.sessions, ...back].sort((a, b) => b.at - a.at).slice(0, MAX_SESSIONS) };
   });
 }
 
-export function dismissTimer(id: string): void {
+/** Finished timers without repetitions, newest first. */
+export function recentTimers(sessions: readonly TimerSession[], max: number): TimerSession[] {
+  const seen = new Set<string>();
+  return [...sessions]
+    .sort((a, b) => b.at - a.at)
+    .filter((s) => {
+      const key = `${s.subject.toLocaleLowerCase()}|${s.minutes}`;
+      return seen.has(key) ? false : Boolean(seen.add(key));
+    })
+    .slice(0, max);
+}
+
+/** Adds or changes an own quick start; `false` when there is no room for another one. */
+export function saveTimerFavorite(entry: Omit<TimerFavorite, 'id'> & { id?: string }): boolean {
+  const favorite = parseFavorite({ ...entry, id: entry.id ?? `fav-${uid()}` });
+  if (!favorite) return false;
+  const { favorites } = timerStore.get();
+  const exists = favorites.some((f) => f.id === favorite.id);
+  if (!exists && favorites.length >= MAX_FAVORITES) return false;
   timerStore.set((cur) => ({
     ...cur,
-    activeTimers: cur.activeTimers.filter((item) => item.id !== id),
+    favorites: exists ? cur.favorites.map((f) => (f.id === favorite.id ? favorite : f)) : [...cur.favorites, favorite],
   }));
+  return true;
 }
 
-export function cancelTimer(id: string): void {
-  timerStore.set((cur) => ({
-    ...cur,
-    activeTimers: cur.activeTimers.filter((item) => item.id !== id),
-  }));
-}
-
-export function deleteTimerSession(id: string): void {
-  timerStore.set((cur) => ({
-    ...cur,
-    sessions: cur.sessions.filter((item) => item.id !== id),
-  }));
-}
-
-export function restoreTimerSession(entry: TimerSession): void {
-  timerStore.set((cur) =>
-    cur.sessions.some((s) => s.id === entry.id)
-      ? cur
-      : {
-          ...cur,
-          sessions: [entry, ...cur.sessions].sort((a, b) => b.at - a.at).slice(0, MAX_SESSIONS),
-        },
-  );
-}
-
-export function clearTimerSessions(): void {
-  timerStore.set((cur) => (cur.sessions.length === 0 ? cur : { ...cur, sessions: [] }));
+export function deleteTimerFavorite(id: string): void {
+  timerStore.set((cur) => ({ ...cur, favorites: cur.favorites.filter((f) => f.id !== id) }));
 }
 
 /** Removes references to a deleted family member without deleting the timer/history entry itself. */
@@ -353,6 +330,7 @@ export function pruneTimerMember(memberId: string): void {
     const hasSession = cur.sessions.some((s) => s.memberId === memberId);
     if (!hasActive && !hasSession) return cur;
     return {
+      ...cur,
       activeTimers: cur.activeTimers.map((t) => (t.memberId === memberId ? { ...t, memberId: '' } : t)),
       sessions: cur.sessions.map((s) => (s.memberId === memberId ? { ...s, memberId: '' } : s)),
     };
@@ -384,10 +362,7 @@ export function checkTimerCompletions(now = Date.now(), resolveMemberName?: (id:
     at: now,
   }));
 
-  timerStore.set({
-    activeTimers: nextActive,
-    sessions: [...newLogs, ...cur.sessions].slice(0, MAX_SESSIONS),
-  });
+  timerStore.set({ ...cur, activeTimers: nextActive, sessions: [...newLogs, ...cur.sessions].slice(0, MAX_SESSIONS) });
   return finished;
 }
 
@@ -405,10 +380,7 @@ function notifyFinishedTimers(finished: ActiveTimer[]): void {
   const settings = timerSettingsStore.get();
   const sound = soundSettings.get();
   if (settings.announceOnFinish && sound.enabled && !isQuietTime(sound)) {
-    const first = finished[0];
-    const msg =
-      finished.length === 1 ? t('timer.finishedSpeech', { label: first.label }) : t('timer.finishedSpeechMany', { n: finished.length });
-    void speak(msg);
+    void speak(t('timer.finishedSpeech', { label: finished[0].label }));
   }
 }
 

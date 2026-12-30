@@ -1,11 +1,11 @@
 import { publicDemo } from '../lib/publicDemo';
-import { useEffect, useMemo, useSyncExternalStore } from 'react';
+import { useEffect, useSyncExternalStore } from 'react';
 import { uid } from './id';
 import { arrayOf, isRecord, persisted, storage, usePersisted } from './persisted';
-import { platform } from '../native/platform';
+import { locate } from './locate';
 import { getLanguage, t, type Messages } from '../i18n';
 import { dayKey, fmtClock, fmtHHMM, uses12h } from './dates';
-import type { AirHour, Alert, Day, Hour, Place, PollenDay, PollenType, Quarter, WeatherData, WeatherSettings } from './weatherTypes';
+import type { AirHour, Alert, Hour, Place, PollenDay, PollenType, Quarter, WeatherData, WeatherSettings } from './weatherTypes';
 
 export type {
   AirHour,
@@ -197,67 +197,6 @@ export async function locateWeatherPlace() {
     // Keep the local label instead of forwarding coordinates to another provider.
   }
   return { pos, resolved: null };
-}
-
-export const isApple = () => /iPad|iPhone|iPod|Macintosh/.test(navigator.userAgent) && 'ontouchend' in document;
-
-/** Why locating failed, with a hint the family can act on. */
-export class LocateError extends Error {
-  constructor(
-    message: string,
-    public help?: string[],
-    public canOpenSettings = false,
-  ) {
-    super(message);
-  }
-}
-
-function position(options: PositionOptions): Promise<GeolocationPosition> {
-  return new Promise((resolve, reject) => navigator.geolocation.getCurrentPosition(resolve, reject, options));
-}
-
-/**
- * Asks the browser for the device position once. Tablets without GPS often fail the first, quick
- * attempt (Wi-Fi positioning still warming up) – then it tries again more patiently.
- */
-export async function locate(maximumAge = 60 * 60_000): Promise<{ lat: number; lon: number }> {
-  if (publicDemo) return { lat: 52.52, lon: 13.41 };
-  if (!window.isSecureContext) {
-    throw new LocateError(t('weather.locate.https'));
-  }
-  if (!('geolocation' in navigator)) throw new LocateError(t('weather.locate.unsupported'));
-  let pos: GeolocationPosition;
-  try {
-    pos = await position({ enableHighAccuracy: false, timeout: 12_000, maximumAge });
-  } catch (e) {
-    const err = e as GeolocationPositionError;
-    if (err.code === err.PERMISSION_DENIED) throw denied();
-    try {
-      pos = await position({ enableHighAccuracy: true, timeout: 25_000, maximumAge: 0 });
-    } catch (e2) {
-      const err2 = e2 as GeolocationPositionError;
-      if (err2.code === err2.PERMISSION_DENIED) throw denied();
-      throw new LocateError(t('weather.locate.failed'), isApple() ? [t('weather.locate.failedHelpApple')] : undefined);
-    }
-  }
-  return { lat: pos.coords.latitude, lon: pos.coords.longitude };
-}
-
-function denied() {
-  if (platform === 'android') {
-    return new LocateError(t('weather.locate.denied'), [t('weather.locate.deniedAndroid')], true);
-  }
-  return new LocateError(
-    t('weather.locate.denied'),
-    isApple()
-      ? [
-          t('weather.locate.deniedApple1'),
-          t('weather.locate.deniedApple2'),
-          t('weather.locate.deniedApple3'),
-          t('weather.locate.deniedApple4'),
-        ]
-      : [t('weather.locate.deniedOther')],
-  );
 }
 
 /* ------------------------------------------------------------------ fetching */
@@ -595,16 +534,6 @@ export function useHomeWeather() {
   const { places } = useWeatherSettings();
   const home = places[0];
   return { place: home, ...useWeather(home) };
-}
-
-/** Daily forecast of the home place by `yyyy-mm-dd`, for the calendar's day columns. */
-export function useHomeDays(): Map<string, Day> {
-  const { data } = useHomeWeather();
-  return useMemo(() => {
-    const map = new Map<string, Day>();
-    data?.days.forEach((d) => map.set(d.date, d));
-    return map;
-  }, [data]);
 }
 
 /* ------------------------------------------------------------------ presentation helpers */

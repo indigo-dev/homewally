@@ -1,0 +1,1072 @@
+@layer modules {
+  .so-view {
+    flex: 1;
+    min-height: 0;
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) clamp(230px, 22vw, 290px);
+    gap: 24px;
+    padding: 4px 4px 0;
+  }
+  .so-view.solo {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .so-stage {
+    min-width: 0;
+    min-height: 0;
+    overflow: hidden auto;
+    overscroll-behavior: contain;
+    scrollbar-width: none;
+    touch-action: pan-y;
+    display: flex;
+    flex-direction: column;
+    gap: 18px;
+    margin-inline: -12px;
+    padding: 10px 12px 28px;
+  }
+  .so-view button {
+    color: inherit;
+    font: inherit;
+    text-align: left;
+    cursor: pointer;
+  }
+  .so-view button:focus-visible {
+    outline: 3px solid var(--accent);
+    outline-offset: 2px;
+  }
+
+  /* ---- Day header ---- */
+  .so-head {
+    display: flex;
+    align-items: center;
+    gap: 16px;
+  }
+  .so-title,
+  .so-end {
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+  }
+  /* Keeps the arrows in place while paging. */
+  .so-title {
+    min-width: 13.5rem;
+  }
+  .so-title h2,
+  .so-end strong {
+    margin: 0;
+    font-size: clamp(1.6rem, 2.6vw, 2.1rem);
+    line-height: 1.15;
+    font-weight: var(--fw-focus);
+    font-variant-numeric: tabular-nums;
+  }
+  .so-end {
+    text-align: right;
+    white-space: nowrap;
+  }
+  .so-nav {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+  }
+  .so-end {
+    margin-left: auto;
+  }
+  .so-nav .icon-btn {
+    width: 44px;
+    height: 44px;
+    display: grid;
+    place-items: center;
+  }
+  .so-nav .ui-glyph {
+    font-size: 1.5rem;
+    line-height: 1;
+  }
+  .so-nav .icon-btn:disabled {
+    opacity: 0.35;
+  }
+  .so-back {
+    min-height: 44px;
+  }
+  .so-days {
+    display: flex;
+    flex-direction: column;
+    gap: 16px;
+  }
+  /* A new day rolls in from the side it lies on. */
+  @keyframes so-day-in {
+    from {
+      opacity: 0;
+      transform: translateX(var(--so-from, 28px));
+    }
+  }
+  .so-days {
+    animation: so-day-in 0.3s cubic-bezier(0.2, 0.8, 0.2, 1) backwards;
+  }
+  .so-days.back {
+    --so-from: -28px;
+  }
+  .so-status {
+    margin: 0;
+    display: flex;
+    flex-wrap: wrap;
+    gap: 4px 12px;
+  }
+  .so-status strong {
+    color: var(--accent-ink, var(--accent));
+  }
+  .so-empty {
+    display: grid;
+    place-items: center;
+    min-height: 150px;
+    padding: 20px;
+    border-radius: var(--radius);
+    background: var(--surface-2);
+    font-size: 1.2rem;
+    text-align: center;
+  }
+
+  /* ---- Band ---- */
+  .so-band {
+    position: relative;
+    height: clamp(96px, 16vh, 150px);
+  }
+  .so-band.compact {
+    height: 52px;
+  }
+  .so-lesson {
+    position: absolute;
+    inset-block: 0;
+    padding: 0 2px;
+    border: 0;
+    background: none;
+    container-type: inline-size;
+    transition: opacity 0.2s;
+  }
+  .so-lesson-in {
+    position: relative;
+    height: 100%;
+    display: flex;
+    flex-direction: column;
+    justify-content: space-between;
+    gap: 2px;
+    padding: 12px;
+    overflow: hidden;
+    border-radius: 16px;
+    border: 1px solid color-mix(in srgb, var(--c) 36%, var(--line));
+    background: color-mix(in srgb, var(--c) 17%, var(--tint-base, var(--surface)));
+    color: var(--text);
+  }
+  .so-lesson-in > * {
+    position: relative;
+    min-width: 0;
+  }
+  .so-lesson strong {
+    font-weight: var(--fw-strong);
+    white-space: nowrap;
+  }
+  .so-lesson-meta {
+    font-size: 0.8rem;
+    color: var(--muted);
+    white-space: nowrap;
+    font-variant-numeric: tabular-nums;
+  }
+  .so-room {
+    display: none;
+  }
+  .compact .so-lesson-in {
+    align-items: center;
+    justify-content: center;
+    padding: 4px;
+    border-radius: 12px;
+  }
+  @container (min-width: 150px) {
+    .so-room {
+      display: inline;
+    }
+  }
+  @container (max-width: 104px) {
+    .so-lesson-in {
+      padding-inline: 8px;
+    }
+  }
+  .so-lesson.now .so-lesson-in {
+    border: 2px solid var(--c);
+  }
+  /* The running lesson fills up as time passes. */
+  .so-lesson.now .so-lesson-in::before {
+    content: '';
+    position: absolute;
+    inset: 0 auto 0 0;
+    width: var(--done);
+    background: color-mix(in srgb, var(--c) 24%, transparent);
+    transition: width 1s linear;
+  }
+  .so-lesson.past {
+    opacity: 0.55;
+  }
+  .cancelled .so-lesson-in {
+    background: transparent;
+    border-style: dashed;
+  }
+  /* Too narrow for the word: the dashed frame and the struck name say it already. */
+  @container (max-width: 84px) {
+    .cancelled .so-lesson-meta {
+      display: none;
+    }
+  }
+  .cancelled strong {
+    text-decoration: line-through;
+    color: var(--muted);
+  }
+  .so-lesson[aria-pressed='true'] .so-lesson-in {
+    border-color: var(--c);
+    box-shadow: 0 0 0 1px var(--c);
+  }
+  .so-now {
+    position: absolute;
+    inset-block: -8px;
+    width: 3px;
+    margin-left: -1.5px;
+    border-radius: 2px;
+    background: var(--today, var(--accent));
+    pointer-events: none;
+    transition: left 1s linear;
+  }
+  .so-now::before {
+    content: '';
+    position: absolute;
+    top: -4px;
+    left: -4px;
+    width: 11px;
+    height: 11px;
+    border-radius: 50%;
+    background: inherit;
+  }
+  /* During a lesson the filling shows the time: the pin stays above, so the name remains readable. */
+  .so-now.pin {
+    bottom: auto;
+    height: 10px;
+  }
+  .is-dim {
+    opacity: 0.28;
+  }
+
+  /* ---- Everything that hangs on a lesson ---- */
+  .so-links {
+    display: block;
+    margin: -16px 0;
+    overflow: visible;
+  }
+  .so-links path {
+    fill: none;
+    stroke: var(--c);
+    stroke-width: 2;
+    stroke-dasharray: 1;
+    animation: so-draw 0.45s 0.18s ease-out backwards;
+    transition: opacity 0.2s;
+  }
+  @keyframes so-draw {
+    from {
+      stroke-dashoffset: 1;
+    }
+  }
+  .so-cards {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(min(100%, 210px), 1fr));
+    gap: 12px;
+    align-items: start;
+  }
+  .so-cards.placed {
+    display: flex;
+    gap: 0;
+  }
+  .so-card {
+    flex: none;
+    min-width: 0;
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+    padding: 10px 14px;
+    border-radius: 18px;
+    background: var(--surface);
+    border: 1px solid color-mix(in srgb, var(--c, var(--line)) 42%, var(--line));
+    box-shadow: var(--shadow);
+    transition: opacity 0.2s;
+  }
+  .so-card.loose {
+    border: 1px dashed var(--line-strong);
+    box-shadow: none;
+  }
+  .so-card-title {
+    font-size: 0.85rem;
+    padding-top: 4px;
+  }
+  .so-kind {
+    display: block;
+    font-size: 0.78rem;
+    font-weight: var(--fw-meta);
+    color: var(--muted);
+  }
+  .so-item {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    min-height: 52px;
+    width: 100%;
+    padding: 0;
+    border: 0;
+    background: none;
+  }
+  .so-item-text {
+    flex: 1;
+    min-width: 0;
+    min-height: 44px;
+    padding: 2px 0;
+    border: 0;
+    background: none;
+    line-height: 1.3;
+    overflow-wrap: anywhere;
+  }
+  span.so-item-text {
+    display: flex;
+    flex-direction: column;
+    justify-content: center;
+  }
+  /* 44 px target, drawn as a 24 px box */
+  .so-check {
+    flex: none;
+    width: 44px;
+    height: 44px;
+    margin: 0 -8px 0 -10px;
+    padding: 0;
+    border: 10px solid transparent;
+    border-radius: 17px;
+    background: transparent content-box;
+    box-shadow: none;
+    position: relative;
+  }
+  .so-check::before {
+    content: '';
+    position: absolute;
+    inset: 0;
+    border-radius: 7px;
+    border: 2px solid var(--line-strong);
+    background: var(--surface);
+    transition:
+      background 0.2s,
+      border-color 0.2s;
+  }
+  .so-check::after {
+    content: '';
+    position: absolute;
+    left: 8px;
+    top: 4px;
+    width: 6px;
+    height: 11px;
+    border: solid #fff;
+    border-width: 0 2.5px 2.5px 0;
+    transform: rotate(42deg) scale(0);
+    transition: transform 0.24s cubic-bezier(0.3, 1.6, 0.5, 1);
+  }
+  .is-done .so-check::before {
+    background: var(--ok);
+    border-color: var(--ok);
+  }
+  .is-done .so-check::after {
+    transform: rotate(42deg) scale(1);
+  }
+  .is-done .so-item-title,
+  .is-done .so-row-title {
+    color: var(--muted);
+    text-decoration: line-through;
+    text-decoration-thickness: 1px;
+  }
+  .so-exam {
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+    min-height: 52px;
+    width: 100%;
+    padding: 6px 0;
+    border: 0;
+    background: none;
+    line-height: 1.3;
+    overflow-wrap: anywhere;
+  }
+  .so-exam .so-kind {
+    color: var(--accent-ink, var(--accent));
+    font-weight: var(--fw-strong);
+  }
+
+  /* ---- Several children on one time axis ---- */
+  .so-kid {
+    display: flex;
+    flex-direction: column;
+    gap: 14px;
+    padding: 10px 18px 16px;
+    border-radius: calc(var(--radius) + 2px);
+    background: var(--surface);
+    border: 1px solid var(--line);
+    box-shadow: var(--shadow);
+  }
+  .so-kid-head {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    min-height: 48px;
+    padding: 0;
+    border: 0;
+    background: none;
+  }
+  .so-kid-head > strong {
+    font-size: 1.1rem;
+  }
+  .so-kid-status {
+    flex: 1;
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+  .so-kid-end {
+    white-space: nowrap;
+  }
+  .so-kid-end strong {
+    font-size: 1.35rem;
+    margin-left: 6px;
+    font-variant-numeric: tabular-nums;
+  }
+  .so-free {
+    margin: 0;
+    padding: 14px;
+    border-radius: 12px;
+    background: var(--surface-2);
+  }
+  .so-strip {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+  }
+  .so-strip:empty {
+    display: none;
+  }
+  .so-linked {
+    display: contents;
+  }
+  .so-strip .so-item,
+  .so-strip .so-exam {
+    width: auto;
+    max-width: 100%;
+    padding: 4px 14px 4px 12px;
+    border-radius: 14px;
+    border: 1px solid color-mix(in srgb, var(--c, var(--line-strong)) 42%, var(--line));
+    background: color-mix(in srgb, var(--c, transparent) 7%, transparent);
+  }
+
+  /* ---- Focused subject and school bag ---- */
+  .so-focus,
+  .so-bag {
+    display: flex;
+    align-items: center;
+    gap: 14px;
+    min-height: 68px;
+    padding: 10px 16px;
+    border-radius: 18px;
+    background: var(--surface);
+    border: 1px solid var(--line);
+  }
+  .so-focus {
+    flex-wrap: wrap;
+    border-color: color-mix(in srgb, var(--c) 42%, var(--line));
+  }
+  .so-bag {
+    width: 100%;
+  }
+  .so-row-text {
+    flex: 1;
+    min-width: 0;
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+    overflow-wrap: anywhere;
+  }
+  .so-dot {
+    flex: none;
+    display: inline-block;
+    width: 9px;
+    height: 9px;
+    border-radius: 50%;
+    background: var(--c);
+  }
+  .so-bag-bar {
+    height: 6px;
+    margin-top: 6px;
+    border-radius: 3px;
+    background: var(--surface-2);
+    overflow: hidden;
+  }
+  .so-bag-bar i {
+    display: block;
+    height: 100%;
+    border-radius: 3px;
+    background: var(--accent);
+    transition: width 0.4s cubic-bezier(0.2, 0.8, 0.2, 1);
+  }
+  .is-full .so-bag-bar i {
+    background: var(--ok);
+  }
+  .so-bag-icon {
+    flex: none;
+    stroke: var(--accent-ink, var(--accent));
+    stroke-width: 2;
+    stroke-linecap: round;
+    stroke-linejoin: round;
+    overflow: visible;
+  }
+  .so-bag-icon .pencil {
+    fill: color-mix(in srgb, var(--accent) 55%, var(--surface));
+    visibility: hidden;
+    transform: translateY(14px);
+  }
+  .so-bag-icon.peek .pencil {
+    visibility: visible;
+    animation: so-pencil 2.5s ease-in-out;
+  }
+  @keyframes so-pencil {
+    20%,
+    80% {
+      transform: none;
+    }
+    40% {
+      transform: rotate(5deg);
+    }
+    60% {
+      transform: rotate(-4deg);
+    }
+  }
+  /* On its way into the bag. Lives directly in the body. */
+  .so-fly {
+    position: fixed;
+    z-index: 60;
+    padding: 4px 12px;
+    border-radius: 999px;
+    background: var(--sheet, var(--surface));
+    border: 1px solid var(--accent);
+    color: var(--text);
+    white-space: nowrap;
+    pointer-events: none;
+  }
+  .so-fly.note {
+    display: flex;
+    align-items: center;
+    padding: 0 16px;
+    border-radius: 14px;
+    border-color: var(--c);
+    background: color-mix(in srgb, var(--c) 18%, var(--sheet, var(--surface)));
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+  .so-bag-icon .body {
+    fill: color-mix(in srgb, var(--accent) 10%, var(--surface));
+  }
+  .so-bag-icon .pocket {
+    fill: color-mix(in srgb, var(--accent) 20%, var(--surface));
+  }
+  .so-bag-icon .flap {
+    fill: color-mix(in srgb, var(--accent) 34%, var(--surface));
+    transform-origin: 24px 14px;
+    transform: scaleY(-0.55);
+    transition: transform 0.45s cubic-bezier(0.3, 1.4, 0.5, 1);
+  }
+  .so-bag-icon .clasp {
+    opacity: 0;
+    transition: opacity 0.2s 0.3s;
+  }
+  .is-full .so-bag-icon .flap {
+    transform: none;
+  }
+  .is-full .so-bag-icon .clasp {
+    opacity: 1;
+  }
+  .so-enable {
+    align-self: flex-start;
+  }
+
+  /* ---- Homework book: secondary overview without a card of its own ---- */
+  .so-rail {
+    min-height: 0;
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+    padding: 18px 0 0;
+  }
+  .so-rail h3 {
+    margin: 0 10px;
+    font-size: 0.95rem;
+    font-weight: var(--fw-label);
+  }
+  .so-agenda {
+    min-height: 0;
+    overflow-y: auto;
+    overscroll-behavior: contain;
+    scrollbar-width: none;
+    padding-bottom: 24px;
+  }
+  .so-agenda h4 {
+    margin: 12px 10px 2px;
+    font-size: 0.82rem;
+    font-weight: var(--fw-label);
+    color: var(--muted);
+  }
+  .so-agenda .overdue h4 {
+    color: var(--danger);
+  }
+  /* Checked homework is crossed out and slips off the page. */
+  .so-row.homework.is-done {
+    animation: so-row-out 0.44s ease-in forwards;
+  }
+  @keyframes so-row-out {
+    0%,
+    50% {
+      opacity: 1;
+      transform: none;
+    }
+    100% {
+      opacity: 0;
+      transform: translateX(36px);
+    }
+  }
+  .so-finished {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    padding: 14px 10px 6px;
+  }
+  .so-finished svg {
+    flex: none;
+    overflow: visible;
+  }
+  .so-finished .page {
+    fill: var(--surface);
+    stroke: var(--line-strong);
+  }
+  .so-finished .line {
+    stroke: color-mix(in srgb, var(--accent) 50%, var(--surface));
+    stroke-width: 2;
+    stroke-linecap: round;
+  }
+  .so-finished .body {
+    fill: color-mix(in srgb, var(--accent) 24%, var(--surface));
+    stroke: var(--accent);
+    stroke-width: 2;
+  }
+  .so-finished .label {
+    fill: var(--surface);
+  }
+  .so-finished .cover {
+    transform-origin: 18px 28px;
+  }
+  .so-finished.closing .cover {
+    animation: so-book-close 0.6s 0.1s cubic-bezier(0.5, 0, 0.3, 1.25) backwards;
+  }
+  .so-finished.closing .so-row-text {
+    animation: so-day-in 0.35s 0.5s ease-out backwards;
+  }
+  @keyframes so-book-close {
+    from {
+      transform: scaleX(-0.45);
+    }
+  }
+  .so-row {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    padding: 2px 10px;
+    border-radius: 14px;
+    transition: background 0.2s;
+  }
+  .so-row.is-linked {
+    background: var(--surface-2);
+  }
+  .so-row .so-check {
+    margin: 0 0 0 -10px;
+  }
+  .so-flag {
+    flex: none;
+    width: 24px;
+    height: 24px;
+    margin: 0 10px 0 0;
+    border-radius: 50%;
+    border: 2px solid var(--c);
+    background: radial-gradient(circle, var(--c) 0 5px, transparent 5.5px);
+  }
+  .so-row-main {
+    flex: 1;
+    min-width: 0;
+    min-height: 56px;
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    padding: 6px 0;
+    border: 0;
+    background: none;
+    line-height: 1.3;
+  }
+  .so-row.exam .so-row-title {
+    font-weight: var(--fw-strong);
+  }
+  .so-row .so-dot {
+    margin-right: 6px;
+  }
+
+  /* ---- Dialogs ---- */
+  .so-dialog {
+    width: min(620px, 100%);
+  }
+  .so-dialog button.chip,
+  .so-dialog .sx-pres-steps button,
+  .so-dialog .sx-study-box button,
+  .so-dialog .sx-pack-check {
+    min-height: 44px;
+  }
+  /* Subjects to choose from are options, not switched-off filters. */
+  .so-dialog .sx-kid-pills .chip.on {
+    outline: 2px solid var(--accent);
+    outline-offset: -1px;
+  }
+  .so-dialog .sx-kid-pills .chip.off {
+    font-weight: 400;
+    opacity: 1;
+    filter: none;
+  }
+  .so-subjects,
+  .so-templates {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+  }
+  .so-subject,
+  .so-templates button,
+  .so-keys button {
+    min-height: 44px;
+    padding: 0 16px;
+    border: 1px solid var(--line);
+    border-radius: 14px;
+    background: var(--surface);
+    color: var(--text);
+    font: inherit;
+  }
+  .so-subject {
+    border-color: color-mix(in srgb, var(--c) 45%, transparent);
+    background: color-mix(in srgb, var(--c) 16%, var(--surface));
+  }
+  .so-subject[aria-pressed='true'],
+  .so-templates button[aria-pressed='true'] {
+    border-color: var(--c);
+    box-shadow: 0 0 0 1px var(--c);
+    font-weight: var(--fw-strong);
+  }
+  /* The note takes on the colour of its subject. */
+  .so-slip {
+    display: grid;
+    gap: 12px;
+    padding: 16px;
+    border: 1px solid color-mix(in srgb, var(--c) 45%, transparent);
+    border-radius: 20px;
+    background: color-mix(in srgb, var(--c) 12%, var(--surface));
+    transition:
+      background 0.25s,
+      border-color 0.25s;
+    animation: so-slip-in 0.32s cubic-bezier(0.2, 0.9, 0.3, 1.15) backwards;
+  }
+  @keyframes so-slip-in {
+    from {
+      opacity: 0;
+      transform: translateY(18px) rotate(-1.5deg);
+    }
+  }
+  .so-slip-line {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 8px 14px;
+    min-height: 52px;
+    font-size: 1.5rem;
+  }
+  .so-slip-line label {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+  }
+  .so-dialog .so-slip-line input {
+    width: auto;
+    min-width: 0;
+    height: 52px;
+    padding: 0 10px;
+    border: 2px dashed color-mix(in srgb, var(--c) 55%, var(--line-strong));
+    border-radius: 12px;
+    background: var(--surface);
+    color: var(--text);
+    font: inherit;
+    font-weight: var(--fw-strong);
+    text-align: center;
+  }
+  .so-dialog .so-slip-line .on input {
+    border-style: solid;
+    border-color: var(--c);
+  }
+  .so-dialog .so-slip-text {
+    width: 100%;
+    min-height: 52px;
+    font-size: 1.1rem;
+  }
+  .so-keys {
+    display: grid;
+    grid-template-columns: repeat(8, minmax(0, 1fr));
+    gap: 6px;
+  }
+  .so-keys button {
+    display: grid;
+    place-items: center;
+    padding: 0;
+    min-height: 48px;
+    font-size: 1.15rem;
+    font-variant-numeric: tabular-nums;
+  }
+  .so-keys button:active {
+    background: color-mix(in srgb, var(--c) 25%, var(--surface));
+  }
+  .so-due {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 8px;
+  }
+  .so-due .icon-btn {
+    width: 44px;
+    height: 44px;
+  }
+  .so-due .icon-btn:disabled {
+    opacity: 0.35;
+  }
+  .so-due .ui-glyph {
+    font-size: 1.5rem;
+    line-height: 1;
+  }
+  .so-due-text {
+    flex: 1;
+    min-width: 150px;
+    display: grid;
+    line-height: 1.3;
+  }
+  .so-dialog .so-due input {
+    width: auto;
+    min-height: 44px;
+    padding: 0 12px;
+    border: 1px solid var(--line);
+    border-radius: 14px;
+    background: var(--surface);
+    color: var(--text);
+    font: inherit;
+  }
+  .so-note-status {
+    flex: 1;
+    margin: 0;
+    font-size: 0.9rem;
+    line-height: 1.3;
+    text-align: center;
+    overflow-wrap: anywhere;
+    color: var(--muted);
+  }
+  .so-note-status.error {
+    color: var(--danger);
+  }
+  /* Phone: one row to swipe per choice, so that keys and due date stay in view. */
+  @media (max-width: 560px) {
+    .so-subjects,
+    .so-templates {
+      flex-wrap: nowrap;
+      overflow-x: auto;
+      scrollbar-width: none;
+      margin-block: -2px;
+      padding: 2px;
+    }
+    .so-subjects > *,
+    .so-templates > * {
+      flex: none;
+    }
+    .so-slip {
+      padding: 10px;
+    }
+    .so-slip > * {
+      min-width: 0;
+    }
+    .so-keys {
+      grid-template-columns: repeat(6, minmax(44px, 1fr));
+      gap: 4px;
+    }
+  }
+  .so-meta {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px 18px;
+  }
+  .so-meta-item {
+    display: inline-flex;
+    align-items: center;
+    gap: 7px;
+  }
+  .so-notes {
+    margin: 0;
+    padding: 12px 14px;
+    border-radius: 14px;
+    background: var(--surface-2);
+  }
+  .so-history-row {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    width: 100%;
+    min-height: 56px;
+    padding: 8px 4px;
+    border: 0;
+    border-bottom: 1px solid var(--line);
+    background: none;
+    color: inherit;
+    font: inherit;
+    text-align: left;
+  }
+
+  /* ---- Phone: the day runs from top to bottom ---- */
+  .so-column {
+    list-style: none;
+    margin: 0;
+    padding: 0;
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+  }
+  .so-column li {
+    display: grid;
+    grid-template-columns: 48px minmax(0, 1fr);
+    gap: 8px;
+    transition: opacity 0.2s;
+  }
+  .so-column li.past {
+    opacity: 0.55;
+  }
+  .so-column li.is-dim {
+    opacity: 0.28;
+  }
+  .so-time {
+    padding-top: 15px;
+    font-size: 0.85rem;
+    font-variant-numeric: tabular-nums;
+  }
+  .so-column-lesson {
+    width: 100%;
+    min-height: 50px;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+    padding: 10px 14px;
+    border-radius: 14px;
+    border: 1px solid color-mix(in srgb, var(--c) 36%, var(--line));
+    background: color-mix(in srgb, var(--c) 17%, var(--tint-base, var(--surface)));
+  }
+  .so-column li.double .so-column-lesson {
+    min-height: 72px;
+  }
+  .so-column li.now .so-column-lesson {
+    border: 2px solid var(--c);
+  }
+  .so-column li.cancelled .so-column-lesson {
+    background: transparent;
+    border-style: dashed;
+  }
+  /* The card hangs on its lesson by a short line in the subject colour. */
+  .so-column .so-card {
+    position: relative;
+    margin: 10px 0 6px 18px;
+  }
+  .so-column .so-card::before {
+    content: '';
+    position: absolute;
+    top: -11px;
+    left: 18px;
+    width: 2px;
+    height: 10px;
+    background: var(--c);
+  }
+  @media (max-width: 820px) {
+    .so-view {
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+      overflow-y: auto;
+      overscroll-behavior: contain;
+    }
+    .so-stage,
+    .so-agenda {
+      overflow: visible;
+      flex: none;
+    }
+    .so-stage {
+      margin-inline: 0;
+      padding: 10px 2px 12px;
+    }
+    .so-rail {
+      flex: none;
+      padding: 10px 0 24px;
+    }
+  }
+  @media (max-width: 640px) {
+    /* First row: day, arrows, end of school. Second row: what they mean. */
+    .so-head {
+      display: grid;
+      grid-template-columns: auto auto minmax(0, 1fr);
+      gap: 0 12px;
+    }
+    .so-title,
+    .so-end {
+      display: contents;
+    }
+    .so-title h2,
+    .so-end strong {
+      grid-row: 1;
+      font-size: 1.5rem;
+      white-space: nowrap;
+    }
+    .so-title span {
+      grid-area: 2 / 1 / 3 / 3;
+    }
+    .so-nav {
+      grid-area: 1 / 2;
+    }
+    .so-end strong,
+    .so-end span {
+      grid-column: 3;
+      justify-self: end;
+    }
+    .so-end span {
+      grid-row: 2;
+    }
+    .so-back {
+      grid-area: 3 / 1 / 4 / 4;
+      justify-self: start;
+      margin-top: 8px;
+    }
+    .so-kid {
+      padding: 8px 12px 14px;
+    }
+  }
+  @media (prefers-reduced-motion: reduce) {
+    .so-slip,
+    .so-view *,
+    .so-view *::before,
+    .so-view *::after {
+      transition: none;
+      animation: none;
+    }
+  }
+}

@@ -1,0 +1,82 @@
+/* Cascade layer "modules" (order: app, modules, themes – declared in index.html). */
+@layer modules {
+  .pin-pad {
+    display: grid;
+    justify-items: center;
+    gap: 16px;
+    outline: none;
+  }
+  /* Only a place for the keyboard focus; the digits show their own. */
+  .pin-pad:focus-visible {
+    outline: none !important;
+    box-shadow: none !important;
+  }
+  .pin-dots {
+    display: flex;
+    gap: 16px;
+  }
+  .pin-dots i {
+    width: 14px;
+    height: 14px;
+    border-radius: 50%;
+    border: 2px solid var(--line-strong);
+    transition:
+      background-color 0.12s ease,
+      transform 0.12s ease;
+  }
+  .pin-dots i.on {
+    background: var(--text);
+    border-color: var(--text);
+    transform: scale(1.12);
+  }
+  .pin-dots.wrong {
+    animation: pin-wrong 0.32s ease;
+  }
+  @keyframes pin-wrong {
+    25% {
+      transform: translateX(-8px);
+    }
+    75% {
+      transform: translateX(8px);
+    }
+  }
+  .pin-keys {
+    display: grid;
+    grid-template-columns: repeat(3, 72px);
+    gap: 10px;
+  }
+  .pin-keys button {
+    height: 60px;
+    display: grid;
+    place-items: center;
+    border: 1px solid var(--line);
+    border-radius: calc(var(--radius) * 0.8);
+    background: var(--surface-2);
+    color: var(--text);
+    font-size: 1.35rem;
+    font-weight: 600;
+    font-variant-numeric: tabular-nums;
+    touch-action: manipulation;
+  }
+  .pin-keys button:active {
+    background: color-mix(in srgb, var(--accent) 22%, var(--surface));
+  }
+  .pin-keys button:disabled {
+    opacity: 0.4;
+  }
+  .pin-keys button:nth-child(10) {
+    grid-column: 2;
+  }
+  .pin-msg {
+    min-height: 1.5em;
+    margin: 0;
+    text-align: center;
+  }
+  @media (prefers-reduced-motion: reduce) {
+    .pin-dots,
+    .pin-dots i {
+      animation: none !important;
+      transition: none;
+    }
+  }
+}

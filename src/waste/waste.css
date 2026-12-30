@@ -55,6 +55,160 @@
     transform-origin: 16px 18px;
     transition: transform 0.22s cubic-bezier(0.2, 0.8, 0.2, 1);
   }
+  .waste-item > .waste-bin-svg {
+    cursor: pointer;
+    overflow: visible;
+    -webkit-tap-highlight-color: transparent;
+  }
+  .waste-bin-svg.life-open .waste-bin-lid {
+    transform: rotate(-30deg);
+  }
+  .life-lid .waste-bin-lid {
+    animation: waste-lid-rattle 1.5s ease-in-out;
+  }
+  .life-eyes .waste-bin-lid,
+  .life-tentacle .waste-bin-lid {
+    animation: waste-lid-peek 2.6s ease-in-out;
+  }
+  .waste-eyes {
+    animation: waste-rise 2.6s ease-in-out both;
+  }
+  .waste-pupils {
+    animation: waste-look 2.6s ease-in-out both;
+  }
+  .waste-eyes circle {
+    transform-box: fill-box;
+    transform-origin: center;
+    animation: waste-blink 2.6s linear both;
+  }
+  .waste-tentacle {
+    transform-origin: 37px 34px;
+    animation: waste-reach 2.6s ease-in-out both;
+  }
+  @keyframes waste-lid-rattle {
+    0%,
+    30%,
+    60%,
+    100% {
+      transform: none;
+    }
+    15% {
+      transform: rotate(-8deg);
+    }
+    45% {
+      transform: rotate(-12deg);
+    }
+    72% {
+      transform: rotate(-4deg);
+    }
+  }
+  @keyframes waste-lid-peek {
+    0%,
+    100% {
+      transform: none;
+    }
+    18%,
+    80% {
+      transform: rotate(-31deg);
+    }
+  }
+  @keyframes waste-rise {
+    0%,
+    12%,
+    90%,
+    100% {
+      transform: translateY(12px);
+    }
+    28%,
+    76% {
+      transform: none;
+    }
+  }
+  @keyframes waste-look {
+    0%,
+    34% {
+      transform: none;
+    }
+    40%,
+    50% {
+      transform: translateX(-1.5px);
+    }
+    58%,
+    70% {
+      transform: translateX(1.5px);
+    }
+    76%,
+    100% {
+      transform: none;
+    }
+  }
+  @keyframes waste-blink {
+    0%,
+    51%,
+    57%,
+    100% {
+      transform: none;
+    }
+    54% {
+      transform: scaleY(0.1);
+    }
+  }
+  @keyframes waste-reach {
+    0%,
+    10%,
+    94%,
+    100% {
+      transform: translateY(34px);
+    }
+    34% {
+      transform: rotate(-5deg);
+    }
+    48% {
+      transform: rotate(5deg);
+    }
+    62% {
+      transform: rotate(-4deg);
+    }
+    76% {
+      transform: none;
+    }
+  }
+  /* Put out: the bin tips onto its wheels, rolls off and comes to rest. */
+  .waste-item > .waste-bin-svg.is-rolling {
+    animation: waste-roll 0.75s cubic-bezier(0.3, 0.7, 0.3, 1);
+  }
+  .is-rolling .waste-out-badge {
+    transform-box: fill-box;
+    transform-origin: center;
+    animation: waste-badge 0.75s ease-out both;
+  }
+  @keyframes waste-roll {
+    0%,
+    100% {
+      transform: scale(var(--waste-bin-scale, 1));
+    }
+    25% {
+      transform: translateX(-3%) rotate(-9deg) scale(var(--waste-bin-scale, 1));
+    }
+    60% {
+      transform: translateX(12%) rotate(-7deg) scale(var(--waste-bin-scale, 1));
+    }
+    82% {
+      transform: translateX(3%) rotate(2deg) scale(var(--waste-bin-scale, 1));
+    }
+  }
+  @keyframes waste-badge {
+    0%,
+    55% {
+      transform: scale(0);
+    }
+    82% {
+      transform: scale(1.2);
+    }
+    100% {
+      transform: none;
+    }
+  }
   .waste-person-tag {
     display: inline-flex;
     align-items: center;
@@ -451,7 +605,7 @@
     overflow-wrap: anywhere;
   }
   @media (hover: hover) {
-    .waste-item:hover .waste-bin-svg:not(.is-out) .waste-bin-lid {
+    .waste-item:hover .waste-bin-svg:not(.is-out, .life-open) .waste-bin-lid {
       transform: rotate(-9deg);
     }
   }
@@ -628,7 +782,11 @@
   @media (prefers-reduced-motion: reduce) {
     .waste-day,
     .waste-bin-svg,
+    .waste-item > .waste-bin-svg.is-rolling,
+    .is-rolling .waste-out-badge,
     .waste-bin-svg .waste-bin-lid,
+    .waste-bin-svg g,
+    .waste-eyes circle,
     .waste-date-row,
     .waste-kind-btn,
     .waste-swatch {

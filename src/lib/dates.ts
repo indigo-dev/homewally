@@ -57,6 +57,12 @@ export function parseYmd(ymd: string): Date {
   return new Date(y, (m || 1) - 1, d || 1);
 }
 
+/** Minutes since midnight of HH:MM. */
+export function minutes(hhmm: string): number {
+  const [h, m] = hhmm.split(':').map(Number);
+  return (h || 0) * 60 + (m || 0);
+}
+
 /** Whole calendar days from `from` (YYYY-MM-DD) to `to` (YYYY-MM-DD), DST-safe via UTC midnight. */
 export function daysBetweenYmd(from: string, to: string): number {
   const da = Date.UTC(Number(from.slice(0, 4)), Number(from.slice(5, 7)) - 1, Number(from.slice(8, 10)));

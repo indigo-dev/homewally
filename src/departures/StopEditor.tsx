@@ -4,7 +4,9 @@ import { ConfirmDialog } from '../components/ConfirmDialog';
 import { Modal } from '../components/Modal';
 import { locale, t } from '../i18n';
 import { uid } from '../lib/id';
-import { LocateError, locate, weatherSettings } from '../lib/weather';
+import { LocateError, locate } from '../lib/locate';
+import { useSourceData } from '../modules/dataSources';
+import '../modules/registerDataSources';
 import { openAndroidSettings } from '../native/launcher';
 import {
   PRODUCT_META,
@@ -79,7 +81,7 @@ export function StopEditor({
 
   useEffect(() => () => nearbyRequest.current?.abort(), []);
 
-  const weatherPlace = weatherSettings.get().places[0];
+  const { data: homePlace, feed: homePlaceFeed } = useSourceData('homePlace');
   const [offerWeather, setOfferWeather] = useState(false);
   const findNearby = async (place?: { lat: number; lon: number }) => {
     setOfferWeather(false);
@@ -147,6 +149,7 @@ export function StopEditor({
   return (
     <Modal onClose={onClose} label={isNew ? t('departures.addStopTitle') : t('departures.editStopTitle')}>
       <div className="modal event-editor dep-editor">
+        {homePlaceFeed}
         <div className="event-editor-head">
           <h2>🚆 {isNew ? t('departures.addStopTitle') : t('departures.editStopTitle')}</h2>
           <button type="button" className="icon-btn" onClick={onClose} aria-label={t('common.close')}>
@@ -183,9 +186,9 @@ export function StopEditor({
             {searchErr && (
               <div className="dep-err-row">
                 <small className="dep-err">{searchErr}</small>
-                {offerWeather && weatherPlace && (
-                  <button type="button" className="btn" onClick={() => findNearby(weatherPlace)}>
-                    {t('departures.useWeather', { name: weatherPlace.name })}
+                {offerWeather && homePlace && (
+                  <button type="button" className="btn" onClick={() => findNearby(homePlace)}>
+                    {t('departures.useWeather', { name: homePlace.name })}
                   </button>
                 )}
                 {canOpenGeoSettings && (

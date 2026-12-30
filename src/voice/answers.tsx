@@ -1,7 +1,8 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { useStore } from '../store';
 import { atTime, roadEstimate } from '../departures/presentation';
-import { proxyOf, useEvents } from '../lib/events';
+import { useEvents } from '../lib/events';
+import { proxyOf } from '../lib/icsFetch';
 import { addDays, fmt, fmtTime, startOfDay } from '../lib/dates';
 import { describe, useWeather, useWeatherSettings } from '../lib/weather';
 import { BUILTIN, norm, useShopping } from '../lib/shopping';

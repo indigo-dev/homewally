@@ -29,8 +29,6 @@
     min-height: 44px;
     min-width: 44px;
   }
-  .meal-week-nav,
-  .meal-plan-row,
   .meal-cook-tag,
   .meal-dish,
   .meal-purchase {
@@ -38,122 +36,7 @@
     align-items: center;
     gap: 8px;
   }
-  .meal-week-nav,
-  .meal-plan-row {
-    flex-wrap: wrap;
-  }
-  .meal-week-nav .btn {
-    margin-left: auto;
-    padding: 0 12px;
-  }
-  .meal-plan-row {
-    justify-content: space-between;
-  }
-  .meal-days {
-    display: grid;
-    grid-template-columns: repeat(7, minmax(0, 1fr));
-    gap: clamp(2px, 1vw, 12px);
-  }
-  .meal-days button {
-    display: grid;
-    gap: 2px;
-    place-items: center;
-    background: var(--surface);
-    border-radius: var(--radius);
-    font-size: 0.83rem;
-    padding: 6px 0;
-    color: var(--text);
-    cursor: pointer;
-  }
-  .meal-days button[aria-current='date'] {
-    box-shadow: inset 0 0 0 2px var(--accent);
-  }
-  .meal-days button[aria-pressed='true'] {
-    background: var(--accent);
-    color: var(--accent-text);
-  }
-  .meal-days strong {
-    font-size: 1.06rem;
-  }
-  .meal-legend {
-    color: var(--muted);
-    font-size: 0.76rem;
-    margin-top: -8px;
-  }
-  .meal-columns {
-    display: grid;
-    grid-template-columns: minmax(0, 1.2fr) minmax(0, 0.9fr);
-    gap: 18px;
-    align-items: start;
-  }
-  .meal-columns section,
-  .meal-panel {
-    display: grid;
-    min-width: 0;
-    grid-template-columns: minmax(0, 1fr);
-    gap: 12px;
-    overflow-wrap: anywhere;
-  }
-  .meal-columns h3 {
-    margin: 0;
-    font-size: 1.05rem;
-  }
-  .meal-panel {
-    background: var(--surface);
-    padding: 16px;
-    border-radius: var(--radius);
-    border: 1px solid var(--line);
-    box-shadow: var(--shadow);
-  }
-  .meal-panel.priority {
-    background: color-mix(in srgb, var(--accent) 7%, var(--surface));
-    border-color: color-mix(in srgb, var(--accent) 44%, var(--line));
-  }
-  .meal-inline-ings {
-    display: flex;
-    flex-direction: column;
-    gap: 8px;
-    padding-top: 10px;
-    border-top: 1px solid color-mix(in srgb, var(--accent) 22%, var(--line));
-  }
-  .meal-inline-ings-head {
-    display: flex;
-    align-items: baseline;
-    justify-content: space-between;
-    flex-wrap: wrap;
-    gap: 4px 10px;
-  }
-  .meal-inline-ings-head small {
-    margin: 0;
-  }
-  .meal-inline-ing-grid {
-    margin: 0;
-    padding: 0;
-    list-style: none;
-    display: grid;
-    grid-template-columns: repeat(auto-fill, minmax(min(100%, 190px), 1fr));
-    gap: 6px 12px;
-  }
-  .meal-inline-ing-row {
-    display: flex;
-    align-items: baseline;
-    justify-content: space-between;
-    gap: 8px;
-    padding: 5px 9px;
-    border-radius: calc(var(--radius) * 0.65);
-    background: var(--surface-2);
-    border: 1px solid var(--line);
-    font-size: 0.86rem;
-    min-width: 0;
-  }
-  .meal-inline-ing-row b {
-    flex: none;
-    font-size: 0.82rem;
-    color: var(--muted);
-    font-variant-numeric: tabular-nums;
-  }
-  .meal-dish,
-  .meal-follow {
+  .meal-dish {
     color: var(--text);
     text-align: left;
     cursor: pointer;
@@ -168,9 +51,7 @@
     font-size: 1.7rem;
   }
   .meal-dish small,
-  .meal-follow small,
   .meal-purchase small,
-  .meal-panel small,
   .meal-cook-tag {
     display: block;
     color: var(--muted);
@@ -180,10 +61,6 @@
   .meal-cook-tag {
     display: flex;
     max-width: 100%;
-  }
-  .meal-follow {
-    border-top: 1px solid var(--line);
-    padding-block: 7px;
   }
   .meal-purchase {
     min-height: 48px;
@@ -242,20 +119,9 @@
   .meal-picker-head h2 {
     overflow-wrap: anywhere;
   }
-  @media (max-width: 780px) {
-    .meal-columns {
-      grid-template-columns: minmax(0, 1fr);
-    }
-  }
   @media (max-width: 700px) {
     .meal-scroll {
       gap: 10px;
-    }
-    .meal-days {
-      gap: 2px;
-    }
-    .meal-days button {
-      border-radius: 12px;
     }
     .meal-picker .meal-pick-scroll {
       padding: 8px 12px;

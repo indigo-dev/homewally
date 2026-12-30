@@ -1745,15 +1745,6 @@
     font-variant-numeric: tabular-nums;
     letter-spacing: 0.03em;
   }
-  /* TimeTiles-style segmented dot track on Timer progress rings */
-  [data-style='minimum'] .tm-ring-bg {
-    stroke: var(--line-strong);
-    stroke-dasharray: 4 7;
-    stroke-linecap: butt;
-  }
-  [data-style='minimum'] .tm-ring-fg {
-    stroke-linecap: butt;
-  }
   /* Technical Mono Metadata: dates, times, table cells & small readouts
      (below about 24px the dots of the matrix font blur) */
   [data-style='minimum'] .fin-amount-lg,

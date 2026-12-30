@@ -4,7 +4,7 @@ import { DEFAULT_SYMBOL_SET, isSymbolSet } from './symbols';
 import { DEFAULT_WEATHER_ICONS, isWeatherIconSet } from './weatherIcons';
 import { DEFAULT_CONCEPT_ACCENT, DEFAULT_MINIMUM_ACCENT, DEFAULT_ROBOT_ACCENT, PALETTE, normalizeHexColor } from './colors';
 import { demoId, uid } from './id';
-import { persisted } from './persisted';
+import { arrayOf, isString, persisted } from './persisted';
 import { isLanguageSetting, t } from '../i18n';
 
 const CONFIG_KEY = 'fc.config.v1';
@@ -110,11 +110,13 @@ export const DEFAULT_SETTINGS: Settings = {
   conceptAccent: DEFAULT_CONCEPT_ACCENT,
   minimumAccent: DEFAULT_MINIMUM_ACCENT,
   symbols: DEFAULT_SYMBOL_SET,
+  pantryOrder: [],
   weatherIcons: DEFAULT_WEATHER_ICONS,
   schoolEnabled: true,
   showSchoolInCalendar: true,
   localCalendarEnabled: true,
   wallDiscreet: false,
+  surprises: true,
 };
 
 /** The automatic return to the overview is meant for the wall. A phone only joins in when asked to. */
@@ -297,6 +299,7 @@ export function parseConfig(raw: unknown): AppConfig {
   if (!isLanguageSetting(settings.language)) settings.language = DEFAULT_SETTINGS.language;
   if ((s.symbols as unknown) === 'phosphor-duotone') settings.symbols = 'phosphor';
   if (!isSymbolSet(settings.symbols)) settings.symbols = DEFAULT_SETTINGS.symbols;
+  settings.pantryOrder = [...new Set(arrayOf(s.pantryOrder, isString))];
   if (!isWeatherIconSet(settings.weatherIcons)) settings.weatherIcons = DEFAULT_SETTINGS.weatherIcons;
 
   return { schemaVersion: 3, settings, members, calendars, school: parseSchool(o.school) };

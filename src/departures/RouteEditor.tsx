@@ -4,7 +4,9 @@ import { Switch } from '../settings/controls';
 import { ConfirmDialog } from '../components/ConfirmDialog';
 import { Modal } from '../components/Modal';
 import { t } from '../i18n';
-import { LocateError, locate, weatherSettings } from '../lib/weather';
+import { LocateError, locate } from '../lib/locate';
+import { useSourceData } from '../modules/dataSources';
+import '../modules/registerDataSources';
 import { openAndroidSettings } from '../native/launcher';
 import {
   PRODUCT_META,
@@ -55,12 +57,12 @@ function PlacePicker({
   const [err, setErr] = useState<string | null>(null);
   const request = useRef<AbortController | null>(null);
   const [nearby, setNearby] = useState(false);
-  const weatherPlace = weatherSettings.get().places[0];
+  const { data: homePlace, feed: homePlaceFeed } = useSourceData('homePlace');
   const [offerWeather, setOfferWeather] = useState(false);
   useEffect(() => () => request.current?.abort(), []);
 
-  const biasLat = bias?.lat ?? weatherPlace?.lat;
-  const biasLon = bias?.lon ?? weatherPlace?.lon;
+  const biasLat = bias?.lat ?? homePlace?.lat;
+  const biasLon = bias?.lon ?? homePlace?.lon;
 
   useEffect(() => {
     if (nearby || value?.name === query) return;
@@ -164,6 +166,7 @@ function PlacePicker({
 
   return (
     <div className="event-field">
+      {homePlaceFeed}
       <span>{label}</span>
       <div className="dep-search-row">
         <div className="dep-search-input-wrap">
@@ -223,9 +226,9 @@ function PlacePicker({
       {err && (
         <div className="dep-err-row">
           <small className="dep-err">{err}</small>
-          {offerWeather && weatherPlace && (
-            <button type="button" className="btn" onClick={() => findNearby(weatherPlace)}>
-              {t('departures.useWeather', { name: weatherPlace.name })}
+          {offerWeather && homePlace && (
+            <button type="button" className="btn" onClick={() => findNearby(homePlace)}>
+              {t('departures.useWeather', { name: homePlace.name })}
             </button>
           )}
           {canOpenGeoSettings && (

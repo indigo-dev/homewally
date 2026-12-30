@@ -41,6 +41,7 @@ import { useStore } from '../store';
 import { effectiveMiniAppMemberIds, useMiniApps } from '../modules/miniAppsStore';
 import { MedEditor } from './MedEditor';
 import { MedIcon } from './MedIcon';
+import { MedPack, MedSince, MedSupply, MedSupplyActions, plateId } from './MedPack';
 import './meds.css';
 
 const SLOT_META: Record<MedSlot, { icon: string; line: IconName; color: string }> = {
@@ -321,6 +322,20 @@ export function MedsModule({ initialSlot }: { initialSlot?: MedSlot }) {
   const nextPendingSlot = MED_SLOTS.find((slot) => day.bySlot[slot].some((d) => !d.log));
   const activePillboxSlot = selectedPillboxSlot ?? nextPendingSlot ?? MED_SLOTS.find((slot) => day.bySlot[slot].length) ?? 'morning';
   const groups = useMemo(() => groupDosesByPerson(day.bySlot[activePillboxSlot]), [day, activePillboxSlot]);
+  const isLow = (med: Medication) => lowMeds.includes(med);
+  // Whatever already shows its supply above is not repeated here.
+  const otherLowMeds = lowMeds.filter((m) => m.schedule.kind !== 'prn' && !day.bySlot[activePillboxSlot].some((d) => d.med.id === m.id));
+  const supplyActions = (med: Medication) => (
+    <MedSupplyActions
+      name={med.name}
+      onList={shopAddedIds.includes(med.id) || isItemOnShoppingSink(medShoppingItemId(med.id))}
+      onShop={hasShopping ? () => putOnShopping(med) : undefined}
+      onRefill={() => {
+        haptic('tap');
+        setRefillingId(med.id);
+      }}
+    />
+  );
   const confirmPillboxDose = (med: Medication, ymd: string, slot: MedSlot) => {
     // The next person must never inherit the confirmation button on a second tap.
     setSelectedPillboxSlot(slot);
@@ -424,22 +439,26 @@ export function MedsModule({ initialSlot }: { initialSlot?: MedSlot }) {
         (doseToast.kind === 'prn'
           ? logs.some((l) => l.id === doseToast.logId)
           : logs.some((l) => l.medId === doseToast.medId && l.date === doseToast.ymd && l.slot === doseToast.slot) === doseToast.taken) && (
-          <OverlayToast tone="ok">
+          <OverlayToast
+            tone="ok"
+            action={
+              <button
+                type="button"
+                className="link"
+                onClick={() => {
+                  window.clearTimeout(doseToastTimer.current);
+                  if (doseToast.kind === 'prn') removeLog(doseToast.logId);
+                  else toggleDose(doseToast.medId, doseToast.ymd, doseToast.slot);
+                  setDoseToast(null);
+                }}
+              >
+                {t('meds.pillboxUndo')}
+              </button>
+            }
+          >
             <span>
               {doseToast.medName} · {doseToast.kind === 'prn' || doseToast.taken ? t('meds.pillboxConfirmed') : t('meds.pillboxUndo')}
             </span>
-            <button
-              type="button"
-              className="link"
-              onClick={() => {
-                window.clearTimeout(doseToastTimer.current);
-                if (doseToast.kind === 'prn') removeLog(doseToast.logId);
-                else toggleDose(doseToast.medId, doseToast.ymd, doseToast.slot);
-                setDoseToast(null);
-              }}
-            >
-              {t('meds.pillboxUndo')}
-            </button>
           </OverlayToast>
         )}
 
@@ -510,7 +529,11 @@ export function MedsModule({ initialSlot }: { initialSlot?: MedSlot }) {
                 )}
                 {day.total > 0 && (
                   <div className="med-progress" aria-live="polite">
-                    <strong>{t('meds.dailyCount', { taken: day.taken, total: day.total })}</strong>
+                    <strong>
+                      {day.kind === 'today' && day.taken === day.total
+                        ? t('meds.allTakenToday')
+                        : t('meds.dailyCount', { taken: day.taken, total: day.total })}
+                    </strong>
                     <span aria-hidden>
                       <i style={{ width: (day.taken / day.total) * 100 + '%' }} />
                     </span>
@@ -548,7 +571,11 @@ export function MedsModule({ initialSlot }: { initialSlot?: MedSlot }) {
                             </span>
                             <span className="med-box-well" aria-hidden>
                               {items.slice(0, 3).map(({ med, log }) => (
-                                <span key={med.id} className={`med-box-pill-plate${log ? ' taken' : ''}`}>
+                                <span
+                                  key={med.id}
+                                  data-plate={plateId(slot, med.id)}
+                                  className={`med-box-pill-plate${log ? ' taken' : ''}`}
+                                >
                                   <MedIcon icon={medIconOf(med)} color={medColorOf(med)} design={med.pillDesign} size={26} />
                                 </span>
                               ))}
@@ -587,42 +614,55 @@ export function MedsModule({ initialSlot }: { initialSlot?: MedSlot }) {
                             )}
                             {items.map(({ med, slot, time, log }) => (
                               <div key={med.id} className={`med-box-dose${log ? ' is-taken' : ''}`}>
-                                <span className="med-box-object-pad" aria-hidden>
-                                  <MedIcon icon={medIconOf(med)} color={medColorOf(med)} design={med.pillDesign} size={42} />
-                                </span>
                                 <div className="med-box-dose-info">
                                   <strong className="med-box-dose-title">{med.name}</strong>
-                                  <span>
-                                    {[med.dosage, time].filter(Boolean).join(' · ')}
-                                    {log && <span className="muted"> · ✓ {fmtTime(new Date(log.takenAt))}</span>}
-                                  </span>
+                                  <span>{[med.dosage, time].filter(Boolean).join(' · ')}</span>
                                   {med.notes && <small className="muted">{med.notes}</small>}
+                                  {day.kind === 'today' && <MedSupply med={med} logs={logs} today={today} />}
+                                  {day.kind === 'future' && <span className="med-preview muted">{t('meds.preview')}</span>}
                                 </div>
-                                {day.kind === 'future' ? (
-                                  <span className="med-preview muted">{t('meds.preview')}</span>
-                                ) : (
-                                  <button
-                                    type="button"
-                                    className={`btn ${log ? 'med-box-confirmed-btn' : 'primary'}`}
-                                    aria-label={[
-                                      log ? t('meds.pillboxUndo') : day.kind === 'past' ? t('meds.recordPast') : t('meds.pillboxConfirm'),
-                                      med.name,
-                                      person,
-                                      time,
-                                      fmt(day.date, { day: 'numeric', month: 'long' }),
-                                    ].join(' · ')}
-                                    disabled={
-                                      doseToast?.kind === 'scheduled' &&
-                                      doseToast.medId === med.id &&
-                                      doseToast.slot === slot &&
-                                      doseToast.ymd === day.ymd
-                                    }
-                                    onClick={() => confirmPillboxDose(med, day.ymd, slot)}
-                                  >
-                                    {!log && <GlyphIcon name="wappCheck" glyph="✓" />}
-                                    {log ? t('meds.pillboxUndo') : day.kind === 'past' ? t('meds.recordPast') : t('meds.pillboxConfirm')}
-                                  </button>
-                                )}
+                                <MedPack
+                                  med={med}
+                                  taken={!!log}
+                                  readOnly={day.kind === 'future'}
+                                  hint={t(day.kind === 'past' ? 'meds.pressPast' : 'meds.pressConfirm')}
+                                  label={[
+                                    log
+                                      ? t('meds.takenAt', { time: fmtTime(new Date(log.takenAt)) })
+                                      : t(day.kind === 'past' ? 'meds.recordPast' : 'meds.pillboxConfirm'),
+                                    med.name,
+                                    person,
+                                    time,
+                                    fmt(day.date, { day: 'numeric', month: 'long' }),
+                                  ].join(' · ')}
+                                  target={plateId(slot, med.id)}
+                                  after={
+                                    log && (
+                                      <div className="med-taken">
+                                        <span className="med-taken-at">
+                                          <GlyphIcon name="wappCheck" glyph="✓" />
+                                          {fmtTime(new Date(log.takenAt))}
+                                        </span>
+                                        <button
+                                          type="button"
+                                          className="btn small"
+                                          aria-label={[t('meds.pillboxUndo'), med.name, person, time].join(' · ')}
+                                          disabled={
+                                            doseToast?.kind === 'scheduled' &&
+                                            doseToast.medId === med.id &&
+                                            doseToast.slot === slot &&
+                                            doseToast.ymd === day.ymd
+                                          }
+                                          onClick={() => confirmPillboxDose(med, day.ymd, slot)}
+                                        >
+                                          {t('meds.pillboxUndo')}
+                                        </button>
+                                      </div>
+                                    )
+                                  }
+                                  onPress={() => confirmPillboxDose(med, day.ymd, slot)}
+                                />
+                                {day.kind === 'today' && isLow(med) && supplyActions(med)}
                               </div>
                             ))}
                           </section>
@@ -633,110 +673,71 @@ export function MedsModule({ initialSlot }: { initialSlot?: MedSlot }) {
                 )}
               </div>
             </section>
-            {day.kind === 'today' && (prnMeds.length > 0 || lowMeds.length > 0) && (
+            {day.kind === 'today' && (prnMeds.length > 0 || otherLowMeds.length > 0) && (
               <div className="med-support">
-                {/* As-needed (PRN) medications */}
                 {prnMeds.length > 0 && (
-                  <section className="med-slot-sec" style={{ '--slot-c': '#10b981' } as CSSProperties}>
-                    <header className="med-slot-head">
-                      <span className="med-slot-orb" aria-hidden>
-                        🩹
-                      </span>
-                      <h3>{t('meds.kindPrn')}</h3>
-                    </header>
-                    <div className="med-dose-list">
-                      {prnMeds.map((med) => {
-                        const todayLogs = logs.filter((l) => l.medId === med.id && l.date === todayKey && l.slot === 'prn');
-                        const lastToday = todayLogs[todayLogs.length - 1];
-                        const lastAny = lastToday ?? lastPrnLog(logs, med.id);
-                        const lastLabel = lastToday
-                          ? t('meds.prnLastTaken', { time: fmtTime(new Date(lastToday.takenAt)), n: todayLogs.length })
-                          : lastAny
-                            ? t('meds.prnLastOtherDay', {
-                                day:
-                                  lastAny.date === yesterdayKey
-                                    ? t('meds.yesterday')
-                                    : fmt(new Date(lastAny.takenAt), { day: 'numeric', month: 'short' }),
-                                time: fmtTime(new Date(lastAny.takenAt)),
-                              })
-                            : t('meds.prnNoneToday');
-                        const member = med.memberId ? memberById.get(med.memberId) : undefined;
-                        return (
-                          <div
-                            key={med.id}
-                            className="med-dose-card prn"
-                            style={{ '--card-c': member?.color ?? '#10b981' } as CSSProperties}
-                          >
-                            <span className="med-card-accent" aria-hidden />
-                            <span className="med-check prn-orb" aria-hidden>
-                              <MedIcon icon={medIconOf(med)} color={medColorOf(med)} design={med.pillDesign} size={28} />
-                            </span>
-                            <div className="med-dose-info">
-                              <div className="med-dose-top">
-                                <strong>{med.name}</strong>
-                                {med.dosage && <span className="med-dosage-pill">{med.dosage}</span>}
-                              </div>
-                              <div className="med-dose-sub muted">
-                                <span>{lastLabel}</span>
-                                {med.notes && <span>· {med.notes}</span>}
-                              </div>
-                            </div>
-                            <div className="med-dose-right">
+                  <section className="med-need" aria-label={t('meds.kindPrn')}>
+                    <h3>{t('meds.kindPrn')}</h3>
+                    {prnMeds.map((med) => {
+                      const todayCount = logs.filter((l) => l.medId === med.id && l.date === todayKey && l.slot === 'prn').length;
+                      const last = lastPrnLog(logs, med.id);
+                      const time = last && fmtTime(new Date(last.takenAt));
+                      const lastLabel = !last
+                        ? t('meds.prnNever')
+                        : last.date === todayKey
+                          ? t('meds.prnLastTaken', { time: time!, n: todayCount })
+                          : t('meds.prnLastOtherDay', {
+                              day:
+                                last.date === yesterdayKey
+                                  ? t('meds.yesterday')
+                                  : fmt(new Date(last.takenAt), { day: 'numeric', month: 'short' }),
+                              time: time!,
+                            });
+                      const member = med.memberId ? memberById.get(med.memberId) : undefined;
+                      return (
+                        <div key={med.id} className="med-box-dose is-need">
+                          <div className="med-box-dose-info">
+                            <span className="med-need-name">
                               {member && <Avatar member={member} size={26} ring={false} />}
-                              <button
-                                type="button"
-                                className="btn small primary"
-                                disabled={doseToast?.kind === 'prn' && doseToast.medId === med.id}
-                                onClick={() => confirmPrnDose(med)}
-                              >
-                                {t('meds.takeNow')}
-                              </button>
-                            </div>
+                              <strong className="med-box-dose-title">{med.name}</strong>
+                            </span>
+                            {(med.dosage || med.notes) && <span>{[med.dosage, med.notes].filter(Boolean).join(' · ')}</span>}
+                            {last && <MedSince takenAt={last.takenAt} />}
+                            <small className="muted">{lastLabel}</small>
+                            <MedSupply med={med} logs={logs} today={today} />
                           </div>
-                        );
-                      })}
-                    </div>
+                          <MedPack
+                            med={med}
+                            taken={doseToast?.kind === 'prn' && doseToast.medId === med.id}
+                            hint={t('meds.pressLog')}
+                            label={[t('meds.pressLog'), med.name, member?.name].filter(Boolean).join(' · ')}
+                            onPress={() => confirmPrnDose(med)}
+                          />
+                          {isLow(med) && supplyActions(med)}
+                        </div>
+                      );
+                    })}
                   </section>
                 )}
-                {lowMeds.length > 0 && (
-                  <div className="med-low-banner" role="status">
-                    <div className="med-low-title">⚠️ {t('meds.lowStockBanner', { n: lowMeds.length })}</div>
-                    <div className="med-low-items">
-                      {lowMeds.map((m) => {
-                        const onList = shopAddedIds.includes(m.id) || isItemOnShoppingSink(medShoppingItemId(m.id));
-                        const mMember = m.memberId ? memberById.get(m.memberId) : undefined;
-                        return (
-                          <div key={m.id} className="med-low-row">
-                            <span className="med-low-name">
-                              <span className="med-low-badge">
-                                <MedIcon icon={medIconOf(m)} color={medColorOf(m)} design={m.pillDesign} size={22} />
-                              </span>
-                              {mMember && <Avatar member={mMember} size={22} ring={false} />}
-                              <strong>{m.name}</strong>
-                              <span className="med-low-rem">{t('meds.remainingCount', { n: m.stock!.remaining })}</span>
+                {otherLowMeds.length > 0 && (
+                  <section className="med-need" aria-label={t('meds.lowStockTitle')}>
+                    <h3>{t('meds.lowStockTitle')}</h3>
+                    {otherLowMeds.map((med) => {
+                      const member = med.memberId ? memberById.get(med.memberId) : undefined;
+                      return (
+                        <div key={med.id} className="med-low-row">
+                          <div className="med-box-dose-info">
+                            <span className="med-need-name">
+                              {member && <Avatar member={member} size={26} ring={false} />}
+                              <strong>{med.name}</strong>
                             </span>
-                            <div className="med-low-actions">
-                              {hasShopping && (
-                                <button type="button" className="btn small" disabled={onList} onClick={() => putOnShopping(m)}>
-                                  {onList ? `✓ ${t('meds.onShoppingList')}` : `🛒 ${t('meds.addToShopping')}`}
-                                </button>
-                              )}
-                              <button
-                                type="button"
-                                className="btn small"
-                                onClick={() => {
-                                  haptic('tap');
-                                  setRefillingId(m.id);
-                                }}
-                              >
-                                {t('meds.refillBtn')}
-                              </button>
-                            </div>
+                            <MedSupply med={med} logs={logs} today={today} />
                           </div>
-                        );
-                      })}
-                    </div>
-                  </div>
+                          {supplyActions(med)}
+                        </div>
+                      );
+                    })}
+                  </section>
                 )}
               </div>
             )}

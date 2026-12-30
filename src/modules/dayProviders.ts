@@ -78,7 +78,8 @@ export interface DayTaskItem {
   shiftBucket?: (bucket: DayTimeBucket) => void;
   /** Internal My Day task ID (for inline edit) */
   internalTaskId?: string;
-  reviewPetTaskId?: string;
+  /** Needs a look in its own Wapp instead of a tick: prepares that Wapp, then open `moduleId` */
+  review?: () => void;
 }
 
 export interface DayCollectContext {

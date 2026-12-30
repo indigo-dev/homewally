@@ -1,5 +1,4 @@
 import '../../modules/registerDayProviders';
-import { requestPetTask } from '../../lib/petNav';
 import { useMemo } from 'react';
 import { useStore } from '../../store';
 import { useToday } from '../../lib/clock';
@@ -97,9 +96,9 @@ export function MyDayWidget({ size }: WidgetProps) {
 
   const checkItem = (item: DayTaskItem) => {
     if (preview) return;
-    if (item.reviewPetTaskId) {
-      requestPetTask(item.reviewPetTaskId);
-      openModule('pets');
+    if (item.review) {
+      item.review();
+      openModule(item.moduleId);
       return;
     }
     triggerCheckOff(item.id, () => {

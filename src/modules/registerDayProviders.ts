@@ -25,6 +25,7 @@ import { collectionsInRange, toggleWastePutOut, wasteStore } from '../lib/waste'
 import { schoolExtrasStore, toggleSchoolHomework } from '../lib/schoolExtras';
 import { studyStore, toggleStudyDeadlineDone } from '../lib/study';
 import { completeHealthCheckup, healthStore, toggleHealthAppointmentDone } from '../lib/health';
+import { requestPetTask } from '../lib/petNav';
 import { t } from '../i18n';
 
 function slotToBucket(slot: MedSlot): DayTimeBucket {
@@ -414,7 +415,7 @@ registerDayTaskProvider({
       const who = task.memberId ?? pet?.memberId;
       out.push({
         id: `pets:${task.id}:${task.dueDate}:${slots.entries.length}`,
-        reviewPetTaskId: task.id,
+        review: () => requestPetTask(task.id),
         source: 'pets',
         moduleId: 'pets',
         title: task.title + (task.interval === 'twiceDaily' ? ' · ' + nextSlot : ''),

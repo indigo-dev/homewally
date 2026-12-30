@@ -11,15 +11,12 @@ import type { ModuleId } from '../components/ModuleNav';
 import { useStore } from '../store';
 import { useMinute, useToday } from '../lib/clock';
 import { addDays, dayKey, fmt, fmtTime, overlaps, rangeFor, startOfDay } from '../lib/dates';
-import { proxyOf, useEvents } from '../lib/events';
 import { haptic } from '../lib/haptics';
 import { useIsPhone, useSessionScroll, useSessionState, useSessionTab } from '../lib/hooks';
 import { playSound, withSoundMuted } from '../lib/sounds';
 import { softly, vtItem } from '../lib/transition';
-import { useHomeWeather } from '../lib/weather';
-import { findRecipe, mealSlots, planKey, useMeals } from '../lib/meals';
-import { useBirthdays } from '../lib/birthdays';
-import { isBuiltInMiniAppEnabled, useMiniApps } from '../modules/miniAppsStore';
+import { useSourceData } from '../modules/dataSources';
+import '../modules/registerDataSources';
 import { DAY_SOURCE_IDS, DAY_TIME_BUCKETS, useDayTaskItems, type DaySourceId, type DayTaskItem } from '../modules/dayProviders';
 import {
   defaultMyDayFeature,
@@ -38,7 +35,6 @@ import {
 import type { CalEvent, Member } from '../types';
 import { DayRing } from './DayRing';
 import { MyDayTaskEditor } from './MyDayTaskEditor';
-import { requestPetTask } from '../lib/petNav';
 import { DayCheckinModal } from './DayCheckinModal';
 import { t, useLanguage } from '../i18n';
 import './myday.css';
@@ -56,9 +52,8 @@ export function MyDayModule({ onOpenModule }: { onOpenModule: (id: ModuleId) => 
   const today = useToday();
   const nowMinute = useMinute();
   const compactRing = useIsPhone(520);
-  const lang = useLanguage();
-  const { settings: appSettings, members, memberById, calendars, selectedIds, deviceMemberId, paint } = useStore();
-  const miniApps = useMiniApps();
+  useLanguage();
+  const { members, memberById, selectedIds, deviceMemberId, paint } = useStore();
   const { state, settings, upsertTask, addQuickTask, removeTask, setTaskDone, clearDone, clearSnoozed } = useMyDay();
   const [quickText, setQuickText] = useState('');
 
@@ -144,13 +139,13 @@ export function MyDayModule({ onOpenModule }: { onOpenModule: (id: ModuleId) => 
   const snoozedCount = useMemo(() => rawItems.filter((item) => !item.done && snoozedSet.has(item.id)).length, [rawItems, snoozedSet]);
 
   // Today's & tomorrow's calendar events for calm context
-  const eventsRange = useMemo(() => ({ start: startOfDay(addDays(today, -1)), end: startOfDay(addDays(today, 2)) }), [today]);
-  const { events: allEvents } = useEvents(eventsRange, members, calendars, proxyOf(appSettings), 0);
+  const eventsFrom = useMemo(() => startOfDay(addDays(today, -1)), [today]);
+  const { data: allEvents, feed: eventsFeed } = useSourceData('events', { from: eventsFrom, days: 3 });
 
   const eventsForDay = useCallback(
     (d: Date) => {
       const r = rangeFor('day', d, 1);
-      return allEvents
+      return (allEvents ?? [])
         .filter((ev) => {
           if (!overlaps(ev.start, ev.end, r.start, r.end)) return false;
           // Exclude checkable Wapp events already surfaced as actionable items in My Day
@@ -173,45 +168,22 @@ export function MyDayModule({ onOpenModule }: { onOpenModule: (id: ModuleId) => 
   const tomorrowEvents = useMemo(() => eventsForDay(tomorrowDate), [eventsForDay, tomorrowDate]);
 
   // Weather context
-  const { data: weatherData } = useHomeWeather();
-  const weatherEnabled = settings.showContextWeather && isBuiltInMiniAppEnabled('weather', miniApps, appSettings.schoolEnabled, true);
+  const { data: weather, feed: weatherFeed } = useSourceData('weather');
   let weatherSummary: string | undefined;
-  if (weatherEnabled && weatherData) {
+  if (settings.showContextWeather && weather) {
     if (dayOffset === 0) {
-      weatherSummary = `${Math.round(weatherData.current.temp)}°`;
+      if (weather.now) weatherSummary = `${Math.round(weather.now.temp)}°`;
     } else {
-      const day = weatherData.days.find((d) => d.date === viewedYmd);
+      const day = weather.days.find((d) => d.date === viewedYmd);
       if (day) weatherSummary = `${Math.round(day.min)}° / ${Math.round(day.max)}°`;
     }
   }
 
-  // Meals context
-  const meals = useMeals();
-  const mealsEnabled = settings.showContextMeals && isBuiltInMiniAppEnabled('meals', miniApps, appSettings.schoolEnabled, true);
-  const mealSummary = useMemo(() => {
-    if (!mealsEnabled) return undefined;
-    const slots = mealSlots(meals.settings);
-    const names: string[] = [];
-    for (const slot of slots) {
-      const planned = meals.state.plan[planKey(viewedYmd, slot)];
-      if (!planned) continue;
-      const recipe = findRecipe(meals.state, planned.recipeId, lang);
-      const title = recipe?.name ?? planned.customTitle;
-      if (title) names.push(title);
-    }
-    return names.length > 0 ? names.join(' · ') : undefined;
-  }, [mealsEnabled, meals.settings, meals.state, viewedYmd, lang]);
-
-  // Birthdays context
-  const { birthdays } = useBirthdays();
-  const birthdaysEnabled = settings.showContextBirthdays && isBuiltInMiniAppEnabled('birthdays', miniApps, appSettings.schoolEnabled, true);
-  const birthdaySummary = useMemo(() => {
-    if (!birthdaysEnabled) return undefined;
-    const m = viewedDate.getMonth() + 1;
-    const d = viewedDate.getDate();
-    const names = birthdays.filter((b) => b.month === m && b.day === d).map((b) => b.name);
-    return names.length > 0 ? names.join(', ') : undefined;
-  }, [birthdaysEnabled, birthdays, viewedDate]);
+  // Meals and birthdays context
+  const { data: dishes, feed: mealsFeed } = useSourceData('meals', { date: viewedYmd });
+  const mealSummary = (settings.showContextMeals && dishes?.join(' · ')) || undefined;
+  const { data: celebrating, feed: birthdaysFeed } = useSourceData('birthdays', { date: viewedYmd });
+  const birthdaySummary = (settings.showContextBirthdays && celebrating?.join(', ')) || undefined;
 
   const notify = useCallback((text: string, undo?: () => void) => {
     window.clearTimeout(toastTimer.current);
@@ -221,9 +193,9 @@ export function MyDayModule({ onOpenModule }: { onOpenModule: (id: ModuleId) => 
 
   const handleComplete = useCallback(
     (item: DayTaskItem) => {
-      if (item.reviewPetTaskId) {
-        requestPetTask(item.reviewPetTaskId);
-        onOpenModule('pets');
+      if (item.review) {
+        item.review();
+        onOpenModule(item.moduleId);
         return;
       }
       trigger(item.id, () => {
@@ -357,6 +329,10 @@ export function MyDayModule({ onOpenModule }: { onOpenModule: (id: ModuleId) => 
 
   return (
     <>
+      {eventsFeed}
+      {settings.showContextWeather && weatherFeed}
+      {settings.showContextMeals && mealsFeed}
+      {settings.showContextBirthdays && birthdaysFeed}
       <WappToolbar
         tabs={tabOptions}
         value={tab}
@@ -833,10 +809,10 @@ export function MyDayModule({ onOpenModule }: { onOpenModule: (id: ModuleId) => 
 
       {checkinMode && (
         <DayCheckinModal
-          onReviewPet={(id) => {
+          onReview={(item) => {
             setCheckinMode(null);
-            requestPetTask(id);
-            onOpenModule('pets');
+            item.review?.();
+            onOpenModule(item.moduleId);
           }}
           initialMode={checkinMode}
           today={today}

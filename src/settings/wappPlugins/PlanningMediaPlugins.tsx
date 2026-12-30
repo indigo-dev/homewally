@@ -50,7 +50,7 @@ import {
 import { capabilities } from '../../native/platform';
 import { useStore } from '../../store';
 import { updateTimerSettings, useTimerSettings } from '../../timer/store';
-import { TIMER_CATEGORIES, type TimerCategoryId } from '../../timer/types';
+import { TIMER_TAB_IDS, type TimerTabId } from '../../timer/types';
 import { isVoiceConfigured, useVoiceSettings } from '../../voice/settings';
 import { PlacesManager } from '../../weather/Places';
 import { WeatherIconPicker } from '../../weather/WeatherIconPicker';
@@ -812,22 +812,12 @@ export function TimerSettingsPlugin() {
       <Group title={t('timer.settingsTitle')} note={t('timer.settingsNote')}>
         <div className="set-card">
           <Row label={t('timer.settingsDefaultCat')} hint={t('timer.settingsDefaultCatHint')}>
-            <OptionGroup<TimerCategoryId>
+            <OptionGroup<TimerTabId>
               size="default"
               label={t('timer.settingsDefaultCat')}
               value={settings.defaultCategory}
               onChange={(defaultCategory) => updateTimerSettings({ defaultCategory })}
-              options={TIMER_CATEGORIES.map((cat) => ({
-                value: cat.id as TimerCategoryId,
-                label: `${cat.icon} ${t(`timer.categories.${cat.id}`)}`,
-              }))}
-            />
-          </Row>
-          <Row label={t('timer.settingsAutoStart')} hint={t('timer.settingsAutoStartHint')}>
-            <Switch
-              checked={settings.autoStart}
-              onChange={(v) => updateTimerSettings({ autoStart: v })}
-              label={t('timer.settingsAutoStart')}
+              options={TIMER_TAB_IDS.map((id) => ({ value: id, label: t(`timer.categories.${id}`) }))}
             />
           </Row>
           <Row label={t('timer.settingsAnnounce')} hint={t('timer.settingsAnnounceHint')}>

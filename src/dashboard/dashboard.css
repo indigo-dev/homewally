@@ -3708,28 +3708,7 @@
     }
   }
 
-  /* ---- Cycle Widget & Wheel SVG ---- */
-  .cyc-wheel-svg {
-    display: block;
-    max-width: 100%;
-    height: auto;
-  }
-  .cyc-wheel-kicker {
-    font-size: 11px;
-    font-weight: 700;
-    text-transform: uppercase;
-    letter-spacing: 0.08em;
-    fill: var(--muted);
-  }
-  .cyc-wheel-day {
-    font-size: 38px;
-    font-weight: 800;
-    fill: var(--text);
-  }
-  .cyc-wheel-phase {
-    font-size: 13px;
-    font-weight: 700;
-  }
+  /* ---- Cycle Widget ---- */
   .w-cyc {
     display: flex;
     flex-direction: column;
@@ -4819,24 +4798,16 @@
     height: 100%;
     fill: none;
     stroke: var(--line);
-    stroke-width: 4;
+    stroke-width: 11;
     transform: rotate(-90deg);
   }
   .w-timer-dial .w-timer-arc {
     stroke: var(--accent);
-    stroke-linecap: round;
   }
-  .w-timer.has-done .dw-head-meta {
-    background: color-mix(in srgb, var(--ok) 12%, var(--surface));
-    color: var(--text);
-    overflow: hidden;
-    text-overflow: ellipsis;
-    min-width: 0;
-    flex-shrink: 1;
-    max-width: 72%;
-    white-space: nowrap;
+  .w-timer.is-paused .w-timer-arc {
+    opacity: 0.5;
   }
-  .w-timer.s.has-done .w-timer-arc {
+  .w-timer.has-done .w-timer-arc {
     stroke: var(--ok);
   }
   .w-timer-big {
@@ -4851,18 +4822,10 @@
     font-size: 0.95rem;
     flex: 1;
   }
-  .w-timer-details strong,
-  .w-timer-follow span {
+  .w-timer-details strong {
     white-space: nowrap;
     overflow: hidden;
     text-overflow: ellipsis;
-  }
-  .w-timer-follow {
-    display: flex;
-    justify-content: space-between;
-    font-size: 0.8rem;
-    color: var(--muted);
-    gap: 8px;
   }
   .w-timer:is(.s, .l) .w-timer-face {
     flex-direction: column;

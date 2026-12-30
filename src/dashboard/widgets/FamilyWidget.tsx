@@ -1,25 +1,24 @@
 import type { CSSProperties } from 'react';
 import { useStore } from '../../store';
-import { addDays, dayKey, startOfDay, fmtHHMM } from '../../lib/dates';
-import { schoolFreeReason, useLocalEvents } from '../../lib/localEvents';
-import { minutes, subjectMap } from '../../lib/school';
+import { useToday } from '../../lib/clock';
+import { addDays, dayKey, fmtHHMM, minutes } from '../../lib/dates';
+import { useSourceData } from '../../modules/dataSources';
+import '../../modules/registerDataSources';
 import { Avatar } from '../../components/Avatar';
-import { Empty, Head, hhmm, lastEnd, useDash, type WidgetProps } from './shared';
+import { Empty, Head, hhmm, useDash, type WidgetProps } from './shared';
 import { useMinute } from '../../lib/clock';
 import { t } from '../../i18n';
 import { CalendarPreview } from './CalendarPreview';
 
 export function FamilyWidget({ size }: WidgetProps) {
-  const { events, pinboard, marks } = useDash();
+  const { events, pinboard } = useDash();
   const now = useMinute();
-  const { members, school, paint, settings, deviceMemberId } = useStore();
+  const { members, deviceMemberId } = useStore();
   const shownMembers = deviceMemberId ? members.filter((m) => m.id === deviceMemberId) : members;
-  const { events: localList } = useLocalEvents();
-  const subjects = subjectMap(school, paint);
-  const tomorrow = addDays(startOfDay(now), 1);
+  const today = useToday();
+  const { data: school, feed } = useSourceData('school', { from: today, days: 1 });
+  const tomorrow = addDays(today, 1);
   const nowMin = now.getHours() * 60 + now.getMinutes();
-  const m = marks.get(dayKey(now));
-  const schoolFree = now.getDay() === 0 || now.getDay() === 6 || !!(m && (m.publicNames.length || m.schoolNames.length));
 
   if (members.length === 0) {
     return (
@@ -32,6 +31,7 @@ export function FamilyWidget({ size }: WidgetProps) {
 
   return (
     <div className={`dw-family ${size}`}>
+      {feed}
       <Head icon="👨‍👩‍👧" iconName="family" title={t('dashboard.widgets.family.title')} />
       <CalendarPreview title={t('dashboard.widgets.family.title')} layout={size === 'xl' || size === 'l' ? 'cards' : ''}>
         {shownMembers.map((mem) => {
@@ -39,19 +39,13 @@ export function FamilyWidget({ size }: WidgetProps) {
           const next = mine.find((e) => !e.allDay) ?? mine[0];
           const openTodos = pinboard.notes.filter((x) => !x.done && x.text.trim() && x.memberIds.includes(mem.id)).length;
           let schoolText: string | null = null;
-          const kidSchoolFree = schoolFree || Boolean(schoolFreeReason(localList, mem.id, now, settings.localCalendarEnabled));
-          if (settings.schoolEnabled && mem.timetable && !kidSchoolFree) {
-            const tt = mem.timetable;
-            const idx = now.getDay() - 1;
-            const end = lastEnd(tt, idx);
-            if (end && nowMin < minutes(end)) {
-              const p = tt.periods.findIndex((per) => minutes(per.start) <= nowMin && nowMin < minutes(per.end));
-              const sub = p >= 0 ? tt.cells[idx]?.[p] : null;
-              const time = fmtHHMM(end);
-              schoolText = sub
-                ? t('dashboard.subjectUntil', { subject: subjects.get(sub)?.name ?? t('dashboard.lesson'), time })
-                : t('dashboard.schoolUntil', { time });
-            }
+          const hours = school?.get(dayKey(today))?.find((s) => s.memberId === mem.id);
+          if (hours && nowMin < minutes(hours.end)) {
+            const lesson = hours.lessons.find((l) => minutes(l.start) <= nowMin && nowMin < minutes(l.end));
+            const time = fmtHHMM(hours.end);
+            schoolText = lesson
+              ? t('dashboard.subjectUntil', { subject: lesson.title || t('dashboard.lesson'), time })
+              : t('dashboard.schoolUntil', { time });
           }
           return (
             <div key={mem.id} className="dw-fam" style={{ '--who': mem.color } as CSSProperties}>

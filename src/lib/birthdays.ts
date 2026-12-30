@@ -280,6 +280,23 @@ export function archiveGiftIdea(birthdayId: string, giftId: string, year = new D
   );
 }
 
+/** Notes afterwards what someone was given in a past year. */
+export function addPastGift(birthdayId: string, year: number, title: string): void {
+  const clean = title.trim();
+  if (!clean) return;
+  birthdays.set((cur) => cur.map((b) => (b.id === birthdayId ? { ...b, pastGifts: [{ year, title: clean }, ...(b.pastGifts ?? [])] } : b)));
+}
+
+/**
+ * How openly gift plans may be shown: never on the own device of the person concerned, only behind a deliberate tap on
+ * a shared device while that person lives here, openly otherwise.
+ */
+export function giftAccess(b: Birthday, deviceMemberId: string | null | undefined): 'hidden' | 'covered' | 'open' {
+  if (!b.memberId) return 'open';
+  if (!deviceMemberId) return 'covered';
+  return b.memberId === deviceMemberId ? 'hidden' : 'open';
+}
+
 /** Undo only the affected gift, preserving newer edits to other gifts and birthday fields. */
 export function changeGiftWithUndo(birthday: Birthday, giftId: string, archiveYear?: number) {
   const index = birthday.gifts?.findIndex((g) => g.id === giftId) ?? -1;
@@ -474,6 +491,44 @@ export function nextBirthdayInfo(b: Birthday, now = new Date(), year?: number): 
   const age = b.year !== undefined && targetYear - b.year > 0 ? targetYear - b.year : undefined;
   const isMilestone = age !== undefined && (age === 18 || (age >= 10 && age % 10 === 0));
   return { birthday: b, date, daysUntil, age, isToday: daysUntil === 0, isMilestone };
+}
+
+export interface LifeYear {
+  age?: number;
+  year?: number;
+  gifts: string[];
+}
+
+/** Every birthday from the first to the next one. Without a birth year there is only the next one, never a wrong age. */
+export function lifeYears(b: Birthday, now = new Date()): LifeYear[] {
+  const { age } = nextBirthdayInfo(b, now);
+  if (age === undefined || age > 120) return [{ gifts: [] }];
+  return Array.from({ length: age }, (_, i) => {
+    const year = b.year! + i + 1;
+    // The last one is still ahead: what is already put away for it stays a secret.
+    const gifts = i === age - 1 ? [] : (b.pastGifts ?? []).filter((g) => g.year === year).map((g) => g.title);
+    return { age: i + 1, year, gifts };
+  });
+}
+
+/** For how long after a birthday the app asks what there was. */
+const MEMORY_DAYS = 7;
+
+/** The latest birthday of the past days with a gift worth remembering that nobody has noted yet. */
+export function missingMemory(items: readonly Birthday[], now = new Date()): { birthday: Birthday; age: number } | undefined {
+  const today = startOfDay(now);
+  return items
+    .flatMap((birthday) => {
+      if (birthday.year === undefined || (!birthday.memberId && !birthday.gifts?.length)) return [];
+      const next = nextBirthdayInfo(birthday, now);
+      if (next.isToday || next.age === undefined || next.age < 2) return [];
+      const year = next.date.getFullYear() - 1;
+      const ago = Math.round((today.getTime() - birthdayDateInYear(birthday, year).getTime()) / 86_400_000);
+      if (ago > MEMORY_DAYS || birthday.pastGifts?.some((g) => g.year === year)) return [];
+      return [{ birthday, age: next.age - 1, ago }];
+    })
+    .sort((a, b) => a.ago - b.ago)
+    .at(0);
 }
 
 /** Sorts birthdays by soonest upcoming occurrence (tie-break: alphabetical name). */

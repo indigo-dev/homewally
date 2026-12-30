@@ -1,4 +1,4 @@
-import type { ReactNode } from 'react';
+import type { CSSProperties, ReactNode } from 'react';
 import { t, locale } from '../i18n';
 import { GlyphIcon } from '../components/Icon';
 import { airAt, aqiLevel, fmtTime, uvLevel, type Day, type Hour, type WeatherData } from '../lib/weather';
@@ -31,6 +31,8 @@ interface SummaryProps {
   showHead?: boolean;
 }
 
+const SUN_ARC = 'M10 48A78 78 0 0 1 150 48';
+
 function Trend({ hours, hour, kind }: { hours: Hour[]; hour: Hour; kind: 'wind' | 'precip' }) {
   const slots = bucketDayHours(hours, hour.time, [0, 3, 6, 9, 12, 15, 18, 21], 3);
   const values = slots.map((b) => (kind === 'wind' ? b.windMax : b.rainSum + b.snowSum));
@@ -49,11 +51,44 @@ function Trend({ hours, hour, kind }: { hours: Hour[]; hour: Hour; kind: 'wind' 
   );
 }
 
+/** Turns as far as the wind has blown up to this hour: a strong hour spins it on fast, a calm one barely. */
+function Windmill({ data, hour }: { data: WeatherData; hour: Hour }) {
+  const run = data.hours.reduce((sum, h) => (h.time <= hour.time ? sum + h.wind : sum), 0);
+  return (
+    <svg
+      className="wx-prop wx-mill"
+      viewBox="0 0 48 48"
+      style={{ '--turn': run * 16 + 'deg', '--gust': hour.wind * 16 + 'deg' } as CSSProperties}
+      aria-hidden
+    >
+      <path className="wx-mill-pole" d="M24 24V47" />
+      <g className="wx-mill-rotor">
+        {[0, 120, 240].map((a) => (
+          <path key={a} d="M24 24C20 17 21 9 24 2C26 9 27 17 24 24Z" transform={`rotate(${a} 24 24)`} />
+        ))}
+        <circle cx="24" cy="24" r="3" />
+      </g>
+    </svg>
+  );
+}
+
+/** Rain gauge: what has fallen on this day up to the chosen hour. */
+function Gauge({ hours, hour, day }: { hours: Hour[]; hour: Hour; day: Day }) {
+  const fallen = hours.reduce((sum, h) => (h.time <= hour.time ? sum + h.rain : sum), 0);
+  const level = Math.min(1, fallen / Math.max(5, day.rainSum));
+  return (
+    <span className="wx-prop wx-gauge" aria-hidden>
+      <i style={{ transform: `scaleY(${level})` }} />
+    </span>
+  );
+}
+
 /** Shared reading and graphic. The dashboard tile itself already handles navigation. */
 export function WeatherSummary({ kind, data, day, hours, hour, at, onOpen, showHead = true }: SummaryProps) {
   let value: ReactNode;
   let note: string;
   let graphic: ReactNode;
+  let prop: ReactNode;
   switch (kind) {
     case 'wind': {
       const direction = t('weather.dirs').split(',')[Math.round(hour.windDir / 45) % 8];
@@ -65,6 +100,7 @@ export function WeatherSummary({ kind, data, day, hours, hour, at, onOpen, showH
       );
       note = direction + ' · ' + t('weather.gustsShort', { v: Math.round(hour.gusts) }) + ' km/h';
       graphic = <Trend kind={kind} hours={hours} hour={hour} />;
+      prop = <Windmill data={data} hour={hour} />;
       break;
     }
     case 'precip':
@@ -76,6 +112,7 @@ export function WeatherSummary({ kind, data, day, hours, hour, at, onOpen, showH
       );
       note = t('weather.rainDay', { p: day.rainProb });
       graphic = <Trend kind={kind} hours={hours} hour={hour} />;
+      prop = <Gauge hours={hours} hour={hour} day={day} />;
       break;
     case 'air':
       value = Math.round(hour.humidity) + ' %';
@@ -89,16 +126,18 @@ export function WeatherSummary({ kind, data, day, hours, hour, at, onOpen, showH
     case 'sun': {
       const rise = Date.parse(day.sunrise),
         set = Date.parse(day.sunset);
-      const progress = Math.max(0, Math.min(100, (100 * (at.getTime() - rise)) / Math.max(1, set - rise))) + '%';
+      const progress = Math.max(0, Math.min(100, (100 * (at.getTime() - rise)) / Math.max(1, set - rise)));
+      const down = progress <= 0 || progress >= 100;
       const before = at.getTime() < rise;
       const nextRise = at.getTime() >= set ? data.days.find((d) => d.date > day.date)?.sunrise : undefined;
       value = fmtTime(nextRise ?? (before ? day.sunrise : day.sunset));
       note = t(before || nextRise ? 'weather.sunriseLong' : 'weather.sunsetLong');
       graphic = (
-        <span className="wx-sun-bar" aria-hidden>
-          <span className="wx-sun-bar-fill" style={{ width: progress }} />
-          <span className="wx-sun-bar-dot" style={{ left: progress }} />
-        </span>
+        <svg className={`wx-arc ${down ? 'down' : ''}`} viewBox="0 0 160 56" aria-hidden>
+          <path className="wx-arc-way" d={SUN_ARC} />
+          <path className="wx-arc-done" d={SUN_ARC} pathLength={100} style={{ strokeDashoffset: 100 - progress }} />
+          <circle className="wx-arc-sun" r="7" style={{ offsetPath: `path('${SUN_ARC}')`, offsetDistance: progress + '%' }} />
+        </svg>
       );
       break;
     }
@@ -138,6 +177,7 @@ export function WeatherSummary({ kind, data, day, hours, hour, at, onOpen, showH
           {onOpen && <GlyphIcon name="wappRight" glyph="›" />}
         </span>
       )}
+      {onOpen && prop}
       <span className="wx-big">{value}</span>
       <span className="wx-summary-note">{note}</span>
       {graphic && <span className="wx-summary-chart">{graphic}</span>}

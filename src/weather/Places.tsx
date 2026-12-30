@@ -1,7 +1,6 @@
 import { useEffect, useState } from 'react';
 import { Modal } from '../components/Modal';
 import {
-  LocateError,
   addPlace,
   locateWeatherPlace,
   makeHome,
@@ -13,6 +12,7 @@ import {
   type Place,
   type SearchHit,
 } from '../lib/weather';
+import { LocateError } from '../lib/locate';
 import { openAndroidSettings } from '../native/launcher';
 import { t } from '../i18n';
 import './weather.css';

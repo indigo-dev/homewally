@@ -24,6 +24,44 @@ HomeWally hilft Familien und WGs, ihren Alltag auf einen Blick zu organisieren. 
 - **Objekt.** Form und Farbe der Tonne machen die nächste Abholung sofort erkennbar. Ein Griff zur Seite blättert zum nächsten Termin.
 - **Raum und Mechanik.** Die To-do-Pinnwand lebt davon, dass man Zettel selbst platziert, verschiebt und in der Größe verändert. Diese Freiheit bleibt erhalten. Filter und Bearbeitung folgen dem gemeinsamen Rahmen.
 
+**Drei Muster für den Einstieg.** Jede Wapp wählt das Muster, das zu ihrer Aufgabe passt. So bleibt sie einzigartig, ohne beliebig zu werden.
+
+| Muster | Passt, wenn … | Beispiele |
+| --- | --- | --- |
+| **Moment** | genau eine Sache als Nächstes dran ist | Müll, Geburtstage, Reminder |
+| **Cockpit** | mehrere Themen erst zusammen ein Bild ergeben | Schule, Studium, Training, Vorsorge |
+| **Objekt oder Ort** | man direkt am Gegenstand oder in einem Raum handelt | Medikamente, Pinnwand, Putzplan, Haustiere |
+
+**Prüffrage: Erkennt man die Wapp auch ohne Text?** Eine Liste aus weißen Karten mit Symbol, Titel, Datum und Pfeil könnte zu jeder Wapp gehören. Sie zeigt Datensätze statt der Sache selbst und ist als Startansicht zu wenig.
+
+**Prüffrage: Is it fun to use?** Der Wow-Effekt wirkt beim ersten Blick. Ob eine Wapp Freude macht, entscheidet sich bei der hundertsten Benutzung. Deshalb wird sie benutzt und nicht nur angesehen: die häufigste Aufgabe dreimal hintereinander erledigen und ehrlich antworten.
+
+- **Die häufigste Handlung fühlt sich gut an.** Sie antwortet sofort und passt zur Sache: Das Geodreieck wandert in den Ranzen, die Tonne rollt los.
+- **Man sieht, dass etwas geschafft ist.** Der Ranzen schließt sich. Punkte, Serien und Druck braucht es dafür nicht.
+- **Ausprobieren lohnt sich.** Was antippbar aussieht, reagiert. Jeder Schritt lässt sich zurücknehmen.
+- **Nichts bremst.** Keine Bewegung lässt warten, kein Umweg kostet einen zweiten Tipp. Was beim dritten Mal nervt, fliegt raus.
+
+Bei Medikamenten, Gesundheit oder dem Notfallplan heißt Freude: leicht, sicher und erledigt. Albern wird es dort nie.
+
+### Zusammenspiel
+
+**Eins bewegt, das andere antwortet.** Freude entsteht oft zwischen zwei Elementen, die dieselbe Sache aus zwei Blickwinkeln zeigen. Die Hand bewegt das eine, das andere antwortet im selben Moment. So versteht man den Zusammenhang, ohne ihn zu lesen. Das Vorbild ist die Jahresansicht der Geburtstage: Die Liste rollt und rastet an einer Marke ein, im Kalender hebt sich dazu der Monat und der Tag wächst.
+
+| Baustein | Bedeutung | Geburtstage |
+| --- | --- | --- |
+| **Führung** | Ein Element liegt in der Hand und hat eine eigene, passende Bewegung. | Liste zum Rollen |
+| **Raste** | Eine feste Stelle zeigt, was gerade gilt. Es gilt immer genau eines. | Marke in der Mitte |
+| **Echo** | Das zweite Element zeigt dasselbe an seinem eigenen Ort. | Monat und Tag im Kalender |
+| **Rückweg** | Ein Tipp auf das Echo bewegt die Führung. | Monat antippen, Liste rollt hin |
+
+- **Beide sagen etwas Eigenes.** Die Liste sagt wer, der Kalender sagt wann. Zeigen beide dasselbe, ist eines davon überflüssig.
+- **Das Echo folgt während der Bewegung**, nicht erst nach dem Loslassen. Es ist leiser als die Führung: heben, wachsen, färben. Gemeinsame Farbe verbindet beide.
+- **Beide sind gleichzeitig zu sehen.** Passt das nicht, schrumpft das Echo auf den Teil, der gerade gilt. Auf dem Handy bleibt nur der markierte Monat.
+- **Ansehen ändert nichts.** Rollen und Markieren speichern keine Daten. Dafür braucht es einen eigenen Tipp.
+- **Es geht auch ohne Geste und ohne Bewegung.** Tippen und Tastatur führen zum selben Ziel. Bei `prefers-reduced-motion` springt die Markierung ohne Animation.
+
+Im Einkauf führt der Vorrat und die Liste antwortet mit derselben Abteilung. In der Schule gibt es dasselbe als Tipp: Ein Fach im Tagesband hebt seine Einträge im Heft hervor. Auf der Pinnwand führt der Zettel und das Punkteraster antwortet: Es leuchtet in der Personenfarbe um den bewegten Zettel, beim Ablegen läuft eine Welle hindurch und die Kanten der anderen Zettel leuchten kurz auf. Im Wetter führt der Stundenverlauf und das Fenster antwortet: Der Finger zieht durch den Tag, draußen wandern Sonne, Wolken und Regen mit. Im Zyklus führt ein Zeiger durch alle Ringe und die Einträge früherer Zyklen antworten. Das Muster passt, wenn eine Wapp dieselben Dinge ohnehin zweimal zeigt, etwa als Liste und Kalender, Verlauf und Tag oder Vorrat und Liste. Ein zweites Element nur für den Effekt hinzuzufügen, ist kein Zusammenspiel. Pro Ansicht genügt eines.
+
 **Die Mechanik der Wirklichkeit dient als Vorbild.** Ein Drehregler verändert die Zeit, ein Zettel folgt dem Finger, ein Fach kann sich schließen. Plastizität entsteht durch Form, dezente Kanten, Überlagerung, Licht und nachvollziehbare Bewegung. Holzmaserung, Leder, fotorealistische Kulissen und dekorative Animationen vermeiden. Ein Detail ist gelungen, wenn es das Erkennen, Bedienen oder Erinnern erleichtert. Keine gegenständliche Metapher erzwingen.
 
 ## 2. Aufbau und Orientierung
@@ -128,6 +166,7 @@ Nur die globale Navigation und der gemeinsame Wapp-Kopf mit Titel und Einstellun
 - **Auf breiten Flächen** stehen bei Schreibzugriff die Einkaufsliste links und der größere Vorrat rechts gleichzeitig zur Verfügung. Beide Bereiche behalten ihre eigenen Werkzeuge und Scrollpositionen. Keine zusätzliche Funktionszeile, kein vorgeschaltetes Cockpit und kein globales Artikel-Plus.
 - **Auf schmalen Flächen** bleibt der kompakte Umschalter „Liste“ mit Artikelzahl und „Vorrat“ erhalten. Er wechselt zwischen den beiden Arbeitsbereichen und behält seine eigene Gestaltung. Bei reinem Lesezugriff bleibt die Liste allein sichtbar.
 - **Im Arbeitsbereich** bleiben die bebilderten Produktkacheln, Abteilungsfarben und -filter, Suche, häufig gekaufte Artikel, Größenwahl und Bearbeitung im Vorrat erhalten. Antippen zum Hinzufügen und Erhöhen, die Minus-Taste, Abhaken mit Rückgängig, automatische Kacheldichte und die gruppierte Vollbildübersicht bleiben direkt nutzbar.
+- **Bewegung verbindet beide Bereiche** als [Zusammenspiel](#zusammenspiel): Der Vorrat führt, seine Abteilung leuchtet auf der Liste auf, und ein angetippter Artikel wandert an seinen Platz. Ein Tipp auf eine Abteilung der Liste rollt den Vorrat dorthin. Größe und Anordnung der Kacheln ändern sich dadurch nicht. Auf dem Smartphone fliegt der Artikel zum Umschalter „Liste“, die Abteilungen sind dort nicht antippbar. Beim Abhaken landet der Artikel im Wagen im Kopf der Liste, die übrigen Kacheln rücken gleitend nach. Der Wagen erscheint erst mit dem ersten Artikel und ändert die Höhe des Kopfs nicht.
 
 Bei Änderungen an gemeinsamen Komponenten und Stilen prüfen, ob sie unbeabsichtigt den Umschalter, die Kategoriefilter oder die Kacheln verändern. Mit derselben Beispielliste vor und nach der Anpassung sichtbare Artikel, Lesbarkeit und Bedienwege vergleichen. Die Ausnahme betrifft das Redesign. Fehlerbehebungen, Barrierefreiheit und technische Qualitätsanforderungen bleiben gültig.
 
@@ -135,7 +174,7 @@ Bei Änderungen an gemeinsamen Komponenten und Stilen prüfen, ob sie unbeabsich
 
 **Die erste aktive Funktion in der eingestellten Reihenfolge ist die Startansicht.** Basisfunktionen bleiben aktiv. Optionale Funktionen werden in den Wapp-Einstellungen zugeschaltet und zusammen mit den Basisfunktionen sortiert. Eine separate Startauswahl entfällt. Jede Funktion, die nach vorn rücken kann, braucht einen verständlichen Einstieg. Ein gezielter Aufruf aus Widget, Kalender oder Sprachsteuerung darf direkt zum passenden Tag, Objekt oder Detail führen.
 
-Eine Wapp kann eine Übersicht, mehrere Arbeitsansichten, Details und Verwaltung enthalten. Das passende Layout wird **je Funktion** gewählt. Schule verwendet eine Woche für Unterricht, Karten je Fach (Lehrkraft, Raum, Packhinweis, Noten, Farbe) und eine Übersicht mit Hausaufgaben, Arbeiten und Packliste nebeneinander. Eine Ansicht bekommt keine zweite Tab-Leiste als Filter; nur Personen dürfen darunter als Reiter mit Avatar stehen. Diese Ansichten teilen sich Orientierung und Bedienung.
+Eine Wapp kann eine Übersicht, mehrere Arbeitsansichten, Details und Verwaltung enthalten. Das passende Layout wird **je Funktion** gewählt. Schule verwendet einen Überblick, der den Schultag mit Hausaufgaben, Arbeiten und Packsachen verknüpft, eine Woche für Unterricht und Karten je Fach (Lehrkraft, Raum, Packhinweis, Noten, Farbe). Eine Ansicht bekommt keine zweite Tab-Leiste als Filter; nur Personen dürfen darunter als Reiter mit Avatar stehen. Diese Ansichten teilen sich Orientierung und Bedienung.
 
 | Priorität | Frage | Platz |
 | --- | --- | --- |
@@ -144,9 +183,9 @@ Eine Wapp kann eine Übersicht, mehrere Arbeitsansichten, Details und Verwaltung
 | 3 · Vertiefung | Was brauche ich gelegentlich zur Erklärung oder Nachvollziehbarkeit? | Über das Objekt oder eine benannte Aktion |
 | 4 · Verwaltung | Was richte ich ein, pflege oder ändere ich selten? | Eigener Zugang gemäß Abschnitt 4 |
 
-**Ein Einstieg darf ein kleines Cockpit sein.** Es verbindet Kern und Umfeld, wenn mehrere Informationen gemeinsam eine Entscheidung ermöglichen. Bei Vorsorge könnte oben sichtbar sein, was fehlt, was bald abläuft und welcher Schritt zuerst hilft. Ein Tipp führt unmittelbar zu den betroffenen Vorräten. Der Notfallplan bleibt direkt erreichbar. Jede Kennzahl muss eine konkrete Frage beantworten. Eine Übersicht mit eigenem Zweck kann selbst eine sortierbare Funktion sein. Eine vorgeschaltete Übersichtsseite ist kein Standard.
+**Wapps mit mehreren Themen beginnen mit einem Überblick, der sie verknüpft.** Er zeigt Zusammenhänge an der Sache selbst: Das Geodreieck hängt an der Mathestunde, für die man es braucht. Mehrere Kacheln nebeneinander, die nur auf Tabs verweisen, sind kein Überblick. Kurzes vertieft ein Dialog. Einen eigenen Tab bekommt nur, worin man länger arbeitet. Reicht der Überblick aus, entfallen die Tabs. Bei Vorsorge könnte oben sichtbar sein, was fehlt, was bald abläuft und welcher Schritt zuerst hilft. Ein Tipp führt unmittelbar zu den betroffenen Vorräten. Der Notfallplan bleibt direkt erreichbar. Jede Kennzahl muss eine konkrete Frage beantworten. Der Überblick ist eine sortierbare Basisfunktion und steht ab Werk vorn. Der [Einkauf](#ausnahme-einkauf) bleibt ausgenommen, und eine Wapp mit nur einem Thema braucht keine vorgeschaltete Seite.
 
-**Platz allein rechtfertigt keinen Inhalt.** Beim Timer helfen laufende Countdowns und häufige Zeiten beim nächsten Start. Ein Verlauf erklärt Vergangenes und bleibt hinter „Verlauf“. Beim Müll hilft der Blick auf die nächsten Termine bereits heute bei der Planung.
+**Platz allein rechtfertigt keinen Inhalt.** Beim Timer helfen Schnellwahlen und die zuletzt genutzten Zeiten beim nächsten Start. Eine Auswertung der Minuten hilft dabei nicht und entfällt. Beim Müll hilft der Blick auf die nächsten Termine bereits heute bei der Planung.
 
 ## 4. Funktionen, Werkzeuge, Verwaltung und Einstellungen
 
@@ -158,7 +197,7 @@ Eine Ausnahme setzt voraus, dass die Auswertung vergangener Daten selbst die Ker
 | --- | --- | --- |
 | Würde jemand die Wapp gezielt dafür öffnen und länger darin arbeiten? | Eigene Funktion mit Platz für ihren Arbeitsablauf | Stundenplan, Rezeptbibliothek, Hausapotheke |
 | Ist es ein einzelner direkter Schritt? | Benannte Aktion am Inhalt oder im Kopf | Aufgabe hinzufügen, Timer pausieren |
-| Muss man kurz etwas nachsehen, auswählen oder ändern und dann zurück? | Dialog oder Sheet mit klarem Abschluss | Timer-Verlauf, Terminimport, Eintrag bearbeiten |
+| Muss man kurz etwas nachsehen, auswählen oder ändern und dann zurück? | Dialog oder Sheet mit klarem Abschluss | Eigene Timer-Zeit, Terminimport, Eintrag bearbeiten |
 | Werden wenige Objekte gelegentlich gepflegt? | Benannte Verwaltung im Dialog als Ausgangspunkt | „Meine Tonnen“ |
 | Ändert sich das Verhalten der Wapp dauerhaft? | Wapp-Einstellungen am Zahnrad | Vorabenderinnerung, Ton, Teilnahme, Funktionsreihenfolge |
 
@@ -250,6 +289,16 @@ Große Symbole in Karten, Listen, Dialogen und Leer-Zuständen folgen einer **ei
 - **Vollbild.** Spiele, Standby oder Karten dürfen den Rahmen bewusst ausblenden. Der Rückweg bleibt leicht auffindbar und stellt den vorherigen Kontext wieder her.
 - **Dashboard und Widgets.** Das Dashboard behält seine eigenständige Komposition. Ein Widget beantwortet die wichtigste Frage in seiner Größe und öffnet den passenden Kontext. Ruhiger, einheitlicher Kopf ohne Symbol links oben, Innenabstand, Personenbezug und realistische Vorschau gelten in allen angebotenen Größen. In der Widget-Auswahl tragen alle Wapp-Bereiche ihre stilkonformen Symbole (`<GlyphIcon />`). Größere Varianten ergänzen sinnvolle Information. Im Bearbeitungsmodus bleiben Raster und Bedienung stabil.
 
+### Lebenszeichen
+
+Kleine, seltene Überraschungen halten eine vertraute Ansicht lebendig, etwa zwei Augen unter dem Mülldeckel. Sie sind ein Augenzwinkern und nie eine Funktion.
+
+- **Selten und kurz.** Erst nach etwa 20 Sekunden Ruhe, danach zufällig alle ein bis drei Minuten, höchstens drei Sekunden lang und stumm.
+- **Ein Ort.** Nur am Hauptobjekt der geöffneten Ansicht und nie zwei gleichzeitig. Listen, Widgets und Editoren bleiben ruhig.
+- **Nie im Weg.** Keine Information, keine verdeckte Bedienung, keine Layoutverschiebung. Pause bei Bedienung, offenem Dialog und verborgener Seite.
+- **Abschaltbar.** Entfällt bei `prefers-reduced-motion` und über „Kleine Überraschungen“ in den Einstellungen.
+- **Technik.** Ausschließlich `useLifeSign()` aus `src/lib/useLifeSign.ts`: ein Timer, keine Dauer-Animation.
+
 ### Dashboard-Seiten und Größen der Widgets
 
 Eine Seite bündelt, was die Familie gemeinsam im Blick haben möchte. Die erste Seite öffnet sich beim Start. Ab der zweiten benannten Seite erscheinen Reiter. Beim Bearbeiten bleiben die Reiter erreichbar und die Wischgeste pausiert.
@@ -259,7 +308,7 @@ Eine Seite bündelt, was die Familie gemeinsam im Blick haben möchte. Die erste
 - **Drehen.** Die Seite, ihre Widgets und deren Größen bleiben gleich. Die Positionen gelten jeweils für eine Rastergröße. Beim ersten Wechsel belegen die Widgets freie Plätze in der gespeicherten Reihenfolge. Alte manuelle Positionen werden übernommen, soweit sie passen. Zurückdrehen stellt die vorherige Anordnung wieder her. Drehen allein verändert keine gespeicherten Daten.
 - **Smartphone und sehr niedrige Fenster.** Unter 560 px nutzbarer Breite oder 360 px nutzbarer Höhe bleibt das Raster vertikal scrollbar. Ein dezenter Pfeil weist auf weitere Inhalte darunter hin.
 
-Die Wapp ist am Inhalt erkennbar. Ein Timer zeigt seine Restzeit im Ring, die WG ihre angeheftete Nachricht in der gewählten Zettelfarbe und Medikamente die Tageskassette. Personen, Objektfarben und Status haben dieselbe Bedeutung wie in der Wapp. Die nächste Handlung hat Vorrang vor Zusatzinformationen. Verlauf und Verwaltung bleiben in der Wapp. Fehlt mehreren Widgets derselben Seite dieselbe Einrichtung, genügt eine Aufforderung.
+Die Wapp ist am Inhalt erkennbar. Ein Timer zeigt seine Restzeit auf der Stundenscheibe, die WG ihre angeheftete Nachricht in der gewählten Zettelfarbe und Medikamente die Tageskassette. Personen, Objektfarben und Status haben dieselbe Bedeutung wie in der Wapp. Die nächste Handlung hat Vorrang vor Zusatzinformationen. Verlauf und Verwaltung bleiben in der Wapp. Fehlt mehreren Widgets derselben Seite dieselbe Einrichtung, genügt eine Aufforderung.
 
 | Größe | Leitfrage für die Gestaltung |
 | --- | --- |
@@ -278,39 +327,45 @@ Die folgende Übersicht zeigt, wie die Regeln je nach Aufgabe zu unterschiedlich
 | Wapp | Was zuerst ins Auge fällt | Was bei Bedarf folgt |
 | --- | --- | --- |
 | Mein Tag | Persönlicher Tagesring mit fälligen Aufgaben und ruhigem Tageskontext | Morgen-, Zwischen- und Abend-Check-in sowie persönliche Quellenwahl |
-| Pinnwand | Frei platzierbare, verschiebbare und skalierbare Zettel mit klarer Zuständigkeit | Checkliste am Zettel, Routinen, Merkzettel und Bearbeitung |
-| Geburtstage | Nächster Anlass als Kalenderblatt mit Person und Countdown | Jahresausblick und Geschenkideen |
+| Pinnwand | Frei platzierbare, verschiebbare und skalierbare Zettel mit klarer Zuständigkeit. In Ruhe still; Licht im Raster nur, während etwas bewegt wird. Langsam abgelegt bleibt ein Zettel genau liegen, mit Schwung losgelassen gleitet er und bleibt im sichtbaren Bereich. Ein neuer Zettel stellt sich einmal vor: Sein Rand wächst gleichmäßig und leuchtet dreimal auf | Checkliste am Zettel, Routinen, Merkzettel und Bearbeitung |
+| Geburtstage | Eine Kerze pro Lebensjahr in der Personenfarbe: darüberstreichen zeigt die Jahre, am Geburtstag pustet dieselbe Geste sie aus | Jahresliste, die an einer Marke einrastet und den Tag im Kalender aufleuchten lässt; Geschenke und Details |
 | Ausgaben | Aktueller gemeinsamer Stand und relevante Buchungen | Taschengeld-Zeitachse, Bonus und Auswertung |
 | Gesundheit | Diskrete Profilwahl, danach die persönliche Akte mit wichtigen Hinweisen | Impfpass, Vorsorge, Arzttermine und Details |
 | Spiele | Visuelle Spielauswahl, beim Spielstart eigener und Familienbestwert | Spiel im Vollbild, Regeln und Spielzeit |
 | [Einkauf](#ausnahme-einkauf) | Bestehende Liste und Vorrat beibehalten, bei Enge zwischen beiden wechseln | Vorratspflege, Vollbildübersicht und Übernahme aus anderen Wapps |
-| Medikamente | „Heute“ mit gemeinsamer Tageskassette, Personengruppen und Tagesfortschritt | „Plan & Vorrat“ als zweite Funktion, Verlauf über eine Taste im Dialog |
-| Müll | Nächste Tonne mit Termin, durch Wischen wechseln | Synchronisierte Terminübersicht und „Meine Tonnen“ |
-| Zyklus | Diskreter Einstieg, danach aktueller Abschnitt im zeitlichen Verlauf | Kalender und Prognose |
-| Essen | Nächste Mahlzeit im Wochenplan | Rezeptgalerie und Zutaten für den Einkauf |
+| Medikamente | „Heute“ mit gemeinsamer Tageskassette und der Packung je Mittel. Das Herausdrücken ist die Bestätigung | „Plan & Vorrat“ als zweite Funktion, Verlauf über eine Taste im Dialog |
+| Müll | Nächste Tonne mit Termin, durch Wischen wechseln. Ein Tipp öffnet den Deckel, ab und zu regt sich etwas darin | Synchronisierte Terminübersicht und „Meine Tonnen“ |
+| Zyklus | Diskreter Einstieg, danach die eigenen Zyklen als Ringe mit einem Zeiger, der durch alle geht | Zeilen und Kalender, die miteinander blättern |
+| Essen | Rollende Tage ab heute, daneben das Gericht groß mit Zutaten-Kacheln wie im Vorrat | Freie Tage als ruhige Zeile und Einladung mit Ideen, nie als leeres Feld; Einkauf für heute und morgen; Rezeptgalerie |
 | Vorsorge | Cockpit mit Lücken, Ablaufdaten und direktem Zugang zum Notfallplan | Inventar, Checklisten und Offline-Leitfäden |
 | Putzplan | Heutige Zuständigkeit und nächster Wechsel | Checklisten, Rotation und optionale Verteilungsauswertung |
 | Reminder | Nächste Frist am erkennbaren Objekt | Objektakte, Wiederholungen und Erinnerungsstufen |
 | Haustiere | Tierporträt mit nächster Pflegeaufgabe | Tierartspezifische Akte und Kontakte |
 | WG | Gemeldeter Status je Person, farbige Pinnwand, knappe Vorräte und kurze Abmachungen | Statuswahl pro Person, vollständige Vorräte und Abmachungen im Dialog |
-| Standby | Vorschau für Uhr, Foto oder Kombination | Bewusst gestartetes Vollbild und Rückkehr per Berührung |
-| Schule | Stundenplan mit erkennbarem nächsten Fach | Fächer, Aufgaben-Übersicht mit Packliste, Schulmittel |
+| Standby | Bühne, die genau zeigt, was später an der Wand hängt. Die Uhr wird direkt darauf gewechselt und verschoben, darunter liegen die Fotos als Filmstreifen | „Starten“ lässt die Bühne zum Vollbild wachsen, Rückkehr per Berührung; Feinheiten unter „Gestalten“ |
+| Schule | Schultag als Band, an dessen Fächern Hausaufgaben, Arbeiten und Packsachen hängen, daneben das Hausaufgabenheft. „Alle“ legt die Kinder auf eine gemeinsame Uhrzeit-Achse | Stundenplan der Woche, Fächer mit optionalen Noten, Schulmittel |
 | Training | Nächste Einheit mit direktem Start | Trainingsplan, Aktivitäten und persönliche Verläufe |
 | Studium | Nächste Veranstaltung und nahe Frist | Semesterplan, Fortschritt und Fokus-Timer |
-| Timer | Einstellbare Zeit, Start und laufende Countdowns | Häufige Zeiten im Kontext, Verlauf per Taste |
+| Timer | Zeitscheibe zum Aufziehen; läuft sie, gehört ihr die Seite | Schnellwahlen, eigene Zeiten und „Zuletzt“ daneben |
 | Abfahrten | Abfahrtstafel mit nächster Verbindung und Zeit bis zum Aufbruch | Route, Verkehr und Karte |
-| Wetter | Bewährte aktuelle Wetterlage mit passendem zeitlichem Ausblick | Radar, Wind, Luft und UV |
+| Wetter | Fenster auf den Himmel der gewählten Stunde, durch den Tag gezogen über den Stundenverlauf | Radar, Wind, Luft und UV |
 | Android | Schnellstart über vertraute App-Symbole auf Android | Launcher- und Kiosk-Einstellungen, in der PWA ausgeblendet |
 
-**Entwurf für den Timer.** Beim Drehen eines Zeitreglers ändert sich die große Zeitangabe unmittelbar. Tasten oder direkte Eingabe erlauben präzise Korrekturen. Start und Pause sitzen beim jeweiligen Countdown. Mehrere aktive Timer bleiben unterscheidbar.
+**Timer.** Es gibt genau einen Timer. Die Zeit ist eine Fläche: Eine volle Scheibe ist eine Stunde, weitere Stunden zeigt der äußere Ring. Aufziehen und Loslassen startet, ein Tipp in die Mitte hält an. Läuft ein Timer, lässt sich nur der Griff fassen, und eine neue Zeit ersetzt ihn erst nach Rückfrage. Die letzten zehn Sekunden zählen groß herunter, danach rappelt die Scheibe, bis jemand sie antippt. Widget und Wapp nutzen dieselbe Skala.
 
-**Medikamente.** „Heute“ zeigt eine gemeinsame Tageskassette. Auf dem Tablet liegen die Fächer nebeneinander, mobil in einem zweispaltigen Raster. Die Tageszeit bleibt vollständig lesbar und hat einen eigenen Platz über dem Inhalt und dem Status. Das offene Fach gruppiert die Einnahmen nach Person. Name, Dosis und Uhrzeit bleiben unabhängig von der Illustration lesbar. Erst die bewusste Bestätigung der letzten offenen Einnahme schließt den Deckel. Die Details bleiben stehen, damit ein zweiter Tipp keine andere Person trifft. Wischen und Pfeile wechseln das Datum, „Heute“ führt zurück. Zukünftige Tage dienen ausschließlich der Vorschau. Bedarf und knapper Vorrat erscheinen nur bei Relevanz. „Plan & Vorrat“ bündelt die laufende Pflege. Die Verlaufsanzeige ist separat abschaltbar.
+**Medikamente.** „Heute“ zeigt eine gemeinsame Tageskassette. Auf dem Tablet liegen die Fächer nebeneinander, mobil in einem zweispaltigen Raster. Die Tageszeit bleibt vollständig lesbar und hat einen eigenen Platz über dem Inhalt und dem Status. Das offene Fach gruppiert die Einnahmen nach Person. Name, Dosis und Uhrzeit bleiben unabhängig von der Illustration lesbar. Jedes Mittel liegt als Packung daneben: Tabletten im Blister, Flüssiges in der Flasche mit Pegel, alles andere als Bild. **Auf die Packung drücken bestätigt** ([Zusammenspiel](#zusammenspiel)): Die Dosis springt in ihr Fach, und das Loch entsteht dort, wo der Finger war. Ein sichtbarer Text unter der Packung sagt, was der Druck bewirkt. Danach kommt nichts mehr heraus, es steht die Uhrzeit dort, „Rückgängig“ hat einen eigenen Platz. Der Vorrat erscheint als Datum („Reicht bis Montag, 4. Januar“), bei knappem Vorrat mit Einkaufsliste und Nachfüllen direkt am Mittel. Bei Bedarf zählt die Zeit seit der letzten Gabe, ohne Ampelfarben und ohne Rat zur nächsten. Erst die letzte offene Einnahme schließt den Deckel. Die Details bleiben stehen, damit ein zweiter Tipp keine andere Person trifft. Lebenszeichen und Scherze gibt es hier nicht. Wischen und Pfeile wechseln das Datum, „Heute“ führt zurück. Zukünftige Tage dienen ausschließlich der Vorschau. Bedarf und knapper Vorrat erscheinen nur bei Relevanz. „Plan & Vorrat“ bündelt die laufende Pflege. Die Verlaufsanzeige ist separat abschaltbar.
+
+**Standby.** Bühne und Vollbild zeichnen dieselbe Szene (`Scene.tsx`), die Bühne nur verkleinert. Tippen oder Wischen wechselt die Uhr, Ziehen legt sie in die Ecke oder groß in die Mitte. Ohne Fotos folgt der Hintergrund der Tageszeit (`standbySky.ts`), nachts fast schwarz, immer mit gut lesbarer weißer Schrift. Ein Tipp auf ein Foto zeigt es, das Häkchen entscheidet über die Diashow. Wetter und Termine kommen nur über Provider.
+
+**Zyklus.** Jeder Zyklus ist ein Ring, der aktuelle liegt außen ([Zusammenspiel](#zusammenspiel)). Der Zeiger führt, daneben steht, was in früheren Zyklen um diesen Tag eingetragen war. Es wird nur gezählt: keine Deutung, kein Rat, keine Scherze. Der Tropfen in der Mitte füllt sich beim Hochziehen, Loslassen speichert, „Rückgängig“ steht im Hinweis, ein Tipp öffnet das volle Formular. Er ändert nur die Blutung. Der nächste Beginn ist immer ein Zeitraum aus den eigenen Zyklen, bei weniger als drei mit Spielraum. Phasennamen gibt es nicht. Eisprung und fruchtbare Tage erscheinen nur, wenn sie eingeschaltet sind. Eine Beschwerde ist hervorgehoben, die übrigen bleiben ruhige Punkte. Zyklen unter 18 oder über 60 Tagen stehen in den Zeilen, zählen aber nicht mit. Eine freiwillige PIN schließt das eigene Profil (`PinPad`, `cyclePin.ts`): eigene Ziffern statt Textfeld, Sperre nach zwei Minuten ohne Berührung und wenn der Bildschirm ausgeht. Die PIN ist eine Ausnahme und kein Baustein für andere Wapps.
+
+**Wetter.** Die große Karte ist ein Fenster (`skyWindow.ts`). Es zeigt nur, was die Vorhersage für die gewählte Stunde sagt (`weatherScene.ts`): Sonnenstand, Wolken, Regen, Schnee, Nebel, Gewitter, und auf der Scheibe Tropfen, Beschlag und Eisblumen. Beschlag lässt sich wegwischen, langes Drücken haucht die Scheibe an. Ein Verlauf hinter Temperatur und Text hält beides lesbar. Zeigt das Fenster eine andere Stunde, stehen Tag und Uhrzeit dabei und „Jetzt“ wird zur Taste. Ohne Berührung kommt es nach 25 Sekunden zur Ruhe. Die Kacheln bewegen sich nur, wenn sich ihr Wert ändert. Bei reduzierter Bewegung bleibt ein stehendes Bild.
 
 ## 9. Entwurf und Abnahme
 
 **Schritt 0 · Persona zuerst (Wer & Was):** Vor dem Entwurf die funktionale Persona unter `specs/personas/<id>.md` gemäß [specs/personas.md](specs/personas.md) prüfen (bzw. bei einer neuen Wapp zuerst anlegen). Die Persona definiert Anwender, Kern-Erwartungen, Ausdrückliche Nicht-Erwartungen, Diskretion und Prüfszenarien; die dortige Geräteperspektive (Wand-Tablet vs. Smartphone) hilft als nicht-führende Orientierung für Screen-gerechte Layouts ohne künstliche Funktionssperren.
 
-**Vor der Umsetzung** die folgenden neun Fragen (das **Wie**) knapp im Entwurf, in der Aufgabe oder im Pull Request beantworten. Vorhandene Produktentscheidungen übernehmen. Bei kleinen Änderungen genügen die betroffenen Punkte.
+**Vor der Umsetzung** die folgenden zehn Fragen (das **Wie**) knapp im Entwurf, in der Aufgabe oder im Pull Request beantworten. Vorhandene Produktentscheidungen übernehmen. Bei kleinen Änderungen genügen die betroffenen Punkte.
 
 1. Welche Aufgabe erfüllt die Wapp, für wen und in welchem Nutzungskontext?
 2. Was erkennt man beim ersten Blick und was kann man sofort tun?
@@ -321,6 +376,7 @@ Die folgende Übersicht zeigt, wie die Regeln je nach Aufgabe zu unterschiedlich
 7. Was hilft im Blickfeld, was liegt hinter einer Aktion und wie kommt man zurück?
 8. Wie nutzt die Ansicht zusätzlichen Platz und was bleibt auf dem Smartphone sichtbar?
 9. Welches kleine Detail macht die Wapp unverwechselbar und welchen Nutzen hat es?
+10. Is it fun to use? Welche Handlung kommt am häufigsten vor und warum macht man sie gern noch einmal? Zeigt die Ansicht dieselbe Sache zweimal, gibt es ein [Zusammenspiel](#zusammenspiel)?
 
 **Entwürfe und Referenzen.** Die folgenden fünf Bereiche lassen sich direkt im Repository mit Screenshots und lauffähigen Beispielen pflegen. Paper ist optional. Erst die Struktur mit realistischen Beispielinhalten klären, danach Farbe und Bewegung prüfen. Eine kurze Notiz am Entwurf beschreibt die Geste, den Folgezustand und den Rückweg.
 
@@ -338,6 +394,7 @@ Prüftiefe nach Risiko wählen: Bei lokalen Änderungen die betroffenen Abläufe
 
 - [ ] Der erste Blick beantwortet die Hauptfrage. Auf dem typischen Wand-Tablet sind Kern und Hauptaktion ohne Seitenscrollen erreichbar. Zusätzliche Inhalte helfen nachweisbar bei der Aufgabe.
 - [ ] Rahmen, Personenbezug, erste aktive Funktion, direkter Einstieg und Rückweg funktionieren. Privates bleibt auch auf gemeinsam genutzten Flächen geschützt.
+- [ ] Is it fun to use? Die häufigste Aufgabe wurde dreimal hintereinander wirklich ausgeführt, auf dem Tablet und auf dem Handy. Sie antwortet sofort, zeigt das Geschaffte und nervt nicht (siehe [Prüffrage](#1-gemeinsamer-rahmen-eigener-charakter)).
 - [ ] Die Wapp behält ihren Charakter. Gesten haben Alternativen. Fokus, Touch-Ziele, Rückmeldungen und reduzierte Bewegung sind geprüft.
 - [ ] Große und kleine Ansichten mit realistischen Daten prüfen, etwa 1440 × 900, 1280 × 800, 1024 × 768, 390 × 844 und 360 px Breite. Quer- und Hochformat, geringe Höhe und lange deutsche wie englische Texte berücksichtigen.
 - [ ] Bei Änderungen am Tablet-Kopf gegen die [Tablet Design Patterns](#tablet-design-patterns) prüfen. „Alle“, helle und dunkle Personenfarben, Mehrfachauswahl und den Wechsel ins kompakte Menü prüfen. Beim Personenwechsel bleibt der aktive Tab neutral erhaben und die Hauptaktion im Stilakzent. Beim Tabwechsel bleibt die Personenauswahl erhalten.

@@ -13,6 +13,7 @@ Lies [AGENTS.md](../../../AGENTS.md), [specs/personas.md](../../../specs/persona
 ## 1. Ist-Zustand und Aufgabe
 
 - Prüfe zuerst die funktionale Persona (`specs/personas/<id>.md`): Wer nutzt die Wapp, welche Kern-Erwartungen und Prüfszenarien müssen sitzen, und welche **Ausdrücklichen Nicht-Erwartungen** dürfen nicht verletzt werden? Ergänze danach die gestalterischen Entwurfsfragen aus §9 und ermittle betroffene Wapp, Widgets, Einstellungen und weitere Einstiege im Code.
+- Beantworte bei jeder Wapp ausdrücklich: **Is it fun to use?** Führe die häufigste Aufgabe dreimal hintereinander aus und halte fest, was Freude macht, was bremst und was beim dritten Mal nervt ([Prüffrage](../../../DESIGN_SYSTEM.md#1-gemeinsamer-rahmen-eigener-charakter)). Zeigt eine Ansicht dieselben Dinge zweimal, prüfe, ob daraus ein [Zusammenspiel](../../../DESIGN_SYSTEM.md#zusammenspiel) wird.
 - Zeige dieselbe Aufgabe mit reproduzierbaren, fiktiven Daten in der echten App. Ausgangspunkt: Wally hell, 1280 × 800 und 390 × 844. Ergänze je nach Risiko schmale und flache Fenster, andere Stile, Sprachen und Modi. Keine persönlichen Daten, echten Schlüssel oder externen Übertragungen für Entwürfe verwenden.
 - Spiele den Weg vom Einstieg bis zur Rückkehr durch. Vergleiche Wapp und Widgets einschließlich Bearbeitung sowie relevante Kalender-, Sprach- und Benachrichtigungswege. Prüfe die [Fachregeln](../../../specs/engineering.md#fachlogik-und-datenschutz) auch bei leerer Freigabe, Personenwechsel, Doppeltipp und Unterbrechung. Miss Innenflächen und betätige die sichtbaren Ziele.
 

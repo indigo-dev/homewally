@@ -3,7 +3,8 @@ import { useEffect, useMemo, useRef, useState, type MutableRefObject } from 'rea
 import { t, useLanguage } from '../i18n';
 import { rangeFor } from '../lib/dates';
 import { useToday } from '../lib/clock';
-import { proxyOf, useEvents } from '../lib/events';
+import { useEvents } from '../lib/events';
+import { proxyOf } from '../lib/icsFetch';
 import { haptic, type HapticPattern } from '../lib/haptics';
 import { playSound, type SoundName } from '../lib/sounds';
 import { capabilities } from '../native/platform';

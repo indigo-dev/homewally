@@ -25,6 +25,7 @@ import { t } from '../i18n';
 const hhmm = (min: number) => `${String(Math.floor(min / 60) % 24).padStart(2, '0')}:${String(min % 60).padStart(2, '0')}`;
 
 const FEATURE_ICONS: Record<SchoolFeatureId, string> = {
+  overview: '🎒',
   timetable: '📅',
   teachers: '👩‍🏫',
   tasks: '📝',
@@ -61,6 +62,8 @@ export function TimetableSettingsContent() {
 
   const featureMeta = (id: SchoolFeatureId): { label: string; hint: string } => {
     switch (id) {
+      case 'overview':
+        return { label: t('schoolOverview.tab'), hint: t('settings.school.featureHints.overview') };
       case 'timetable':
         return { label: t('schoolExtras.tabTimetable'), hint: t('settings.school.featureHints.timetable') };
       case 'teachers':
@@ -127,16 +130,32 @@ export function TimetableSettingsContent() {
             onMoveTo={moveFeatureToIndex}
           />
         </Group>
+        <Group title={t('schoolOverview.tab')}>
+          <div className="set-card">
+            {(['tasks', 'pack'] as const).map((id) => {
+              const label = id === 'tasks' ? t('schoolOverview.agenda') : t('schoolExtras.packToggle');
+              return (
+                <Row key={id} label={label} hint={featureMeta(id).hint}>
+                  <Switch checked={features[id]} onChange={(on) => setFeatureEnabled(id, on)} label={label} />
+                </Row>
+              );
+            })}
+            {features.tasks && (
+              <Row label={t('settings.school.homeworkCalendar')} hint={t('settings.school.homeworkCalendarHint')}>
+                <Switch
+                  checked={schoolSettings.homeworkInCalendar}
+                  onChange={(homeworkInCalendar) => updateSchoolSettings({ homeworkInCalendar })}
+                  label={t('settings.school.homeworkCalendar')}
+                />
+              </Row>
+            )}
+          </div>
+        </Group>
         {isSchoolSubjectsEnabled(schoolSettings) && (
           <Group title={t('schoolExtras.tabGrades')}>
             <div className="set-card">
-              {(['teachers', 'pack', 'grades'] as const).map((id) => {
-                const label =
-                  id === 'teachers'
-                    ? t('schoolExtras.allTeachersTitle')
-                    : id === 'grades'
-                      ? t('schoolExtras.marksToggle')
-                      : t('schoolExtras.packToggle');
+              {(['teachers', 'grades'] as const).map((id) => {
+                const label = id === 'teachers' ? t('schoolExtras.allTeachersTitle') : t('schoolExtras.marksToggle');
                 return (
                   <Row key={id} label={label} hint={featureMeta(id).hint}>
                     <Switch checked={features[id]} onChange={(on) => setFeatureEnabled(id, on)} label={label} />

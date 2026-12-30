@@ -4,7 +4,7 @@ import { t } from '../../i18n';
 import { boardNotes, flatshareResidents, presenceSummary, flatshareStore, PRESENCE_EMOJI, type FlatshareState } from '../../lib/flatshare';
 import { usePersisted } from '../../lib/persisted';
 import { useMiniApps } from '../../modules/miniAppsStore';
-import { noteStyle } from '../../pinboard/layout';
+import { noteStyle } from '../../lib/noteStyle';
 import { useStore } from '../../store';
 import type { Member } from '../../types';
 import { Empty, Head, useDash, type WidgetProps } from './shared';

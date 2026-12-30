@@ -10,7 +10,8 @@ import {
 } from 'react';
 import { useStore } from '../store';
 import { addDays, dayKey, startOfDay } from '../lib/dates';
-import { proxyOf, useEvents } from '../lib/events';
+import { useEvents } from '../lib/events';
+import { proxyOf } from '../lib/icsFetch';
 import { useHolidayMarks } from '../lib/holidays';
 import { useSessionTab, useSize, writeSessionTab } from '../lib/hooks';
 import { usePinboardNotes } from '../lib/pinboard';
@@ -817,7 +818,7 @@ export function Dashboard({ reloadKey, editing, onEditing, openModule, startFram
       requestTraining('next');
     }
     if (mod === 'timetable' && deviceMemberId && members.some((m) => m.id === deviceMemberId && m.timetable)) {
-      requestTimetable([deviceMemberId]);
+      requestTimetable([deviceMemberId], 'overview');
     }
     if (mod === 'cleaning') requestCleaning(orderedCleaningTasks(cleaningStore.get().tasks, new Date())[0]?.task.id);
     if (mod === 'pets') requestPetTask(petCareRows(scopedPets(petsStore.get(), miniApps.builtInMembers?.pets), new Date())[0]?.task.id);

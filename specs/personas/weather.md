@@ -22,6 +22,7 @@ Wetter beantwortet im Vorbeigehen die wichtigste Frage vor dem Verlassen des Hau
 
 ## 4. Kern-Erwartungen
 - **Antwort in drei Sekunden:** Aktuelles Wetter (inkl. gefühlter Temperatur), klarer stündlicher Tagesverlauf und übersichtliche Vorschau für die kommenden Tage.
+- **Den Tag durchgehen:** Man kann den Tag in einer Bewegung durchfahren und sieht dabei, wann Sonne, Regen, Schnee oder Nebel kommen. Es ist immer erkennbar, ob gerade jetzt oder eine andere Stunde gezeigt wird, und der Weg zurück ist sofort da.
 - **Verständliches Regenradar:** Klar markierter eigener Ort, flüssiger zeitlicher Verlauf (vergangene Minuten und nächste Stunden), damit man Zugrichtung und Timing von Schauern intuitiv erkennt. Fehlen für einen Ort Radardaten, wird das klar gesagt statt „trocken“ vorzutäuschen.
 - **Alltagsrelevante Kennzahlen statt Zahlenwüste:** Temperatur, Regenwahrscheinlichkeit/-menge, Wind und echte Wetterwarnungen sind deutlich wichtiger als Nebenwerte.
 - **Ehrliche Aktualität:** Klare Angabe, wann die Daten zuletzt aktualisiert wurden, sowie ruhige Rückmeldung bei fehlender Internetverbindung.
@@ -31,6 +32,7 @@ Wetter beantwortet im Vorbeigehen die wichtigste Frage vor dem Verlassen des Hau
 - **Kein Profi-Wetterdienst:** Keine Isobaren-Karten, Wettermodell-Vergleiche, Taupunkt-Kurven, Luftdruck-Archive oder stündliche 14-Tage-Tabellen.
 - **Keine Nachrichten- und Werbe-Schleuder:** Keine Clickbait-Schlagzeilen („Hammer-Wetter am Wochenende!“), keine Werbebanner, keine Videos, keine Abo-Hinweise.
 - **Kein Dauer-Tracking:** Keine permanente GPS-Standortverfolgung im Hintergrund – ein grob hinterlegter Wohnort reicht im Haushalt vollständig aus.
+- **Kein Wetter-Kino:** Das Bild zeigt nur, was die Vorhersage sagt. Es bewegt sich nicht den ganzen Tag vor sich hin und erschwert nie das Ablesen.
 - **Keine träge Karten-Akrobatik:** Das Regenradar darf nicht sekundenlang hängen oder nur mit feinmotorischen Zwei-Finger-Gesten sinnvoll nutzbar sein.
 
 ## 6. Vertrauen, Rollen & Diskretion

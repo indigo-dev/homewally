@@ -1,7 +1,7 @@
 import { nativeRequest } from '../native/http';
 import { capabilities } from '../native/platform';
 import type { Member } from '../types';
-import type { Proxy } from './events';
+import type { Proxy } from './icsFetch';
 import type { Expense, FinancePerson, FinanceData, ExpenseGroup } from './finance';
 import { isRecord } from './persisted';
 

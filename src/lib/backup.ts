@@ -9,7 +9,8 @@ import { birthdaySettingsStore, birthdays } from './birthdays';
 import { medsStore } from './meds';
 import { schoolExtrasStore, schoolSettingsStore } from './schoolExtras';
 import { sanitizeWasteSettings, wasteSettingsStore, wasteStore } from './waste';
-import { cycleSettingsStore, cycleStore } from './cycle';
+import { cycleSettingsStore, cycleStore, sanitizeCycleState } from './cycle';
+import { cyclePinStore } from './cyclePin';
 import { mealsSettingsStore, mealsStore } from './meals';
 import { trainingSettingsStore, trainingStore } from './training';
 import { studySettingsStore, studyStore } from './study';
@@ -116,8 +117,19 @@ function portableWasteSettings(raw: unknown) {
   return { showInCalendar, remindEveningBefore, remindTime, defaultView, assignMembers };
 }
 
-/** Builds a complete backup snapshot: config (family, calendars, timetables, school, settings) + all module data. */
-export function buildBackup(cfg: AppConfig) {
+/** People whose cycle data are protected by a PIN and would be missing in a backup without it. */
+export function protectedCycleMembers(cfg: AppConfig) {
+  const pins = cyclePinStore.get();
+  const withData = new Set(cycleStore.get().logs.map((l) => l.memberId));
+  return cfg.members.filter((m) => pins[m.id] && withData.has(m.id));
+}
+
+/**
+ * Builds a complete backup snapshot: config (family, calendars, timetables, school, settings) + all module data.
+ * Cycle data behind a PIN only go in for the people in `opened`; the PIN itself never does.
+ */
+export function buildBackup(cfg: AppConfig, opened: ReadonlySet<string> = new Set()) {
+  const pins = cyclePinStore.get();
   const voice = getVoiceSettings();
   // Never export the proxy access key (secret credential belonging to the local device/worker).
   const portableCfg: AppConfig = { ...cfg, settings: { ...cfg.settings, proxyKey: '' } };
@@ -137,7 +149,7 @@ export function buildBackup(cfg: AppConfig) {
       schoolSettings: schoolSettingsStore.get(),
       waste: wasteStore.get(),
       wasteSettings: portableWasteSettings(wasteSettingsStore.get()),
-      cycle: cycleStore.get(),
+      cycle: { logs: cycleStore.get().logs.filter((l) => !l.memberId || !pins[l.memberId] || opened.has(l.memberId)) },
       cycleSettings: cycleSettingsStore.get(),
       meals: mealsStore.get(),
       mealsSettings: mealsSettingsStore.get(),
@@ -196,12 +208,12 @@ export function buildBackup(cfg: AppConfig) {
 const BACKUP_MIME_TYPE = 'application/json';
 
 /** Saves the backup in a system picker when available, with a browser download as fallback. */
-export async function exportBackup(cfg: AppConfig): Promise<boolean> {
+export async function exportBackup(cfg: AppConfig, opened?: ReadonlySet<string>): Promise<boolean> {
   const d = new Date();
   const stamp = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
   const fileName = `${t('settings.backup.fileName')}-${stamp}.json`;
 
-  return saveTextDocument(fileName, BACKUP_MIME_TYPE, () => JSON.stringify(buildBackup(cfg), null, 2));
+  return saveTextDocument(fileName, BACKUP_MIME_TYPE, () => JSON.stringify(buildBackup(cfg, opened), null, 2));
 }
 
 /** Parses a backup object. Older config-only backups (without `data`) remain fully supported. */
@@ -330,7 +342,15 @@ function restoreBackup(backup: BackupPayload, replaceConfig: (cfg: AppConfig) =>
     const { icsUrl, icsLastSyncedAt } = wasteSettingsStore.get();
     wasteSettingsStore.restore({ ...portableWasteSettings(d.wasteSettings), icsUrl, icsLastSyncedAt });
   }
-  if ('cycle' in d) cycleStore.restore(d.cycle);
+  if ('cycle' in d) {
+    // A backup made without the PIN has nothing for that person. That must not delete what is protected here.
+    const incoming = sanitizeCycleState(d.cycle).logs;
+    const pins = cyclePinStore.get();
+    const known = new Set(incoming.map((l) => l.memberId));
+    const members = new Set(backup.config.members.map((m) => m.id));
+    const kept = cycleStore.get().logs.filter((l) => l.memberId && pins[l.memberId] && members.has(l.memberId) && !known.has(l.memberId));
+    cycleStore.restore({ logs: [...incoming, ...kept] });
+  }
   if ('cycleSettings' in d) cycleSettingsStore.restore(d.cycleSettings);
   if ('meals' in d) mealsStore.restore(d.meals);
   if ('mealsSettings' in d) mealsSettingsStore.restore(d.mealsSettings);

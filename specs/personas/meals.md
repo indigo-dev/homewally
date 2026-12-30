@@ -23,11 +23,11 @@
 - **Smartphone:** Spontanes Prüfen und Eintragen unterwegs (z. B. im Supermarkt) sowie entspanntes Wochenplanen oder Sammeln eigener Lieblingsgerichte auf dem Sofa.
 
 ## 4. Kern-Erwartungen
-- **Woche auf einen Blick:** Der heutige Tag sticht sofort hervor, die kommenden Tage sind im Vorbeigehen erfassbar – optional ergänzt um lebensnahe Hinweise (z. B. wer kocht, „Reste“, „Auswärts“).
+- **Heute und morgen zuerst:** Die meisten planen und kaufen für ein bis zwei Tage, nicht für eine ganze Woche. Der heutige Tag sticht sofort hervor, die kommenden Tage sind im Vorbeigehen erfassbar – optional ergänzt um lebensnahe Hinweise (z. B. wer kocht, „Reste“, „Auswärts“).
 - **Reibungsfreies Eintragen:** Ein Gericht lässt sich in Sekunden als schlichter Freitext („Tomatensuppe & Brot“) anlegen oder aus einer wachsenden Sammlung eigener Lieblingsgerichte wählen.
 - **Schmerzfreies Umplanen:** Mahlzeiten zwischen Tagen tauschen, verschieben, leeren oder als Restetag markieren gelingt mit wenigen Handgriffen, ohne den übrigen Plan durcheinanderzubringen.
 - **Zutaten direkt weiterverwenden:** Zu geplanten Gerichten gehörende Zutaten lassen sich gesammelt für den Einkauf zusammenführen – mit der Möglichkeit, bereits Vorhandenes (z. B. Nudeln, Öl, Gewürze) vor dem Übernehmen auszuschließen.
-- **Unvollständigkeit ist normal:** Auch ein Plan, der nur vier Abendessen abdeckt, wirkt sinnvoll und aufgeräumt – ohne Pflicht, jede Woche lückenlos von Frühstück bis Snack auszufüllen.
+- **Freie Tage sind normal:** Ein Tag ohne geplantes Essen wirkt nie wie ein Fehler oder eine Lücke, sondern lädt höchstens zu einer Idee ein. Auch ein Plan, der nur vier Abendessen abdeckt, wirkt sinnvoll und aufgeräumt – ohne Pflicht, jede Woche lückenlos von Frühstück bis Snack auszufüllen.
 - **Kurzer Hinweis im Haushaltsüberblick:** Das heutige Essen lässt sich schon auf der gemeinsamen Startansicht erfassen, ohne die Wapp erst öffnen zu müssen.
 
 ## 5. Ausdrückliche Nicht-Erwartungen

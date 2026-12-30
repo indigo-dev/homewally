@@ -36,6 +36,17 @@ export interface TodoRequest {
   due?: string;
 }
 
+/** "Mathe Seite 42 Nummer 1 bis 4" */
+export interface HomeworkRequest {
+  subject: string;
+  /** what to do, without the subject */
+  task: string;
+  /** names as spoken, or EVERYONE; empty = nobody named */
+  members: string[];
+  /** YYYY-MM-DD, only if a day was named – otherwise the timetable knows */
+  due?: string;
+}
+
 /** "Müll rausbringen ist erledigt" */
 export interface CheckTodoRequest {
   text: string;
@@ -178,7 +189,7 @@ export interface ShowRequest {
   dashboardScreen?: 'previous' | 'next';
   financeTab?: 'allowance' | 'chores' | 'expenses';
   prepView?: 'blackout' | 'inventory';
-  schoolView?: 'subjects' | 'tasks' | 'pack' | 'supplies' | 'timetable';
+  schoolView?: 'overview' | 'subjects' | 'tasks' | 'pack' | 'supplies' | 'timetable';
   trainingView?: 'plan' | 'next';
   petView?: 'care' | 'profiles';
   studyView?: 'schedule' | 'deadlines' | 'focus';
@@ -195,6 +206,7 @@ export interface Command {
   /** empty the whole shopping list */
   clearShopping: boolean;
   addTodos: TodoRequest[];
+  addHomework: HomeworkRequest[];
   checkTodos: CheckTodoRequest[];
   checkCleaning: CheckCleaningRequest[];
   checkReminders: CheckReminderRequest[];
@@ -239,6 +251,8 @@ export interface VoiceContext {
   pantry: string[];
   /** texts of the open to-dos (to check one off by name) */
   todos?: string[];
+  /** subjects in the children's timetables; missing while the homework book is off */
+  schoolSubjects?: string[];
   /** titles of active cleaning chores (to check one off by name) */
   cleaningTasks?: string[];
   /** active long-term reminders (e.g. "Wohnwagen: Gasprüfung (2026-06-15)") */
@@ -287,6 +301,14 @@ export const ACTION_ARGUMENTS = {
       type: 'object',
       properties: { text: { type: 'string' }, members: NAMES, due: DATE },
       required: ['text'],
+    },
+  },
+  addHomework: {
+    type: 'array',
+    items: {
+      type: 'object',
+      properties: { subject: { type: 'string' }, task: { type: 'string' }, members: NAMES, due: DATE },
+      required: ['subject', 'task'],
     },
   },
   checkTodos: {
@@ -428,8 +450,8 @@ export const ACTION_ARGUMENTS = {
       },
       schoolView: {
         type: 'string',
-        enum: ['subjects', 'tasks', 'pack', 'supplies', 'timetable'],
-        description: 'School only: subjects and grades, tasks and exams, packing, school supplies or timetable',
+        enum: ['overview', 'subjects', 'tasks', 'pack', 'supplies', 'timetable'],
+        description: 'School only: overview of the school day, subjects and grades, tasks and exams, packing, school supplies or timetable',
       },
       members: {
         ...NAMES,
@@ -485,6 +507,7 @@ function germanPrompt(ctx: VoiceContext): string {
     `Wetter-Orte (der erste ist Zuhause): ${list(ctx.places, 'keine')}.`,
     `Artikel im Vorrat der Einkaufsliste: ${list(ctx.pantry, 'keine')}.`,
     `Offene To-dos: ${quoted(ctx.todos ?? [], 'keine')}.`,
+    ...(ctx.schoolSubjects?.length ? [`Schulfächer: ${list(ctx.schoolSubjects, 'keine')}.`] : []),
     ...(ctx.cleaningTasks?.length ? [`Putzplan-Aufgaben: ${quoted(ctx.cleaningTasks, 'keine')}.`] : []),
     ...(ctx.reminders?.length ? [`Langfristige Reminder: ${quoted(ctx.reminders, 'keine')}.`] : []),
     ...(ctx.petTasks?.length ? [`Haustier-Pflegeaufgaben: ${quoted(ctx.petTasks, 'keine')}.`] : []),
@@ -494,7 +517,7 @@ function germanPrompt(ctx: VoiceContext): string {
     ...(ctx.miniApps?.length ? [`Installierte HomeWally Wally Apps (Wapps): ${list(ctx.miniApps, 'keine')}.`] : []),
     '',
     'Es gibt drei Arten von Bitten – halte sie streng auseinander:',
-    '1. ÄNDERN (Einkaufsliste, Pinnwand/To-dos, lokaler Familienkalender, Geburtstagskalender, Timer starten)',
+    '1. ÄNDERN (Einkaufsliste, Pinnwand/To-dos, Hausaufgabenheft, lokaler Familienkalender, Geburtstagskalender, Timer starten)',
     '2. FRAGEN ("was steht …", "welche …", "wie wird …", "lies … vor", "was hat …"): Antwort wird vorgelesen, nichts geöffnet.',
     '3. ZEIGEN ("zeig …", "öffne …", "geh in …", "wechsle zu …", "starte <Spiel>", "spiel …"): nur die Anzeige wechseln, nichts vorlesen.',
     'Nur wenn ausdrücklich beides verlangt wird ("zeig mir die Einkaufsliste und lies sie vor"), FRAGEN und ZEIGEN füllen.',
@@ -516,6 +539,9 @@ function germanPrompt(ctx: VoiceContext): string {
     '- clearShopping: true, wenn die gesamte Einkaufsliste geleert werden soll ("leere die Einkaufsliste", "lösch alles von der Einkaufsliste").',
     '- addTodos: neue Aufgaben und Zettel für die Pinnwand ("erinnere Jan …", "auf die Pinnwand", "auf die To-do-Liste"). text kurz und als Aufgabe formuliert.',
     '  due nur bei genanntem Tag.',
+    '- addHomework: Hausaufgaben ins Hausaufgabenheft eintragen ("Mathe Seite 42 Nummer 1 bis 4", "Lena hat in Englisch Vokabeln Seite 12 auf", "Deutsch Arbeitsblatt fertig machen bis Montag"). NICHT addTodos verwenden.',
+    '  subject = Schulfach, möglichst in der Schreibweise oben. task = kurz, ohne Fach und ohne Person; Seiten und Nummern so: "S. 42 Nr. 1–4". Mehrere Seiten oder Nummern eines Fachs bleiben ein Eintrag.',
+    '  members nur, wenn ein Kind genannt wurde. due nur bei ausdrücklich genanntem Tag, NIE selbst ausrechnen oder erfragen – ohne due nimmt die App die nächste Stunde des Fachs. Fehlt Fach oder Aufgabe, nachfragen.',
     '- checkTodos: erledigte Aufgaben ("Müll rausbringen ist erledigt") – text möglichst genau wie bei den offenen To-dos.',
     '- checkCleaning: erledigte Putzplan-Aufgaben ("Küche ist geputzt", "Bad putzen als erledigt markieren", "Ich habe gestaubsaugt") – task möglichst wie bei den Putzplan-Aufgaben, members falls genannt.',
     '- checkReminders: erledigte langfristige Reminder ("Zahnreinigung ist erledigt", "Wohnwagen Gasprüfung abhaken", "TÜV ist gemacht") – query möglichst wie bei den Remindern.',
@@ -547,7 +573,7 @@ function germanPrompt(ctx: VoiceContext): string {
     '  ("zeig mir den Stundenplan von Jan" → module "timetable", members ["Jan"]).',
     '  Studium: show.module "study", studyView "schedule" für Studienplan, "deadlines" für Fristen oder "focus" für Lernfokus. Nur öffnen, nichts abschließen oder starten.',
     '  Training: show.module "training", trainingView "plan" für Wochenplan, "next" für nächste Einheit. Nur öffnen, keine Messwerte vorlesen oder Einheiten abschließen.',
-    '  Schule: show.module "timetable", schoolView "subjects" für Fächer, Lehrer und Noten, "tasks" für Hausaufgaben und Arbeiten, "pack" für Packhinweise, "supplies" für Schulmittel, "timetable" für Stundenplan. Nur öffnen, keine Noten vorlesen oder ändern.',
+    '  Schule: show.module "timetable", schoolView "overview" für den Schul-Überblick, "subjects" für Fächer, Lehrer und Noten, "tasks" für Hausaufgabenheft und Arbeiten, "pack" für Ranzen und Packliste, "supplies" für Schulmittel, "timetable" für den Stundenplan der Woche. Nur öffnen, keine Noten vorlesen oder ändern.',
     '  Kalender: view day (Tag), days (mehrere Tage), week (Woche), month (Monat), year (Jahr), agenda (Liste);',
     '  date = ein Tag im gewünschten Zeitraum ("geh zum nächsten Monat" → view "month", date im nächsten Monat).',
     '  Ohne genannte Ansicht oder Datum view/date weglassen.',
@@ -594,6 +620,7 @@ function englishPrompt(ctx: VoiceContext): string {
     `Weather places (the first one is home): ${list(ctx.places, 'none')}.`,
     `Items in the shopping list pantry: ${list(ctx.pantry, 'none')}.`,
     `Open to-dos: ${quoted(ctx.todos ?? [], 'none')}.`,
+    ...(ctx.schoolSubjects?.length ? [`School subjects: ${list(ctx.schoolSubjects, 'none')}.`] : []),
     ...(ctx.cleaningTasks?.length ? [`Cleaning chores: ${quoted(ctx.cleaningTasks, 'none')}.`] : []),
     ...(ctx.reminders?.length ? [`Long-term reminders: ${quoted(ctx.reminders, 'none')}.`] : []),
     ...(ctx.petTasks?.length ? [`Pet care tasks: ${quoted(ctx.petTasks, 'none')}.`] : []),
@@ -603,7 +630,7 @@ function englishPrompt(ctx: VoiceContext): string {
     ...(ctx.miniApps?.length ? [`Installed HomeWally Wally Apps (Wapps): ${list(ctx.miniApps, 'none')}.`] : []),
     '',
     'There are three kinds of request – keep them strictly apart:',
-    '1. CHANGE (shopping list, pinboard/to-dos, local family calendar, birthdays calendar, start timers)',
+    '1. CHANGE (shopping list, pinboard/to-dos, homework book, local family calendar, birthdays calendar, start timers)',
     '2. ASK ("what\'s on …", "which …", "how will …", "read … out", "what does … have"): the answer is read aloud, nothing is opened.',
     '3. SHOW ("show …", "open …", "go to …", "switch to …", "start <game>", "play …"): only change the screen, read nothing aloud.',
     'Fill both ASK and SHOW only if both are asked for explicitly ("show me the shopping list and read it out").',
@@ -625,6 +652,9 @@ function englishPrompt(ctx: VoiceContext): string {
     '- clearShopping: true when the entire shopping list should be emptied ("clear the shopping list", "empty the shopping list").',
     '- addTodos: new tasks and pinboard notes ("remind Jan …", "put … on the pinboard", "put … on the to-do list"). text short and phrased as a task.',
     '  due only if a day is mentioned.',
+    '- addHomework: put homework into the homework book ("maths page 42 numbers 1 to 4", "Lena has English vocabulary page 12", "finish the German worksheet by Monday"). Do NOT use addTodos.',
+    '  subject = school subject, spelled as above if possible. task = short, without subject and person; pages and numbers like "p. 42 no. 1–4". Several pages or numbers of one subject stay one entry.',
+    '  members only if a child was named. due only if a day was named explicitly, NEVER work it out or ask for it – without due the app uses the next lesson of that subject. Ask if the subject or the task is missing.',
     '- checkTodos: tasks that are done ("taking out the rubbish is done") – text as close as possible to the open to-dos.',
     '- checkCleaning: completed cleaning chores ("kitchen is cleaned", "mark vacuuming as done", "I cleaned the bathroom") – task as close as possible to the cleaning chores, members if named.',
     '- checkReminders: completed long-term reminders ("dental cleaning is done", "check off caravan gas inspection", "MOT is done") – query close to the reminders list.',
@@ -656,7 +686,7 @@ function englishPrompt(ctx: VoiceContext): string {
     '  ("show me Jan\'s timetable" → module "timetable", members ["Jan"]).',
     '  Study: show.module "study", studyView "schedule" for study schedule, "deadlines" or "focus". Navigate only, never mark done or start a timer.',
     '  Training: show.module "training", trainingView "plan" for weekly plan, "next" for next workout. Only navigate, never read measurements or complete workouts.',
-    '  School: show.module "timetable", schoolView "subjects" for subjects, teachers and grades, "tasks" for homework and exams, "pack" for packing, "supplies" for school supplies, "timetable" for timetable. Navigation only, never read out or change grades.',
+    '  School: show.module "timetable", schoolView "overview" for the school overview, "subjects" for subjects, teachers and grades, "tasks" for the homework book and exams, "pack" for the school bag and packing list, "supplies" for school supplies, "timetable" for the weekly timetable. Navigation only, never read out or change grades.',
     '  Calendar: view day, days (several days), week, month, year, agenda (list);',
     '  date = a day inside the wanted period ("go to next month" → view "month", date in next month).',
     '  Leave out view/date if none is mentioned.',
@@ -773,7 +803,8 @@ function parseShow(raw: unknown): ShowRequest | undefined {
         : undefined,
     schoolView:
       module === 'timetable' &&
-      (raw.schoolView === 'subjects' ||
+      (raw.schoolView === 'overview' ||
+        raw.schoolView === 'subjects' ||
         raw.schoolView === 'tasks' ||
         raw.schoolView === 'pack' ||
         raw.schoolView === 'supplies' ||
@@ -800,6 +831,9 @@ export function parseCommand(raw: unknown): Command {
   const addTodos = objs(r.addTodos)
     .map((t): TodoRequest => ({ text: str(t.text), members: strs(t.members), due: ymdOr(t.due) }))
     .filter((t) => t.text);
+  const addHomework = objs(r.addHomework)
+    .map((h): HomeworkRequest => ({ subject: str(h.subject), task: str(h.task), members: strs(h.members), due: ymdOr(h.due) }))
+    .filter((h) => h.task);
   const checkTodos = objs(r.checkTodos)
     .map((t): CheckTodoRequest => ({ text: str(t.text), members: strs(t.members) }))
     .filter((t) => t.text);
@@ -882,6 +916,7 @@ export function parseCommand(raw: unknown): Command {
     checkShopping: strs(r.checkShopping),
     clearShopping: r.clearShopping === true,
     addTodos,
+    addHomework,
     checkTodos,
     checkCleaning,
     checkReminders,
@@ -918,6 +953,7 @@ export const isEmpty = (c: Command) =>
   !c.checkShopping.length &&
   !c.clearShopping &&
   !c.addTodos.length &&
+  !c.addHomework.length &&
   !c.checkTodos.length &&
   !c.checkCleaning.length &&
   !c.checkReminders.length &&

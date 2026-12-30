@@ -4,7 +4,8 @@ import { vtItem } from '../lib/transition';
 import type { PinboardNote as Todo } from '../lib/pinboard';
 import { AvatarStack } from '../components/Avatar';
 
-import { dueInfo, noteStyle, noteHeight, noteWidth } from './layout';
+import { dueInfo, noteHeight, noteWidth } from './layout';
+import { noteStyle } from '../lib/noteStyle';
 import { t } from '../i18n';
 
 function noteAgeLabel(createdAt: number, today: Date): string | null {
@@ -24,6 +25,7 @@ export function Note({
   onToggle,
   onOpen,
   resizable,
+  streak,
 }: {
   todo: Todo;
   members: Member[];
@@ -33,6 +35,8 @@ export function Note({
   onToggle: () => void;
   onOpen?: () => void;
   resizable?: boolean;
+  /** a strip of light runs once around the edge */
+  streak?: boolean;
 }) {
   const due = todo.done ? null : dueInfo(todo.due, today);
   const age = !due && !todo.done ? noteAgeLabel(todo.createdAt, today) : null;
@@ -83,6 +87,12 @@ export function Note({
         </span>
       )}
       {resizable && <span className="note-resize" aria-hidden />}
+      {resizable && <span className="note-rim" aria-hidden />}
+      {streak && (
+        <svg className="note-streak" aria-hidden>
+          <rect x="2" y="2" width={noteWidth(size) - 6} height={noteHeight(size) - 6} rx="15" pathLength="100" />
+        </svg>
+      )}
     </div>
   );
 }

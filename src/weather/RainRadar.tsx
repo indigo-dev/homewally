@@ -3,7 +3,7 @@ import 'leaflet/dist/leaflet.css';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { GlyphIcon } from '../components/Icon';
 import { Modal, useModalClose } from '../components/Modal';
-import { attachMapTiles, resolveMapTileConfig, useResolvedDarkMode } from '../departures/mapTiles';
+import { attachMapTiles, resolveMapTileConfig, useResolvedDarkMode } from '../lib/mapTiles';
 import { t, useLanguage } from '../i18n';
 import { fmtTime } from '../lib/dates';
 import { haptic } from '../lib/haptics';

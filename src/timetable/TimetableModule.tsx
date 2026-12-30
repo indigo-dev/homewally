@@ -18,7 +18,8 @@ import { applyTimetableDraft, hasDraftChanges, paintLesson, type TimetableDraft 
 import { onTimetableRequest } from '../lib/timetableNav';
 import { addDays, dayKey, fmt, startOfDay, startOfWeek, fmtHHMM } from '../lib/dates';
 import { useHolidayMarks } from '../lib/holidays';
-import { schoolFreeMap, useLocalEvents } from '../lib/localEvents';
+import { useSourceData } from '../modules/dataSources';
+import '../modules/registerDataSources';
 import {
   minutes,
   newSubject,
@@ -44,7 +45,7 @@ import { OptionGroup } from '../components/OptionGroup';
 import { OverlayToast } from '../components/OverlayToast';
 import { WappToolbar, type ViewTabOption } from '../components/ViewTabs';
 import { parseTimetableIcs } from '../lib/academicIcs';
-import { proxyOf } from '../lib/events';
+import { proxyOf } from '../lib/icsFetch';
 import { useMinute, useToday } from '../lib/clock';
 import {
   defaultSchoolFeature,
@@ -59,9 +60,9 @@ import {
   type SubjectDisplayMode,
 } from '../lib/schoolExtras';
 import { SchoolSuppliesPanel } from './SchoolExtrasPanels';
-import { SchoolTasksPanel } from './SchoolTasksPanel';
+import { SchoolOverview } from './SchoolOverview';
 import { SchoolSubjectsPanel } from './SchoolSubjectsPanel';
-import { SCHOOL_LOOKAHEAD, schoolDayText, type schoolDay } from '../lib/schoolDay';
+import { NO_DAYS_OFF, SCHOOL_LOOKAHEAD, schoolDayText, type schoolDay } from '../lib/schoolDay';
 import { useSchoolDays } from '../lib/useSchoolDays';
 import { t } from '../i18n';
 import './school-day.css';
@@ -115,10 +116,11 @@ export function TimetableModule({
   const { settings: schoolSettings } = useSchoolSettings();
   const visibleFeatures = useMemo(() => visibleSchoolFeatures(schoolSettings), [schoolSettings]);
   const teachersEnabled = isSchoolFeatureEnabled(schoolSettings, 'teachers');
-  const packEnabled = isSchoolFeatureEnabled(schoolSettings, 'pack');
+  const tasksEnabled = isSchoolFeatureEnabled(schoolSettings, 'tasks');
   const [selectedTab, setSchoolTab] = useSessionTab<SchoolFeatureId>('timetable', defaultSchoolFeature(schoolSettings), visibleFeatures);
   const { teachers, dayOverrides = [], upsertDayOverride, removeDayOverride } = useSchoolExtras();
   const [draft, setDraft] = useState<TimetableDraft | null>(null);
+  const [overviewDialog, setOverviewDialog] = useState<'new' | 'history' | null>(null);
   const [pending, setPending] = useState<(() => void) | null>(null);
   const [viewParity, setViewParity] = useState<'A' | 'B' | null>(null);
   const [overrideModal, setOverrideModal] = useState<{ memberId: string; date: string } | null>(null);
@@ -181,9 +183,14 @@ export function TimetableModule({
       onTimetableRequest(({ memberIds, feature = 'timetable' }) => {
         const valid = memberIds.filter((id) => kidIdsRef.current.has(id));
         const subjectsTab = visibleFeatures.includes('grades') ? 'grades' : 'teachers';
-        const target =
-          feature === 'pack' ? (visibleFeatures.includes('tasks') ? 'tasks' : subjectsTab) : feature === 'grades' ? subjectsTab : feature;
-        if ((feature === 'pack' && !packEnabled) || (memberIds.length && !valid.length) || !visibleFeatures.includes(target)) {
+        // Homework and packing are parts of the overview.
+        const part = feature === 'pack' || feature === 'tasks';
+        const target = part ? 'overview' : feature === 'grades' ? subjectsTab : feature;
+        if (
+          (part && !isSchoolFeatureEnabled(schoolSettings, feature)) ||
+          (memberIds.length && !valid.length) ||
+          !visibleFeatures.includes(target)
+        ) {
           setToast({ tone: 'danger', text: t('schoolExtras.unavailable') });
           return;
         }
@@ -192,7 +199,7 @@ export function TimetableModule({
           setSchoolTab(target);
         });
       }),
-    [leaveEditor, packEnabled, setChosen, setSchoolTab, visibleFeatures],
+    [leaveEditor, schoolSettings, setChosen, setSchoolTab, visibleFeatures],
   );
 
   // same logic as the person filter elsewhere: tap = only this child (again = all), long press = add / remove
@@ -207,18 +214,15 @@ export function TimetableModule({
   const kidIds = useMemo(() => kids.map((k) => k.id), [kids]);
   const chosenSet = useMemo(() => new Set(chosen), [chosen]);
 
-  const { events: localList } = useLocalEvents();
   const monday = startOfWeek(addDays(startOfDay(today), today.getDay() === 6 ? 2 : today.getDay() === 0 ? 1 : 0), 1).getTime();
   const range = useMemo(() => ({ start: new Date(monday), end: addDays(new Date(monday), 7) }), [monday]);
   const lookaheadRange = useMemo(() => ({ start: today, end: addDays(today, SCHOOL_LOOKAHEAD) }), [today]);
   const { marks } = useHolidayMarks(range, settings.holidays);
   const { marks: lookaheadMarks } = useHolidayMarks(lookaheadRange, settings.holidays);
-  const { days: schoolDayStatuses, nextSchoolDate } = useSchoolDays(shown, lookaheadMarks, true);
+  const { feed: schoolFeed, days: schoolDayStatuses } = useSchoolDays(shown, lookaheadMarks, true);
   const schoolDayByKidId = useMemo(() => new Map(schoolDayStatuses.map((d) => [d.kid.id, d])), [schoolDayStatuses]);
-  const freeByDay = useMemo(
-    () => schoolFreeMap(localList, range, settings.localCalendarEnabled),
-    [localList, range, settings.localCalendarEnabled],
-  );
+  const { data: daysOff, feed: daysOffFeed } = useSourceData('daysOff', { from: range.start, days: 7 });
+  const freeByDay = daysOff ?? NO_DAYS_OFF;
   const days = useMemo(() => schoolWeek(today, marks), [today, marks]);
   const currentParity = schoolWeekParity(days[0].date);
   const activeParity = viewParity ?? currentParity;
@@ -283,6 +287,8 @@ export function TimetableModule({
 
   const featureLabel = (id: SchoolFeatureId) => {
     switch (id) {
+      case 'overview':
+        return t('schoolOverview.tab');
       case 'timetable':
         return t('schoolExtras.tabTimetable');
       case 'teachers':
@@ -338,6 +344,8 @@ export function TimetableModule({
 
   return (
     <>
+      {schoolFeed}
+      {daysOffFeed}
       <ModuleHeader
         title={t('titles.timetable')}
         onSettings={() => leaveEditor(onSettings)}
@@ -392,19 +400,37 @@ export function TimetableModule({
                   {t('timetable.exceptionBtn')}
                 </button>
               </div>
+            ) : activeTab === 'overview' && tasksEnabled ? (
+              <button type="button" className="btn small" onClick={() => setOverviewDialog('history')}>
+                {t('schoolOverview.history')}
+              </button>
             ) : undefined
           }
-          primary={timetableAction}
+          primary={
+            activeTab === 'overview' && tasksEnabled
+              ? { label: t('schoolOverview.add'), onClick: () => setOverviewDialog('new') }
+              : timetableAction
+          }
         />
       )}
       {activeTab === 'supplies' ? (
         <main className="sx-supplies-stage" ref={scrollRef} data-vt-section>
           <SchoolSuppliesPanel key={selectionKey} kids={shown} selectedKidId={active?.id} />
         </main>
-      ) : activeTab === 'tasks' ? (
-        <main className="sx-view" ref={scrollRef} data-vt-section>
-          <SchoolTasksPanel key={selectionKey} kids={shown} selectedKidId={active?.id} dateFor={nextSchoolDate} />
-        </main>
+      ) : activeTab === 'overview' ? (
+        <SchoolOverview
+          key={selectionKey}
+          kids={shown}
+          marks={lookaheadMarks}
+          dialog={overviewDialog}
+          onDialog={setOverviewDialog}
+          onSelectKid={(id) => setChosen([id])}
+          onOpenSubjects={
+            visibleFeatures.includes('grades') || visibleFeatures.includes('teachers')
+              ? () => setSchoolTab(visibleFeatures.includes('grades') ? 'grades' : 'teachers')
+              : undefined
+          }
+        />
       ) : activeTab === 'grades' || activeTab === 'teachers' ? (
         <main className="sx-view" ref={scrollRef} data-vt-section>
           <SchoolSubjectsPanel key={selectionKey} kids={shown} />

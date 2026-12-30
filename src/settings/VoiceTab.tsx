@@ -154,6 +154,11 @@ export const VOICE_COMMAND_GROUPS: readonly CommandGroupDef[] = [
     titleKey: 'settings.voice.commands.timetable.title',
     schoolOnly: true,
     items: [
+      {
+        id: 'homework',
+        labelKey: 'settings.voice.commands.timetable.homework.label',
+        exampleKey: 'settings.voice.commands.timetable.homework.example',
+      },
       { id: 'ask', labelKey: 'settings.voice.commands.timetable.ask.label', exampleKey: 'settings.voice.commands.timetable.ask.example' },
       {
         id: 'subjects',

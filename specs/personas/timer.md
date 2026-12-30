@@ -24,6 +24,8 @@
 ## 4. Kern-Erwartungen
 - **Ein klarer Fokus-Timer ohne Verwechslung:** Genau ein aktiver Timer steht groß und eindeutig im Mittelpunkt – kein unruhiges Parallel-Chaos.
 - **Sofortiger Start ohne Hürden:** Eine gewünschte Dauer lässt sich direkt am Drehrad oder über passende Schnellwahlen (Küche, Fokus, Familie) ohne Pflichtname starten.
+- **Zeit sehen statt ausrechnen:** Auch Kinder, die noch keine Uhr lesen, erkennen auf einen Blick, ob noch viel oder wenig Zeit bleibt.
+- **Eigene Gewohnheiten:** Zeiten, die in diesem Haushalt immer wieder vorkommen, lassen sich mit Namen merken und mit einem Griff starten.
 - **Klare Fernlesbarkeit:** Auch aus zwei Metern Entfernung ist sofort erkennbar, wie viel Zeit verbleibt und wann der Timer endet.
 - **Flexible Bedienung während des Laufs:** Pausieren, Fortsetzen, direktes Verlängern/Verkürzen am Drehrad oder per Stufen-Tasten, Abbrechen (mit Schutz vor Versehen) und schnelles Wiederholen.
 - **Eindeutiges, wapp-übergreifendes Ablauf-Signal:** Ein abgelaufener Timer meldet sich verlässlich mit Ton/optionaler Sprachansage **und** einem sichtbaren Ablauf-Banner über andere Wapps hinweg, das sich sofort quittieren lässt.

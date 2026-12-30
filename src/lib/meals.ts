@@ -274,6 +274,8 @@ const CAT_FALLBACK_EMOJI: Record<string, string> = {
 /** Picks a sensible grocery emoji for a custom meal ingredient (never the dish's own emoji). */
 export function ingredientEmojiFor(name: string, cat?: ShoppingCategoryId): string {
   const low = name.toLowerCase();
+  if (low.includes('kokos') || low.includes('coconut')) return '🥥';
+  if (/erbse|bohne|linse|chickpea|bean|lentil/.test(low)) return '🫘';
   if (low.includes('milch') || low.includes('milk') || low.includes('sahne') || low.includes('cream')) return '🥛';
   if (low.includes('käse') || low.includes('kase') || low.includes('cheese') || low.includes('parmesan') || low.includes('feta'))
     return '🧀';

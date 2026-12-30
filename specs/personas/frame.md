@@ -24,6 +24,8 @@ Ein Wand-Tablet hängt mitten im Wohnraum – die meiste Zeit bedient es niemand
 - **Das Bild steht im Mittelpunkt:** Ruhige, wohnliche Darstellung ohne flackernde Effekte, überladene Rahmen oder ablenkende Einblendungen (höchstens dezente Basisinfos wie Uhrzeit, wenn gewünscht).
 - **Müheloses Bestücken & Ausmisten:** Einzelne Fotos oder kleine Auswahlen lassen sich schnell hinzufügen und ebenso schnell wieder entfernen.
 - **Ansehnliche Formate ohne Kopf-Abschneiden:** Hoch- und Querformat-Fotos werden harmonisch gezeigt, ohne verzerrte Gesichter oder abgeschnittene Personen.
+- **Sehen, was hängen wird:** Beim Einrichten ist sofort zu sehen, wie Foto und Uhr später an der Wand wirken; ein neues Bild aufzuhängen macht Freude und fühlt sich nicht nach Formular an.
+- **Eigenständig nutzbar:** Standby funktioniert ganz ohne andere Bereiche. Wetter oder Termine neben der Uhr sind eine Zugabe, wenn es sie im Haushalt gibt.
 - **Sanft rein, sofort raus:** Automatischer Start nach einstellbarer Ruhezeit sowie manueller Sofortstart – und jederzeit unmittelbares Zurückkehren in die aktive Nutzung ohne Hürden.
 - **Rücksicht auf den Raum:** Angenehmer, ruhiger Wechselrhythmus und respektierter Nacht- bzw. Ruhebetrieb.
 

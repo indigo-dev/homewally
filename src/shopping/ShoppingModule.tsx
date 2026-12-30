@@ -14,7 +14,7 @@ import {
   type ShopItem,
 } from '../lib/shopping';
 import { useShoppingCatalogExtras, useShoppingCategoryExtras, type ShoppingCategoryId } from '../modules/shoppingProviders';
-import { useSessionTab, useTapOrLongPress, useSize } from '../lib/hooks';
+import { useIsPhone, useSessionTab, useTapOrLongPress, useSize } from '../lib/hooks';
 import { Sym } from '../components/Sym';
 import { BarcodeScanModal } from '../components/BarcodeScanModal';
 import { Modal } from '../components/Modal';
@@ -25,6 +25,9 @@ import { pickListDensity, planFullscreenLayout, PANTRY_SIZES, stepPantrySize, ty
 import type { Paint } from '../lib/colors';
 import { useStore } from '../store';
 import { arrayOf, oneOf, persisted, usePersisted } from '../lib/persisted';
+import { putInCart, takeOutOfCart, useCart } from './cart';
+import { inSavedOrder } from '../lib/featureOrder';
+import { useShopInterplay } from './interplay';
 import './shopping.css';
 import { getLanguage, t, locale } from '../i18n';
 
@@ -116,7 +119,7 @@ export function ShoppingModule() {
 }
 function ShoppingView({ shop }: { shop: ReturnType<typeof useShopping> }) {
   const title = shop.family ? t(shop.canWrite ? 'shopping.familyTitle' : 'shopping.familyReader') : t('shopping.title');
-  const { paint } = useStore();
+  const { paint, settings } = useStore();
   const [pane, setPane] = useSessionTab<Pane>('shopping', 'list', shop.canWrite ? undefined : ['list']);
   const [query, setQuery] = useState('');
   const [editMode, setEditMode] = useState(false);
@@ -125,6 +128,8 @@ function ShoppingView({ shop }: { shop: ReturnType<typeof useShopping> }) {
   const pantrySize = usePersisted(pantrySizeStore);
   const { completing: leaving, trigger } = useCheckOff();
   const [fresh, setFresh] = useState<Set<string>>(new Set());
+  const cart = useCart(shop.scope);
+  const [cartOpen, setCartOpen] = useState(false);
   const [undo, setUndo] = useState<UndoAction | null>(null);
   const [creating, setCreating] = useState<{ name: string; cat: CategoryId } | null>(null);
   const [scanOpen, setScanOpen] = useState(false);
@@ -141,6 +146,8 @@ function ShoppingView({ shop }: { shop: ReturnType<typeof useShopping> }) {
   const freshTimers = useRef<Map<string, number>>(new Map());
   const [listScrollRef, listSize] = useSize<HTMLDivElement>();
   const pantryScrollRef = useRef<HTMLDivElement>(null);
+  const listTabRef = useRef<HTMLButtonElement>(null);
+  const phone = useIsPhone(760);
 
   // Two-finger pinch-to-zoom (touch) & Ctrl+Wheel (trackpad) on the pantry grid
   useEffect(() => {
@@ -231,6 +238,8 @@ function ShoppingView({ shop }: { shop: ReturnType<typeof useShopping> }) {
   const extraItems = useShoppingCatalogExtras();
   const extraCats = useShoppingCategoryExtras();
   const allCategories = useMemo<DisplayCategory[]>(() => [...CATEGORIES, ...extraCats], [extraCats]);
+  // Only the pantry follows the own order, the list keeps the way through the store.
+  const pantryCats = useMemo(() => inSavedOrder(allCategories, settings.pantryOrder), [allCategories, settings.pantryOrder]);
   const catColor = useMemo(() => new Map<string, string>(allCategories.map((c) => [c.id, c.color])), [allCategories]);
   const catIcon = useMemo(() => new Map<string, string>(allCategories.map((c) => [c.id, c.icon])), [allCategories]);
 
@@ -276,19 +285,19 @@ function ShoppingView({ shop }: { shop: ReturnType<typeof useShopping> }) {
   const q = norm(query);
   // "Sonstiges" & plugin categories only get a chip once they have items
   const filterCats = useMemo(
-    () => allCategories.filter((c) => (c.id !== 'other' && CATEGORIES.some((b) => b.id === c.id)) || items.some((i) => i.cat === c.id)),
-    [allCategories, items],
+    () => pantryCats.filter((c) => (c.id !== 'other' && CATEGORIES.some((b) => b.id === c.id)) || items.some((i) => i.cat === c.id)),
+    [pantryCats, items],
   );
   const allCats = cats.length === 0;
   // a search always looks through the whole pantry, so nothing is hidden by a forgotten filter
   const catOk = useCallback((cat: ShoppingCategoryId) => q !== '' || allCats || cats.includes(cat), [q, allCats, cats]);
   const pantryGroups = useMemo(() => {
     const match = (i: ShopItem) => !q || norm(i.name).includes(q);
-    return allCategories
+    return pantryCats
       .filter((c) => catOk(c.id))
       .map((c) => ({ cat: c, items: items.filter((i) => i.cat === c.id && match(i)) }))
       .filter((g) => g.items.length > 0 || (!q && g.cat.id !== 'other' && CATEGORIES.some((b) => b.id === g.cat.id)));
-  }, [allCategories, items, q, catOk]);
+  }, [pantryCats, items, q, catOk]);
   const frequent = useMemo(() => {
     if (q || editMode) return [];
     return items
@@ -337,13 +346,22 @@ function ShoppingView({ shop }: { shop: ReturnType<typeof useShopping> }) {
     undoTimer.current = window.setTimeout(() => setUndo(null), UNDO_MS);
   };
 
-  const checkOff = (entry: ListEntry, item: ShopItem) => {
+  const checkOff = (entry: ListEntry, item: ShopItem, tile: HTMLElement) => {
+    if (!leaving.has(entry.itemId)) drop(tile);
     trigger(entry.itemId, async () => {
       const removed = shop.check(entry.itemId, entry) && (await shoppingSaved());
-      if (removed) showUndo({ kind: 'one', entry, name: item.name });
-      else reportCheckFailure();
+      if (removed) {
+        putInCart(shop.scope, entry);
+        showUndo({ kind: 'one', entry, name: item.name });
+      } else reportCheckFailure();
     });
   };
+  const putBack = (entry: ListEntry) => {
+    // Already on the list again: then only the cart has to let go of it.
+    if (shop.restore(entry) || qtyById.has(entry.itemId)) takeOutOfCart(entry);
+    else reportCheckFailure();
+  };
+  const inCart = cart.filter((entry) => itemById.has(entry.itemId));
 
   const clearAll = async () => {
     if (!confirmClear || clearing) return;
@@ -361,7 +379,17 @@ function ShoppingView({ shop }: { shop: ReturnType<typeof useShopping> }) {
     }
   };
 
-  const tapPantry = (item: ShopItem) => {
+  const { send, toShelf, drop } = useShopInterplay(listScrollRef, pantryScrollRef, listTabRef, listGroups, pantryGroups, listDensity);
+  const showShelf = (cat: ShoppingCategoryId) => {
+    // A filter or search must not hide the shelf.
+    if (!pantryGroups.some((g) => g.cat.id === cat)) {
+      setQuery('');
+      setCats([]);
+    }
+    toShelf(cat);
+  };
+
+  const tapPantry = (item: ShopItem, tile: HTMLElement) => {
     if (editMode) {
       setConfirmItem(item);
       return;
@@ -369,6 +397,7 @@ function ShoppingView({ shop }: { shop: ReturnType<typeof useShopping> }) {
     const isNew = !qtyById.has(item.id);
     if (!shop.add(item.id)) return;
     if (isNew) markFresh(item.id);
+    send(item.id, tile);
   };
 
   const handleBarcode = async (raw: string) => {
@@ -384,7 +413,10 @@ function ShoppingView({ shop }: { shop: ReturnType<typeof useShopping> }) {
       setScanOpen(false);
       const existing = items.find((i) => norm(i.name) === norm(product.name));
       if (existing) {
-        if (shop.add(existing.id)) markFresh(existing.id);
+        if (shop.add(existing.id)) {
+          markFresh(existing.id);
+          send(existing.id);
+        }
       } else if (shop.family) {
         setQuery(product.name);
       } else {
@@ -401,7 +433,13 @@ function ShoppingView({ shop }: { shop: ReturnType<typeof useShopping> }) {
     <>
       {shop.canWrite && (
         <div className="shop-switch segmented" role="tablist">
-          <button role="tab" aria-selected={pane === 'list'} className={pane === 'list' ? 'active' : ''} onClick={() => setPane('list')}>
+          <button
+            ref={listTabRef}
+            role="tab"
+            aria-selected={pane === 'list'}
+            className={pane === 'list' ? 'active' : ''}
+            onClick={() => setPane('list')}
+          >
             {listCount > 0 ? t('shopping.listCount', { n: listCount }) : t('shopping.list')}
           </button>
           <button
@@ -421,6 +459,19 @@ function ShoppingView({ shop }: { shop: ReturnType<typeof useShopping> }) {
             <h2>{title}</h2>
             {listCount > 0 && <span className="shop-count">{listCount}</span>}
             <div className="shop-head-actions">
+              {(inCart.length > 0 || leaving.size > 0) && (
+                <button
+                  type="button"
+                  className="btn shop-cart"
+                  aria-label={t('shopping.cartCount', { n: inCart.length })}
+                  onClick={() => setCartOpen(true)}
+                >
+                  <span className="shop-cart-icon" aria-hidden>
+                    <Sym emoji="🛒" />
+                  </span>
+                  <strong>{inCart.length}</strong>
+                </button>
+              )}
               {listCount > 0 && (
                 <>
                   <button
@@ -476,8 +527,8 @@ function ShoppingView({ shop }: { shop: ReturnType<typeof useShopping> }) {
           <div className="shop-scroll" ref={listScrollRef}>
             {listCount === 0 ? (
               <div className="shop-empty">
-                <span className="shop-empty-icon">🛒</span>
-                <strong>{t('shopping.empty')}</strong>
+                <span className={`shop-empty-icon ${inCart.length ? 'full' : ''}`}>🛒</span>
+                <strong>{t(inCart.length ? 'shopping.allInCart' : 'shopping.empty')}</strong>
                 {shop.canWrite && (
                   <>
                     <span className="muted">{t('shopping.emptyHint')}</span>
@@ -490,37 +541,59 @@ function ShoppingView({ shop }: { shop: ReturnType<typeof useShopping> }) {
             ) : (
               <>
                 {shop.canWrite && <div className="shop-group-head shop-list-hint">{t('shopping.tapToCheck')}</div>}
-                {listGroups.map(({ cat, rows }) => (
-                  <div key={cat.id} className="shop-group shop-list-group" style={{ ['--cat' as string]: paint(cat.color) }}>
-                    <div className="shop-group-head">
+                {listGroups.map(({ cat, rows }) => {
+                  const head = (
+                    <>
                       <Sym emoji={cat.icon} className="shop-head-sym" /> {cat.label}
-                      <span className="shop-group-n">{rows.length}</span>
-                    </div>
-                    <div className="shop-grid big">
-                      {rows.map(({ entry, item }) => (
+                      <span className="shop-group-n">{rows.every((r) => leaving.has(r.item.id)) ? '✓' : rows.length}</span>
+                    </>
+                  );
+                  return (
+                    <div
+                      key={cat.id}
+                      data-dept={cat.id}
+                      className="shop-group shop-list-group"
+                      style={{ ['--cat' as string]: paint(cat.color) }}
+                    >
+                      {shop.canWrite && !phone ? (
                         <button
-                          key={item.id}
-                          disabled={!shop.canWrite}
-                          className={`shop-tile on-list ${leaving.has(item.id) ? 'leaving' : ''} ${fresh.has(item.id) ? 'fresh' : ''}`}
-                          style={tileStyle(item, paint, catColor)}
-                          onClick={() => checkOff(entry, item)}
-                          aria-label={
-                            entry.qty > 1
-                              ? t('shopping.checkQty', { name: item.name, n: entry.qty })
-                              : t('shopping.check', { name: item.name })
-                          }
+                          type="button"
+                          className="shop-group-head shop-to-shelf"
+                          aria-label={t('shopping.toShelf', { cat: cat.label })}
+                          onClick={() => showShelf(cat.id)}
                         >
-                          <ItemSym item={item} catIcon={catIcon} />
-                          <span className={`shop-name ${nameSize(item.name)}`}>{item.name}</span>
-                          {entry.qty > 1 && <span className="shop-qty">×{entry.qty}</span>}
-                          <span className="shop-check" aria-hidden>
-                            ✓
-                          </span>
+                          {head}
                         </button>
-                      ))}
+                      ) : (
+                        <div className="shop-group-head">{head}</div>
+                      )}
+                      <div className="shop-grid big">
+                        {rows.map(({ entry, item }) => (
+                          <button
+                            key={item.id}
+                            data-item={item.id}
+                            disabled={!shop.canWrite}
+                            className={`shop-tile on-list ${leaving.has(item.id) ? 'leaving' : ''} ${fresh.has(item.id) ? 'fresh' : ''}`}
+                            style={tileStyle(item, paint, catColor)}
+                            onClick={(event) => checkOff(entry, item, event.currentTarget)}
+                            aria-label={
+                              entry.qty > 1
+                                ? t('shopping.checkQty', { name: item.name, n: entry.qty })
+                                : t('shopping.check', { name: item.name })
+                            }
+                          >
+                            <ItemSym item={item} catIcon={catIcon} />
+                            <span className={`shop-name ${nameSize(item.name)}`}>{item.name}</span>
+                            {entry.qty > 1 && <span className="shop-qty">×{entry.qty}</span>}
+                            <span className="shop-check" aria-hidden>
+                              ✓
+                            </span>
+                          </button>
+                        ))}
+                      </div>
                     </div>
-                  </div>
-                ))}
+                  );
+                })}
               </>
             )}
           </div>
@@ -532,7 +605,7 @@ function ShoppingView({ shop }: { shop: ReturnType<typeof useShopping> }) {
                   type="button"
                   className="btn"
                   onClick={() => {
-                    if (undo.kind === 'one') shop.restore(undo.entry);
+                    if (undo.kind === 'one') putBack(undo.entry);
                     else shop.restoreList(undo.entries);
                     window.clearTimeout(undoTimer.current);
                     setUndo(null);
@@ -692,7 +765,7 @@ function ShoppingView({ shop }: { shop: ReturnType<typeof useShopping> }) {
                 </button>
               )}
               {pantryGroups.map(({ cat, items: catItems }) => (
-                <div key={cat.id} className="shop-group" style={{ ['--cat' as string]: paint(cat.color) }}>
+                <div key={cat.id} data-dept={cat.id} className="shop-group" style={{ ['--cat' as string]: paint(cat.color) }}>
                   <div className="shop-group-head">
                     <Sym emoji={cat.icon} className="shop-head-sym" /> {cat.label}
                   </div>
@@ -768,6 +841,36 @@ function ShoppingView({ shop }: { shop: ReturnType<typeof useShopping> }) {
             setQuery('');
           }}
         />
+      )}
+      {cartOpen && inCart.length > 0 && (
+        <Modal label={t('shopping.cart')} onClose={() => setCartOpen(false)}>
+          <div className="modal shop-editor">
+            <h2>{t('shopping.cart')}</h2>
+            <p className="muted">{t('shopping.cartHint')}</p>
+            <div className="shop-grid shop-cart-items">
+              {inCart.map((entry) => {
+                const item = itemById.get(entry.itemId)!;
+                return (
+                  <button
+                    key={`${entry.itemId}-${entry.addedAt}`}
+                    type="button"
+                    className="shop-tile"
+                    style={tileStyle(item, paint, catColor)}
+                    aria-label={t('shopping.putBack', { name: item.name })}
+                    onClick={() => putBack(entry)}
+                  >
+                    <ItemSym item={item} catIcon={catIcon} />
+                    <span className={`shop-name ${nameSize(item.name)}`}>{item.name}</span>
+                    {entry.qty > 1 && <span className="shop-qty">×{entry.qty}</span>}
+                  </button>
+                );
+              })}
+            </div>
+            <button className="btn primary" onClick={() => setCartOpen(false)}>
+              {t('common.done')}
+            </button>
+          </div>
+        </Modal>
       )}
       {quantities && shop.canWrite && (
         <Modal label={t('shopping.quantities')} onClose={() => setQuantities(false)}>
@@ -909,7 +1012,7 @@ function PantryTile({
   editMode: boolean;
   catColor: Map<string, string>;
   catIcon: Map<string, string>;
-  onTap: (item: ShopItem) => void;
+  onTap: (item: ShopItem, tile: HTMLElement) => void;
   onLess: (itemId: string, qty: number) => void;
 }) {
   const { paint } = useStore();
@@ -918,7 +1021,7 @@ function PantryTile({
       <button
         className={`shop-tile ${qty > 0 ? 'picked' : ''} ${editMode ? 'removable' : ''}`}
         style={tileStyle(item, paint, catColor)}
-        onClick={() => onTap(item)}
+        onClick={(event) => onTap(item, event.currentTarget)}
         aria-label={
           editMode
             ? t('shopping.removeItem', { name: item.name })

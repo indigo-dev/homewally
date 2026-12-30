@@ -1,5 +1,3 @@
-import type { CSSProperties } from 'react';
-import type { Member } from '../types';
 import { fmt } from '../lib/dates';
 import type { PinboardNote as Todo, NotePosition } from '../lib/pinboard';
 import { t } from '../i18n';
@@ -14,18 +12,6 @@ export const PAD = 12;
 const MIN_SIZE = 0.6;
 const MAX_SIZE = 2.2;
 export const clampSize = (s: number) => Math.min(MAX_SIZE, Math.max(MIN_SIZE, s));
-
-const tint = (c: string, pct = 16) => `color-mix(in srgb, ${c} ${pct}%, var(--surface))`;
-
-export function noteStyle(members: Member[]): CSSProperties {
-  const colors = members.map((m) => m.color);
-  if (colors.length === 0) colors.push('var(--accent)');
-  return {
-    background: colors.length === 1 ? tint(colors[0]) : `linear-gradient(135deg, ${colors.map((c) => tint(c)).join(', ')})`,
-    ['--note-c' as string]: colors[0],
-    ['--note-strip' as string]: colors.length === 1 ? colors[0] : `linear-gradient(90deg, ${colors.join(', ')})`,
-  };
-}
 
 export function dueInfo(due: string | undefined, today: Date): { label: string; tone: 'late' | 'today' | 'soon' | '' } | null {
   if (!due) return null;
