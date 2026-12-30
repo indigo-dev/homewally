@@ -359,6 +359,13 @@ describe('HomeWally design & native bridge guardrails (AGENTS.md)', () => {
     expect(toolbarInViewViolations).toEqual([]);
   });
 
+  it('renders gallery previews inside the same size container as real widgets', () => {
+    // Widgets scale with cqw/cqh of .dw-inner; without it Timer, Clock and others are drawn at viewport size.
+    const src = readFileSync(join(process.cwd(), 'src/dashboard/WidgetGallery.tsx'), 'utf8');
+    expect(src).toMatch(/className="dw-inner"/);
+    expect(src).toMatch(/dw-\$\{item\.type\}/);
+  });
+
   it('enforces DS-20 unified symbol & object tile tokens and keeps multicolor/object tiles neutral', () => {
     const stylesCss = readFileSync(join(process.cwd(), 'src', 'styles.css'), 'utf8');
     for (const token of ['--accent-ink:', '--tile-mono-bg:', '--tile-mono-border:', '--tile-obj-bg:', '--tile-obj-border:']) {
@@ -408,5 +415,55 @@ describe('HomeWally design & native bridge guardrails (AGENTS.md)', () => {
         expect(match[1], `${sel} in ${rel} must use var(--tile-mono-bg)`).toContain('var(--tile-mono-bg)');
       }
     }
+  });
+
+  it('keeps coloured card edges to real states and the planning grid (DS-21)', () => {
+    // Adding an entry here needs a reason from DESIGN_SYSTEM.md DS-21, not just a nicer look.
+    const allowed = new Set([
+      // real states
+      '.w-route-card',
+      '.dep-traffic-banner',
+      '.w-prep-body .w-prep-warning',
+      '.wx-alert-full',
+      // calendar grid and the line of a journey
+      '.tg-school-band',
+      '.dep-leg-stem',
+      // navigation and focus of a style, never a card
+      "[data-style='flow'] .nav .btn.today-active",
+      "[data-style='flow'] .clock",
+      "[data-style='flow'] .module-btn.active",
+    ]);
+    const files = readdirSync(join(process.cwd(), 'src'), { recursive: true }).filter((f) => String(f).endsWith('.css'));
+    const edge =
+      /border-(?:left|inline-start):\s*[2-9]px\s+solid(?!\s+transparent)|box-shadow:[^;]*inset\s+[2-9]px\s+0\s+0(?!\s+transparent)/;
+    const violations = [];
+    for (const rel of files) {
+      const css = readFileSync(join(process.cwd(), 'src', String(rel)), 'utf8').replace(/\/\*[\s\S]*?\*\//g, '');
+      for (const [, selector, body] of css.matchAll(/([^{};]+)\{([^{}]*)\}/g)) {
+        const name = selector.trim().replace(/\s+/g, ' ');
+        const pseudoStripe =
+          /::(?:before|after)$/.test(name) &&
+          /(?:^|\s)width:\s*[2-6]px/.test(body) &&
+          /inset:\s*0 auto 0 0|(?:inset-inline-start|left):/.test(body) &&
+          /background:/.test(body);
+        if ((edge.test(body) || pseudoStripe) && !allowed.has(name)) violations.push(`${rel}: ${name}`);
+      }
+    }
+    expect(violations).toEqual([]);
+  });
+
+  it('ranks widget text through the shared type roles instead of own font weights (DS-22)', () => {
+    const root = readFileSync(join(process.cwd(), 'src', 'styles.css'), 'utf8');
+    for (const role of ['focus', 'strong', 'content', 'label', 'meta']) expect(root).toMatch(new RegExp(`--fw-${role}: \\d+;`));
+
+    // Symbols, the light sky temperature and the route map (shared with the Wapp) are not text in a ranking.
+    const allowed = new Set(['.dw-edit-btn', '.dw-check-mark', '.dw-app-letter', '.dw-sky-temp', '.w-rmap-dur', '.w-rmap-dist']);
+    const css = readFileSync(join(process.cwd(), 'src', 'dashboard', 'dashboard.css'), 'utf8').replace(/\/\*[\s\S]*?\*\//g, '');
+    const violations = [];
+    for (const [, selector, body] of css.matchAll(/([^{};]+)\{([^{}]*)\}/g)) {
+      const name = selector.trim().replace(/\s+/g, ' ');
+      if (/\.d?w-/.test(name) && /font-weight:(?!\s*var\(--fw-)/.test(body) && !allowed.has(name)) violations.push(name);
+    }
+    expect(violations).toEqual([]);
   });
 });

@@ -4,7 +4,6 @@ import { Modal } from '../components/Modal';
 import { fmt } from '../lib/dates';
 import type { PinboardNote as Todo } from '../lib/pinboard';
 import type { Member } from '../types';
-import { noteStyle } from './layout';
 import { t } from '../i18n';
 
 export function HistoryModal({
@@ -52,7 +51,7 @@ export function HistoryModal({
               const ms = membersOf(item);
               const doneDate = item.doneAt ? fmt(new Date(item.doneAt), { day: 'numeric', month: 'short' }) : '';
               return (
-                <div key={item.id} className="todo-history-item" style={noteStyle(ms)}>
+                <div key={item.id} className="todo-history-item">
                   <div className="todo-history-item-main">
                     <span className="todo-history-item-text">{item.text}</span>
                     <div className="todo-history-item-meta">

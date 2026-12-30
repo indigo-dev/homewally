@@ -28,7 +28,10 @@ export interface PersonaTemplate {
   bundledWapps?: 'none' | 'all';
   /** Highlight badges shown on the visual Persona card */
   highlights: readonly string[];
-  /** Curated 6×3 (18-cell) wall-tablet dashboard layout (or empty for "From Scratch") */
+  /**
+   * Curated 6×3 (18-cell) wall-tablet dashboard layout (or empty for "From Scratch").
+   * Kept calm on purpose: three equal columns (only `m` and `l`), clock and weather first, at most seven widgets.
+   */
   layout: readonly (readonly [WidgetType, WidgetSize])[];
 }
 
@@ -57,12 +60,11 @@ export const PERSONAS: readonly PersonaTemplate[] = [
     layout: [
       ['clock', 'm'],
       ['weather', 'm'],
-      ['departures', 'm'],
+      ['timetable', 'm'],
       ['events', 'l'],
       ['meals', 'l'],
-      ['timetable', 't'],
-      ['waste', 's'],
-      ['pinboard', 's'],
+      ['pinboard', 'm'],
+      ['waste', 'm'],
     ],
   },
   {
@@ -118,11 +120,10 @@ export const PERSONAS: readonly PersonaTemplate[] = [
     layout: [
       ['clock', 'm'],
       ['weather', 'm'],
-      ['cycle', 'm'],
-      ['meds', 'l'],
+      ['meds', 'm'],
       ['events', 'l'],
-      ['meals', 'm'],
-      ['photos', 'm'],
+      ['meals', 'l'],
+      ['photos', 'l'],
     ],
   },
   {
@@ -148,12 +149,12 @@ export const PERSONAS: readonly PersonaTemplate[] = [
     highlights: ['🎓', '🚆', '📌', '🍽️', '📅'],
     layout: [
       ['clock', 'm'],
-      ['departures', 'm'],
       ['weather', 'm'],
+      ['departures', 'm'],
       ['study', 'l'],
       ['events', 'l'],
-      ['pinboard', 't'],
-      ['shopping', 't'],
+      ['pinboard', 'm'],
+      ['shopping', 'm'],
     ],
   },
   {
@@ -175,16 +176,14 @@ export const PERSONAS: readonly PersonaTemplate[] = [
       weather: true,
       frame: true,
     },
-    highlights: ['🏋️', '🍽️', '🌿', '☀️', '📌'],
+    highlights: ['🏋️', '🍽️', '⛅', '📅', '📌'],
     layout: [
       ['clock', 'm'],
       ['weather', 'm'],
-      ['wxQuality', 's'],
-      ['wxUv', 's'],
+      ['pinboard', 'm'],
       ['training', 'l'],
+      ['events', 'l'],
       ['meals', 'l'],
-      ['events', 't'],
-      ['pinboard', 't'],
     ],
   },
   {
@@ -210,11 +209,10 @@ export const PERSONAS: readonly PersonaTemplate[] = [
     layout: [
       ['clock', 'm'],
       ['weather', 'm'],
-      ['departures', 'm'],
+      ['birthdays', 'm'],
       ['meds', 'l'],
       ['events', 'l'],
-      ['birthdays', 't'],
-      ['photos', 't'],
+      ['photos', 'l'],
     ],
   },
   {
@@ -238,15 +236,11 @@ export const PERSONAS: readonly PersonaTemplate[] = [
     layout: [
       ['clock', 'm'],
       ['weather', 'm'],
-      ['departures', 'm'],
-      ['events', 'l'],
-      ['pinboard', 's'],
-      ['shopping', 's'],
       ['meals', 'm'],
-      ['waste', 's'],
-      ['meds', 's'],
-      ['finance', 's'],
-      ['games', 's'],
+      ['events', 'l'],
+      ['pinboard', 'l'],
+      ['shopping', 'm'],
+      ['waste', 'm'],
     ],
   },
 ];

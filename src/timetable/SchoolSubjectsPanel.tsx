@@ -1,9 +1,11 @@
 import { useState } from 'react';
 import { ConfirmDialog } from '../components/ConfirmDialog';
 import { Modal } from '../components/Modal';
+import { PersonPicker } from '../components/PersonPicker';
 import { t } from '../i18n';
 import { haptic } from '../lib/haptics';
-import { newSubject, SUBJECT_COLORS, subjectMap } from '../lib/school';
+import { useSessionState } from '../lib/hooks';
+import { catalogColor, newSubject, SUBJECT_COLORS, subjectMap } from '../lib/school';
 import {
   detachSubjectFromTeachers,
   schoolSubjectRoom,
@@ -15,11 +17,18 @@ import {
 import { playSound } from '../lib/sounds';
 import { useStore } from '../store';
 import type { Member, Subject } from '../types';
+import { PackHintField } from './SchoolExtrasPanels';
 import { SchoolGradesPanel } from './SchoolGradesPanel';
 
+/** Subject IDs of both weeks (A/B). */
+const planIds = (tt: Member['timetable']) => [...(tt?.cells ?? []), ...(tt?.cellsB ?? [])].flat();
+const isInPlan = (tt: Member['timetable'], id: string) => planIds(tt).includes(id);
+
 export function SchoolSubjectsPanel({ kids }: { kids: Member[] }) {
-  const { school, paint, updateSchool, updateMember } = useStore();
-  const { teachers, grades, reportCards } = useSchoolExtras();
+  const { school, members, paint, updateSchool, updateMember } = useStore();
+  const { teachers, grades, reportCards, packHints, exams, homework, supplies, setPackHint } = useSchoolExtras();
+  const [kidId, setKidId] = useSessionState<string>('timetable:subjectsKid', '');
+  const kid = kids.find((k) => k.id === kidId) ?? kids[0];
   const {
     settings: { enabledFeatures: features },
   } = useSchoolSettings();
@@ -33,6 +42,20 @@ export function SchoolSubjectsPanel({ kids }: { kids: Member[] }) {
   const [room, setRoom] = useState('');
   const [teacherName, setTeacherName] = useState('');
   const [isClassTeacher, setIsClassTeacher] = useState(false);
+  const [hint, setHint] = useState('');
+  const [color, setColor] = useState('');
+  const [deleting, setDeleting] = useState<Subject | null>(null);
+
+  /** Stored colour, before the palette is applied. */
+  const storedColor = (id: string) =>
+    school.custom.find((s) => s.id === id)?.color ?? school.colors[id] ?? catalogColor(id) ?? SUBJECT_COLORS[0];
+  /** An own subject nobody uses any more. It can be deleted without losing anything. */
+  const isUnused = (id: string) =>
+    !members.some((m) => isInPlan(m.timetable, id) || Object.hasOwn(m.timetable?.subjectRooms ?? {}, id)) &&
+    !teachers.some((x) => x.subjectIds.includes(id)) &&
+    ![...grades, ...exams, ...homework, ...supplies].some((e) => e.subjectId === id) &&
+    !reportCards.some((report) => Object.hasOwn(report.grades, id));
+  const unused = school.custom.filter((s) => isUnused(s.id));
 
   const openAdd = (kid: Member) => {
     setEditing(null);
@@ -41,6 +64,7 @@ export function SchoolSubjectsPanel({ kids }: { kids: Member[] }) {
     setRoom('');
     setTeacherName('');
     setIsClassTeacher(false);
+    setHint('');
   };
 
   const openEdit = (kid: Member, subject: Subject) => {
@@ -51,6 +75,8 @@ export function SchoolSubjectsPanel({ kids }: { kids: Member[] }) {
     const primary = features.teachers ? teachersForSubject(teachers, kid.id, subject.id)[0] : undefined;
     setTeacherName(primary?.name ?? '');
     setIsClassTeacher(primary?.isClassTeacher ?? false);
+    setHint(packHints[subject.id] ?? '');
+    setColor(storedColor(subject.id));
   };
 
   const handleTeacherNameChange = (memberId: string, nextValue: string) => {
@@ -81,6 +107,8 @@ export function SchoolSubjectsPanel({ kids }: { kids: Member[] }) {
       return tt ? { timetable: { ...tt, subjectRooms: { ...tt.subjectRooms, [subject.id]: room.trim() } } } : {};
     });
     if (features.teachers) setSubjectTeacher(kid.id, subject.id, teacherName, isClassTeacher);
+    // The hint is shared by all children: an empty field must not clear one that already exists.
+    if (features.pack && hint.trim()) setPackHint(subject.id, hint);
     playSound('eventSaved');
     haptic('tap');
     closeDialog();
@@ -89,16 +117,28 @@ export function SchoolSubjectsPanel({ kids }: { kids: Member[] }) {
   const saveEditedSubject = (kid: Member, subject: Subject) => {
     const isCustom = school.custom.some((s) => s.id === subject.id);
     const trimmedName = name.trim();
-    if (isCustom && trimmedName && trimmedName !== subject.name) {
-      updateSchool({
-        custom: school.custom.map((s) => (s.id === subject.id ? { ...s, name: trimmedName } : s)),
-      });
+    const recolored = color !== storedColor(subject.id);
+    if (isCustom) {
+      const renamed = trimmedName && trimmedName !== subject.name;
+      if (renamed || recolored) {
+        updateSchool({
+          custom: school.custom.map((s) =>
+            s.id === subject.id ? { ...s, color, ...(renamed ? { name: trimmedName, short: trimmedName.slice(0, 3) } : {}) } : s,
+          ),
+        });
+      }
+    } else if (recolored) {
+      const colors = { ...school.colors };
+      if (color === catalogColor(subject.id)) delete colors[subject.id];
+      else colors[subject.id] = color;
+      updateSchool({ colors });
     }
     updateMember(kid.id, (member) => {
       const tt = member.timetable;
       return tt ? { timetable: { ...tt, subjectRooms: { ...tt.subjectRooms, [subject.id]: room.trim() } } } : {};
     });
     if (features.teachers) setSubjectTeacher(kid.id, subject.id, teacherName, isClassTeacher);
+    if (features.pack) setPackHint(subject.id, hint);
     playSound('eventSaved');
     haptic('tap');
     closeDialog();
@@ -107,7 +147,7 @@ export function SchoolSubjectsPanel({ kids }: { kids: Member[] }) {
   const removeExtra = (kid: Member, subject: Subject) => {
     updateMember(kid.id, (member) => {
       const tt = member.timetable;
-      if (!tt || tt.cells.some((row) => row.includes(subject.id))) return {};
+      if (!tt || isInPlan(tt, subject.id)) return {};
       const subjectRooms = { ...tt.subjectRooms };
       delete subjectRooms[subject.id];
       return { timetable: { ...tt, subjectRooms } };
@@ -149,36 +189,75 @@ export function SchoolSubjectsPanel({ kids }: { kids: Member[] }) {
     ) : null;
 
   const isEditingCustom = editing ? school.custom.some((s) => s.id === editing.subject.id) : false;
+  const editingDefault = editing ? catalogColor(editing.subject.id) : undefined;
   const canRemoveEditing = editing
-    ? Object.hasOwn(editing.kid.timetable?.subjectRooms ?? {}, editing.subject.id) &&
-      !editing.kid.timetable?.cells.some((row) => row.includes(editing.subject.id))
+    ? Object.hasOwn(editing.kid.timetable?.subjectRooms ?? {}, editing.subject.id) && !isInPlan(editing.kid.timetable, editing.subject.id)
     : false;
+
+  const subjectsOf = (k: Member) => {
+    const ids = new Set(planIds(k.timetable));
+    for (const id of Object.keys(k.timetable?.subjectRooms ?? {})) ids.add(id);
+    if (features.teachers) {
+      for (const teacher of teachers) if (teacher.memberId === k.id) teacher.subjectIds.forEach((id) => ids.add(id));
+    }
+    if (features.grades) {
+      for (const grade of grades) if (grade.memberId === k.id) ids.add(grade.subjectId);
+      for (const report of reportCards) if (report.memberId === k.id) Object.keys(report.grades).forEach((id) => ids.add(id));
+    }
+    return catalog.filter((s) => ids.has(s.id));
+  };
 
   return (
     <>
-      {kids.map((kid) => {
-        const ids = new Set(kid.timetable?.cells.flat());
-        for (const id of Object.keys(kid.timetable?.subjectRooms ?? {})) ids.add(id);
-        if (features.teachers) {
-          for (const teacher of teachers) if (teacher.memberId === kid.id) teacher.subjectIds.forEach((id) => ids.add(id));
-        }
-        if (features.grades) {
-          for (const grade of grades) if (grade.memberId === kid.id) ids.add(grade.subjectId);
-          for (const report of reportCards) if (report.memberId === kid.id) Object.keys(report.grades).forEach((id) => ids.add(id));
-        }
-        const subjects = catalog.filter((s) => ids.has(s.id));
-        return (
-          <SchoolGradesPanel
-            key={kid.id}
-            kid={kid}
-            subjects={subjects}
-            teachersEnabled={features.teachers}
-            gradesEnabled={features.grades}
-            onAddSubject={() => openAdd(kid)}
-            onEditSubject={(subject) => openEdit(kid, subject)}
-          />
-        );
-      })}
+      {kids.length > 1 && (
+        <PersonPicker
+          mode="single"
+          members={kids}
+          value={kid?.id ?? null}
+          onChange={(id) => id && setKidId(id)}
+          label={t('timetable.kids')}
+          avatarSize={32}
+          className="chip-row sm-people"
+          chipClassName="sm-person"
+        />
+      )}
+      {kid && (
+        <SchoolGradesPanel
+          key={kid.id}
+          kid={kid}
+          named={kids.length === 1}
+          subjects={subjectsOf(kid)}
+          teachersEnabled={features.teachers}
+          gradesEnabled={features.grades}
+          packEnabled={features.pack}
+          onAddSubject={() => openAdd(kid)}
+          onEditSubject={(subject) => openEdit(kid, subject)}
+        />
+      )}
+      {unused.length > 0 && (
+        <div className="sm-unused">
+          <span className="muted small">{t('schoolMarks.unusedTitle')}</span>
+          {unused.map((s) => (
+            <button key={s.id} type="button" className="btn" onClick={() => setDeleting(s)}>
+              {s.name} ✕
+            </button>
+          ))}
+        </div>
+      )}
+      {deleting && (
+        <ConfirmDialog
+          title={t('common.delete')}
+          confirmLabel={t('common.delete')}
+          onConfirm={() => {
+            if (packHints[deleting.id]) setPackHint(deleting.id, '');
+            updateSchool({ custom: school.custom.filter((s) => s.id !== deleting.id) });
+            setDeleting(null);
+          }}
+          onClose={() => setDeleting(null)}
+        >
+          {t('schoolExtras.removeNamed', { name: deleting.name })}
+        </ConfirmDialog>
+      )}
 
       {addingKid && (
         <Modal label={`${t('schoolMarks.addSubject')} · ${addingKid.name}`} onClose={closeDialog}>
@@ -212,6 +291,7 @@ export function SchoolSubjectsPanel({ kids }: { kids: Member[] }) {
                 <span>{t('schoolExtras.roomLabel')}</span>
                 <input value={room} onChange={(e) => setRoom(e.target.value)} placeholder={t('schoolExtras.roomPlaceholder')} />
               </label>
+              {features.pack && <PackHintField value={hint} onChange={setHint} />}
             </div>
             <div className="event-editor-foot">
               <button type="button" className="btn" onClick={closeDialog}>
@@ -259,6 +339,24 @@ export function SchoolSubjectsPanel({ kids }: { kids: Member[] }) {
                   placeholder={t('schoolExtras.roomPlaceholder')}
                 />
               </label>
+              {features.pack && <PackHintField value={hint} onChange={setHint} />}
+              <div className="field">
+                <span>{t('common.color')}</span>
+                <div className="swatches" role="group" aria-label={t('common.color')}>
+                  {[...new Set([...(editingDefault ? [editingDefault] : []), ...SUBJECT_COLORS, color])].map((c) => (
+                    <button
+                      key={c}
+                      type="button"
+                      className={`swatch ${color === c ? 'on' : ''}`}
+                      style={{ background: c }}
+                      aria-label={c === editingDefault ? t('settings.school.defaultColor') : c}
+                      aria-pressed={color === c}
+                      onClick={() => setColor(c)}
+                    />
+                  ))}
+                </div>
+                <small className="muted">{t('schoolMarks.colorHint')}</small>
+              </div>
             </div>
             <div className="event-editor-foot">
               {canRemoveEditing && (

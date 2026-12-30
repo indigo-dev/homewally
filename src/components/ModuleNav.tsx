@@ -390,6 +390,8 @@ export const ModuleNav = memo(function ModuleNav({
       railRaf.current = null;
     }
     if (!d) return;
+    // The click after a drag is swallowed. It may never come, so do not keep waiting for it.
+    if (d.active) window.setTimeout(() => (swallowClick.current = false), 50);
     if (d.active && commit) {
       if (finalY !== undefined) d.y = finalY;
       stepRailDrag(0);
@@ -410,6 +412,41 @@ export const ModuleNav = memo(function ModuleNav({
       }
     }
   };
+
+  // The button itself can miss the end of a press (released outside, window switched, second finger).
+  // Watching the window makes sure a lifted button always returns to its place.
+  const finishRef = useRef(finish);
+  useLayoutEffect(() => {
+    finishRef.current = finish;
+  });
+  useEffect(() => {
+    const cancel = () => finishRef.current(false);
+    const end = (e: PointerEvent) => {
+      if (drag.current?.pointerId !== e.pointerId) return;
+      if (e.type === 'pointercancel') cancel();
+      else finishRef.current(true, e.clientY);
+    };
+    const hidden = () => document.hidden && cancel();
+    // Some touch screens swallow the pointer event, but no finger or mouse button is down any more.
+    const fingers = (e: TouchEvent) => e.touches.length === 0 && drag.current?.active && finishRef.current(e.type === 'touchend');
+    const hover = (e: PointerEvent) => e.pointerType === 'mouse' && !e.buttons && drag.current?.active && cancel();
+    window.addEventListener('pointerup', end);
+    window.addEventListener('pointercancel', end);
+    window.addEventListener('blur', cancel);
+    window.addEventListener('touchend', fingers);
+    window.addEventListener('touchcancel', fingers);
+    window.addEventListener('pointermove', hover);
+    document.addEventListener('visibilitychange', hidden);
+    return () => {
+      window.removeEventListener('pointerup', end);
+      window.removeEventListener('pointercancel', end);
+      window.removeEventListener('blur', cancel);
+      window.removeEventListener('touchend', fingers);
+      window.removeEventListener('touchcancel', fingers);
+      window.removeEventListener('pointermove', hover);
+      document.removeEventListener('visibilitychange', hidden);
+    };
+  }, []);
 
   // Cancel any pending long-press drag immediately when the rail scrolls so touch scrolling
   // (including catching a momentum fling) is never hijacked by drag-reorder.
@@ -527,6 +564,7 @@ export const ModuleNav = memo(function ModuleNav({
 
   const onPointerDown = (id: ModuleId) => (e: RPointerEvent<HTMLButtonElement>) => {
     if (e.pointerType === 'mouse') onPreload?.(id);
+    if (drag.current) finish(false);
     if (isPinned(id) || e.button !== 0 || visibleSortableIdsRef.current.length < 2) return;
     swallowClick.current = false;
     const d: RailDrag = {
@@ -560,6 +598,11 @@ export const ModuleNav = memo(function ModuleNav({
   const onPointerMove = (e: RPointerEvent<HTMLButtonElement>) => {
     const d = drag.current;
     if (!d || e.pointerId !== d.pointerId) return;
+    // The mouse button was released somewhere else: hovering must not start or continue a drag.
+    if (e.pointerType === 'mouse' && !(e.buttons & 1)) {
+      finish(false);
+      return;
+    }
     d.x = e.clientX;
     d.y = e.clientY;
     if (!d.active) {
@@ -1035,7 +1078,12 @@ export const ModuleNav = memo(function ModuleNav({
       onPointerDown={onPointerDown(m.id)}
       onPointerMove={onPointerMove}
       onPointerUp={(e) => {
-        if (drag.current?.pointerId === e.pointerId) finish(true, e.clientY);
+        const d = drag.current;
+        if (d?.pointerId !== e.pointerId) return;
+        // Held a little too long but not moved: that was meant as a tap.
+        const tapped = d.active && d.target === d.from && Math.hypot(e.clientX - d.startX, e.clientY - d.startY) < 8;
+        finish(!tapped, e.clientY);
+        if (tapped) onSelect(m.id);
       }}
       onPointerCancel={(e) => {
         if (drag.current?.pointerId === e.pointerId) finish(false);

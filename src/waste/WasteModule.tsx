@@ -6,7 +6,7 @@ import { t } from '../i18n';
 import { useToday } from '../lib/clock';
 import { addDays, dayKey, fmt, startOfWeek } from '../lib/dates';
 import { haptic } from '../lib/haptics';
-import { useSessionState, useSessionTab } from '../lib/hooks';
+import { useSessionState, useSessionTab, useSwipe } from '../lib/hooks';
 import { playSound } from '../lib/sounds';
 import {
   WASTE_PRESETS,
@@ -242,6 +242,8 @@ export function WasteModule() {
     });
   }, [monthDate, state, todayKey, tab]);
 
+  const monthSwipe = useSwipe((dir) => setMonthOffset((n) => n + dir));
+
   return (
     <div className="waste-mod">
       <input hidden ref={fileRef} type="file" accept=".ics,text/calendar" onChange={onIcsFile} />
@@ -322,7 +324,7 @@ export function WasteModule() {
           </div>
         </div>
       ) : tab === 'month' ? (
-        <div className="waste-scroll">
+        <div className="waste-scroll" {...monthSwipe}>
           <div className="waste-month-wrap">
             <div className="waste-month-head">
               <button type="button" className="icon-btn" aria-label={t('common.back')} onClick={() => setMonthOffset((n) => n - 1)}>

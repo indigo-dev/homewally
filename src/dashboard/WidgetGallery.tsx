@@ -381,8 +381,11 @@ export function WidgetGalleryBody({
                       onClick={() => pickItem(item)}
                     >
                       <div className="dg-stage" style={{ '--fw': `${dims.w}px`, '--fh': `${dims.h}px` } as CSSProperties} aria-hidden>
-                        <div className={`dw dw-${item.type} dg-frame`}>
-                          <Comp size={item.size} widget={item.previewWidget} />
+                        <div className={`dw dw-${item.type} size-${item.size} dg-frame`} data-size={item.size}>
+                          {/* Same size container as on the dashboard: widgets measure themselves in cqw/cqh. */}
+                          <div className="dw-inner">
+                            <Comp size={item.size} widget={item.previewWidget} />
+                          </div>
                         </div>
                       </div>
                       <div className="dg-card-foot">

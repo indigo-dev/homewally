@@ -136,6 +136,8 @@ const PATHS = {
     </>
   ),
   edit: <path d="M4 20h4L19 9l-4-4L4 16v4zM13.5 6.5l4 4" />,
+  person: <path d="M16 8a4 4 0 1 1-8 0 4 4 0 0 1 8 0zM4.5 20.5a7.5 7.5 0 0 1 15 0" />,
+  room: <path d="M4 21h16M7 21V4h10v17M13.5 12.5h.1" />,
   external: <path d="M14 4h6v6M10 14 20 4M18 13v6a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V7a1 1 0 0 1 1-1h6" />,
   calendar: (
     <>

@@ -265,6 +265,24 @@ describe('school extras (supplies, exams, study plan, homework, teachers & grade
     expect(visibleSchoolFeatures(schoolSettingsStore.get())).toEqual(['tasks', 'timetable']);
   });
 
+  it('keeps packing hints with the subjects instead of a tab of their own', () => {
+    schoolSettingsStore.restore({
+      featureOrder: ['pack', 'tasks', 'timetable', 'teachers', 'grades', 'supplies'],
+      enabledFeatures: { teachers: false, grades: false, pack: true, tasks: true },
+    });
+    // An older setup that started with „Packen“ falls back to the next view, and the hints stay editable.
+    expect(visibleSchoolFeatures(schoolSettingsStore.get())).toEqual(['tasks', 'timetable', 'teachers']);
+    moveSchoolFeatureToIndex('timetable', 0);
+    expect(schoolSettingsStore.get().featureOrder).toContain('pack');
+    expect(visibleSchoolFeatures(schoolSettingsStore.get())).toEqual(['timetable', 'tasks', 'teachers']);
+
+    setSchoolSubjectsEnabled(false);
+    expect(visibleSchoolFeatures(schoolSettingsStore.get())).toEqual(['timetable', 'tasks']);
+    schoolSettingsStore.restore(JSON.parse(JSON.stringify(schoolSettingsStore.get())));
+    setSchoolSubjectsEnabled(true);
+    expect(schoolSettingsStore.get().enabledFeatures).toMatchObject({ teachers: false, grades: false, pack: true });
+  });
+
   it('defaults School to basic timetable + teachers enabled, locks basic features, and derives start view from feature order', () => {
     schoolSettingsStore.restore({});
     const initial = schoolSettingsStore.get();

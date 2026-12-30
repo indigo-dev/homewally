@@ -135,7 +135,7 @@ Bei Änderungen an gemeinsamen Komponenten und Stilen prüfen, ob sie unbeabsich
 
 **Die erste aktive Funktion in der eingestellten Reihenfolge ist die Startansicht.** Basisfunktionen bleiben aktiv. Optionale Funktionen werden in den Wapp-Einstellungen zugeschaltet und zusammen mit den Basisfunktionen sortiert. Eine separate Startauswahl entfällt. Jede Funktion, die nach vorn rücken kann, braucht einen verständlichen Einstieg. Ein gezielter Aufruf aus Widget, Kalender oder Sprachsteuerung darf direkt zum passenden Tag, Objekt oder Detail führen.
 
-Eine Wapp kann eine Übersicht, mehrere Arbeitsansichten, Details und Verwaltung enthalten. Das passende Layout wird **je Funktion** gewählt. Schule kann eine Woche für Unterricht, eine Checkliste zum Packen und eine Liste für Arbeiten verwenden. Diese Ansichten teilen sich Orientierung und Bedienung.
+Eine Wapp kann eine Übersicht, mehrere Arbeitsansichten, Details und Verwaltung enthalten. Das passende Layout wird **je Funktion** gewählt. Schule verwendet eine Woche für Unterricht, Karten je Fach (Lehrkraft, Raum, Packhinweis, Noten, Farbe) und eine Übersicht mit Hausaufgaben, Arbeiten und Packliste nebeneinander. Eine Ansicht bekommt keine zweite Tab-Leiste als Filter; nur Personen dürfen darunter als Reiter mit Avatar stehen. Diese Ansichten teilen sich Orientierung und Bedienung.
 
 | Priorität | Frage | Platz |
 | --- | --- | --- |
@@ -185,7 +185,7 @@ Zurück oder Abbrechen führt zur vorherigen Auswahl, Position und zum auslösen
 
 **Die Scrollrichtung folgt der Aufgabe.** Zeitlich geordnete Nachbarn wie Stunden, Tage oder Abholungen können horizontal durchblättert werden. Der aktuelle Zeitpunkt, die Richtung und weitere Inhalte müssen erkennbar sein. Pfeile oder antippbare Ziele ergänzen Wischen. Wo der Vergleich zählt, die Einträge gleichzeitig zeigen. Listen, Akten und Verläufe laufen meist vertikal. Pro Arbeitsfläche eine eindeutige Scrollrichtung, keine konkurrierenden verschachtelten Gesten. Eine frei bearbeitbare Pinnwand erhält einen eigenen klar begrenzten Raum.
 
-**Beispiel Müll.** Die nächste Abholung steht groß und mittig im Fokusbereich. Beim Ziehen folgt die Tonne unmittelbar dem Finger. Nach dem Loslassen rastet sie ruhig und etwas langsamer beim nächsten Termin ein. Auf breiten Displays kann rechts eine kompakte vertikale Terminübersicht stehen. Tippen und Wischen ändern dieselbe Auswahl. Die tatsächlich nächste Abholung behält ihre eigene Kennzeichnung. Auf schmalen Geräten öffnet „Alle Termine“ dieselbe Übersicht.
+**Beispiel Müll.** Die nächste Abholung steht groß und mittig im Fokusbereich. Beim Ziehen folgt die Tonne unmittelbar dem Finger. Nach dem Loslassen rastet sie ruhig und etwas langsamer beim nächsten Termin ein. Auf breiten Displays kann rechts eine kompakte vertikale Terminübersicht stehen. Sie bleibt zweitrangig: ohne eigene Karte, schmal und gedämpft. Tippen und Wischen ändern dieselbe Auswahl. Die tatsächlich nächste Abholung behält ihre eigene Kennzeichnung. Auf schmalen Geräten öffnet „Alle Termine“ dieselbe Übersicht.
 
 ## 6. Farbe und visuelle Hierarchie
 
@@ -293,7 +293,7 @@ Die folgende Übersicht zeigt, wie die Regeln je nach Aufgabe zu unterschiedlich
 | Haustiere | Tierporträt mit nächster Pflegeaufgabe | Tierartspezifische Akte und Kontakte |
 | WG | Gemeldeter Status je Person, farbige Pinnwand, knappe Vorräte und kurze Abmachungen | Statuswahl pro Person, vollständige Vorräte und Abmachungen im Dialog |
 | Standby | Vorschau für Uhr, Foto oder Kombination | Bewusst gestartetes Vollbild und Rückkehr per Berührung |
-| Schule | Stundenplan mit erkennbarem nächsten Fach | Arbeiten, Schulmittel und Packliste |
+| Schule | Stundenplan mit erkennbarem nächsten Fach | Fächer, Aufgaben-Übersicht mit Packliste, Schulmittel |
 | Training | Nächste Einheit mit direktem Start | Trainingsplan, Aktivitäten und persönliche Verläufe |
 | Studium | Nächste Veranstaltung und nahe Frist | Semesterplan, Fortschritt und Fokus-Timer |
 | Timer | Einstellbare Zeit, Start und laufende Countdowns | Häufige Zeiten im Kontext, Verlauf per Taste |
@@ -379,4 +379,6 @@ Jede verbindliche Regel dieses Systems ist einer konkreten technischen Absicheru
 | `DS-18` | Einheitliches, animiertes und vertontes Abhaken in allen Wapps & Widgets (sofortiger Ton, ~440 ms Animation, kein Doppel-Ton, `prefers-reduced-motion`) | `useCheckOff()` (`src/lib/useCheckOff.ts`) · `playSound('todoDone' / 'shopPop')` · `.hw-completing` / `hw-check-pop` (`src/styles.css`) |
 | `DS-19` | **Wand-Tablet-Atemraum & Kartendichte:** Inhalts-Karten mit `16–20 px` Innenabstand (`14–16 px` mobil), `14–18 px` Karten- und `22–28 px` Abschnittsabstand; Kartenraster mit Icon + Titel + Status mindestens `minmax(min(100%, 340px), 1fr)` (max. 3 ruhige Karten auf 1280–1440 px statt 4 gequetschte); Status-Pills & Daten immer mit `white-space: nowrap; flex-shrink: 0;` und nie globalem `overflow-wrap: anywhere` auf Karten-Containern | Review-Pflicht bei jeder neuen/überarbeiteten Ansicht · `responsive-css.test.mjs` |
 | `DS-20` | **Einheitliche Symbol- & Objekt-Kacheln nach Symbol-Art:** Feste abgerundete Quadrate (`40/48/64 px`, Radien `12/14/18 px`, Kreise nur für Avatare); monochrome Vektor-Icons auf sanfter `--accent`-Kachel (`--tile-mono-bg`/`--tile-mono-border` + `--accent-ink`), mehrfarbige Emojis/Illustrationen/Objekte auf neutraler Kachel (`--tile-obj-bg`/`--tile-obj-border`) | `.hw-tile` / `--tile-mono-*` / `--tile-obj-*` (`src/styles.css`) · `design-contracts.test.mjs` |
+| `DS-21` | **Farbige Kanten nur für echte Zustände und im Planungsraster:** Keine farbigen Streifen am Rand von Karten, Zeilen und Widgets, um Herkunft, Person, Kategorie oder „wichtig“ zu zeigen. Die Herkunft steht als Text mit Symbol, die Person zeigt der Avatar, Hervorhebung entsteht durch Fläche und Größe. Erlaubt sind Kanten bei Verkehrslage, Wetter- und Vorsorge-Warnung (ohne Meldung neutral `--line`), im Kalenderraster, als Linie im Fahrtverlauf sowie im Stil Flow an Navigation und Uhr. | `design-contracts.test.mjs` |
+| `DS-22` | **Schriftrollen statt eigener Schriftstärken (Dashboard-Widgets, alle Stile):** Fokus (`--fw-focus`, höchstens einer pro Widget, z. B. Uhrzeit oder nächster Termin), Inhalt (`--fw-content`, Titel einer Zeile `--fw-strong`), Beschriftung (`--fw-label`: Widget-Titel, Gruppen – klein und `--muted`), Nebeninfo (`--fw-meta`: Datum, Zähler – `--muted`, ohne farbige Fläche). Ein Stil bestimmt Schriftart, Größe, Großschreibung und bei Bedarf die Werte der Rollen, nie die Rangfolge. Ruhiger wird Text durch weniger Gewicht, nicht durch kleinere Schrift. | `--fw-*` (`src/styles.css`) · `design-contracts.test.mjs` |
 

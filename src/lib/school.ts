@@ -142,18 +142,6 @@ export function subjectsFor(type: SchoolType, school: SchoolConfig, paint: Paint
   return [...CATALOG.filter((s) => s.schools.includes(type)).map((s) => map.get(s.id)!), ...school.custom.map((s) => map.get(s.id)!)];
 }
 
-/** Predefined subjects grouped by school type (for the settings). */
-export function catalogGroups(school: SchoolConfig): { label: string; subjects: Subject[] }[] {
-  const map = rawSubjectMap(school);
-  const both = CATALOG.filter((s) => s.schools.length > 1);
-  const only = (t: SchoolType) => CATALOG.filter((s) => s.schools.length === 1 && s.schools[0] === t);
-  return [
-    { label: t('school.groups.both'), subjects: both.map((s) => map.get(s.id)!) },
-    { label: t('school.groups.grundschule'), subjects: only('grundschule').map((s) => map.get(s.id)!) },
-    { label: t('school.groups.gymnasium'), subjects: only('gymnasium').map((s) => map.get(s.id)!) },
-  ];
-}
-
 export function catalogColor(id: string): string | undefined {
   return CATALOG.find((s) => s.id === id)?.color;
 }

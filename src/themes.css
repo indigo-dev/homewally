@@ -1007,6 +1007,12 @@
    second hand for the current time
    ===================================================================================== */
   :root[data-style='minimal'] {
+    /* light type is the character of this style, the ranking stays the same */
+    --fw-focus: 600;
+    --fw-strong: 500;
+    --fw-content: 400;
+    --fw-label: 500;
+    --fw-meta: 400;
     --bg: #ecebe6;
     --surface: #f8f7f3;
     --surface-2: #e5e3dd;

@@ -420,10 +420,6 @@
     border-color: color-mix(in srgb, var(--danger) 42%, var(--line));
   }
 
-  .myday-row.is-sticky {
-    border-left: 3px solid var(--accent);
-  }
-
   .myday-row.is-done {
     opacity: 0.68;
     background: var(--surface-2);

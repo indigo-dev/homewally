@@ -47,7 +47,7 @@ import { remindersStore, reminderRows, scopedReminders } from '../lib/reminders'
 import { cleaningStore, orderedCleaningTasks } from '../lib/cleaning';
 import { hasNoParticipants, useMiniApps } from '../modules/miniAppsStore';
 import { WIDGET_OWNER_MODULE, isAnyModuleEnabled, toMiniAppModuleId } from '../modules/registry';
-import { ViewTabs } from '../components/ViewTabs';
+import { PageTabs, type PageTabsHandle } from './PageTabs';
 import { GlyphIcon } from '../components/Icon';
 import { PageEditor } from './PageEditor';
 import { usePersisted } from '../lib/persisted';
@@ -396,6 +396,16 @@ export function Dashboard({ reloadKey, editing, onEditing, openModule, startFram
     [page.id, setPageId, setAnchor],
   );
 
+  // The tab row follows the finger on its own, so a swipe never waits for the settled page (and never re-renders the widgets).
+  const pageTabsRef = useRef<PageTabsHandle>(null);
+  const showSlideTab = useCallback(
+    (idx: number) => {
+      const slide = allSlides[Math.max(0, Math.min(allSlides.length - 1, idx))];
+      if (slide) pageTabsRef.current?.show(slide.pageId);
+    },
+    [allSlides],
+  );
+
   const runSpringTo = useCallback(
     (targetIdx: number, initialVelocityPxPerSec = 0) => {
       const clamped = Math.max(0, Math.min(allSlides.length - 1, targetIdx));
@@ -407,6 +417,7 @@ export function Dashboard({ reloadKey, editing, onEditing, openModule, startFram
       }
       const stride = getStride();
       const targetX = clamped * stride;
+      showSlideTab(clamped);
       if (editing || size.width <= 0 || window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
         spring.x = targetX;
         spring.v = 0;
@@ -449,16 +460,20 @@ export function Dashboard({ reloadKey, editing, onEditing, openModule, startFram
       };
       spring.raf = requestAnimationFrame(step);
     },
-    [allSlides, activeSlideIndex, editing, size.width, getStride, applyTrackAndWorm, commitSlide],
+    [allSlides, activeSlideIndex, editing, size.width, getStride, applyTrackAndWorm, commitSlide, showSlideTab],
   );
 
   const slideToPageId = useCallback(
     (id: string) => {
-      if (id === page.id) return;
+      if (id === page.id) {
+        // Tapping the page we are just leaving brings it back.
+        if (springRef.current.animating) runSpringTo(activeSlideIndex, 0);
+        return;
+      }
       const idx = allSlides.findIndex((s) => s.pageId === id && s.screenIndex === 0);
       if (idx >= 0) runSpringTo(idx, 0);
     },
-    [page.id, allSlides, runSpringTo],
+    [page.id, allSlides, activeSlideIndex, runSpringTo],
   );
 
   const slideToScreenIndex = useCallback(
@@ -499,7 +514,8 @@ export function Dashboard({ reloadKey, editing, onEditing, openModule, startFram
     spring.v = 0;
     spring.targetIdx = activeSlideIndex;
     applyTrackAndWorm(spring.x, stride);
-  }, [activeSlideIndex, size.width, editing, getStride, applyTrackAndWorm]);
+    showSlideTab(activeSlideIndex);
+  }, [activeSlideIndex, size.width, editing, getStride, applyTrackAndWorm, showSlideTab]);
   const lastStored = useRef({ id: page.id, stored });
   useLayoutEffect(() => {
     const prev = lastStored.current;
@@ -934,9 +950,9 @@ export function Dashboard({ reloadKey, editing, onEditing, openModule, startFram
   const dragged = drag && layout.find((w) => w.id === drag.id);
 
   // Live 1:1 catchable launcher touch drag with critically-damped spring settle.
-  const pagerDragRef = useRef({ runSpringTo, applyTrackAndWorm, getStride, slideCount: allSlides.length });
+  const pagerDragRef = useRef({ runSpringTo, applyTrackAndWorm, showSlideTab, getStride, slideCount: allSlides.length });
   useLayoutEffect(() => {
-    pagerDragRef.current = { runSpringTo, applyTrackAndWorm, getStride, slideCount: allSlides.length };
+    pagerDragRef.current = { runSpringTo, applyTrackAndWorm, showSlideTab, getStride, slideCount: allSlides.length };
   });
 
   useEffect(() => {
@@ -1022,7 +1038,9 @@ export function Dashboard({ reloadKey, editing, onEditing, openModule, startFram
       if (!spring.dragRaf) {
         spring.dragRaf = requestAnimationFrame(() => {
           spring.dragRaf = 0;
-          pagerDragRef.current.applyTrackAndWorm(spring.x, pagerDragRef.current.getStride());
+          const curStride = pagerDragRef.current.getStride();
+          pagerDragRef.current.applyTrackAndWorm(spring.x, curStride);
+          pagerDragRef.current.showSlideTab(Math.round(spring.x / curStride));
         });
       }
     };
@@ -1126,9 +1144,10 @@ export function Dashboard({ reloadKey, editing, onEditing, openModule, startFram
       )}
       {hasPages && (
         <div className="dash-page-tabs">
-          <ViewTabs
+          <PageTabs
+            ref={pageTabsRef}
             options={pages.map((p) => ({ id: p.id, label: pageTitle(p) }))}
-            value={page.id}
+            pageId={page.id}
             ariaLabel={t('dashboard.pages')}
             onChange={(id) => {
               if (!drag) {

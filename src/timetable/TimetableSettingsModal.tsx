@@ -1,17 +1,7 @@
-import { useSettingsDraft } from '../settings/drafts';
 import { useState, type CSSProperties } from 'react';
-import type { Member, Period, Subject } from '../types';
+import type { Member, Period } from '../types';
 import { useStore } from '../store';
-import {
-  catalogColor,
-  catalogGroups,
-  DEFAULT_PERIODS,
-  minutes,
-  newSubject,
-  newTimetable,
-  SCHOOL_TYPES,
-  SUBJECT_COLORS,
-} from '../lib/school';
+import { DEFAULT_PERIODS, minutes, newTimetable, SCHOOL_TYPES } from '../lib/school';
 import { Avatar } from '../components/Avatar';
 import { ConfirmDialog } from '../components/ConfirmDialog';
 import { PersonPicker } from '../components/PersonPicker';
@@ -20,6 +10,7 @@ import { useIsDarkMode } from '../lib/hooks';
 import {
   isBasicSchoolFeature,
   isSchoolFeatureEnabled,
+  isSchoolSubjectsEnabled,
   setSchoolSubjectsEnabled,
   schoolTabOrder,
   useSchoolExtras,
@@ -81,7 +72,7 @@ export function TimetableSettingsContent() {
       case 'supplies':
         return { label: t('schoolExtras.tabSupplies'), hint: t('settings.school.featureHints.supplies') };
       case 'pack':
-        return { label: t('schoolExtras.tabPack'), hint: t('settings.school.featureHints.pack') };
+        return { label: t('schoolExtras.packToggle'), hint: t('settings.school.featureHints.pack') };
     }
   };
 
@@ -96,7 +87,7 @@ export function TimetableSettingsContent() {
       hint: combined(id) ? t('schoolExtras.combinedHint') : meta.hint,
       icon: FEATURE_ICONS[id],
       basic: isBasicSchoolFeature(id),
-      enabled: isSchoolFeatureEnabled(schoolSettings, id),
+      enabled: combined(id) ? isSchoolSubjectsEnabled(schoolSettings) : isSchoolFeatureEnabled(schoolSettings, id),
     };
   });
 
@@ -136,11 +127,16 @@ export function TimetableSettingsContent() {
             onMoveTo={moveFeatureToIndex}
           />
         </Group>
-        {(features.teachers || features.grades) && (
+        {isSchoolSubjectsEnabled(schoolSettings) && (
           <Group title={t('schoolExtras.tabGrades')}>
             <div className="set-card">
-              {(['teachers', 'grades'] as const).map((id) => {
-                const label = id === 'teachers' ? t('schoolExtras.allTeachersTitle') : t('schoolExtras.marksToggle');
+              {(['teachers', 'pack', 'grades'] as const).map((id) => {
+                const label =
+                  id === 'teachers'
+                    ? t('schoolExtras.allTeachersTitle')
+                    : id === 'grades'
+                      ? t('schoolExtras.marksToggle')
+                      : t('schoolExtras.packToggle');
                 return (
                   <Row key={id} label={label} hint={featureMeta(id).hint}>
                     <Switch checked={features[id]} onChange={(on) => setFeatureEnabled(id, on)} label={label} />
@@ -173,7 +169,6 @@ export function TimetableSettingsContent() {
               />
             </Row>
           </div>
-          <SubjectEditor />
         </Group>
 
         {/* Modular feature settings: Supplies (shown only when enabled) */}
@@ -372,146 +367,6 @@ function PeriodEditor({ kid, others }: { kid: Member; others: Member[] }) {
         >
           <p>{t('settings.school.confirmDefaults')}</p>
         </ConfirmDialog>
-      )}
-    </div>
-  );
-}
-
-function SubjectEditor() {
-  const { school, updateSchool, members } = useStore();
-  const { grades, reportCards, teachers, exams, homework, supplies, packHints } = useSchoolExtras();
-  const [name, setName] = useSettingsDraft('school.newSubject');
-  const [color, setColor] = useState(SUBJECT_COLORS[0]);
-  const [confirmSubject, setConfirmSubject] = useState<Subject | null>(null);
-
-  const setColorOf = (s: Subject, c: string) => {
-    if (school.custom.some((x) => x.id === s.id)) {
-      updateSchool({ custom: school.custom.map((x) => (x.id === s.id ? { ...x, color: c } : x)) });
-    } else {
-      const colors = { ...school.colors };
-      if (c === catalogColor(s.id)) delete colors[s.id];
-      else colors[s.id] = c;
-      updateSchool({ colors });
-    }
-  };
-
-  const inUse =
-    confirmSubject &&
-    (members.some(
-      (m) =>
-        m.timetable?.cells.some((row) => row.includes(confirmSubject.id)) ||
-        Object.hasOwn(m.timetable?.subjectRooms ?? {}, confirmSubject.id),
-    ) ||
-      [...grades, ...exams, ...homework, ...supplies].some((e) => e.subjectId === confirmSubject.id) ||
-      reportCards.some((r) => Object.hasOwn(r.grades, confirmSubject.id)) ||
-      teachers.some((t) => t.subjectIds.includes(confirmSubject.id)) ||
-      !!packHints[confirmSubject.id]);
-
-  return (
-    <div className="field">
-      <span>{t('settings.school.subjects')}</span>
-      <p className="hint muted">{t('settings.school.subjectsHint')}</p>
-      {catalogGroups(school).map((g) => (
-        <div key={g.label} className="subject-group">
-          <small className="muted">{g.label}</small>
-          <div className="subject-list">
-            {g.subjects.map((s) => (
-              <SubjectRow key={s.id} subject={s} onColor={(c) => setColorOf(s, c)} changed={!!school.colors[s.id]} />
-            ))}
-          </div>
-        </div>
-      ))}
-      <div className="subject-group">
-        <small className="muted">{t('settings.school.ownSubjects')}</small>
-        {school.custom.length > 0 && (
-          <div className="subject-list">
-            {school.custom.map((s) => (
-              <SubjectRow
-                key={s.id}
-                subject={s}
-                onColor={(c) => setColorOf(s, c)}
-                onRename={(n) =>
-                  updateSchool({ custom: school.custom.map((x) => (x.id === s.id ? { ...x, name: n, short: n.slice(0, 3) } : x)) })
-                }
-                onRemove={() => setConfirmSubject(s)}
-              />
-            ))}
-          </div>
-        )}
-        <div className="subject-add">
-          <label className="swatch custom" style={{ background: color }}>
-            <input type="color" value={color} onChange={(e) => setColor(e.target.value)} aria-label={t('common.color')} />
-          </label>
-          <input value={name} placeholder={t('settings.school.newSubject')} onChange={(e) => setName(e.target.value)} />
-          <button
-            className="btn"
-            disabled={!name.trim()}
-            onClick={() => {
-              updateSchool({ custom: [...school.custom, newSubject(name, color)] });
-              setName('');
-              setColor(SUBJECT_COLORS[(school.custom.length + 3) % SUBJECT_COLORS.length]);
-            }}
-          >
-            {t('common.add')}
-          </button>
-        </div>
-      </div>
-      {confirmSubject && (
-        <ConfirmDialog
-          title={t('common.remove')}
-          confirmLabel={t('common.remove')}
-          onConfirm={() => {
-            if (inUse) return;
-            updateSchool({ custom: school.custom.filter((x) => x.id !== confirmSubject.id) });
-            setConfirmSubject(null);
-          }}
-          onClose={() => setConfirmSubject(null)}
-          confirmDisabled={!!inUse}
-        >
-          <p>{inUse ? t('schoolExtras.subjectInUse') : t('schoolExtras.removeNamed', { name: confirmSubject.name })}</p>
-        </ConfirmDialog>
-      )}
-    </div>
-  );
-}
-
-function SubjectRow({
-  subject,
-  changed,
-  onColor,
-  onRename,
-  onRemove,
-}: {
-  subject: Subject;
-  changed?: boolean;
-  onColor: (c: string) => void;
-  onRename?: (name: string) => void;
-  onRemove?: () => void;
-}) {
-  return (
-    <div className="subject-row" style={{ ['--c' as string]: subject.color }}>
-      <label className="swatch custom" style={{ background: subject.color }} title={t('settings.school.changeColor')}>
-        <input
-          type="color"
-          value={subject.color}
-          onChange={(e) => onColor(e.target.value)}
-          aria-label={t('settings.school.colorFor', { name: subject.name })}
-        />
-      </label>
-      {onRename ? (
-        <input className="subject-name" value={subject.name} onChange={(e) => onRename(e.target.value)} aria-label={t('common.name')} />
-      ) : (
-        <span className="subject-name">{subject.name}</span>
-      )}
-      {changed && (
-        <button className="link" onClick={() => onColor(catalogColor(subject.id)!)} title={t('settings.school.defaultColor')}>
-          ↺
-        </button>
-      )}
-      {onRemove && (
-        <button className="icon-btn" onClick={onRemove} aria-label={t('settings.school.deleteSubject', { name: subject.name })}>
-          ✕
-        </button>
       )}
     </div>
   );

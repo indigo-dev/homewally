@@ -1,4 +1,4 @@
-import { useMemo, useState, type CSSProperties, type FormEvent } from 'react';
+import { useMemo, useState, type FormEvent } from 'react';
 import { Avatar } from '../components/Avatar';
 import { ConfirmDialog } from '../components/ConfirmDialog';
 import { Modal, useModalClose } from '../components/Modal';
@@ -88,7 +88,7 @@ export function AllowanceHistoryModal({
                     <div className="fin-tl-rail" aria-hidden>
                       <span className={`fin-tl-node ${nodeTone}`}>{isPaid ? '✓' : isCurrent ? '●' : ''}</span>
                     </div>
-                    <div className="fin-tl-body" style={{ '--member-color': member.color } as CSSProperties}>
+                    <div className="fin-tl-body">
                       <div className="fin-tl-main">
                         <Avatar member={member} size={32} ring={false} />
                         <div className="fin-tl-copy">

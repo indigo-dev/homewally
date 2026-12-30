@@ -4,7 +4,7 @@ import { ConfirmDialog } from '../components/ConfirmDialog';
 import { ViewTabs } from '../components/ViewTabs';
 import { t } from '../i18n';
 import { useToday } from '../lib/clock';
-import { addDays, dayKey, fmt } from '../lib/dates';
+import { dayKey, fmt } from '../lib/dates';
 import { haptic } from '../lib/haptics';
 import { subjectMap, subjectsFor, timetableCellsForDate } from '../lib/school';
 import {
@@ -20,29 +20,29 @@ import { playSound } from '../lib/sounds';
 import { useCheckOff } from '../lib/useCheckOff';
 import { addToShoppingSink, isItemOnShoppingSink, useHasShoppingSink } from '../modules/shoppingProviders';
 import { useStore } from '../store';
-import type { Member } from '../types';
+import type { Member, Subject } from '../types';
 
-const PRESET_VISUAL: Record<SupplyPresetId, { icon: string; color: string }> = {
-  gridA4: { icon: '📘', color: '#3b82f6' },
-  linedA4: { icon: '📗', color: '#10b981' },
-  gridA5: { icon: '📓', color: '#6366f1' },
-  linedA5: { icon: '📔', color: '#14b8a6' },
-  vocabA5: { icon: '📙', color: '#f59e0b' },
-  vocabA4: { icon: '📕', color: '#ef4444' },
-  musicBook: { icon: '🎵', color: '#ec4899' },
-  drawingPad: { icon: '🎨', color: '#a855f7' },
-  folder: { icon: '📂', color: '#0ea5e9' },
-  ruler: { icon: '📏', color: '#f97316' },
-  setSquare: { icon: '📐', color: '#0284c7' },
-  compass: { icon: '🧭', color: '#64748b' },
-  pen: { icon: '🖋️', color: '#4f46e5' },
-  pencil: { icon: '✏️', color: '#eab308' },
-  coloredPencils: { icon: '🖍️', color: '#f43f5e' },
-  eraser: { icon: '🧽', color: '#fb7185' },
-  sharpener: { icon: '⚙️', color: '#64748b' },
-  glue: { icon: '🧴', color: '#22c55e' },
-  scissors: { icon: '✂️', color: '#ef4444' },
-  gymBag: { icon: '👟', color: '#14b8a6' },
+const PRESET_ICON: Record<SupplyPresetId, string> = {
+  gridA4: '📘',
+  linedA4: '📗',
+  gridA5: '📓',
+  linedA5: '📔',
+  vocabA5: '📙',
+  vocabA4: '📕',
+  musicBook: '🎵',
+  drawingPad: '🎨',
+  folder: '📂',
+  ruler: '📏',
+  setSquare: '📐',
+  compass: '🧭',
+  pen: '🖋️',
+  pencil: '✏️',
+  coloredPencils: '🖍️',
+  eraser: '🧽',
+  sharpener: '⚙️',
+  glue: '🧴',
+  scissors: '✂️',
+  gymBag: '👟',
 };
 
 const supplyIcon = supplyEmojiFor;
@@ -162,8 +162,8 @@ export function SchoolSuppliesPanel({ kids, selectedKidId }: { kids: Member[]; s
         value={pane}
         onChange={setPane}
         options={[
-          { id: 'list', label: `🎒 ${t('schoolExtras.neededTitle')}${needed.length > 0 ? ` · ${needed.length}` : ''}` },
-          { id: 'pantry', label: `✏️ ${t('schoolExtras.pantryTitle')}` },
+          { id: 'list', label: `${t('schoolExtras.neededTitle')}${needed.length > 0 ? ` · ${needed.length}` : ''}` },
+          { id: 'pantry', label: t('schoolExtras.pantryTitle') },
         ]}
       />
 
@@ -171,11 +171,11 @@ export function SchoolSuppliesPanel({ kids, selectedKidId }: { kids: Member[]; s
         {/* Left column: Active selection ("Zu besorgen") – mirrors Shopping List */}
         <section className="view sx-shop-pane sx-shop-list" aria-label={t('schoolExtras.neededTitle')}>
           <div className="sx-pane-head">
-            <h2>🎒 {t('schoolExtras.neededTitle')}</h2>
+            <h2>{t('schoolExtras.neededTitle')}</h2>
             {needed.length > 0 && <span className="sx-count">{needed.length}</span>}
             {syncSuppliesToShopping && hasShopping && (
               <span className="sx-sync-badge" title={t('settings.school.syncSuppliesHint')}>
-                🛒 {t('schoolExtras.syncActiveBadge')}
+                {t('schoolExtras.syncActiveBadge')}
               </span>
             )}
             {needed.length > 0 && (
@@ -208,7 +208,6 @@ export function SchoolSuppliesPanel({ kids, selectedKidId }: { kids: Member[]; s
                       className={`sx-supply-card ${completing ? 'hw-completing' : ''}`}
                       style={{ '--sub-c': sub?.color ?? kid?.color ?? 'var(--accent)' } as CSSProperties}
                     >
-                      <span className="sx-supply-bar" aria-hidden />
                       <button
                         type="button"
                         className="sx-supply-orb"
@@ -296,7 +295,7 @@ export function SchoolSuppliesPanel({ kids, selectedKidId }: { kids: Member[]; s
         {/* Right column: Pantry catalog ("Vorrat") – mirrors Shopping Pantry */}
         <section className="view sx-shop-pane sx-shop-pantry" aria-label={t('schoolExtras.pantryTitle')}>
           <div className="sx-pane-head">
-            <h2>✏️ {t('schoolExtras.pantryTitle')}</h2>
+            <h2>{t('schoolExtras.pantryTitle')}</h2>
             <span className="muted small">{t('schoolExtras.pantryHint')}</span>
           </div>
 
@@ -324,19 +323,12 @@ export function SchoolSuppliesPanel({ kids, selectedKidId }: { kids: Member[]; s
           <div className="sx-pane-scroll">
             <div className="sx-tile-grid" aria-label={t('schoolExtras.presetsLabel')}>
               {visiblePresets.map((p) => {
-                const vis = PRESET_VISUAL[p];
                 const label = t(`schoolExtras.presets.${p}`);
                 const picked = neededNames.has(label.toLowerCase());
                 return (
-                  <button
-                    key={p}
-                    type="button"
-                    className={`sx-tile ${picked ? 'picked' : ''}`}
-                    style={{ '--tile-c': vis.color } as CSSProperties}
-                    onClick={() => quickAddPreset(p)}
-                  >
+                  <button key={p} type="button" className={`sx-tile ${picked ? 'picked' : ''}`} onClick={() => quickAddPreset(p)}>
                     <span className="sx-tile-icon" aria-hidden>
-                      {vis.icon}
+                      {PRESET_ICON[p]}
                     </span>
                     <span className="sx-tile-label">{label}</span>
                     {picked && (
@@ -404,137 +396,100 @@ export function SchoolSuppliesPanel({ kids, selectedKidId }: { kids: Member[]; s
   );
 }
 
-export function SchoolPackPanel({ kids }: { kids: Member[] }) {
+/** Hint editor for when the subject tab is switched off; otherwise hints are edited with the subject itself. */
+export function PackHintField({ value, onChange, autoFocus }: { value: string; onChange: (hint: string) => void; autoFocus?: boolean }) {
+  return (
+    <label className="field">
+      <span>{t('schoolExtras.packHintLabel')}</span>
+      <input
+        autoFocus={autoFocus}
+        value={value}
+        onChange={(e) => onChange(e.target.value)}
+        placeholder={t('schoolExtras.packHintPlaceholder')}
+      />
+      <small className="muted">{t('schoolExtras.packHintsNote')}</small>
+    </label>
+  );
+}
+
+/** Checklist for the next school day. Hints belong to the subject and are maintained there. */
+export function SchoolPackCard({ kids, dateFor }: { kids: Member[]; dateFor: (kid: Member) => Date | undefined }) {
   const { school, paint } = useStore();
-  const { packHints, packChecked = {}, dayOverrides = [], setPackHint, togglePackChecked } = useSchoolExtras();
+  const { packHints, packChecked = {}, dayOverrides = [], togglePackChecked } = useSchoolExtras();
+  const { trigger, isCompleting } = useCheckOff();
   const subjects = subjectMap(school, paint);
   const today = useToday();
 
-  const nextSchoolDate = useMemo(() => {
-    for (let i = 1; i <= 7; i++) {
-      const cand = addDays(today, i);
-      const wd = cand.getDay();
-      if (wd >= 1 && wd <= 5) return cand;
-    }
-    return addDays(today, 1);
-  }, [today]);
-  const nextYmd = dayKey(nextSchoolDate);
-  const nextDayIdx = nextSchoolDate.getDay() - 1;
-
-  const usedSubjectIds = useMemo(() => {
-    const ids = new Set<string>();
-    for (const k of kids) {
-      if (!k.timetable) continue;
-      for (const grid of [k.timetable.cells, ...(k.timetable.cellsB ? [k.timetable.cellsB] : [])]) {
-        for (const row of grid) {
-          for (const id of row) if (id) ids.add(id);
-        }
-      }
-    }
-    return [...ids];
-  }, [kids]);
-
   return (
-    <div className="sx-wrap">
+    <section className="sx-card">
+      <h3 className="sx-sec-head">{t('schoolExtras.packTitle')}</h3>
       {kids.map((kid) => {
         if (!kid.timetable) return null;
-        const grid = timetableCellsForDate(kid.timetable, nextSchoolDate);
-        const ov = dayOverrides.find((o) => o.memberId === kid.id && o.date === nextYmd);
-        const cancelled = ov?.cancelledPeriods?.length ? new Set(ov.cancelledPeriods) : null;
-        const row = (grid[nextDayIdx] ?? []).filter((id, idx): id is string => Boolean(id) && !cancelled?.has(idx));
-        const uniqueIds = [...new Set(row)];
-        const checkedList = packChecked[packCheckKey(kid.id, nextYmd)] ?? [];
-        const checkedSet = new Set(checkedList);
-        const items = uniqueIds.map((id) => ({ id, sub: subjects.get(id), hint: packHints[id] })).filter((x) => Boolean(x.sub));
-        const doneCount = items.filter((it) => checkedSet.has(it.id)).length;
+        const date = dateFor(kid);
+        const ymd = date ? dayKey(date) : '';
+        const ov = dayOverrides.find((o) => o.memberId === kid.id && o.date === ymd);
+        const row = date ? (timetableCellsForDate(kid.timetable, date)[date.getDay() - 1] ?? []) : [];
+        const ids = new Set(row.filter((id, idx): id is string => Boolean(id) && !ov?.cancelledPeriods?.includes(idx)));
+        const items = [...ids].flatMap((id) => subjects.get(id) ?? []);
+        const checked = new Set(packChecked[packCheckKey(kid.id, ymd)]);
+        const renderItem = (sub: Subject) => {
+          const key = `${kid.id}|${ymd}|${sub.id}`;
+          const completing = isCompleting(key);
+          const done = checked.has(sub.id) || completing;
+          const commit = () => togglePackChecked(kid.id, ymd, sub.id, today);
+          return (
+            <button
+              key={sub.id}
+              type="button"
+              className={`sx-pack-check ${done ? 'is-done' : ''} ${completing ? 'hw-completing' : ''}`}
+              aria-pressed={done}
+              disabled={completing}
+              onClick={() => {
+                if (!done) {
+                  trigger(key, commit);
+                  return;
+                }
+                commit();
+                playSound('shopPop');
+                haptic('tap');
+              }}
+            >
+              <span className="sx-pack-check-box" aria-hidden>
+                {done ? '✓' : ''}
+              </span>
+              <span className="sx-pack-check-text">
+                <strong>{sub.name}</strong>
+                {packHints[sub.id] && <span>{packHints[sub.id]}</span>}
+              </span>
+            </button>
+          );
+        };
         return (
-          <section key={kid.id} className="sx-card">
-            <div className="sx-sec-bar">
-              <h3 className="sx-sec-head">
-                <Avatar member={kid} size={24} ring={false} />
-                {t('schoolExtras.packChecklistTitle', {
-                  name: kid.name,
-                  day: fmt(nextSchoolDate, { weekday: 'short', day: 'numeric', month: 'short' }),
-                })}
-              </h3>
-              {items.length > 0 && (
+          <div key={kid.id} className="sx-pack-kid">
+            <header className="sx-pack-head">
+              <Avatar member={kid} size={28} ring={false} />
+              <div>
+                <strong>{kid.name}</strong>
                 <span className="muted small">
-                  {doneCount}/{items.length}
+                  {date ? fmt(date, { weekday: 'long', day: 'numeric', month: 'short' }) : t('schoolExtras.packNoDay')}
+                </span>
+              </div>
+              {items.length > 0 && (
+                <span className="sx-count">
+                  {items.filter((s) => checked.has(s.id)).length}/{items.length}
                 </span>
               )}
-            </div>
-            {ov?.note && <p className="muted small">📌 {ov.note}</p>}
-            {items.length === 0 ? (
-              <p className="muted small">{t('schoolDay.freeTomorrow')}</p>
-            ) : (
-              <div className="sx-pack-checklist">
-                {items.map(({ id, sub, hint }) => {
-                  const done = checkedSet.has(id);
-                  return (
-                    <button
-                      key={id}
-                      type="button"
-                      className={`sx-pack-check-row ${done ? 'is-done' : ''}`}
-                      aria-pressed={done}
-                      style={{ '--sub-c': sub!.color } as CSSProperties}
-                      onClick={() => {
-                        togglePackChecked(kid.id, nextYmd, id, today);
-                        haptic('tap');
-                        playSound(done ? 'shopPop' : 'todoDone');
-                      }}
-                    >
-                      <span className="sx-pack-check-box" aria-hidden>
-                        {done ? '✓' : ''}
-                      </span>
-                      <span className="sx-pack-badge">{sub!.short}</span>
-                      <span className="sx-pack-check-text">
-                        <strong>{sub!.name}</strong>
-                        {hint && <small className="muted">{hint}</small>}
-                      </span>
-                    </button>
-                  );
-                })}
-              </div>
+            </header>
+            {ov?.note && <p className="muted small">{ov.note}</p>}
+            {items.some((s) => packHints[s.id]) && (
+              <div className="sx-pack-hints">{items.filter((s) => packHints[s.id]).map(renderItem)}</div>
             )}
-          </section>
+            {items.some((s) => !packHints[s.id]) && (
+              <div className="sx-pack-plain">{items.filter((s) => !packHints[s.id]).map(renderItem)}</div>
+            )}
+          </div>
         );
       })}
-
-      <section className="sx-card">
-        <div className="sx-sec-bar">
-          <h3 className="sx-sec-head">
-            <span className="sx-sec-orb" aria-hidden>
-              🎒
-            </span>
-            {t('schoolExtras.packHintsTitle')}
-          </h3>
-          <span className="muted small">{t('schoolExtras.packHintsNote')}</span>
-        </div>
-        {usedSubjectIds.length === 0 ? (
-          <p className="muted small">{t('schoolExtras.packHintsEmpty')}</p>
-        ) : (
-          <div className="sx-pack-grid">
-            {usedSubjectIds.map((id) => {
-              const sub = subjects.get(id);
-              if (!sub) return null;
-              return (
-                <label key={id} className="sx-pack-card" style={{ '--sub-c': sub.color } as CSSProperties}>
-                  <div className="sx-pack-head">
-                    <span className="sx-pack-badge">{sub.short}</span>
-                    <span className="sx-pack-sub">{sub.name}</span>
-                  </div>
-                  <input
-                    type="text"
-                    value={packHints[id] ?? ''}
-                    onChange={(e) => setPackHint(id, e.target.value)}
-                    placeholder={t('schoolExtras.packHintPlaceholder')}
-                  />
-                </label>
-              );
-            })}
-          </div>
-        )}
-      </section>
-    </div>
+    </section>
   );
 }

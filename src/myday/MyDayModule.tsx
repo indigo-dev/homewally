@@ -602,7 +602,7 @@ export function MyDayModule({ onOpenModule }: { onOpenModule: (id: ModuleId) => 
                           return (
                             <div
                               key={item.id}
-                              className={`myday-row vt-item ${item.overdue ? 'is-overdue' : ''} ${item.source === 'pinboard' ? 'is-sticky' : ''} ${completing ? 'is-completing' : ''}`}
+                              className={`myday-row vt-item ${item.overdue ? 'is-overdue' : ''} ${completing ? 'is-completing' : ''}`}
                               style={vtItem(`md-${item.id.replace(/[^a-zA-Z0-9_-]/g, '_')}`)}
                             >
                               {selectedIds.size !== 1 && item.memberIds.length > 0 && (

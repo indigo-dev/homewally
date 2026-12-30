@@ -23,5 +23,10 @@ export function useSchoolDays(kids: Member[], marks: Map<string, DayMarks>, prev
   const rows = (tomorrow: boolean) => kids.map((kid) => schoolDay(kid, now, tomorrow, marks, freeByDay, hints, dayOverrides));
   const current = rows(false);
   const tomorrow = previewTomorrow && !current.some((day) => day.current || day.next);
-  return { days: tomorrow ? rows(true) : current, tomorrow, current, subjects: subjectMap(school, paint) };
+  /** The next day after today with lessons for this child: skips weekends, holidays and days off. */
+  const nextSchoolDate = (kid: Member) => {
+    const day = schoolDay(kid, now, true, marks, freeByDay, undefined, dayOverrides);
+    return day.next ? addDays(now, 1) : day.following;
+  };
+  return { nextSchoolDate, days: tomorrow ? rows(true) : current, tomorrow, current, subjects: subjectMap(school, paint) };
 }

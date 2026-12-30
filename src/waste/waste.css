@@ -87,7 +87,7 @@
     position: relative;
   }
   .waste-deck {
-    flex: 0 1 600px;
+    flex: 0 1 700px;
     min-height: 0;
     container-type: size;
     display: flex;
@@ -95,7 +95,7 @@
     overflow: hidden;
   }
   .waste-track {
-    --waste-card-w: min(440px, calc(100% - 24px));
+    --waste-card-w: min(500px, calc(100% - 24px));
     --waste-gap: 8px;
     width: 100%;
     height: 100%;
@@ -218,7 +218,7 @@
     text-overflow: ellipsis;
   }
   .waste-item > .waste-bin-svg {
-    width: clamp(96px, 37cqh, 208px);
+    width: clamp(96px, 43cqh, 290px);
     height: auto;
     transform: scale(var(--waste-bin-scale, 1));
     transform-origin: center bottom;
@@ -295,24 +295,25 @@
     -webkit-line-clamp: 2;
     text-overflow: ellipsis;
   }
+  /* Secondary overview: no card of its own, small and muted, so the bins stay the focus. */
   .waste-rail {
     display: flex;
     flex-direction: column;
-    gap: 10px;
-    width: clamp(290px, 27vw, 350px);
-    padding: 18px 10px 12px;
-    background: var(--surface);
-    border: 1px solid var(--line);
-    border-radius: calc(var(--radius) * 1.24);
-    box-shadow: var(--shadow);
+    gap: 6px;
+    width: clamp(210px, 19vw, 250px);
+    padding: 18px 0 12px;
+  }
+  .waste-rail h3 {
+    margin: 0 10px;
+    font-size: 0.85rem;
+    font-weight: 600;
+    color: var(--muted);
   }
   .waste-rail .waste-dates {
     mask-image: linear-gradient(to bottom, currentColor calc(100% - 14px), transparent);
     padding-bottom: 14px;
     scroll-padding-bottom: 14px;
-  }
-  .waste-rail h3 {
-    margin: 0 12px;
+    scrollbar-width: none;
   }
   .waste-dates {
     min-height: 0;
@@ -354,6 +355,39 @@
   }
   .waste-date-row .waste-minis svg:not(:only-child) {
     width: 28px;
+  }
+  .waste-rail .waste-date-row {
+    min-height: 48px;
+    padding: 4px 10px;
+    color: var(--muted);
+  }
+  .waste-rail .waste-date-row strong {
+    font-size: 0.88rem;
+    font-weight: 500;
+    -webkit-line-clamp: 1;
+  }
+  .waste-rail .waste-date-row[aria-current] {
+    background: var(--surface-2);
+    box-shadow: none;
+    color: var(--text);
+  }
+  .waste-rail .waste-date-row[aria-current] strong {
+    font-weight: 600;
+  }
+  .waste-rail .waste-minis {
+    width: 34px;
+    flex: none;
+  }
+  .waste-rail .waste-date-row .waste-minis svg {
+    width: 24px;
+    height: auto;
+  }
+  .waste-rail .waste-date-row .waste-minis svg:not(:only-child) {
+    width: 20px;
+  }
+  /* The card already shows the countdown; the date is enough here. */
+  .waste-rail .waste-date-row > span:last-child {
+    display: none;
   }
   .waste-date-row:focus-visible {
     outline-offset: -3px;
@@ -418,6 +452,12 @@
   @media (hover: hover) {
     .waste-item:hover .waste-bin-svg:not(.is-out) .waste-bin-lid {
       transform: rotate(-9deg);
+    }
+  }
+  /* The rail has no edge of its own: let the neighbouring cards fade out instead of being cut off. */
+  @media (min-width: 1000px) and (min-height: 516px) {
+    .waste-deck {
+      mask-image: linear-gradient(to right, transparent, currentColor 48px, currentColor calc(100% - 48px), transparent);
     }
   }
   @media (max-width: 999px), (max-height: 515px) {

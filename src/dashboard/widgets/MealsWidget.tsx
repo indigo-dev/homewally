@@ -1,4 +1,3 @@
-import type { CSSProperties } from 'react';
 import { Avatar } from '../../components/Avatar';
 import { t, useLanguage } from '../../i18n';
 import { useMinute } from '../../lib/clock';
@@ -54,7 +53,6 @@ function MealsView({ size, state, settings, now }: WidgetProps & { state: MealsS
               key={`${dayKey(date)}:${slot}`}
               disabled={!!preview}
               className="w-meal-row"
-              style={{ '--mc': recipe?.color ?? 'var(--accent)' } as CSSProperties}
               onClick={(e) => {
                 if (preview) return;
                 stop(e);

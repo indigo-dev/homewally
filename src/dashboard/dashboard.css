@@ -644,6 +644,10 @@
   }
 
   /* ---------------- shared widget parts */
+  /* Type roles (DESIGN_SYSTEM.md DS-22): one focus per widget, everything else steps back. */
+  :where(.dw) :is(strong, b) {
+    font-weight: var(--fw-strong);
+  }
   .dw-head {
     flex: none !important;
     display: flex;
@@ -651,7 +655,7 @@
     gap: 7px;
     padding: 12px 14px 6px;
     font-size: 0.8rem;
-    font-weight: 700;
+    font-weight: var(--fw-label);
     text-transform: uppercase;
     letter-spacing: 0.04em;
     color: var(--muted);
@@ -689,10 +693,8 @@
   .dw-head-meta {
     text-transform: none;
     letter-spacing: 0;
-    font-weight: 600;
-    background: var(--surface-2);
-    border-radius: 10px;
-    padding: 1px 8px;
+    font-weight: var(--fw-meta);
+    font-variant-numeric: tabular-nums;
   }
   .dw-body {
     flex: 1;
@@ -740,7 +742,7 @@
     left: 8px;
     right: 8px;
     min-height: 44px;
-    font-weight: 650;
+    font-weight: var(--fw-strong);
     font-size: 0.78rem;
     color: var(--accent-ink, var(--accent));
   }
@@ -771,17 +773,17 @@
     }
   }
   @container dw (max-width: 230px) {
+    .dw-cal-grid .dw-next-title {
+      font-size: 1rem;
+    }
     .dw-cal-grid .dw-event {
       display: grid;
-      grid-template-columns: 4px minmax(0, 1fr) auto;
+      grid-template-columns: minmax(0, 1fr) auto;
       gap: 2px 6px;
-    }
-    .dw-cal-grid .dw-event-bar {
-      grid-row: 1/3;
     }
     .dw-cal-grid .dw-event-title {
       grid-row: 2;
-      grid-column: 2/-1;
+      grid-column: 1/-1;
       white-space: normal;
       overflow-wrap: anywhere;
       font-size: 0.86rem;
@@ -813,7 +815,7 @@
   }
   .dw-link {
     color: var(--accent-ink, var(--accent));
-    font-weight: 600;
+    font-weight: var(--fw-strong);
     min-height: 44px;
     padding: 6px 10px;
   }
@@ -833,7 +835,7 @@
   }
   .dw-group-label {
     font-size: 0.75rem;
-    font-weight: 700;
+    font-weight: var(--fw-label);
     color: var(--muted);
     margin: 2px 0 4px;
   }
@@ -851,14 +853,14 @@
     background: var(--text);
     color: var(--bg);
     font-size: 0.8rem;
-    font-weight: 700;
+    font-weight: var(--fw-strong);
     white-space: nowrap;
     box-shadow: 0 4px 14px rgba(0, 0, 0, 0.25);
     animation: dw-in 0.2s ease-out;
     z-index: 1;
   }
   .dw-undo-text {
-    font-weight: 500;
+    font-weight: var(--fw-content);
     overflow: hidden;
     text-overflow: ellipsis;
     opacity: 0.8;
@@ -889,7 +891,7 @@
   }
   .dw-clock-time {
     font-size: min(34cqh, 22cqw);
-    font-weight: 750;
+    font-weight: var(--fw-focus);
     line-height: 1;
     letter-spacing: -0.03em;
     font-variant-numeric: tabular-nums;
@@ -900,7 +902,7 @@
   .dw-clock-day {
     margin-top: 6px;
     font-size: 1.05rem;
-    font-weight: 700;
+    font-weight: var(--fw-strong);
     color: var(--accent-ink, var(--accent));
   }
   .dw-clock-date {
@@ -913,7 +915,7 @@
     flex-wrap: wrap;
     margin-top: 6px;
     font-size: 0.9rem;
-    font-weight: 600;
+    font-weight: var(--fw-meta);
   }
   .dw-clock-special {
     color: var(--text);
@@ -1010,7 +1012,7 @@
     gap: 8px;
     min-height: 0;
     font-size: 0.72rem;
-    font-weight: 700;
+    font-weight: var(--fw-label);
   }
   .dw-sky-top:empty {
     display: none;
@@ -1078,14 +1080,14 @@
   .dw-sky-text {
     margin-top: 2px;
     font-size: 0.95rem;
-    font-weight: 750;
+    font-weight: var(--fw-strong);
   }
   .dw-sky-sub {
     display: flex;
     flex-wrap: wrap;
     gap: 0 10px;
     font-size: 0.78rem;
-    font-weight: 600;
+    font-weight: var(--fw-meta);
     opacity: 0.9;
     font-variant-numeric: tabular-nums;
   }
@@ -1103,14 +1105,14 @@
   }
   .dw-nc-title {
     font-size: 0.7rem;
-    font-weight: 800;
+    font-weight: var(--fw-label);
     letter-spacing: 0.06em;
     text-transform: uppercase;
     opacity: 0.8;
   }
   .dw-nc-text {
     font-size: 0.8rem;
-    font-weight: 700;
+    font-weight: var(--fw-strong);
     line-height: 1.25;
   }
   .dw-nc-bars {
@@ -1189,7 +1191,7 @@
   }
   .dw-hr-t {
     font-size: 0.68rem;
-    font-weight: 700;
+    font-weight: var(--fw-meta);
     color: var(--muted);
     white-space: nowrap;
   }
@@ -1206,13 +1208,13 @@
     left: 50%;
     top: var(--y);
     transform: translate(-50%, -125%);
-    font-weight: 750;
+    font-weight: var(--fw-strong);
     white-space: nowrap;
     padding: 0 2px;
   }
   .dw-hr-p {
     font-size: 0.62rem;
-    font-weight: 700;
+    font-weight: var(--fw-label);
     color: var(--rain, #3b82f6);
   }
   .dw-hrs.light .dw-hr-t,
@@ -1254,7 +1256,7 @@
     font-variant-numeric: tabular-nums;
   }
   .dw-d-name {
-    font-weight: 700;
+    font-weight: var(--fw-content);
     white-space: nowrap;
     overflow: hidden;
     text-overflow: ellipsis;
@@ -1265,7 +1267,7 @@
   }
   .dw-d-rain {
     font-size: 0.7rem;
-    font-weight: 700;
+    font-weight: var(--fw-label);
     color: var(--rain, #3b82f6);
   }
   .dw-d-min {
@@ -1273,7 +1275,7 @@
     text-align: right;
   }
   .dw-d-max {
-    font-weight: 750;
+    font-weight: var(--fw-strong);
   }
   .dw-d-bar {
     position: relative;
@@ -1567,22 +1569,15 @@
     padding: 5px 0;
     min-width: 0;
   }
-  .dw-event-bar {
-    flex: none;
-    width: 4px;
-    align-self: stretch;
-    border-radius: 2px;
-  }
   .dw-event-time {
     flex: none;
-    width: 4.6em;
+    width: 4.9em;
     font-size: 0.8rem;
-    font-weight: 600;
+    font-weight: var(--fw-meta);
     color: var(--muted);
     font-variant-numeric: tabular-nums;
   }
   .dw-event-time.all-day {
-    width: 5.2em;
     font-size: 0.72rem;
     white-space: nowrap;
   }
@@ -1592,10 +1587,76 @@
   .dw-event-title {
     flex: 1;
     min-width: 0;
-    font-weight: 600;
+    font-weight: var(--fw-content);
     white-space: nowrap;
     overflow: hidden;
     text-overflow: ellipsis;
+  }
+  /* Next appointment: the only strong line of the widget. */
+  .dw-events .dw-cal-preview .dw-next {
+    display: flex;
+    gap: 12px;
+    margin-block: 2px 6px;
+    padding: 10px 12px;
+    border-radius: 14px;
+    background: var(--surface-2);
+  }
+  .dw-next-main {
+    flex: 1;
+    display: grid;
+    gap: 2px;
+    min-width: 0;
+  }
+  .dw-next-when {
+    font-size: 0.82rem;
+    font-weight: var(--fw-label);
+    color: var(--accent-ink, var(--accent));
+    font-variant-numeric: tabular-nums;
+  }
+  .dw-next-when::first-letter {
+    text-transform: uppercase;
+  }
+  .dw-next-title {
+    display: -webkit-box;
+    -webkit-box-orient: vertical;
+    -webkit-line-clamp: 2;
+    line-clamp: 2;
+    overflow: hidden;
+    font-size: 1.16rem;
+    font-weight: var(--fw-focus);
+    line-height: 1.25;
+    overflow-wrap: break-word;
+    hyphens: auto;
+  }
+  /* shared with the Weather Wapp: inside a widget the same roles apply */
+  .dw .wx-big {
+    font-weight: var(--fw-focus);
+  }
+  .dw :is(.wx-tl-temp, .wx-wd-max) {
+    font-weight: var(--fw-strong);
+  }
+  .dw :is(.wx-tl-time, .wx-tl-prob, .wx-tl-wind, .wx-tl-arrow, .wx-wd-name, .wx-wd-rain, .wx-wd-min, .wx-big small) {
+    font-weight: var(--fw-content);
+  }
+  .dw-tasks {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    width: 100%;
+    min-height: 44px;
+    padding: 0;
+    color: var(--muted);
+    font-size: 0.86rem;
+    font-weight: var(--fw-meta);
+    text-align: start;
+  }
+  .dw-tasks svg {
+    width: 18px;
+    height: 18px;
+    flex: none;
+  }
+  .dw-outlook .dw-event-title {
+    color: var(--muted);
   }
 
   /* ---------------- Stundenplan */
@@ -1623,7 +1684,7 @@
     font-size: 0.9rem;
   }
   .dw-tt-name {
-    font-weight: 700;
+    font-weight: var(--fw-content);
     flex: 1;
     min-width: 0;
     white-space: nowrap;
@@ -1633,7 +1694,7 @@
   .dw-tt-end {
     font-size: 0.78rem;
     color: var(--muted);
-    font-weight: 600;
+    font-weight: var(--fw-meta);
     white-space: nowrap;
   }
   .dw-tt.s .dw-tt-kids {
@@ -1719,7 +1780,7 @@
   .dw-tt-p {
     width: 1.2em;
     color: var(--muted);
-    font-weight: 700;
+    font-weight: var(--fw-label);
     text-align: right;
   }
   .dw-tt-sub {
@@ -1727,7 +1788,7 @@
     min-width: 0;
     padding: 2px 8px;
     border-radius: 6px;
-    font-weight: 600;
+    font-weight: var(--fw-content);
     white-space: nowrap;
     overflow: hidden;
     text-overflow: ellipsis;
@@ -1749,14 +1810,14 @@
   .dw-count-num {
     padding: 0 14px;
     font-size: 2.6rem;
-    font-weight: 800;
+    font-weight: var(--fw-focus);
     line-height: 1;
     letter-spacing: -0.03em;
   }
   .dw-count-label {
     padding: 2px 14px 0;
     font-size: 0.85rem;
-    font-weight: 600;
+    font-weight: var(--fw-label);
   }
   .dw-count-hint {
     margin: 6px 14px 0;
@@ -1764,7 +1825,7 @@
     padding: 2px 8px;
     border-radius: 8px;
     font-size: 0.75rem;
-    font-weight: 700;
+    font-weight: var(--fw-label);
     color: var(--accent-ink, var(--accent));
     background: color-mix(in srgb, var(--accent) 14%, transparent);
   }
@@ -1892,7 +1953,7 @@
   .dw-todo-text {
     grid-column: 1/-1;
     grid-row: 2;
-    font-weight: 650;
+    font-weight: var(--fw-strong);
     font-size: clamp(0.85rem, 10cqw, 1rem);
     line-height: 1.2;
     min-width: 0;
@@ -1908,7 +1969,7 @@
     grid-row: 3;
     justify-self: start;
     font-size: 0.73rem;
-    font-weight: 700;
+    font-weight: var(--fw-label);
     color: var(--text);
     background: var(--surface);
     border-radius: 12px;
@@ -2021,7 +2082,7 @@
   .dw-shop-more,
   .dw-shop-open {
     font-size: 0.82rem;
-    font-weight: 700;
+    font-weight: var(--fw-label);
     color: var(--muted);
     overflow-wrap: anywhere;
   }
@@ -2077,14 +2138,14 @@
     flex: 1;
     min-width: 0;
     font-size: 0.88rem;
-    font-weight: 600;
+    font-weight: var(--fw-content);
     line-height: 1.15;
     overflow-wrap: anywhere;
   }
   .dw-shop-qty {
     flex: none;
     font-size: 0.75rem;
-    font-weight: 800;
+    font-weight: var(--fw-strong);
     color: var(--text);
   }
 
@@ -2116,7 +2177,7 @@
     background: rgba(0, 0, 0, 0.45);
     color: #fff;
     font-size: 0.75rem;
-    font-weight: 700;
+    font-weight: var(--fw-strong);
     -webkit-backdrop-filter: blur(8px);
     backdrop-filter: blur(8px);
   }
@@ -2153,7 +2214,7 @@
   }
   .dw-cd-kicker {
     font-size: 0.78rem;
-    font-weight: 700;
+    font-weight: var(--fw-label);
     color: var(--muted);
     white-space: nowrap;
     overflow: hidden;
@@ -2161,13 +2222,13 @@
   }
   .dw-cd-num {
     font-size: clamp(2.2rem, 28cqmin, 4.6rem);
-    font-weight: 800;
+    font-weight: var(--fw-focus);
     line-height: 1;
     letter-spacing: -0.03em;
   }
   .dw-cd-label {
     font-size: 0.85rem;
-    font-weight: 600;
+    font-weight: var(--fw-strong);
   }
   .dw-cd-side {
     flex: 1;
@@ -2190,7 +2251,7 @@
     white-space: nowrap;
     overflow: hidden;
     text-overflow: ellipsis;
-    font-weight: 600;
+    font-weight: var(--fw-strong);
   }
   .dw-cd-when {
     color: var(--muted);
@@ -2226,7 +2287,7 @@
   }
   .dw-fam-name {
     overflow-wrap: anywhere;
-    font-weight: 700;
+    font-weight: var(--fw-content);
     font-size: 0.92rem;
   }
   .dw-fam-lines {
@@ -2252,7 +2313,7 @@
   }
   .dw-fam-badge {
     font-size: 0.75rem;
-    font-weight: 700;
+    font-weight: var(--fw-label);
     white-space: nowrap;
   }
 
@@ -2456,6 +2517,7 @@
   }
   .dg-stage {
     position: relative;
+    align-self: center;
     width: calc(var(--fw) * var(--dg-scale));
     height: calc(var(--fh) * var(--dg-scale));
     overflow: hidden;
@@ -2463,7 +2525,8 @@
     pointer-events: none;
     user-select: none;
   }
-  .dg-frame {
+  /* Beats .dw-<type> rules: some widget roots reuse that class and set height: 100%. */
+  .dg-stage > .dg-frame {
     position: absolute;
     top: 0;
     left: 0;
@@ -2472,6 +2535,9 @@
     transform: scale(var(--dg-scale));
     transform-origin: top left;
     pointer-events: none;
+  }
+  .dg-frame * {
+    scrollbar-width: none;
   }
   .dg-card-foot {
     display: flex;
@@ -2576,7 +2642,7 @@
     flex: none;
     max-width: 100%;
     font-size: 0.84rem;
-    font-weight: 600;
+    font-weight: var(--fw-strong);
     line-height: 1.2;
     text-align: center;
     white-space: nowrap;
@@ -2699,7 +2765,7 @@
   }
   .dw-bat-pct {
     font-size: 1.45rem;
-    font-weight: 800;
+    font-weight: var(--fw-focus);
     line-height: 1.05;
     font-variant-numeric: tabular-nums;
     color: var(--bat-c);
@@ -2877,14 +2943,14 @@
   }
   .dw-hs-game-name {
     font-size: 0.8rem;
-    font-weight: 700;
+    font-weight: var(--fw-content);
   }
   .dw-hs-holder {
     font-size: 0.74rem;
   }
   .dw-hs-val {
     font-size: 0.8rem;
-    font-weight: 800;
+    font-weight: var(--fw-strong);
     font-variant-numeric: tabular-nums;
   }
 
@@ -3011,7 +3077,7 @@
   }
   .dw-bday-row-name {
     font-size: 0.84rem;
-    font-weight: 700;
+    font-weight: var(--fw-content);
     overflow: hidden;
     text-overflow: ellipsis;
     white-space: nowrap;
@@ -3025,7 +3091,7 @@
   .dw-bday-badge {
     flex: none;
     font-size: 0.72rem;
-    font-weight: 800;
+    font-weight: var(--fw-label);
     font-variant-numeric: tabular-nums;
     padding: 2px 8px;
     border-radius: 999px;
@@ -3038,13 +3104,13 @@
   }
   .dw-bday-person-date {
     font-size: 0.84rem;
-    font-weight: 700;
+    font-weight: var(--fw-strong);
     line-height: 1.3;
   }
   .dw-bday-person-party {
     font-size: 0.74rem;
     color: var(--accent-ink, var(--accent));
-    font-weight: 600;
+    font-weight: var(--fw-label);
     line-height: 1.3;
   }
   .bday-picker {
@@ -3093,7 +3159,7 @@
   .dw-tt-pack {
     margin-top: 4px;
     font-size: 0.72rem;
-    font-weight: 600;
+    font-weight: var(--fw-label);
     color: var(--accent-ink, var(--accent));
     padding: 3px 7px;
     border-radius: 8px;
@@ -3190,7 +3256,7 @@
     margin-top: 3px;
   }
   .dw-med-time {
-    font-weight: 750;
+    font-weight: var(--fw-strong);
     font-variant-numeric: tabular-nums;
   }
   .dw-med-foot {
@@ -3321,6 +3387,7 @@
     gap: 6px;
   }
   .dw-miniapp-metric strong {
+    font-weight: var(--fw-focus);
     font-size: clamp(1.3rem, 5cqh, 2.2rem);
     line-height: 1.05;
     font-variant-numeric: tabular-nums;
@@ -3398,8 +3465,7 @@
     gap: 8px;
     padding: 6px 9px;
     border-radius: calc(var(--radius) * 0.8);
-    background: color-mix(in srgb, var(--mc, var(--accent)) 10%, var(--surface-2));
-    border-left: 3px solid var(--mc, var(--accent));
+    background: var(--surface-2);
   }
   .w-meal-row-main {
     flex: 1;
@@ -3744,7 +3810,7 @@
   .w-trn-caption {
     font-size: 0.9rem;
     color: var(--accent-ink, var(--accent));
-    font-weight: 700;
+    font-weight: var(--fw-label);
   }
   .w-trn-body small,
   .w-trn-body span {
@@ -3900,7 +3966,7 @@
   }
   .w-dep-cd {
     font-size: clamp(1rem, 8cqw, 1.5rem);
-    font-weight: 800;
+    font-weight: var(--fw-strong);
     line-height: 1.1;
     font-variant-numeric: tabular-nums;
   }
@@ -3933,12 +3999,12 @@
     background: color-mix(in srgb, var(--accent) 14%, var(--surface-2));
   }
   .w-dep-warning {
-    font-weight: 700;
+    font-weight: var(--fw-strong);
     color: var(--danger);
   }
   .w-route-card {
     gap: 4px;
-    border-inline-start: 3px solid var(--accent);
+    border-inline-start: 3px solid var(--line);
   }
   .w-route-card.tf-free {
     border-inline-start-color: var(--ok);
@@ -3982,7 +4048,7 @@
     padding: 2px 7px;
     border-radius: 999px;
     font-size: 0.7rem;
-    font-weight: 800;
+    font-weight: var(--fw-label);
     white-space: nowrap;
     background: var(--surface-2);
     color: var(--muted);
@@ -4413,7 +4479,7 @@
   }
   .w-clean-row small {
     margin-left: auto;
-    font-weight: 750;
+    font-weight: var(--fw-label);
   }
   .w-clean.s .w-clean-row {
     height: 100%;
@@ -4464,7 +4530,7 @@
   }
   .w-wg-big {
     font-size: clamp(1.5rem, 16cqmin, 2.2rem);
-    font-weight: 800;
+    font-weight: var(--fw-focus);
     line-height: 1;
     font-variant-numeric: tabular-nums;
   }
@@ -4479,7 +4545,7 @@
   }
   .w-wg-sub {
     font-size: 0.72rem;
-    font-weight: 600;
+    font-weight: var(--fw-meta);
     color: var(--muted);
   }
   .w-wg-foot {
@@ -4488,7 +4554,7 @@
     justify-content: space-between;
     gap: 6px;
     font-size: 0.76rem;
-    font-weight: 700;
+    font-weight: var(--fw-meta);
     color: var(--muted);
   }
   .w-wg-m-row {
@@ -4522,7 +4588,7 @@
     flex: 1;
     min-width: 0;
     font-size: 0.8rem;
-    font-weight: 600;
+    font-weight: var(--fw-content);
     white-space: nowrap;
     overflow: hidden;
     text-overflow: ellipsis;
@@ -4532,7 +4598,7 @@
     padding: 2px 7px;
     border-radius: 999px;
     font-size: 0.7rem;
-    font-weight: 700;
+    font-weight: var(--fw-label);
     background: var(--surface);
     color: var(--muted);
     font-variant-numeric: tabular-nums;
@@ -4595,7 +4661,7 @@
     border-radius: 999px;
     background: var(--surface-2);
     font-size: 0.76rem;
-    font-weight: 600;
+    font-weight: var(--fw-content);
   }
   .w-wg-pres-name {
     max-width: 72px;
@@ -4606,7 +4672,7 @@
   .w-wg-note-line {
     margin: 0;
     font-size: 0.8rem;
-    font-weight: 600;
+    font-weight: var(--fw-content);
     overflow: hidden;
     display: -webkit-box;
     -webkit-line-clamp: 2;
@@ -4774,7 +4840,7 @@
     stroke: var(--ok);
   }
   .w-timer-big {
-    font-weight: 800;
+    font-weight: var(--fw-focus);
     font-variant-numeric: tabular-nums;
     font-size: clamp(0.78rem, min(11cqh, 5.3cqw), 1.6rem);
   }
@@ -4865,7 +4931,7 @@
   .dw-myday-s-label {
     font-size: 0.8rem;
     color: var(--muted);
-    font-weight: 600;
+    font-weight: var(--fw-meta);
   }
 
   .dw-myday-body {
@@ -4892,7 +4958,7 @@
 
   .dw-myday-late {
     font-size: 0.74rem;
-    font-weight: 700;
+    font-weight: var(--fw-strong);
     color: var(--danger);
   }
 
@@ -4920,7 +4986,7 @@
   .dw-myday-num {
     position: absolute;
     font-size: 0.92rem;
-    font-weight: 700;
+    font-weight: var(--fw-focus);
     color: var(--text);
   }
 
@@ -4953,7 +5019,7 @@
     overflow: hidden;
     text-overflow: ellipsis;
     white-space: nowrap;
-    font-weight: 500;
+    font-weight: var(--fw-content);
   }
 
   .dw-myday-item-src {

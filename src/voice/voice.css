@@ -148,7 +148,6 @@
     margin: 12px 0;
     padding: 14px;
     border: 1px solid var(--line);
-    border-inline-start: 4px solid var(--accent);
     border-radius: var(--radius);
     background: var(--surface-2);
     overflow-wrap: anywhere;

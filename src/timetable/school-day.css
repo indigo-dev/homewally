@@ -67,8 +67,28 @@
       gap: 4px 8px;
     }
   }
-  .tt-view.multi .tt-sheets {
-    flex-wrap: wrap;
+  /* Several timetables side by side share their rows, so day headers and lessons start at the same height. */
+  @media (min-width: 701px) {
+    .tt-view.multi .tt-sheets {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(min(100%, 320px), 1fr));
+      grid-auto-rows: auto 1fr auto;
+      gap: 8px 18px;
+    }
+    .tt-view.multi .tt-sheet {
+      display: grid;
+      grid-row: span 3;
+      grid-template-rows: subgrid;
+    }
+    /* One child has a day off: every sheet keeps the room for that label. */
+    .tt-view.multi .tt-sheets:has(.tt-off) .tt-day {
+      min-height: 72px;
+    }
+  }
+  .tt-view.multi .tt-sheet-head-main {
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 4px;
   }
   .tt-view.multi .tt-sheet {
     min-width: min(100%, 320px);

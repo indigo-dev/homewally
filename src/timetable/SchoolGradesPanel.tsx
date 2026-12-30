@@ -1,6 +1,7 @@
-import { useMemo, useState, type ReactNode } from 'react';
+import { useMemo, useState, type CSSProperties, type ReactNode } from 'react';
 import { Avatar } from '../components/Avatar';
 import { ConfirmDialog } from '../components/ConfirmDialog';
+import { Icon } from '../components/Icon';
 import { Modal } from '../components/Modal';
 import { locale, t } from '../i18n';
 import { useToday } from '../lib/clock';
@@ -35,6 +36,9 @@ interface Props {
   onEditSubject: (subject: Subject) => void;
   gradesEnabled: boolean;
   teachersEnabled: boolean;
+  packEnabled: boolean;
+  /** the person tabs above already say whose subjects these are */
+  named?: boolean;
 }
 
 type Dialog =
@@ -76,8 +80,8 @@ export function SchoolGradesPanel(props: Props) {
   return <ChildSubjects key={`${props.kid.id}:${props.gradesEnabled}`} {...props} />;
 }
 
-function ChildSubjects({ kid, subjects, onAddSubject, onEditSubject, gradesEnabled, teachersEnabled }: Props) {
-  const { teachers, grades, reportCards, removeGrade, removeReportCard } = useSchoolExtras();
+function ChildSubjects({ kid, subjects, onAddSubject, onEditSubject, gradesEnabled, teachersEnabled, packEnabled, named = true }: Props) {
+  const { teachers, grades, reportCards, packHints, removeGrade, removeReportCard } = useSchoolExtras();
   const { school, paint } = useStore();
   const catalog = useMemo(() => subjectMap(school, paint), [school, paint]);
   const today = dayKey(useToday());
@@ -125,107 +129,129 @@ function ChildSubjects({ kid, subjects, onAddSubject, onEditSubject, gradesEnabl
   const context = { kid, terms, term, today, close };
 
   return (
-    <section className="sx-card sm-panel">
+    <section className="sm-panel">
       <header className="sm-header">
         <div className="sm-header-person">
-          <Avatar member={kid} size={34} ring={false} />
+          {named && <Avatar member={kid} size={40} ring={false} />}
           <div className="sm-header-meta">
-            <h3>
-              <span>{kid.name}</span>
-              {gradesEnabled && (
-                <>
-                  <span aria-hidden>·</span>
-                  <TermPicker terms={terms} value={term} change={selectTerm} />
-                </>
-              )}
-            </h3>
+            {named && <h3>{kid.name}</h3>}
             {classTeachers && (
-              <div className="muted small">
+              <span className="muted">
                 {t('schoolExtras.classTeacherShort')}: {classTeachers}
-              </div>
-            )}
-          </div>
-        </div>
-        <button type="button" className="btn primary" onClick={onAddSubject}>
-          {t('schoolMarks.addSubject')}
-        </button>
-      </header>
-      {!subjects.length && <p className="muted">{t('schoolMarks.empty')}</p>}
-      {subjects.map((subject) => {
-        const room = schoolSubjectRoom(teachersEnabled ? teachers : [], kid, subject.id);
-        const names = teachersEnabled ? teachersForSubject(teachers, kid.id, subject.id).map((teacher) => teacher.name) : [];
-        const details = [...names, room && t('schoolMarks.room', { room })].filter(Boolean).join(' · ');
-        const item = overview.bySubject.find((s) => s.subjectId === subject.id);
-        const entries = item?.entries ?? [];
-        const final = report?.grades[subject.id];
-        return (
-          <article key={subject.id} className="sm-row">
-            <button
-              type="button"
-              className="sm-subject sm-subject-btn"
-              onClick={() => onEditSubject(subject)}
-              aria-label={`${subject.name} · ${t('common.edit')}`}
-            >
-              <span
-                className="sm-subject-code"
-                style={{
-                  background: `color-mix(in srgb, ${subject.color} 18%, var(--surface-2))`,
-                  borderColor: `color-mix(in srgb, ${subject.color} 34%, transparent)`,
-                }}
-                aria-hidden
-              >
-                {subject.short}
               </span>
-              <div className="sm-subject-text">
-                <strong className="sm-subject-name">{subject.name}</strong>
-                {details && <div className="muted small sm-subject-meta">{details}</div>}
-              </div>
-            </button>
-            {gradesEnabled && (
-              <>
-                {item?.currentAvg != null ? (
-                  <button type="button" className="sm-summary" onClick={() => openHistory(subject.id)}>
-                    <span className="sm-summary-marks">
-                      {entries
-                        .slice(0, 2)
-                        .map((g) => `${kindLabel(g.kind)}: ${formatGrade(g.value)}`)
-                        .join(' · ')}
-                    </span>
-                    <span className="muted small sm-summary-avg">
-                      Ø {average(item.currentAvg)}
-                      {entries.length > 2 && ` · ${t('schoolMarks.more', { count: entries.length - 2 })}`}
-                    </span>
-                  </button>
-                ) : (
-                  <span className="sm-summary sm-summary-empty">{t('schoolMarks.noMarks')}</span>
-                )}
-                <button type="button" className="btn sm-add" onClick={() => setDialog({ type: 'grade', subjectId: subject.id })}>
-                  {t('schoolMarks.add')}
-                </button>
-                <button
-                  type="button"
-                  className={`btn sm-final ${final != null ? 'has-final' : ''}`}
-                  onClick={() => setDialog({ type: 'report', subjectId: subject.id, report })}
-                >
-                  {final == null ? `+ ${t('schoolMarks.final')}` : `${t('schoolMarks.final')}: ${formatGrade(final)}`}
-                </button>
-              </>
             )}
-          </article>
-        );
-      })}
-      {gradesEnabled && (
-        <>
-          <footer className="sm-header">
-            <button type="button" className="btn" onClick={() => openHistory()}>
-              {t('schoolMarks.history')}
-            </button>
             {overview.currentOverall != null && (
               <span className="muted small">
                 {t('schoolExtras.currentAvgLabel')}: Ø {average(overview.currentOverall)}
               </span>
             )}
-          </footer>
+          </div>
+        </div>
+        <div className="sm-header-actions">
+          {gradesEnabled && (
+            <>
+              <TermPicker terms={terms} value={term} change={selectTerm} />
+              <button type="button" className="btn" onClick={() => openHistory()}>
+                {t('schoolMarks.history')}
+              </button>
+            </>
+          )}
+          <button type="button" className="btn primary" onClick={onAddSubject}>
+            + {t('schoolMarks.addSubject')}
+          </button>
+        </div>
+      </header>
+      {!subjects.length && <p className="muted">{t('schoolMarks.empty')}</p>}
+      <div className="sm-grid">
+        {subjects.map((subject) => {
+          const room = schoolSubjectRoom(teachersEnabled ? teachers : [], kid, subject.id);
+          const names = teachersEnabled
+            ? teachersForSubject(teachers, kid.id, subject.id)
+                .map((teacher) => teacher.name)
+                .join(', ')
+            : '';
+          const hint = packEnabled ? packHints[subject.id] : undefined;
+          const item = overview.bySubject.find((s) => s.subjectId === subject.id);
+          const entries = item?.entries ?? [];
+          const final = report?.grades[subject.id];
+          return (
+            <article key={subject.id} className="sm-card" style={{ '--sub-c': subject.color } as CSSProperties}>
+              <button
+                type="button"
+                className="sm-card-main"
+                onClick={() => onEditSubject(subject)}
+                aria-label={`${subject.name} · ${t('common.edit')}`}
+              >
+                <span className="sm-card-head">
+                  <span className="sm-subject-code" aria-hidden>
+                    {subject.short}
+                  </span>
+                  <strong className="sm-subject-name">{subject.name}</strong>
+                  <Icon name="edit" className="sm-card-edit" />
+                </span>
+                <span className="sm-facts">
+                  {names && (
+                    <span className="sm-fact">
+                      <Icon name="person" />
+                      <span>{names}</span>
+                    </span>
+                  )}
+                  {room && (
+                    <span className="sm-fact">
+                      <Icon name="room" />
+                      <span>{t('schoolMarks.room', { room })}</span>
+                    </span>
+                  )}
+                  {!names && !room && (
+                    <span className="sm-fact muted">{t(teachersEnabled ? 'schoolMarks.noDetails' : 'schoolMarks.noRoom')}</span>
+                  )}
+                </span>
+                {hint && (
+                  <span className="sm-fact sm-pack">
+                    <Icon name="school" />
+                    <span>{t('schoolExtras.packHintLine', { hint })}</span>
+                  </span>
+                )}
+              </button>
+              {gradesEnabled && (
+                <footer className="sm-card-marks">
+                  <button
+                    type="button"
+                    className="sm-summary"
+                    aria-label={`${subject.name} · ${t('schoolMarks.history')}`}
+                    onClick={() => openHistory(subject.id)}
+                  >
+                    {entries.length > 0 && (
+                      <span className="sm-marks">
+                        {entries.slice(0, 3).map((g) => (
+                          <span key={g.id} className="sm-mark" title={kindLabel(g.kind)}>
+                            {formatGrade(g.value)}
+                          </span>
+                        ))}
+                        {entries.length > 3 && <span className="muted small">+{entries.length - 3}</span>}
+                      </span>
+                    )}
+                    <span className={item?.currentAvg != null ? 'sm-summary-avg' : 'muted small'}>
+                      {item?.currentAvg != null ? `Ø ${average(item.currentAvg)}` : t('schoolMarks.noMarks')}
+                      {final != null && ` · ${t('schoolMarks.final')} ${formatGrade(final)}`}
+                    </span>
+                  </button>
+                  <button
+                    type="button"
+                    className="btn sm-add"
+                    aria-label={`${subject.name} · ${t('schoolMarks.add')}`}
+                    onClick={() => setDialog({ type: 'grade', subjectId: subject.id })}
+                  >
+                    {t('schoolMarks.add')}
+                  </button>
+                </footer>
+              )}
+            </article>
+          );
+        })}
+      </div>
+      {gradesEnabled && (
+        <>
           {dialog?.type === 'history' && (
             <Sheet
               title={`${kid.name} · ${dialog.subjectId ? name(dialog.subjectId) : t('schoolMarks.history')}`}
@@ -234,6 +260,14 @@ function ChildSubjects({ kid, subjects, onAddSubject, onEditSubject, gradesEnabl
                 setDialog(null);
               }}
             >
+              {dialog.subjectId && (
+                <button className="btn" type="button" onClick={() => setDialog({ type: 'report', subjectId: dialog.subjectId, report })}>
+                  {report?.grades[dialog.subjectId] == null
+                    ? `+ ${t('schoolMarks.final')}`
+                    : `${t('schoolMarks.final')}: ${formatGrade(report.grades[dialog.subjectId])}`}{' '}
+                  · {termLabel(term)}
+                </button>
+              )}
               {!dialog.subjectId && (
                 <>
                   {!report && subjects.length > 0 && (

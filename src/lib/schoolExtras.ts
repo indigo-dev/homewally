@@ -37,7 +37,7 @@ export interface SchoolSettings {
   enabledFeatures: Record<SchoolFeatureId, boolean>;
   /** How subjects render inside timetable cells (`name` = full name, `short` = centered styled short code). */
   subjectDisplay: SubjectDisplayMode;
-  savedSubjects?: { teachers: boolean; grades: boolean };
+  savedSubjects?: { teachers: boolean; grades: boolean; pack?: boolean };
 }
 
 export const DEFAULT_SCHOOL_ENABLED_FEATURES: Record<SchoolFeatureId, boolean> = {
@@ -72,8 +72,15 @@ export function parseSchoolSettings(raw: unknown): SchoolSettings {
     };
   }
   return {
-    ...(isRecord(raw.savedSubjects) && (raw.savedSubjects.teachers === true || raw.savedSubjects.grades === true)
-      ? { savedSubjects: { teachers: raw.savedSubjects.teachers === true, grades: raw.savedSubjects.grades === true } }
+    ...(isRecord(raw.savedSubjects) &&
+    (raw.savedSubjects.teachers === true || raw.savedSubjects.grades === true || raw.savedSubjects.pack === true)
+      ? {
+          savedSubjects: {
+            teachers: raw.savedSubjects.teachers === true,
+            grades: raw.savedSubjects.grades === true,
+            ...(raw.savedSubjects.pack === true ? { pack: true } : {}),
+          },
+        }
       : {}),
     featureOrder: normalizeFeatureOrder(raw.featureOrder),
     enabledFeatures: normalizeEnabledFeatures(raw.enabledFeatures),
@@ -87,21 +94,31 @@ export function isSchoolFeatureEnabled(settings: SchoolSettings, id: SchoolFeatu
   return isBasicSchoolFeature(id) || settings.enabledFeatures[id] === true;
 }
 
-/** Older backups stored two independently positioned entries for the same tab. */
+/** Teachers, grades and packing hints share one tab: the subjects. */
+export function isSchoolSubjectsEnabled({ enabledFeatures: on }: Pick<SchoolSettings, 'enabledFeatures'>): boolean {
+  return on.teachers || on.grades || on.pack;
+}
+
+/** Packing hints have no tab of their own: they are kept with the subjects. Older backups stored two independently positioned entries for the same tab. */
 export function schoolTabOrder(settings: SchoolSettings): SchoolFeatureId[] {
   const order = settings.featureOrder;
   const anchor = order.find((id) => (id === 'teachers' || id === 'grades') && settings.enabledFeatures[id]) ?? 'teachers';
   return order
-    .filter((id) => (id !== 'teachers' && id !== 'grades') || id === anchor)
+    .filter((id) => id !== 'pack' && ((id !== 'teachers' && id !== 'grades') || id === anchor))
     .map((id) => (id === anchor && settings.enabledFeatures.grades ? 'grades' : id));
 }
 
 function expandTabOrder(order: SchoolFeatureId[]) {
-  return order.flatMap((id): SchoolFeatureId[] => (id === 'grades' || id === 'teachers' ? ['teachers', 'grades'] : [id]));
+  return [
+    ...order.flatMap((id): SchoolFeatureId[] => (id === 'grades' || id === 'teachers' ? ['teachers', 'grades'] : [id])),
+    'pack' as const,
+  ];
 }
 
 export function visibleSchoolFeatures(settings: SchoolSettings): SchoolFeatureId[] {
-  const list = schoolTabOrder(settings).filter((id) => isSchoolFeatureEnabled(settings, id));
+  const list = schoolTabOrder(settings).filter((id) =>
+    id === 'teachers' || id === 'grades' ? isSchoolSubjectsEnabled(settings) : isSchoolFeatureEnabled(settings, id),
+  );
   return list.length > 0 ? list : ['timetable'];
 }
 
@@ -117,10 +134,15 @@ export function updateSchoolSettings(patch: Partial<SchoolSettings>): void {
       featureOrder: expandTabOrder(schoolTabOrder(cur)),
       ...patch,
       ...(patch.enabledFeatures &&
-      (cur.enabledFeatures.teachers || cur.enabledFeatures.grades) &&
-      !patch.enabledFeatures.teachers &&
-      !patch.enabledFeatures.grades
-        ? { savedSubjects: { teachers: cur.enabledFeatures.teachers, grades: cur.enabledFeatures.grades } }
+      isSchoolSubjectsEnabled(cur) &&
+      !isSchoolSubjectsEnabled({ enabledFeatures: { ...cur.enabledFeatures, ...patch.enabledFeatures } })
+        ? {
+            savedSubjects: {
+              teachers: cur.enabledFeatures.teachers,
+              grades: cur.enabledFeatures.grades,
+              pack: cur.enabledFeatures.pack,
+            },
+          }
         : {}),
       enabledFeatures: patch.enabledFeatures ? { ...cur.enabledFeatures, ...patch.enabledFeatures } : cur.enabledFeatures,
     }),
@@ -129,7 +151,9 @@ export function updateSchoolSettings(patch: Partial<SchoolSettings>): void {
 
 export function setSchoolSubjectsEnabled(on: boolean) {
   const { enabledFeatures, savedSubjects } = schoolSettingsStore.get();
-  const next = on ? (savedSubjects ?? { teachers: true, grades: false }) : { teachers: false, grades: false };
+  const next = on
+    ? { pack: false, ...(savedSubjects ?? { teachers: true, grades: false }) }
+    : { teachers: false, grades: false, pack: false };
   updateSchoolSettings({ enabledFeatures: { ...enabledFeatures, ...next } });
 }
 

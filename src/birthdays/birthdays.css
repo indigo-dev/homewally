@@ -613,40 +613,47 @@
     background: var(--accent);
     box-shadow: 0 0 0 3px color-mix(in srgb, var(--accent) 20%, transparent);
   }
-  .bday-ycal-grid,
-  .bday-ycal-split.has-side .bday-ycal-grid {
+  /* Mini calendars: the whole year at a glance, the names are in the list. */
+  .bday-ycal-grid {
     display: grid;
-    grid-template-columns: repeat(auto-fit, minmax(min(100%, 356px), 1fr));
-    gap: 16px;
+    grid-template-columns: repeat(var(--bday-cols, 4), minmax(0, 1fr));
+    gap: 12px;
     min-width: 0;
   }
   .bday-ycal-month {
     display: flex;
     flex-direction: column;
-    gap: 8px;
-    padding: 14px 14px 12px;
+    gap: 4px;
+    min-width: 0;
+    padding: 10px;
     border-radius: var(--radius);
     background: var(--surface);
     border: 1px solid var(--line);
-    box-shadow: var(--shadow);
+    color: var(--text);
+    font: inherit;
+    text-align: start;
+  }
+  button.bday-ycal-month {
+    cursor: pointer;
   }
   .bday-ycal-month.current {
     border-color: color-mix(in srgb, var(--today, var(--accent)) 45%, var(--line));
+  }
+  .bday-ycal-month.picked {
+    border-color: var(--accent);
+    box-shadow: 0 0 0 1px var(--accent);
+  }
+  .bday-ycal-month:focus-visible {
+    outline: 3px solid var(--accent);
+    outline-offset: 2px;
   }
   .bday-ycal-mhead {
     display: flex;
     align-items: center;
     justify-content: space-between;
     gap: 6px;
-  }
-  .bday-ycal-mhead h4 {
-    margin: 0;
-    font-size: 0.94rem;
-    font-weight: 800;
-    color: var(--text);
-  }
-  .bday-ycal-month.current .bday-ycal-mhead h4 {
-    color: var(--today, var(--accent));
+    padding-inline: 4px;
+    font-size: 0.9rem;
   }
   .bday-ycal-mcount {
     font-size: 0.7rem;
@@ -658,36 +665,28 @@
     font-variant-numeric: tabular-nums;
   }
   .bday-ycal-days {
-    overflow-x: auto;
     display: grid;
-    grid-template-columns: repeat(7, minmax(44px, 1fr));
-    gap: 3px;
-    align-items: center;
+    grid-template-columns: repeat(7, minmax(0, 1fr));
     justify-items: center;
+    align-items: center;
   }
-  .bday-ycal-wd {
-    font-size: 0.68rem;
-    font-weight: 700;
-    color: var(--muted);
-    padding-bottom: 3px;
-    text-transform: uppercase;
-  }
+  .bday-ycal-wd,
   .bday-ycal-day {
-    position: relative;
-    width: 100%;
-    max-width: 44px;
-    aspect-ratio: 1;
     display: grid;
     place-items: center;
-    border-radius: 999px;
-    border: 1.5px solid transparent;
-    background: transparent;
     color: var(--muted);
-    font: inherit;
-    font-size: 0.78rem;
-    font-weight: 600;
+    font-size: 0.72rem;
     font-variant-numeric: tabular-nums;
-    padding: 0;
+  }
+  .bday-ycal-wd {
+    font-weight: 700;
+    font-size: 0.66rem;
+  }
+  .bday-ycal-day {
+    width: 20px;
+    height: 20px;
+    border-radius: 50%;
+    border: 1.5px solid transparent;
   }
   .bday-ycal-day.today {
     border-color: var(--today, var(--accent));
@@ -697,70 +696,7 @@
   .bday-ycal-day.has-bday {
     background: var(--accent);
     color: var(--accent-text);
-    font-weight: 850;
-    cursor: pointer;
-    box-shadow: 0 3px 10px -3px color-mix(in srgb, var(--accent) 65%, transparent);
-    transition:
-      transform 0.15s ease,
-      box-shadow 0.15s ease;
-  }
-  .bday-ycal-day.has-bday.today {
-    box-shadow:
-      0 0 0 2px var(--surface),
-      0 0 0 4px var(--today, var(--accent));
-  }
-  .bday-ycal-day.has-bday.multi::after {
-    content: '';
-    position: absolute;
-    bottom: 2px;
-    width: 4px;
-    height: 4px;
-    border-radius: 50%;
-    background: var(--accent-text);
-  }
-  @media (hover: hover) and (pointer: fine) {
-    .bday-ycal-day.has-bday:hover {
-      transform: scale(1.1);
-    }
-  }
-  .bday-ycal-day.has-bday:focus-visible {
-    outline: 2px solid var(--accent);
-    outline-offset: 2px;
-  }
-
-  /* Compact multi-birthday day picker modal */
-  .bday-day-modal {
-    width: min(420px, calc(100vw - 32px));
-    padding: 20px 22px;
-    display: flex;
-    flex-direction: column;
-    gap: 14px;
-    background: var(--sheet, var(--surface));
-    border: 1px solid var(--line);
-  }
-  .bday-day-list {
-    display: flex;
-    flex-direction: column;
-    gap: 8px;
-  }
-  .bday-day-row {
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-    gap: 10px;
-    padding: 12px 14px;
-    border-radius: var(--radius);
-    background: var(--surface-2);
-    border: 1px solid var(--line);
-    color: var(--text);
-    text-align: left;
-    cursor: pointer;
-  }
-  .bday-day-row-main {
-    display: flex;
-    flex-direction: column;
-    gap: 2px;
-    min-width: 0;
+    font-weight: 800;
   }
 
   /* Editor additions */
@@ -800,7 +736,41 @@
   .bday-cel-times {
     grid-template-columns: minmax(0, 1.4fr) minmax(0, 1fr) minmax(0, 1fr);
   }
-  @media (max-width: 1020px) {
+  /* The free width decides, not the screen: the navigation and the list also need space. */
+  .bday-ycal {
+    container: bday-year / inline-size;
+  }
+  @container bday-year (max-width: 1039px) {
+    .bday-ycal-grid {
+      --bday-cols: 3;
+    }
+    .bday-ycal-split.has-side {
+      grid-template-columns: minmax(0, 1fr) 260px;
+    }
+  }
+  /* Portrait tablets: the year first, the list below it. */
+  @container bday-year (max-width: 819px) {
+    .bday-ycal-grid {
+      --bday-cols: 4;
+    }
+    .bday-ycal-split.has-side {
+      grid-template-columns: minmax(0, 1fr);
+    }
+    .bday-ycal-side {
+      position: static;
+    }
+    .bday-ycal-list {
+      display: grid;
+      grid-template-columns: repeat(auto-fill, minmax(min(100%, 240px), 1fr));
+    }
+  }
+  @container bday-year (max-width: 719px) {
+    .bday-ycal-grid {
+      --bday-cols: 3;
+    }
+  }
+  /* Phones: the list first, the months on demand. */
+  @container bday-year (max-width: 559px) {
     .bday-month-links {
       display: grid;
       grid-template-columns: repeat(4, minmax(0, 1fr));
@@ -808,6 +778,7 @@
     }
     .bday-month-links .btn {
       display: flex;
+      align-items: center;
       justify-content: center;
       padding: 4px;
       gap: 4px;
@@ -815,17 +786,18 @@
     }
     .bday-grid-toggle {
       display: flex;
+      align-items: center;
       justify-content: center;
     }
     .bday-ycal-legend,
     .bday-ycal-split:not(.expanded) .bday-ycal-grid {
       display: none;
     }
-    .bday-ycal-split.has-side {
-      grid-template-columns: minmax(0, 1fr);
+    .bday-ycal-grid {
+      grid-template-columns: repeat(auto-fill, minmax(min(100%, 164px), 1fr));
+      gap: 8px;
     }
     .bday-ycal-side {
-      position: static;
       order: -1;
     }
   }
@@ -835,13 +807,6 @@
     }
   }
   @media (max-width: 520px) {
-    .bday-ycal-month {
-      padding: 8px 4px;
-      min-width: 0;
-    }
-    .bday-ycal-days {
-      gap: 0;
-    }
     .bday-gift-row {
       flex-wrap: wrap;
     }
@@ -1159,7 +1124,6 @@
   @media (prefers-reduced-motion: reduce) {
     .bday-hero,
     .bday-card,
-    .bday-ycal-day.has-bday,
     .bday-ycal-list-row {
       transition: none;
     }

@@ -1,55 +1,105 @@
 import type { CalEvent, Member } from '../../types';
 import { useStore } from '../../store';
+import { agendaDay } from '../../lib/agendaDay';
 import { addDays, fmt, startOfDay } from '../../lib/dates';
 import { AvatarStack } from '../../components/Avatar';
-import { LocalMark } from '../../components/Icon';
-import { gradient, Head, hhmm, useDash, type WidgetProps } from './shared';
+import { Icon, LocalMark } from '../../components/Icon';
+import { Head, hhmm, stop, useDash, type WidgetProps } from './shared';
 import { useMinute } from '../../lib/clock';
 import { t } from '../../i18n';
 import { CalendarPreview } from './CalendarPreview';
 
+/** Tomorrow is only an outlook. */
+const TOMORROW_ROWS = 4;
+
+function Title({ e }: { e: CalEvent }) {
+  return (
+    <>
+      {e.birthdayId && (
+        <span className="bday-mark" aria-hidden>
+          🎂
+        </span>
+      )}
+      {e.localId && <LocalMark title={t('calendar.local.badge')} />}
+      {e.title}
+    </>
+  );
+}
+
+const people = (e: CalEvent, byId: Map<string, Member>) => e.memberIds.flatMap((id) => byId.get(id) ?? []);
+
 function EventRow({ e, now, byId }: { e: CalEvent; now: Date; byId: Map<string, Member> }) {
-  const ms = e.memberIds.map((id) => byId.get(id)!).filter(Boolean);
   const running = !e.allDay && e.start <= now && e.end > now;
   return (
     <div className={`dw-event ${running ? 'running' : ''}`}>
-      <span className="dw-event-bar" style={{ background: e.birthdayId ? 'var(--bday, #ec4899)' : gradient(ms) }} />
       <span className={`dw-event-time ${e.allDay ? 'all-day' : ''}`}>
         {e.allDay ? t('common.allDay') : running ? t('dashboard.now') : hhmm(e.start)}
       </span>
       <span className="dw-event-title">
-        {e.birthdayId && (
-          <span className="bday-mark" aria-hidden>
-            🎂
-          </span>
-        )}
-        {e.localId && <LocalMark title={t('calendar.local.badge')} />}
-        {e.title}
+        <Title e={e} />
       </span>
-      <AvatarStack members={ms} size={20} />
+      <AvatarStack members={people(e, byId)} size={20} />
+    </div>
+  );
+}
+
+/** The one appointment that matters now, readable from across the room. */
+function NextEvent({ e, now, byId }: { e: CalEvent; now: Date; byId: Map<string, Member> }) {
+  const running = e.start <= now;
+  return (
+    <div className="dw-event dw-next">
+      <span className="dw-next-main">
+        <span className="dw-next-when">
+          {running
+            ? `${t('dashboard.now')} · ${t('dashboard.until', { time: hhmm(e.end) })}`
+            : `${t('dashboard.nextUp')} · ${hhmm(e.start)}`}
+        </span>
+        <strong className="dw-next-title">
+          <Title e={e} />
+        </strong>
+      </span>
+      <AvatarStack members={people(e, byId)} size={28} />
     </div>
   );
 }
 
 export function EventsWidget({ size }: WidgetProps) {
-  const { events, eventsStale } = useDash();
+  const { events, eventsStale, preview } = useDash();
   const now = useMinute();
   const { memberById } = useStore();
   const today = startOfDay(now);
   const tomorrow = addDays(today, 1);
   const todays = events.filter((e) => e.end > now && e.start < tomorrow);
   const tomorrows = events.filter((e) => e.start < addDays(tomorrow, 1) && e.end > tomorrow);
+  const current = agendaDay(todays, now);
+  const outlook = agendaDay(tomorrows);
+  const tomorrowLabel = t('dashboard.tomorrowDay', { day: fmt(tomorrow, { weekday: 'long' }) });
+  const row = (e: CalEvent) => <EventRow key={e.key} e={e} now={now} byId={memberById} />;
 
-  const group = (label: string, list: CalEvent[], none: string) => (
+  const restLine = (parts: string[], count: number, openAll: () => void) =>
+    count > 0 && (
+      <button
+        type="button"
+        className="dw-tasks"
+        data-count={count}
+        disabled={!!preview}
+        onClick={(e) => {
+          stop(e);
+          openAll();
+        }}
+      >
+        <Icon name="pinboard" />
+        <span>{parts.filter(Boolean).join(' · ')}</span>
+      </button>
+    );
+
+  const fullGroup = (label: string, list: CalEvent[], none: string) => (
     <div className="dw-group">
       <div className="dw-group-label">{label}</div>
-      {list.length === 0 ? (
-        <div className="dw-none">{none}</div>
-      ) : (
-        list.map((e) => <EventRow key={e.key} e={e} now={now} byId={memberById} />)
-      )}
+      {list.length ? list.map(row) : <div className="dw-none">{none}</div>}
     </div>
   );
+  const moreTomorrow = Math.max(0, outlook.rows.length - TOMORROW_ROWS);
 
   return (
     <div className={`dw-events ${size}`}>
@@ -65,9 +115,42 @@ export function EventsWidget({ size }: WidgetProps) {
               : fmt(now, { weekday: 'short', day: 'numeric', month: 'short' })
         }
       />
-      <CalendarPreview title={t('dashboard.widgets.events.title')} layout={size === 'xl' ? 'two-col' : ''}>
-        {group(t('common.today'), todays, t('dashboard.nothingPlanned'))}
-        {group(t('dashboard.tomorrowDay', { day: fmt(tomorrow, { weekday: 'long' }) }), tomorrows, t('dashboard.stillFree'))}
+      <CalendarPreview
+        title={t('dashboard.widgets.events.title')}
+        layout={size === 'xl' ? 'two-col' : ''}
+        full={
+          <>
+            {fullGroup(t('common.today'), todays, t('dashboard.nothingPlanned'))}
+            {fullGroup(tomorrowLabel, tomorrows, t('dashboard.stillFree'))}
+          </>
+        }
+      >
+        {(openAll) => (
+          <>
+            <div className="dw-group">
+              {current.next && <NextEvent e={current.next} now={now} byId={memberById} />}
+              {current.rows.map(row)}
+              {!current.next && !current.rows.length && <div className="dw-none">{t('dashboard.nothingPlanned')}</div>}
+              {restLine([t('dashboard.tasksToday', { n: current.tasks.length })], current.tasks.length, openAll)}
+            </div>
+            <div className="dw-group dw-outlook">
+              <div className="dw-group-label">{tomorrowLabel}</div>
+              {outlook.rows.length ? (
+                outlook.rows.slice(0, TOMORROW_ROWS).map(row)
+              ) : (
+                <div className="dw-none">{t('dashboard.stillFree')}</div>
+              )}
+              {restLine(
+                [
+                  moreTomorrow ? t('dashboard.moreEvents', { n: moreTomorrow }) : '',
+                  outlook.tasks.length ? t('dashboard.tasksCount', { n: outlook.tasks.length }) : '',
+                ],
+                moreTomorrow + outlook.tasks.length,
+                openAll,
+              )}
+            </div>
+          </>
+        )}
       </CalendarPreview>
     </div>
   );

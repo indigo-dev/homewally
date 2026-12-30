@@ -410,7 +410,6 @@
     border-radius: calc(var(--radius) * 0.85);
     background: var(--surface-2);
     border: 1px solid var(--line);
-    border-left: 3px solid var(--accent);
     min-width: 0;
   }
   .tm-row-ico {

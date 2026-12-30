@@ -21,7 +21,6 @@ import {
   type Birthday,
   type BirthdayFeatureId,
   type UpcomingBirthday,
-  type YearDayBirthday,
 } from '../lib/birthdays';
 import { useToday } from '../lib/clock';
 import { addDays, fmt, isSameDay, startOfWeek, weekdayNames } from '../lib/dates';
@@ -61,7 +60,6 @@ export function BirthdaysModule() {
   const [query, setQuery] = useSessionState('birthdays:query', '');
   const [calendarYear, setCalendarYear] = useSessionState('birthdays:year', () => today.getFullYear());
   const scrollRef = useSessionScroll<HTMLDivElement>(`birthdays:scroll:${activeView}`);
-  const [dayPicker, setDayPicker] = useState<{ date: Date; entries: YearDayBirthday[] } | null>(null);
   const [request] = useState(pendingBirthdayRequest);
   const [detail, setDetail] = useState<{ id: string; year?: number } | null>(() =>
     request && birthdays.some((b) => b.id === request.id) ? request : null,
@@ -438,61 +436,9 @@ export function BirthdaysModule() {
               haptic('tap');
               setDetail({ id, year: calendarYear });
             }}
-            onPickDay={(date, entries) => {
-              haptic('tap');
-              if (entries.length === 1) {
-                setDetail({ id: entries[0].birthday.id, year: calendarYear });
-              } else if (entries.length > 1) {
-                setDayPicker({ date, entries });
-              }
-            }}
           />
         )}
       </div>
-
-      {dayPicker && (
-        <Modal onClose={() => setDayPicker(null)} label={fmt(dayPicker.date, { day: 'numeric', month: 'long' })}>
-          <div className="modal bday-day-modal">
-            <div className="bday-detail-head">
-              <div className="bday-detail-title">
-                <h2>🎂 {fmt(dayPicker.date, { day: 'numeric', month: 'long', year: 'numeric' })}</h2>
-              </div>
-              <button
-                type="button"
-                className="icon-btn bday-detail-close"
-                aria-label={t('common.close')}
-                onClick={() => setDayPicker(null)}
-              >
-                ✕
-              </button>
-            </div>
-            <div className="bday-day-list">
-              {dayPicker.entries.map(({ birthday, age }) => (
-                <button
-                  key={birthday.id}
-                  type="button"
-                  className="bday-day-row"
-                  onClick={() => {
-                    haptic('tap');
-                    setDayPicker(null);
-                    setDetail({ id: birthday.id, year: dayPicker.date.getFullYear() });
-                  }}
-                >
-                  <div className="bday-day-row-main">
-                    <strong>{birthday.name}</strong>
-                    {age !== undefined && (
-                      <span className="muted small">
-                        {t(dayPicker.date < today ? 'birthdays.turnedAge' : 'birthdays.turnsAge', { age })}
-                      </span>
-                    )}
-                  </div>
-                  {birthday.group && <span className="bday-tag bday-type-pill">{t(`birthdays.groups.${birthday.group}`)}</span>}
-                </button>
-              ))}
-            </div>
-          </div>
-        </Modal>
-      )}
 
       {detailItem && (
         <BirthdayDetailModal
@@ -649,7 +595,6 @@ function BirthdayYearCalendar({
   petById,
   onYearChange,
   onSelectBirthday,
-  onPickDay,
 }: {
   year: number;
   today: Date;
@@ -659,13 +604,13 @@ function BirthdayYearCalendar({
   petById: ReadonlyMap<string, PetLookupEntry>;
   onYearChange: (year: number) => void;
   onSelectBirthday: (id: string) => void;
-  onPickDay: (date: Date, entries: YearDayBirthday[]) => void;
 }) {
   const byDay = useMemo(() => birthdaysInYearByDay(birthdays, year), [birthdays, year]);
   const weekdays = useMemo(() => weekdayNames(weekStartsOn, 'narrow'), [weekStartsOn]);
   const currentYear = today.getFullYear();
   const [gridOpen, setGridOpen] = useState(false);
-  const monthTargets = useRef<(HTMLButtonElement | null)[]>([]);
+  const [picked, setPicked] = useState<number | null>(null);
+  const sideRef = useRef<HTMLElement>(null);
 
   const yearEntries = useMemo(() => {
     const rows: { date: Date; birthday: Birthday; age?: number; isToday: boolean; isMilestone: boolean; isPast: boolean }[] = [];
@@ -683,6 +628,15 @@ function BirthdayYearCalendar({
     rows.sort((a, b) => a.date.getTime() - b.date.getTime() || a.birthday.name.localeCompare(b.birthday.name));
     return rows;
   }, [byDay, today]);
+  const countOf = (m: number) => yearEntries.filter((row) => row.date.getMonth() === m).length;
+  // Tapping a month narrows the list to it, tapping it again shows the whole year.
+  const month = picked !== null && countOf(picked) > 0 ? picked : null;
+  const listed = month === null ? yearEntries : yearEntries.filter((row) => row.date.getMonth() === month);
+  const pickMonth = (m: number) => {
+    haptic('tap');
+    setPicked(month === m ? null : m);
+    sideRef.current?.scrollIntoView({ block: 'nearest' });
+  };
 
   return (
     <div className="bday-ycal">
@@ -732,19 +686,9 @@ function BirthdayYearCalendar({
 
       <div className="bday-month-links">
         {Array.from({ length: 12 }, (_, m) => {
-          const count = yearEntries.filter((row) => row.date.getMonth() === m).length;
+          const count = countOf(m);
           return (
-            <button
-              type="button"
-              className="btn"
-              key={m}
-              disabled={!count}
-              onClick={() => {
-                const target = monthTargets.current[m];
-                target?.focus({ preventScroll: true });
-                target?.scrollIntoView({ block: 'start' });
-              }}
-            >
+            <button type="button" className="btn" key={m} disabled={!count} aria-pressed={month === m} onClick={() => pickMonth(m)}>
               {fmt(new Date(year, m, 1), { month: 'short' })} <strong>{count}</strong>
             </button>
           );
@@ -762,78 +706,77 @@ function BirthdayYearCalendar({
             // Trim trailing empty week row if all 7 cells belong to the next month
             const shownDays = days[35].getMonth() !== m ? days.slice(0, 35) : days;
             const isCurrentMonth = year === currentYear && today.getMonth() === m;
-            let monthCount = 0;
-            for (const d of shownDays) {
-              if (d.getMonth() === m) {
-                monthCount += byDay.get(`${year}-${m + 1}-${d.getDate()}`)?.length ?? 0;
-              }
-            }
-
-            return (
-              <section key={m} className={`bday-ycal-month ${isCurrentMonth ? 'current' : ''}`}>
-                <header className="bday-ycal-mhead">
-                  <h4>{fmt(first, { month: 'long' })}</h4>
+            const monthCount = countOf(m);
+            const content = (
+              <>
+                <span className="bday-ycal-mhead">
+                  <strong>{fmt(first, { month: 'long' })}</strong>
                   {monthCount > 0 && <span className="bday-ycal-mcount">{monthCount}</span>}
-                </header>
-                <div className="bday-ycal-days">
+                </span>
+                <span className="bday-ycal-days" aria-hidden>
                   {weekdays.map((wd, idx) => (
                     <span key={`w-${idx}`} className="bday-ycal-wd">
                       {wd}
                     </span>
                   ))}
                   {shownDays.map((d) => {
-                    if (d.getMonth() !== m) return <span key={d.toISOString()} className="bday-ycal-pad" aria-hidden />;
-                    const key = `${year}-${m + 1}-${d.getDate()}`;
-                    const entries = byDay.get(key);
-                    const isToday = isSameDay(d, today);
-                    if (entries && entries.length > 0) {
-                      const label = entries
-                        .map((e) => (e.age !== undefined ? `${e.birthday.name} (${e.age})` : e.birthday.name))
-                        .join(', ');
-                      return (
-                        <button
-                          key={key}
-                          type="button"
-                          className={`bday-ycal-day has-bday ${isToday ? 'today' : ''} ${entries.length > 1 ? 'multi' : ''}`}
-                          title={label}
-                          aria-label={`${fmt(d, { day: 'numeric', month: 'long' })}: ${label}`}
-                          onClick={() => onPickDay(d, entries)}
-                        >
-                          <span>{d.getDate()}</span>
-                        </button>
-                      );
-                    }
+                    if (d.getMonth() !== m) return <span key={d.toISOString()} />;
+                    const has = byDay.has(`${year}-${m + 1}-${d.getDate()}`);
                     return (
-                      <span key={key} className={`bday-ycal-day ${isToday ? 'today' : ''}`}>
+                      <span
+                        key={d.toISOString()}
+                        className={`bday-ycal-day ${has ? 'has-bday' : ''} ${isSameDay(d, today) ? 'today' : ''}`}
+                      >
                         {d.getDate()}
                       </span>
                     );
                   })}
-                </div>
+                </span>
+              </>
+            );
+            const className = `bday-ycal-month ${isCurrentMonth ? 'current' : ''} ${month === m ? 'picked' : ''}`;
+            return monthCount > 0 ? (
+              <button
+                key={m}
+                type="button"
+                className={className}
+                aria-pressed={month === m}
+                aria-label={`${fmt(first, { month: 'long' })}: ${monthCount}`}
+                onClick={() => pickMonth(m)}
+              >
+                {content}
+              </button>
+            ) : (
+              <section key={m} className={className} aria-label={fmt(first, { month: 'long' })}>
+                {content}
               </section>
             );
           })}
         </div>
 
         {yearEntries.length > 0 && (
-          <aside className="bday-ycal-side" aria-label={t('birthdays.yearListTitle', { year })}>
+          <aside ref={sideRef} className="bday-ycal-side" aria-label={t('birthdays.yearListTitle', { year })}>
             <div className="bday-ycal-side-head">
-              <h3>🎂 {t('birthdays.yearListTitle', { year })}</h3>
-              <span className="bday-month-count">{yearEntries.length}</span>
+              <h3>
+                🎂{' '}
+                {month === null
+                  ? t('birthdays.yearListTitle', { year })
+                  : fmt(new Date(year, month, 1), { month: 'long', year: 'numeric' })}
+              </h3>
+              {month === null ? (
+                <span className="bday-month-count">{yearEntries.length}</span>
+              ) : (
+                <button type="button" className="btn small" onClick={() => setPicked(null)}>
+                  {t('common.all')}
+                </button>
+              )}
             </div>
             <ul className="bday-ycal-list">
-              {yearEntries.map(({ date, birthday, age, isToday, isMilestone, isPast }, index) => (
+              {listed.map(({ date, birthday, age, isToday, isMilestone, isPast }) => (
                 <li key={birthday.id}>
                   <button
                     type="button"
                     className={`bday-ycal-list-row ${isToday ? 'today' : ''} ${isPast ? 'past' : ''}`}
-                    ref={
-                      yearEntries[index - 1]?.date.getMonth() !== date.getMonth()
-                        ? (node) => {
-                            monthTargets.current[date.getMonth()] = node;
-                          }
-                        : undefined
-                    }
                     onClick={() => onSelectBirthday(birthday.id)}
                   >
                     <span className="bday-ycal-list-date">{fmt(date, { day: 'numeric', month: 'short' })}</span>

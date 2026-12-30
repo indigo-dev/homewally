@@ -808,12 +808,8 @@
     background: var(--surface);
     box-shadow: var(--shadow);
   }
-  .fin-plan-card {
-    border-inline-start: 4px solid var(--member-color, var(--accent));
-  }
   .fin-plan-card.overdue {
     border-color: color-mix(in srgb, var(--danger) 40%, var(--line));
-    border-inline-start-color: var(--danger);
   }
   .fin-plan-ident {
     flex: 1 1 110px;
@@ -1064,7 +1060,6 @@
     border-radius: calc(var(--radius) * 0.85);
     background: var(--surface-2);
     border: 1px solid var(--line);
-    border-inline-start: 3px solid var(--member-color, var(--line));
   }
   .fin-tl-item.phase-current .fin-tl-body {
     background: color-mix(in srgb, var(--accent) 10%, var(--surface-2));
@@ -1077,7 +1072,6 @@
   .fin-tl-item.phase-upcoming .fin-tl-body {
     opacity: 0.82;
     border-style: dashed;
-    border-inline-start-style: solid;
   }
   .fin-tl-item.phase-past.tone-paid .fin-tl-body {
     opacity: 0.86;
@@ -1133,7 +1127,6 @@
     border-radius: var(--radius);
     background: color-mix(in srgb, var(--ok) 10%, var(--surface));
     border: 1px solid color-mix(in srgb, var(--ok) 30%, var(--line));
-    border-inline-start: 4px solid var(--member-color, var(--ok));
     box-shadow: var(--shadow);
   }
   .fin-bonus-info {

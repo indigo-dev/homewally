@@ -3,6 +3,7 @@ import { gamesSettingsStore } from '../games/store';
 import { TOGGLEABLE_BUILTIN_IDS, miniAppsStore } from '../modules/miniAppsStore';
 import { bundledCatalog } from '../wapps/catalog';
 import { SIZES, addDashboardPage, addWidget, pagesOf, removeDashboardPage, widgetDef } from './dashboard';
+import { packScreens } from '../dashboard/pack';
 import { PERSONAS, applyPersona, getPersona } from './personas';
 
 describe('persona templates', () => {
@@ -16,6 +17,25 @@ describe('persona templates', () => {
         cells += SIZES[size].w * SIZES[size].h;
       }
       expect(cells, `${p.id} should fill 18 cells (or 0 for scratch)`).toBe(p.id === 'scratch' ? 0 : 18);
+    }
+  });
+
+  it('keeps template dashboards calm: aligned columns, few widgets, no duplicates', () => {
+    for (const p of PERSONAS.filter((x) => x.layout.length > 0)) {
+      expect(p.layout.length, `${p.id} should stay at 7 widgets or fewer`).toBeLessThanOrEqual(7);
+      expect(new Set(p.layout.map(([type]) => type)).size, `${p.id} repeats a widget`).toBe(p.layout.length);
+      expect(
+        p.layout.slice(0, 2).map(([type]) => type),
+        p.id,
+      ).toEqual(['clock', 'weather']);
+      // Every widget starts on one of three shared column lines and the grid has no holes.
+      const boxes = p.layout.map(([, size]) => SIZES[size]);
+      const [screen, ...more] = packScreens(boxes, 6, 3);
+      expect(more, `${p.id} should fit one tablet screen`).toHaveLength(0);
+      for (const { index, cell } of screen.entries) {
+        expect(boxes[index].w, `${p.id}: ${p.layout[index][0]} breaks the column width`).toBe(2);
+        expect(cell.x % 2, `${p.id}: ${p.layout[index][0]} breaks the column grid`).toBe(0);
+      }
     }
   });
 

@@ -136,7 +136,7 @@ function DayWidget({ size, now, assign, toggle, day, following }: Omit<Props, 's
           {size === 'l' && more && <span className="w-waste-more muted small">{more}</span>}
           {following.length > 0 && (
             <div className={'w-waste-next' + (single ? ' single' : '')}>
-              {size === 'l' && <b>{t('waste.after')}</b>}
+              {size === 'l' && <div className="dw-group-label">{t('waste.after')}</div>}
               {following.slice(0, size === 'l' ? 2 : 1).map((d) => (
                 <div key={d.date} className="w-waste-row">
                   {icon(d.list[0], 32)}

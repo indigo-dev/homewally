@@ -58,7 +58,7 @@ import {
   type SchoolTeacher,
   type SubjectDisplayMode,
 } from '../lib/schoolExtras';
-import { SchoolPackPanel, SchoolSuppliesPanel } from './SchoolExtrasPanels';
+import { SchoolSuppliesPanel } from './SchoolExtrasPanels';
 import { SchoolTasksPanel } from './SchoolTasksPanel';
 import { SchoolSubjectsPanel } from './SchoolSubjectsPanel';
 import { SCHOOL_LOOKAHEAD, schoolDayText, type schoolDay } from '../lib/schoolDay';
@@ -115,6 +115,7 @@ export function TimetableModule({
   const { settings: schoolSettings } = useSchoolSettings();
   const visibleFeatures = useMemo(() => visibleSchoolFeatures(schoolSettings), [schoolSettings]);
   const teachersEnabled = isSchoolFeatureEnabled(schoolSettings, 'teachers');
+  const packEnabled = isSchoolFeatureEnabled(schoolSettings, 'pack');
   const [selectedTab, setSchoolTab] = useSessionTab<SchoolFeatureId>('timetable', defaultSchoolFeature(schoolSettings), visibleFeatures);
   const { teachers, dayOverrides = [], upsertDayOverride, removeDayOverride } = useSchoolExtras();
   const [draft, setDraft] = useState<TimetableDraft | null>(null);
@@ -179,8 +180,10 @@ export function TimetableModule({
     () =>
       onTimetableRequest(({ memberIds, feature = 'timetable' }) => {
         const valid = memberIds.filter((id) => kidIdsRef.current.has(id));
-        const target = feature === 'grades' && !visibleFeatures.includes('grades') ? 'teachers' : feature;
-        if ((memberIds.length && !valid.length) || !visibleFeatures.includes(target)) {
+        const subjectsTab = visibleFeatures.includes('grades') ? 'grades' : 'teachers';
+        const target =
+          feature === 'pack' ? (visibleFeatures.includes('tasks') ? 'tasks' : subjectsTab) : feature === 'grades' ? subjectsTab : feature;
+        if ((feature === 'pack' && !packEnabled) || (memberIds.length && !valid.length) || !visibleFeatures.includes(target)) {
           setToast({ tone: 'danger', text: t('schoolExtras.unavailable') });
           return;
         }
@@ -189,7 +192,7 @@ export function TimetableModule({
           setSchoolTab(target);
         });
       }),
-    [leaveEditor, setChosen, setSchoolTab, visibleFeatures],
+    [leaveEditor, packEnabled, setChosen, setSchoolTab, visibleFeatures],
   );
 
   // same logic as the person filter elsewhere: tap = only this child (again = all), long press = add / remove
@@ -210,7 +213,7 @@ export function TimetableModule({
   const lookaheadRange = useMemo(() => ({ start: today, end: addDays(today, SCHOOL_LOOKAHEAD) }), [today]);
   const { marks } = useHolidayMarks(range, settings.holidays);
   const { marks: lookaheadMarks } = useHolidayMarks(lookaheadRange, settings.holidays);
-  const { days: schoolDayStatuses } = useSchoolDays(shown, lookaheadMarks, true);
+  const { days: schoolDayStatuses, nextSchoolDate } = useSchoolDays(shown, lookaheadMarks, true);
   const schoolDayByKidId = useMemo(() => new Map(schoolDayStatuses.map((d) => [d.kid.id, d])), [schoolDayStatuses]);
   const freeByDay = useMemo(
     () => schoolFreeMap(localList, range, settings.localCalendarEnabled),
@@ -291,7 +294,7 @@ export function TimetableModule({
       case 'supplies':
         return t('schoolExtras.tabSupplies');
       case 'pack':
-        return t('schoolExtras.tabPack');
+        return t('schoolExtras.packToggle');
     }
   };
 
@@ -399,16 +402,12 @@ export function TimetableModule({
           <SchoolSuppliesPanel key={selectionKey} kids={shown} selectedKidId={active?.id} />
         </main>
       ) : activeTab === 'tasks' ? (
-        <main className="view sx-view" ref={scrollRef} data-vt-section>
-          <SchoolTasksPanel key={selectionKey} kids={shown} selectedKidId={active?.id} />
+        <main className="sx-view" ref={scrollRef} data-vt-section>
+          <SchoolTasksPanel key={selectionKey} kids={shown} selectedKidId={active?.id} dateFor={nextSchoolDate} />
         </main>
       ) : activeTab === 'grades' || activeTab === 'teachers' ? (
-        <main className="view sx-view" ref={scrollRef} data-vt-section>
+        <main className="sx-view" ref={scrollRef} data-vt-section>
           <SchoolSubjectsPanel key={selectionKey} kids={shown} />
-        </main>
-      ) : activeTab === 'pack' ? (
-        <main className="view sx-view" ref={scrollRef} data-vt-section>
-          <SchoolPackPanel kids={kids} />
         </main>
       ) : (
         <main className={`view tt-view ${shown.length > 1 ? 'multi' : ''}`} ref={scrollRef} data-vt-section>
@@ -721,7 +720,7 @@ function TimetableGrid({
     const { title, detail } = schoolDayText(dayStatus, subjects);
     const context = [dayStatus.off, dayStatus.overrideNote, detail, dayStatus.packs.join(', ')].filter(Boolean).join(' · ');
     return {
-      title: dayStatus.tomorrow ? `${t('common.tomorrow')}: ${title}` : title,
+      title: dayStatus.tomorrow && dayStatus.next ? `${t('common.tomorrow')}: ${title}` : title,
       context,
       end: dayStatus.end,
       live: Boolean(dayStatus.current),

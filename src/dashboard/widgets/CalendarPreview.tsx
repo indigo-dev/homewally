@@ -4,7 +4,19 @@ import { Modal } from '../../components/Modal';
 import { t } from '../../i18n';
 import { stop, useDash } from './shared';
 
-export function CalendarPreview({ title, children, layout = '' }: { title: string; children: ReactNode; layout?: string }) {
+export function CalendarPreview({
+  title,
+  children,
+  full,
+  layout = '',
+}: {
+  title: string;
+  /** a function gets the opener of the dialog with all entries */
+  children: ReactNode | ((openAll: () => void) => ReactNode);
+  /** content of the dialog when the widget itself only shows a summary */
+  full?: ReactNode;
+  layout?: string;
+}) {
   const body = useRef<HTMLDivElement>(null);
   const [more, setMore] = useState('');
   const [open, setOpen] = useState(false);
@@ -15,14 +27,14 @@ export function CalendarPreview({ title, children, layout = '' }: { title: strin
     const grid = el.firstElementChild!;
     const measure = () => {
       const bottom = el.getBoundingClientRect().bottom - 6;
-      const rows = grid.querySelectorAll<HTMLElement>('.dw-fam,.dw-event,.dw-group-label,.dw-none');
+      const rows = grid.querySelectorAll<HTMLElement>('.dw-fam,.dw-event,.dw-group-label,.dw-none,.dw-tasks');
       const reserve = Array.from(rows).some((row) => row.getBoundingClientRect().bottom > bottom + 0.5) ? 44 : 0;
       const hidden = [0, 0];
       for (const row of rows) {
         const hide = row.getBoundingClientRect().bottom > bottom - reserve + 0.5;
         row.style.visibility = hide ? 'hidden' : '';
-        if (hide && row.matches('.dw-event,.dw-fam')) {
-          hidden[row.closest('.dw-group:nth-child(2)') ? 1 : 0]++;
+        if (hide && row.matches('.dw-event,.dw-fam,.dw-tasks')) {
+          hidden[row.closest('.dw-group:nth-child(2)') ? 1 : 0] += Number(row.dataset.count ?? 1);
           const label = row.previousElementSibling;
           if (label instanceof HTMLElement && label.matches('.dw-group-label')) label.style.visibility = 'hidden';
         }
@@ -43,9 +55,10 @@ export function CalendarPreview({ title, children, layout = '' }: { title: strin
     observer.observe(grid);
     return () => observer.disconnect();
   }, [children]);
+  const content = typeof children === 'function' ? children(() => setOpen(true)) : children;
   return (
     <div className="dw-body dw-cal-preview" ref={body}>
-      <div className={`dw-cal-grid ${layout}`}>{children}</div>
+      <div className={`dw-cal-grid ${layout}`}>{content}</div>
       {more && (
         <button
           className="dw-cal-more"
@@ -64,7 +77,7 @@ export function CalendarPreview({ title, children, layout = '' }: { title: strin
             <Modal label={title} onClose={() => setOpen(false)}>
               <div className="modal dw-cal-all">
                 <h2>{title}</h2>
-                <div className="dw-cal-grid">{children}</div>
+                <div className="dw-cal-grid">{full ?? content}</div>
                 <button className="btn" onClick={() => setOpen(false)}>
                   {t('common.close')}
                 </button>

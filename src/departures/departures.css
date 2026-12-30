@@ -198,18 +198,7 @@
     text-align: end;
   }
   .dep-lead {
-    position: relative;
-    padding-inline-start: 20px;
     background: color-mix(in srgb, var(--accent) 10%, var(--surface));
-  }
-  .dep-lead::before {
-    content: '';
-    position: absolute;
-    inset-block: 10px;
-    inset-inline-start: 7px;
-    width: 4px;
-    border-radius: 999px;
-    background: var(--accent);
   }
   .dep-lead strong {
     font-size: clamp(1.15rem, 2vw, 1.6rem);
@@ -642,7 +631,7 @@
     padding: 12px 14px;
     border-radius: calc(var(--radius) * 0.9);
     background: var(--surface-2);
-    border-left: 4px solid var(--accent);
+    border-left: 4px solid var(--line);
   }
   .dep-traffic-banner strong {
     font-size: 1.4rem;

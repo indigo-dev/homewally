@@ -1,9 +1,8 @@
-import { useMemo, useState, type CSSProperties } from 'react';
+import { useState, type CSSProperties } from 'react';
 import { Avatar } from '../components/Avatar';
 import { ConfirmDialog } from '../components/ConfirmDialog';
 import { Modal } from '../components/Modal';
 import { OptionGroup } from '../components/OptionGroup';
-import { ViewTabs } from '../components/ViewTabs';
 import { t } from '../i18n';
 import { useToday } from '../lib/clock';
 import { addDays, dayKey, fmt, startOfDay } from '../lib/dates';
@@ -19,13 +18,13 @@ import {
   type PresentationSteps,
   type SchoolExam,
   type SchoolExamKind,
+  type SchoolHomework,
 } from '../lib/schoolExtras';
 import { playSound } from '../lib/sounds';
 import { useCheckOff } from '../lib/useCheckOff';
 import { useStore } from '../store';
 import type { Member } from '../types';
-
-type TaskFilter = 'all' | 'exam' | 'presentation' | 'homework';
+import { SchoolPackCard } from './SchoolExtrasPanels';
 
 function KidSelectPills({
   kids,
@@ -71,8 +70,17 @@ function KidSelectPills({
 
 const PRES_STEPS: (keyof PresentationSteps)[] = ['topic', 'research', 'slides', 'practiced'];
 
-export function SchoolTasksPanel({ kids, selectedKidId }: { kids: Member[]; selectedKidId?: string }) {
-  const gradesEnabled = useSchoolSettings().settings.enabledFeatures.grades;
+export function SchoolTasksPanel({
+  kids,
+  selectedKidId,
+  dateFor,
+}: {
+  kids: Member[];
+  selectedKidId?: string;
+  /** next school day of a child, for the packing list */
+  dateFor: (kid: Member) => Date | undefined;
+}) {
+  const { grades: gradesEnabled, pack: packEnabled } = useSchoolSettings().settings.enabledFeatures;
   const [removing, setRemoving] = useState<{ name: string; action: () => void; exam?: boolean }>();
   const { school, paint, memberById } = useStore();
   const {
@@ -92,7 +100,6 @@ export function SchoolTasksPanel({ kids, selectedKidId }: { kids: Member[]; sele
   const todayKey = dayKey(today);
   const subjects = subjectMap(school, paint);
 
-  const [filter, setFilter] = useState<TaskFilter>('all');
   const { trigger: triggerCheckOff, isCompleting } = useCheckOff();
   const [creatingExam, setCreatingExam] = useState(false);
   const [creatingHw, setCreatingHw] = useState(false);
@@ -124,25 +131,19 @@ export function SchoolTasksPanel({ kids, selectedKidId }: { kids: Member[]; sele
     return kid?.timetable ? subjectsFor(kid.timetable.schoolType, school, paint) : [...subjects.values()];
   };
 
-  const filteredExams = useMemo(() => {
-    return exams
-      .filter((e) => {
-        if (e.memberId && !kids.some((k) => k.id === e.memberId)) return false;
-        const kind = e.kind ?? 'exam';
-        if (filter === 'exam' && kind !== 'exam') return false;
-        if (filter === 'presentation' && kind !== 'presentation') return false;
-        if (filter === 'homework') return false;
-        return true;
-      })
-      .sort((a, b) => a.date.localeCompare(b.date));
-  }, [exams, kids, filter]);
-
-  const filteredHw = useMemo(() => {
-    if (filter === 'exam' || filter === 'presentation') return [];
-    return homework
-      .filter((h) => !h.memberId || kids.some((k) => k.id === h.memberId))
-      .sort((a, b) => Number(a.done) - Number(b.done) || a.dueDate.localeCompare(b.dueDate));
-  }, [homework, kids, filter]);
+  const ofKids = (memberId?: string) => !memberId || kids.some((k) => k.id === memberId);
+  const myExams = exams.filter((e) => ofKids(e.memberId)).sort((a, b) => a.date.localeCompare(b.date));
+  const upcoming = myExams.filter((e) => e.date >= todayKey);
+  const past = myExams.filter((e) => e.date < todayKey).reverse();
+  const myHomework = homework.filter((h) => ofKids(h.memberId)).sort((a, b) => a.dueDate.localeCompare(b.dueDate));
+  const openHw = myHomework.filter((h) => !h.done);
+  const doneHw = myHomework.filter((h) => h.done).reverse();
+  const inDays = (ymd: string) => {
+    const [y, m, d] = ymd.split('-').map(Number);
+    return Math.round((startOfDay(new Date(y, m - 1, d)).getTime() - startOfDay(today).getTime()) / 86_400_000);
+  };
+  const dayText = (days: number) =>
+    days === 0 ? t('common.today') : days === 1 ? t('common.tomorrow') : t('dashboard.inDays', { n: days });
 
   const openExamCreator = (kind: SchoolExamKind = 'exam') => {
     setExamKind(kind);
@@ -222,7 +223,224 @@ export function SchoolTasksPanel({ kids, selectedKidId }: { kids: Member[]; sele
     setPlanModalExam(null);
   };
 
-  const openHwCount = filteredHw.filter((h) => !h.done).length;
+  const renderHomework = (hw: SchoolHomework) => {
+    const [y, m, d] = hw.dueDate.split('-').map(Number);
+    const due = new Date(y, m - 1, d);
+    const days = inDays(hw.dueDate);
+    const kid = hw.memberId ? memberById.get(hw.memberId) : undefined;
+    const sub = hw.subjectId ? subjects.get(hw.subjectId) : undefined;
+    const completing = isCompleting(hw.id);
+    const checked = hw.done || completing;
+    const dueTone = checked ? '' : days < 0 ? 'danger' : days <= 1 ? 'soon' : 'accent';
+    return (
+      <div
+        key={hw.id}
+        className={`sx-hw-row ${hw.done ? 'done' : ''} ${completing ? 'hw-completing' : ''}`}
+        style={{ '--sub-c': sub?.color ?? kid?.color ?? 'var(--accent)' } as CSSProperties}
+      >
+        <button
+          type="button"
+          className={`sx-check-btn ${checked ? 'checked' : ''}`}
+          disabled={completing}
+          aria-label={checked ? t('common.done') : t('schoolExtras.markDone')}
+          onClick={() => {
+            if (!hw.done) {
+              triggerCheckOff(hw.id, () => toggleHomework(hw.id));
+            } else {
+              toggleHomework(hw.id);
+              playSound('shopPop');
+              haptic('tap');
+            }
+          }}
+        >
+          {checked ? '✓' : ''}
+        </button>
+        <div className="sx-row-main">
+          <strong>{hw.title}</strong>
+          <div className="sx-row-tags">
+            {sub && (
+              <span className="sx-tag sub" style={{ '--sub-c': sub.color } as CSSProperties}>
+                {sub.name}
+              </span>
+            )}
+            <span className={`sx-tag ${dueTone}`}>
+              {days < 0
+                ? t('schoolExtras.overdue')
+                : days === 0
+                  ? t('common.today')
+                  : days === 1
+                    ? t('common.tomorrow')
+                    : fmt(due, { weekday: 'short', day: 'numeric', month: 'numeric' })}
+            </span>
+            {hw.showInCalendar && <span className="sx-tag">📅</span>}
+            {kid && (
+              <span className="sx-tag kid">
+                <Avatar member={kid} size={16} ring={false} />
+                {kid.name}
+              </span>
+            )}
+          </div>
+        </div>
+        <button
+          type="button"
+          className="icon-btn"
+          aria-label={t('common.delete')}
+          onClick={() => setRemoving({ name: hw.title, action: () => removeHomework(hw.id) })}
+        >
+          ✕
+        </button>
+      </div>
+    );
+  };
+
+  const renderExam = (ex: SchoolExam) => {
+    const [y, m, d] = ex.date.split('-').map(Number);
+    const exDate = new Date(y, m - 1, d);
+    const days = inDays(ex.date);
+    const isPast = ex.date < todayKey;
+    const kid = ex.memberId ? memberById.get(ex.memberId) : undefined;
+    const sub = ex.subjectId ? subjects.get(ex.subjectId) : undefined;
+    const isPres = ex.kind === 'presentation';
+    const plan = ex.studyPlan;
+    const doneSessions = plan ? plan.sessions.filter((s) => s.done).length : 0;
+    const totalSessions = plan ? plan.sessions.length : 0;
+    const planPct = totalSessions > 0 ? Math.round((doneSessions / totalSessions) * 100) : 0;
+
+    return (
+      <article
+        key={ex.id}
+        className={`sx-exam-rich ${!isPast && days <= 3 ? 'soon' : ''} ${isPast ? 'past' : ''}`}
+        style={{ '--sub-c': sub?.color ?? kid?.color ?? 'var(--accent)' } as CSSProperties}
+      >
+        <div className="sx-exam-rich-top">
+          <div className="sx-cal-leaf" aria-hidden>
+            <span className="sx-cal-month">{fmt(exDate, { month: 'short' })}</span>
+            <strong className="sx-cal-day">{d}</strong>
+          </div>
+          <div className="sx-row-main">
+            <div className="sx-exam-title-row">
+              <span className="sx-kind-badge">{isPres ? t('schoolExtras.presentation') : t('schoolExtras.exam')}</span>
+              <strong>{ex.title}</strong>
+            </div>
+            {ex.notes && <span className="muted small">{ex.notes}</span>}
+            <div className="sx-row-tags">
+              <span className={`sx-tag ${isPast ? '' : days <= 3 ? 'soon' : 'accent'}`}>
+                {isPast
+                  ? fmt(exDate, { day: 'numeric', month: 'short' })
+                  : days === 0
+                    ? t('common.today')
+                    : days === 1
+                      ? t('common.tomorrow')
+                      : t('dashboard.inDays', { n: days })}
+              </span>
+              {sub && (
+                <span className="sx-tag sub" style={{ '--sub-c': sub.color } as CSSProperties}>
+                  {sub.name}
+                </span>
+              )}
+              {kid && (
+                <span className="sx-tag kid">
+                  <Avatar member={kid} size={16} ring={false} />
+                  {kid.name}
+                </span>
+              )}
+            </div>
+          </div>
+
+          <div className="sx-exam-right-btns">
+            {gradesEnabled && (
+              <button
+                type="button"
+                className={`sx-grade-pill-btn ${ex.grade != null ? 'graded' : ''}`}
+                style={ex.grade != null ? ({ '--g-c': gradeColor(ex.grade) } as CSSProperties) : undefined}
+                onClick={() => setGradeModalExam(ex)}
+              >
+                {ex.grade != null ? `★ ${formatGrade(ex.grade)}` : `★ ${t('schoolExtras.enterGradeShort')}`}
+              </button>
+            )}
+            <button
+              type="button"
+              className="icon-btn"
+              aria-label={t('common.delete')}
+              onClick={() => setRemoving({ name: ex.title, exam: true, action: () => removeExam(ex.id) })}
+            >
+              ✕
+            </button>
+          </div>
+        </div>
+
+        {/* Presentation milestones */}
+        {isPres && (
+          <div className="sx-pres-steps">
+            {PRES_STEPS.map((step) => {
+              const on = Boolean(ex.presentationSteps?.[step]);
+              return (
+                <button
+                  key={step}
+                  type="button"
+                  className={`sx-step-pill ${on ? 'done' : ''}`}
+                  onClick={() => {
+                    const next = togglePresentationStep(ex.id, step);
+                    playSound(next ? 'todoDone' : 'shopPop');
+                    haptic('tap');
+                  }}
+                >
+                  {on ? '✓' : '○'} {t(`schoolExtras.presSteps.${step}`)}
+                </button>
+              );
+            })}
+          </div>
+        )}
+
+        {/* Study Plan Strip */}
+        <div className="sx-study-box">
+          {plan && totalSessions > 0 ? (
+            <>
+              <div className="sx-study-head">
+                <span>
+                  <strong>{t('schoolExtras.studyPlanTitle')}</strong> · {doneSessions}/{totalSessions} ({plan.durationMin} min · {plan.time}
+                  )
+                </span>
+                <button type="button" className="btn small ghost" onClick={() => openPlanConfig(ex)}>
+                  {t('schoolExtras.editPlanBtn')}
+                </button>
+              </div>
+              <div className="sx-study-bar" aria-hidden>
+                <i style={{ width: `${planPct}%` }} />
+              </div>
+              <div className="sx-study-slots">
+                {plan.sessions.map((slot) => {
+                  const [sy, sm, sd] = slot.date.split('-').map(Number);
+                  const sDate = new Date(sy, sm - 1, sd);
+                  return (
+                    <button
+                      key={slot.id}
+                      type="button"
+                      className={`sx-slot-chip ${slot.done ? 'done' : ''}`}
+                      onClick={() => {
+                        const next = toggleStudySession(ex.id, slot.id);
+                        playSound(next ? 'todoDone' : 'shopPop');
+                        haptic(next ? 'match' : 'tap');
+                      }}
+                    >
+                      <span aria-hidden>{slot.done ? '✓' : '○'}</span>
+                      <span>
+                        {fmt(sDate, { weekday: 'short', day: 'numeric', month: 'numeric' })} · {slot.time}
+                      </span>
+                    </button>
+                  );
+                })}
+              </div>
+            </>
+          ) : (
+            <button type="button" className="sx-add-plan-btn" onClick={() => openPlanConfig(ex)}>
+              + {t('schoolExtras.createStudyPlanBtn')}
+            </button>
+          )}
+        </div>
+      </article>
+    );
+  };
 
   return (
     <div className="sx-wrap">
@@ -240,317 +458,92 @@ export function SchoolTasksPanel({ kids, selectedKidId }: { kids: Member[]; sele
           {removing.exam && <p>{t('schoolExtras.removeExamHint')}</p>}
         </ConfirmDialog>
       )}
-      <div className="sx-task-top">
-        <ViewTabs<TaskFilter>
-          ariaLabel={t('schoolExtras.tabTasks')}
-          value={filter}
-          onChange={(id) => {
-            haptic('tap');
-            setFilter(id);
-          }}
-          options={[
-            { id: 'all', label: t('common.all') },
-            { id: 'exam', label: `📝 ${t('schoolExtras.examsShort')}` },
-            { id: 'presentation', label: `🎤 ${t('schoolExtras.presentationsShort')}` },
-            { id: 'homework', label: `📚 ${t('schoolExtras.homeworkTitle')}` },
-          ]}
-        />
-        <div className="sx-task-actions">
-          <button type="button" className="btn" onClick={openHwCreator}>
-            + 📚 {t('schoolExtras.addHomeworkBtn')}
-          </button>
-          <button
-            type="button"
-            className="btn primary"
-            onClick={() => openExamCreator(filter === 'presentation' ? 'presentation' : 'exam')}
-          >
-            + 📝 {t('schoolExtras.addExamOrPresBtn')}
-          </button>
+      <div className="sx-overview">
+        {kids.length > 1 && (
+          <div className="sx-glance">
+            {kids.map((kid) => {
+              const open = openHw.filter((h) => !h.memberId || h.memberId === kid.id);
+              const late = open.some((h) => h.dueDate < todayKey);
+              const next = upcoming.find((e) => !e.memberId || e.memberId === kid.id);
+              return (
+                <div key={kid.id} className="sx-glance-kid">
+                  <Avatar member={kid} size={40} ring={false} />
+                  <div>
+                    <strong>{kid.name}</strong>
+                    <span className={late ? 'is-late' : open.length ? '' : 'muted'}>
+                      {open.length ? t('schoolExtras.openHomework', { n: open.length }) : t('schoolExtras.noOpenHomework')}
+                      {late && ` · ${t('schoolExtras.overdue')}`}
+                    </span>
+                    <span className="muted small">
+                      {next ? `${next.title} · ${dayText(inDays(next.date))}` : t('schoolExtras.noUpcoming')}
+                    </span>
+                  </div>
+                </div>
+              );
+            })}
+          </div>
+        )}
+        <div className="sx-overview-cols">
+          <div className="sx-overview-col">
+            <section className="sx-card">
+              <div className="sx-sec-bar">
+                <h3 className="sx-sec-head">
+                  {t('schoolExtras.homeworkTitle')}
+                  {openHw.length > 0 && <span className="sx-count">{openHw.length}</span>}
+                </h3>
+                <button type="button" className="btn" onClick={openHwCreator}>
+                  + {t('schoolExtras.addHomeworkBtn')}
+                </button>
+              </div>
+              {openHw.length ? (
+                <div className="sx-hw-list">{openHw.map(renderHomework)}</div>
+              ) : (
+                <p className="muted">{t('schoolExtras.noHomework')}</p>
+              )}
+              {doneHw.length > 0 && (
+                <details className="sx-past">
+                  <summary>
+                    {t('common.done')} ({doneHw.length})
+                  </summary>
+                  <div className="sx-hw-list">{doneHw.map(renderHomework)}</div>
+                </details>
+              )}
+            </section>
+            {packEnabled && <SchoolPackCard kids={kids} dateFor={dateFor} />}
+          </div>
+          <section className="sx-card sx-overview-exams">
+            <div className="sx-sec-bar">
+              <h3 className="sx-sec-head">
+                {t('schoolExtras.examsOverviewTitle')}
+                {upcoming.length > 0 && <span className="sx-count">{upcoming.length}</span>}
+              </h3>
+              <button type="button" className="btn" onClick={() => openExamCreator()}>
+                + {t('schoolExtras.addExamOrPresBtn')}
+              </button>
+            </div>
+            {upcoming.length ? (
+              <div className="sx-exam-stack">{upcoming.map(renderExam)}</div>
+            ) : (
+              <p className="muted">{t('schoolExtras.noExams')}</p>
+            )}
+            {past.length > 0 && (
+              <details className="sx-past">
+                <summary>
+                  {t('schoolExtras.pastExams')} ({past.length})
+                </summary>
+                <div className="sx-exam-stack">{past.map(renderExam)}</div>
+              </details>
+            )}
+          </section>
         </div>
       </div>
-
-      {/* Homework Section */}
-      {filter !== 'exam' && filter !== 'presentation' && (
-        <section className="sx-card">
-          <div className="sx-sec-bar">
-            <div>
-              <h3 className="sx-sec-head">
-                <span className="sx-sec-orb" aria-hidden>
-                  📚
-                </span>
-                {t('schoolExtras.homeworkTitle')}
-                {openHwCount > 0 && <span className="sx-count">{openHwCount}</span>}
-              </h3>
-            </div>
-          </div>
-
-          {filteredHw.length === 0 ? (
-            <div className="sx-empty-inline">
-              <span aria-hidden>✨</span>
-              <span>{t('schoolExtras.noHomework')}</span>
-            </div>
-          ) : (
-            <div className="sx-hw-list">
-              {filteredHw.map((hw) => {
-                const [y, m, d] = hw.dueDate.split('-').map(Number);
-                const due = new Date(y, m - 1, d);
-                const days = Math.round((startOfDay(due).getTime() - startOfDay(today).getTime()) / 86_400_000);
-                const kid = hw.memberId ? memberById.get(hw.memberId) : undefined;
-                const sub = hw.subjectId ? subjects.get(hw.subjectId) : undefined;
-                const completing = isCompleting(hw.id);
-                const checked = hw.done || completing;
-                const dueTone = checked ? '' : days < 0 ? 'danger' : days <= 1 ? 'soon' : 'accent';
-                return (
-                  <div
-                    key={hw.id}
-                    className={`sx-hw-row ${hw.done ? 'done' : ''} ${completing ? 'hw-completing' : ''}`}
-                    style={{ '--sub-c': sub?.color ?? kid?.color ?? 'var(--accent)' } as CSSProperties}
-                  >
-                    <button
-                      type="button"
-                      className={`sx-check-btn ${checked ? 'checked' : ''}`}
-                      disabled={completing}
-                      aria-label={checked ? t('common.done') : t('schoolExtras.markDone')}
-                      onClick={() => {
-                        if (!hw.done) {
-                          triggerCheckOff(hw.id, () => toggleHomework(hw.id));
-                        } else {
-                          toggleHomework(hw.id);
-                          playSound('shopPop');
-                          haptic('tap');
-                        }
-                      }}
-                    >
-                      {checked ? '✓' : ''}
-                    </button>
-                    <div className="sx-row-main">
-                      <strong>{hw.title}</strong>
-                      <div className="sx-row-tags">
-                        {sub && (
-                          <span className="sx-tag sub" style={{ '--sub-c': sub.color } as CSSProperties}>
-                            {sub.name}
-                          </span>
-                        )}
-                        <span className={`sx-tag ${dueTone}`}>
-                          {days < 0
-                            ? t('schoolExtras.overdue')
-                            : days === 0
-                              ? t('common.today')
-                              : days === 1
-                                ? t('common.tomorrow')
-                                : fmt(due, { weekday: 'short', day: 'numeric', month: 'numeric' })}
-                        </span>
-                        {hw.showInCalendar && <span className="sx-tag">📅</span>}
-                        {kid && (
-                          <span className="sx-tag kid">
-                            <Avatar member={kid} size={16} ring={false} />
-                            {kid.name}
-                          </span>
-                        )}
-                      </div>
-                    </div>
-                    <button
-                      type="button"
-                      className="icon-btn"
-                      aria-label={t('common.delete')}
-                      onClick={() => setRemoving({ name: hw.title, action: () => removeHomework(hw.id) })}
-                    >
-                      ✕
-                    </button>
-                  </div>
-                );
-              })}
-            </div>
-          )}
-        </section>
-      )}
-
-      {/* Exams & Presentations + Study Plans */}
-      {filter !== 'homework' && (
-        <section className="sx-card">
-          <div className="sx-sec-bar">
-            <div>
-              <h3 className="sx-sec-head">
-                <span className="sx-sec-orb" aria-hidden>
-                  📝
-                </span>
-                {t('schoolExtras.examsAndPresTitle')}
-              </h3>
-              <span className="muted small">{t('schoolExtras.examsCalendarNote')}</span>
-            </div>
-          </div>
-
-          {filteredExams.length === 0 ? (
-            <div className="sx-empty-center">
-              <span className="sx-empty-big" aria-hidden>
-                📝
-              </span>
-              <strong>{t('schoolExtras.noExams')}</strong>
-              <p className="muted small">{t('schoolExtras.studyPlanEmptyHint')}</p>
-            </div>
-          ) : (
-            <div className="sx-exam-stack">
-              {filteredExams.map((ex) => {
-                const [y, m, d] = ex.date.split('-').map(Number);
-                const exDate = new Date(y, m - 1, d);
-                const days = Math.round((startOfDay(exDate).getTime() - startOfDay(today).getTime()) / 86_400_000);
-                const isPast = ex.date < todayKey;
-                const kid = ex.memberId ? memberById.get(ex.memberId) : undefined;
-                const sub = ex.subjectId ? subjects.get(ex.subjectId) : undefined;
-                const isPres = ex.kind === 'presentation';
-                const plan = ex.studyPlan;
-                const doneSessions = plan ? plan.sessions.filter((s) => s.done).length : 0;
-                const totalSessions = plan ? plan.sessions.length : 0;
-                const planPct = totalSessions > 0 ? Math.round((doneSessions / totalSessions) * 100) : 0;
-
-                return (
-                  <article
-                    key={ex.id}
-                    className={`sx-exam-rich ${!isPast && days <= 3 ? 'soon' : ''} ${isPast ? 'past' : ''}`}
-                    style={{ '--sub-c': sub?.color ?? kid?.color ?? 'var(--accent)' } as CSSProperties}
-                  >
-                    <div className="sx-exam-rich-top">
-                      <div className="sx-cal-leaf" aria-hidden>
-                        <span className="sx-cal-month">{fmt(exDate, { month: 'short' })}</span>
-                        <strong className="sx-cal-day">{d}</strong>
-                      </div>
-                      <div className="sx-row-main">
-                        <div className="sx-exam-title-row">
-                          <span className="sx-kind-badge">
-                            {isPres ? `🎤 ${t('schoolExtras.presentation')}` : `📝 ${t('schoolExtras.exam')}`}
-                          </span>
-                          <strong>{ex.title}</strong>
-                        </div>
-                        {ex.notes && <span className="muted small">{ex.notes}</span>}
-                        <div className="sx-row-tags">
-                          <span className={`sx-tag ${isPast ? '' : days <= 3 ? 'soon' : 'accent'}`}>
-                            {isPast
-                              ? fmt(exDate, { day: 'numeric', month: 'short' })
-                              : days === 0
-                                ? t('common.today')
-                                : days === 1
-                                  ? t('common.tomorrow')
-                                  : t('dashboard.inDays', { n: days })}
-                          </span>
-                          {sub && (
-                            <span className="sx-tag sub" style={{ '--sub-c': sub.color } as CSSProperties}>
-                              {sub.name}
-                            </span>
-                          )}
-                          {kid && (
-                            <span className="sx-tag kid">
-                              <Avatar member={kid} size={16} ring={false} />
-                              {kid.name}
-                            </span>
-                          )}
-                        </div>
-                      </div>
-
-                      <div className="sx-exam-right-btns">
-                        {gradesEnabled && (
-                          <button
-                            type="button"
-                            className={`sx-grade-pill-btn ${ex.grade != null ? 'graded' : ''}`}
-                            style={ex.grade != null ? ({ '--g-c': gradeColor(ex.grade) } as CSSProperties) : undefined}
-                            onClick={() => setGradeModalExam(ex)}
-                          >
-                            {ex.grade != null ? `★ ${formatGrade(ex.grade)}` : `★ ${t('schoolExtras.enterGradeShort')}`}
-                          </button>
-                        )}
-                        <button
-                          type="button"
-                          className="icon-btn"
-                          aria-label={t('common.delete')}
-                          onClick={() => setRemoving({ name: ex.title, exam: true, action: () => removeExam(ex.id) })}
-                        >
-                          ✕
-                        </button>
-                      </div>
-                    </div>
-
-                    {/* Presentation milestones */}
-                    {isPres && (
-                      <div className="sx-pres-steps">
-                        {PRES_STEPS.map((step) => {
-                          const on = Boolean(ex.presentationSteps?.[step]);
-                          return (
-                            <button
-                              key={step}
-                              type="button"
-                              className={`sx-step-pill ${on ? 'done' : ''}`}
-                              onClick={() => {
-                                const next = togglePresentationStep(ex.id, step);
-                                playSound(next ? 'todoDone' : 'shopPop');
-                                haptic('tap');
-                              }}
-                            >
-                              {on ? '✓' : '○'} {t(`schoolExtras.presSteps.${step}`)}
-                            </button>
-                          );
-                        })}
-                      </div>
-                    )}
-
-                    {/* Study Plan Strip */}
-                    <div className="sx-study-box">
-                      {plan && totalSessions > 0 ? (
-                        <>
-                          <div className="sx-study-head">
-                            <span>
-                              📖 <strong>{t('schoolExtras.studyPlanTitle')}</strong> · {doneSessions}/{totalSessions} ({plan.durationMin}{' '}
-                              min · {plan.time})
-                            </span>
-                            <button type="button" className="btn small ghost" onClick={() => openPlanConfig(ex)}>
-                              ⚙ {t('schoolExtras.editPlanBtn')}
-                            </button>
-                          </div>
-                          <div className="sx-study-bar" aria-hidden>
-                            <i style={{ width: `${planPct}%` }} />
-                          </div>
-                          <div className="sx-study-slots">
-                            {plan.sessions.map((slot) => {
-                              const [sy, sm, sd] = slot.date.split('-').map(Number);
-                              const sDate = new Date(sy, sm - 1, sd);
-                              return (
-                                <button
-                                  key={slot.id}
-                                  type="button"
-                                  className={`sx-slot-chip ${slot.done ? 'done' : ''}`}
-                                  onClick={() => {
-                                    const next = toggleStudySession(ex.id, slot.id);
-                                    playSound(next ? 'todoDone' : 'shopPop');
-                                    haptic(next ? 'match' : 'tap');
-                                  }}
-                                >
-                                  <span>{slot.done ? '✓' : '📖'}</span>
-                                  <span>
-                                    {fmt(sDate, { weekday: 'short', day: 'numeric', month: 'numeric' })} · {slot.time}
-                                  </span>
-                                </button>
-                              );
-                            })}
-                          </div>
-                        </>
-                      ) : (
-                        <button type="button" className="sx-add-plan-btn" onClick={() => openPlanConfig(ex)}>
-                          📖 + {t('schoolExtras.createStudyPlanBtn')}
-                        </button>
-                      )}
-                    </div>
-                  </article>
-                );
-              })}
-            </div>
-          )}
-        </section>
-      )}
 
       {/* New Exam / Presentation Modal with Study Plan Setup */}
       {creatingExam && (
         <Modal onClose={() => setCreatingExam(false)} label={t('schoolExtras.newExamTitle')}>
           <form className="modal event-editor" onSubmit={submitExam}>
             <div className="event-editor-head">
-              <h2>{examKind === 'presentation' ? `🎤 ${t('schoolExtras.newPresTitle')}` : `📝 ${t('schoolExtras.newExamTitle')}`}</h2>
+              <h2>{examKind === 'presentation' ? t('schoolExtras.newPresTitle') : t('schoolExtras.newExamTitle')}</h2>
               <button type="button" className="icon-btn" onClick={() => setCreatingExam(false)} aria-label={t('common.close')}>
                 ✕
               </button>
@@ -561,8 +554,8 @@ export function SchoolTasksPanel({ kids, selectedKidId }: { kids: Member[]; sele
                 value={examKind}
                 onChange={setExamKind}
                 options={[
-                  { value: 'exam', label: `📝 ${t('schoolExtras.exam')}` },
-                  { value: 'presentation', label: `🎤 ${t('schoolExtras.presentation')}` },
+                  { value: 'exam', label: t('schoolExtras.exam') },
+                  { value: 'presentation', label: t('schoolExtras.presentation') },
                 ]}
               />
               {kids.length > 0 && (
@@ -626,7 +619,7 @@ export function SchoolTasksPanel({ kids, selectedKidId }: { kids: Member[]; sele
               <div className="sx-plan-config-box">
                 <label className="sx-plan-toggle">
                   <input type="checkbox" checked={withPlan} onChange={(e) => setWithPlan(e.target.checked)} />
-                  <span>📖 {t('schoolExtras.withStudyPlanLabel')}</span>
+                  <span>{t('schoolExtras.withStudyPlanLabel')}</span>
                 </label>
                 {withPlan && (
                   <div className="sx-plan-grid">
@@ -683,7 +676,7 @@ export function SchoolTasksPanel({ kids, selectedKidId }: { kids: Member[]; sele
         <Modal onClose={() => setCreatingHw(false)} label={t('schoolExtras.newHomeworkTitle')}>
           <form className="modal event-editor" onSubmit={submitHw}>
             <div className="event-editor-head">
-              <h2>📚 {t('schoolExtras.newHomeworkTitle')}</h2>
+              <h2>{t('schoolExtras.newHomeworkTitle')}</h2>
               <button type="button" className="icon-btn" onClick={() => setCreatingHw(false)} aria-label={t('common.close')}>
                 ✕
               </button>
@@ -736,7 +729,7 @@ export function SchoolTasksPanel({ kids, selectedKidId }: { kids: Member[]; sele
               </div>
               <label className="sx-plan-toggle">
                 <input type="checkbox" checked={hwCalendar} onChange={(e) => setHwCalendar(e.target.checked)} />
-                <span>📅 {t('schoolExtras.showHwInCalendar')}</span>
+                <span>{t('schoolExtras.showHwInCalendar')}</span>
               </label>
             </div>
             <div className="event-editor-foot">
@@ -757,7 +750,7 @@ export function SchoolTasksPanel({ kids, selectedKidId }: { kids: Member[]; sele
         <Modal onClose={() => setPlanModalExam(null)} label={t('schoolExtras.studyPlanTitle')}>
           <form className="modal event-editor" onSubmit={savePlanConfig}>
             <div className="event-editor-head">
-              <h2>📖 {t('schoolExtras.studyPlanTitle')}</h2>
+              <h2>{t('schoolExtras.studyPlanTitle')}</h2>
               <button type="button" className="icon-btn" onClick={() => setPlanModalExam(null)} aria-label={t('common.close')}>
                 ✕
               </button>

@@ -1,47 +1,49 @@
 @layer modules {
+  .sm-people {
+    gap: 10px;
+    margin-bottom: 16px;
+  }
+  .sm-people .sm-person {
+    min-height: 48px;
+    padding: 6px 18px 6px 8px;
+    gap: 10px;
+    font-size: 1rem;
+    font-weight: 600;
+  }
+  .sm-card-main:focus-visible,
+  .sm-summary:focus-visible {
+    outline: 3px solid var(--accent);
+    outline-offset: 2px;
+  }
   .sm-panel {
-    container-type: inline-size;
-    gap: 0;
-    width: 100%;
-    margin: 0 auto 16px;
-    padding-inline: clamp(12px, 3vw, 36px);
+    display: grid;
+    gap: 16px;
+    min-width: 0;
     overflow-wrap: anywhere;
   }
-  .sm-panel > :is(.sm-header, .sm-row) {
-    width: 100%;
-    max-width: 948px;
-    margin-inline: auto;
-  }
   .sm-header,
-  .sm-subject {
+  .sm-header-person,
+  .sm-header-actions {
     display: flex;
-    gap: 12px;
+    flex-wrap: wrap;
     align-items: center;
+    gap: 10px 12px;
+    min-width: 0;
   }
   .sm-header {
-    flex-wrap: wrap;
     justify-content: space-between;
-    padding-block: 8px;
   }
   .sm-header-person {
-    display: flex;
-    align-items: center;
-    gap: 12px;
-    min-width: 0;
-    max-width: 100%;
+    flex-wrap: nowrap;
   }
   .sm-header-meta {
+    display: grid;
+    gap: 2px;
     min-width: 0;
-    max-width: 100%;
   }
   .sm-header-meta h3 {
-    display: flex;
-    align-items: center;
-    flex-wrap: wrap;
-    gap: 6px;
     margin: 0;
   }
-  .sm-header > div,
   .sm-sheet .field {
     min-width: 0;
     max-width: 100%;
@@ -55,123 +57,164 @@
     font: inherit;
   }
   .sm-header select {
-    padding-inline: 0;
-    border: none;
-    background: transparent;
+    padding-inline: 12px;
+    border: 1px solid var(--line);
+    border-radius: 12px;
   }
-  .sm-header option {
-    background: var(--sheet, var(--surface));
-  }
-  .sm-row {
+  .sm-grid {
     display: grid;
-    grid-template-columns: minmax(0, 1.15fr) minmax(0, 1fr) auto auto;
-    align-items: center;
-    gap: 8px 12px;
-    border-top: 1px solid var(--line);
-    min-height: 74px;
-    padding-block: 12px;
+    grid-template-columns: repeat(auto-fill, minmax(min(100%, 340px), 1fr));
+    gap: 16px;
   }
-  .sm-subject {
-    grid-column: 1 / -1;
+  .sm-card {
+    display: flex;
+    flex-direction: column;
+    min-width: 0;
+    border: 1px solid var(--line);
+    border-radius: var(--radius);
+    background: var(--surface);
+    overflow: hidden;
   }
-  .sm-subject:not(:only-child) {
-    grid-column: 1;
-  }
-  .sm-subject-btn {
+  .sm-card-main {
+    flex: 1;
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+    padding: 18px;
     border: 0;
     background: transparent;
-    color: inherit;
+    color: var(--text);
     font: inherit;
     text-align: start;
     cursor: pointer;
-    padding: 6px 8px;
-    margin: -6px -8px;
-    border-radius: 12px;
-    transition: background 0.14s ease;
   }
-  .sm-subject-btn:hover {
-    background: var(--surface-2);
+  .sm-card-main:hover {
+    background: color-mix(in srgb, var(--sub-c) 6%, transparent);
   }
-  .sm-subject-btn:focus-visible {
-    outline: 3px solid var(--accent);
-    outline-offset: 2px;
+  .sm-card-main:focus-visible {
+    outline-offset: -4px;
+  }
+  .sm-card-head {
+    display: flex;
+    align-items: center;
+    gap: 14px;
+  }
+  .sm-card-edit {
+    width: 18px;
+    height: 18px;
+    flex: none;
+    color: var(--muted);
   }
   .sm-subject-code {
     display: grid;
     place-items: center;
-    flex: 0 0 42px;
-    min-height: 42px;
-    background: var(--surface-2);
-    border: 1px solid transparent;
+    flex: 0 0 48px;
+    height: 48px;
+    background: color-mix(in srgb, var(--sub-c) 24%, var(--surface));
+    border: 1px solid color-mix(in srgb, var(--sub-c) 45%, transparent);
     color: var(--text);
-    border-radius: 12px;
-    font-size: 0.78rem;
+    border-radius: 14px;
     font-weight: 700;
-    letter-spacing: 0.01em;
-  }
-  .sm-subject-text {
-    display: grid;
-    gap: 2px;
-    min-width: 0;
   }
   .sm-subject-name {
-    font-size: 1.04rem;
+    flex: 1;
+    min-width: 0;
+    font-size: 1.12rem;
     font-weight: 700;
-    line-height: 1.2;
-    letter-spacing: -0.01em;
-    color: var(--text);
+    line-height: 1.25;
   }
-  .sm-subject-meta {
-    font-size: 0.8rem;
-    font-weight: 400;
+  .sm-facts {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px 18px;
+  }
+  .sm-fact {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    min-width: 0;
+    font-size: 0.94rem;
+  }
+  .sm-fact > svg {
+    width: 18px;
+    height: 18px;
+    flex: none;
+    color: var(--muted);
+  }
+  .sm-pack {
+    align-self: stretch;
+    padding: 8px 12px;
+    border-radius: 12px;
+    background: color-mix(in srgb, var(--accent) 10%, var(--surface));
+  }
+  .sm-pack > svg {
+    color: var(--accent-ink);
+  }
+  .sm-card-marks {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    padding: 10px 18px;
+    border-top: 1px solid var(--line);
   }
   .sm-summary {
-    display: grid;
-    gap: 2px;
+    flex: 1;
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 4px 12px;
     padding: 0;
+    border: 0;
     background: transparent;
     color: var(--text);
-    border: 0;
+    font: inherit;
     text-align: start;
-    font-size: 0.9rem;
-    font-weight: 500;
+    cursor: pointer;
   }
-  .sm-summary-marks {
-    font-weight: 500;
+  .sm-marks {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+  }
+  .sm-mark {
+    display: grid;
+    place-items: center;
+    min-width: 32px;
+    height: 32px;
+    padding-inline: 6px;
+    border-radius: 10px;
+    background: var(--surface-2);
+    font-weight: 700;
     font-variant-numeric: tabular-nums;
   }
   .sm-summary-avg {
-    font-size: 0.8rem;
+    font-size: 0.88rem;
     font-weight: 600;
     font-variant-numeric: tabular-nums;
   }
-  .sm-summary-empty {
-    font-size: 0.86rem;
-    font-weight: 400;
-    color: var(--muted);
-  }
-  .sm-row :is(.sm-add, .sm-final) {
-    font-size: 0.86rem;
-    font-weight: 600;
-    padding-inline: 14px;
-    background: var(--surface-2);
-    border-color: var(--line);
-    color: var(--text);
-  }
-  .sm-row .sm-final.has-final {
-    background: color-mix(in srgb, var(--accent) 12%, var(--surface));
-    border-color: color-mix(in srgb, var(--accent) 34%, var(--line));
-    font-variant-numeric: tabular-nums;
+  .sm-panel .sm-add {
+    flex: none;
+    white-space: nowrap;
   }
   .sm-panel button,
-  .sm-sheet button {
+  .sm-sheet button:not(.swatch) {
     min-width: 44px;
     min-height: 44px;
-    white-space: normal;
   }
-  .sm-panel button.sm-summary {
-    cursor: pointer;
-    align-content: center;
+  .sm-sheet .swatches {
+    padding: 4px;
+  }
+  .sm-sheet .swatch {
+    width: 44px;
+    height: 44px;
+  }
+  .sm-unused {
+    margin-top: 16px;
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 8px;
   }
   .sm-sheet {
     overflow-wrap: anywhere;
@@ -185,21 +228,10 @@
   .sm-sheet .sx-rc-num-pills {
     flex-wrap: wrap;
   }
-  @container (max-width: 700px) {
-    .sm-row {
-      grid-template-columns: minmax(0, 1fr) auto;
-    }
-    .sm-row .sm-subject:not(:only-child) {
-      grid-column: 1 / -1;
-    }
-    .sm-final {
-      grid-column: 1 / -1;
-      justify-self: start;
-    }
-  }
-  @media (prefers-reduced-motion: reduce) {
-    .sm-subject-btn {
-      transition: none;
+  @media (max-width: 640px) {
+    .sm-header-actions,
+    .sm-header-actions > * {
+      flex: 1 1 auto;
     }
   }
 }
