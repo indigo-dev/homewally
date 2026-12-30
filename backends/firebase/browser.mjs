@@ -43,6 +43,8 @@ export function createPilot({
   domains,
   activeDomains,
   clearLocalSynced,
+  dropDomainJournals = async () => {},
+  dropUnboundJournals = async () => {},
   update,
 }) {
   let staged, device, session, preview, exit, restore, invitation, view, release, saving, snapshot, domainCoordinator, offActiveDomains;
@@ -62,7 +64,7 @@ export function createPilot({
     update({ active: false });
   };
   const stopped = () =>
-    ['blocked', 'binding-changed', 'revoked', 'sequence-conflict', 'epoch-changed', 'disconnect', 'stopped'].includes(status);
+    ['blocked', 'binding-changed', 'revoked', 'sequence-conflict', 'epoch-changed', 'disconnect', 'reset', 'stopped'].includes(status);
   function publish(next) {
     snapshot = next;
     listeners.forEach((fn) => fn());
@@ -128,6 +130,8 @@ export function createPilot({
     if (stopped()) {
       ++version;
       privateMode();
+      // Confirmed by the server: nothing of the family's areas may stay in the sync storage.
+      if (status === 'revoked') void dropDomainJournals();
       preview = undefined;
       update({ devices: null, preview: null, role: null, joined: false, conflicts: [], qr: null, approval: null, blocked: true });
     } else void refresh().catch(() => report('blocked'));
@@ -465,6 +469,8 @@ export function createPilot({
     } catch {
       update({ error: true });
     } finally {
+      // Only acts once the binding is gone, also if signing out failed afterwards.
+      if (name === 'disconnect' || name === 'reset') await dropUnboundJournals();
       busy = false;
       update({ busy: false });
     }

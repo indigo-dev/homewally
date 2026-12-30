@@ -192,6 +192,11 @@ export function FamilyConnection() {
               <h4>{t('familyPilot.disconnectTitle')}</h4>
               <p className="muted">{t('familyPilot.warning')}</p>
             </div>
+            {pendingCount > 0 && (
+              <div className="fs-callout warn">
+                <p>{t('familyPilot.pending', { count: pendingCount })}</p>
+              </div>
+            )}
             {['admin-required', 'owner-recovery'].includes(s.exit.remote) && (
               <div className="fs-callout warn">
                 <p>{t('familyPilot.remaining')}</p>

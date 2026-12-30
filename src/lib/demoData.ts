@@ -1,3 +1,4 @@
+import { dropUnboundJournals } from './familyJournals';
 import { publicDemo } from '../lib/publicDemo';
 import type { Member } from '../types';
 import { configStore, demoMembers } from './config';
@@ -1752,5 +1753,5 @@ export async function resetApp(): Promise<void> {
     if (storage.keys().includes('fc.family.pilot.binding')) throw Error('Family reset pending');
   }
   storage.keys().filter(isAppKey).forEach(storage.remove);
-  await Promise.all([deletePhotoDatabase().catch(() => {}), deleteMiniAppsDatabase().catch(() => {})]);
+  await Promise.all([deletePhotoDatabase().catch(() => {}), deleteMiniAppsDatabase().catch(() => {}), dropUnboundJournals()]);
 }

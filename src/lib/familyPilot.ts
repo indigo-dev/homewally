@@ -2,6 +2,7 @@ import { familyHost } from './familyHost';
 import { platform } from '../native/platform';
 import { useSyncExternalStore } from 'react';
 import { publicDemo } from './publicDemo';
+import { dropDomainJournals, dropUnboundJournals } from './familyJournals';
 import { connectShopping, shopping } from './shopping';
 import { clearSyncedDomainStores, createActiveDomainsSource, createDomainStoreAdapters } from './familyDomainBridge';
 import type { ExtendedSyncDomain } from './familyDomains';
@@ -137,6 +138,8 @@ export async function pilot(action: Action, arg?: unknown) {
         domains: createDomainStoreAdapters(),
         activeDomains: createActiveDomainsSource(),
         clearLocalSynced: clearSyncedDomainStores,
+        dropDomainJournals,
+        dropUnboundJournals,
         update,
       });
     }

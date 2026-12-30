@@ -1,3 +1,4 @@
+import { dropUnboundJournals } from './lib/familyJournals';
 import { usePilot, pilot, pilotEnabled } from './lib/familyPilot';
 import { demoWapp, publicDemo } from './lib/publicDemo';
 import { markOnboardingDone } from './lib/onboarding';
@@ -123,6 +124,7 @@ if (pilotEnabled) {
   const keys = storage.keys();
   if (keys.includes('fc.family.pilot.binding') || keys.includes('fc.family.pilot.restored')) void pilot('boot');
 }
+void dropUnboundJournals();
 
 function PilotNotice() {
   const { active, status, error, blocked } = usePilot();

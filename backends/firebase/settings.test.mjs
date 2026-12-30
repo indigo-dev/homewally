@@ -38,6 +38,19 @@ test('settings pair two isolated devices and sync shopping', { timeout: 180000 }
       const s = globalThis.pilotState();
       return !s.saving && s.pending === 0 && s.status === 'synced';
     });
+  /** What family sync keeps on this device: database names and the number of stored area journals. */
+  const stored = (p) =>
+    p.evaluate(async () => {
+      const names = (await globalThis.indexedDB.databases()).map((db) => db.name).filter((name) => name.startsWith('fc.family.'));
+      if (!names.includes('fc.family.domains')) return { names: names.sort(), areas: 0 };
+      const db = await new Promise(
+        (resolve) => (globalThis.indexedDB.open('fc.family.domains').onsuccess = (e) => resolve(e.target.result)),
+      );
+      const count = db.transaction('journals').objectStore('journals').count();
+      const areas = await new Promise((resolve) => (count.onsuccess = () => resolve(count.result)));
+      db.close();
+      return { names: names.sort(), areas };
+    });
   async function device(locale) {
     const ctx = await browser.newContext({ locale, viewport: { width: 1280, height: 800 }, serviceWorkers: 'block' });
     await ctx.route('**/*', (r) => (new URL(r.request().url()).hostname === '127.0.0.1' ? r.continue() : r.abort()));
@@ -145,9 +158,13 @@ test('settings pair two isolated devices and sync shopping', { timeout: 180000 }
   await el(b, 'restore').setInputFiles({ name: 'copy.json', mimeType: 'application/json', buffer: data });
   await click(b, 'acceptCopy');
   await b.locator('.family-body section.fs-card').filter({ hasText: 'Local copy' }).waitFor();
+  const connected = await stored(b);
+  assert.deepEqual(connected.names, ['fc.family.domains', 'fc.family.pilot']);
+  assert.ok(connected.areas > 0);
   await click(b, 'exit');
   await click(b, 'disconnect');
   await el(b, 'enroll').waitFor();
+  assert.deepEqual(await stored(b), { names: [], areas: 0 });
   await qty(b, 2);
   await qty(a, 6);
   assert.equal(await b.evaluate(() => localStorage.getItem('fc.family.pilot.binding')), null);
@@ -173,4 +190,14 @@ test('settings pair two isolated devices and sync shopping', { timeout: 180000 }
   assert.equal(await setupEmulator(dir, admin), 'ready');
   await qty(c, 6);
   console.log('Reader on narrow viewport and repeated setup OK');
+  assert.ok((await stored(c)).areas > 0);
+  const revoked = await c.evaluate(() => globalThis.pilotState().uid);
+  await a.evaluate(async (uid) => (await import('/src/lib/familyPilot.ts')).pilot('revoke', uid), revoked);
+  await c.waitForFunction(() => globalThis.pilotState().status === 'revoked');
+  await c.waitForFunction(async () => !(await globalThis.indexedDB.databases()).some((db) => db.name === 'fc.family.domains'));
+  // Leftovers of a device that lost its connection without a clean disconnect disappear at the next start.
+  await c.evaluate(() => localStorage.removeItem('fc.family.pilot.binding'));
+  await c.reload();
+  await c.waitForFunction(async () => !(await globalThis.indexedDB.databases()).some((db) => db.name.startsWith('fc.family.')));
+  console.log('Revocation and leftovers cleared');
 });
