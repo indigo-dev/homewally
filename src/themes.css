@@ -1013,7 +1013,7 @@
     --fw-content: 400;
     --fw-label: 500;
     --fw-meta: 400;
-    --bg: #ecebe6;
+    --bg: #e8e6e0;
     --surface: #f8f7f3;
     --surface-2: #e5e3dd;
     --tint-base: #f8f7f3;
@@ -1033,7 +1033,7 @@
     --shadow: none;
     --key: #3f3d39;
     --key-text: #f3f2ee;
-    --grille: rgba(60, 55, 45, 0.2);
+    --grille: rgba(60, 55, 45, 0.1);
     --holiday: #c2410c;
     --school-text: #2f6f8f;
     --school: color-mix(in srgb, #2f6f8f 8%, transparent);
@@ -1041,11 +1041,11 @@
     font-family: 'Inter Tight Variable', 'Helvetica Neue', Helvetica, Arial, sans-serif;
   }
   :root[data-style='minimal'][data-mode='dark'] {
-    --bg: #1f1e1c;
-    --surface: #2b2a27;
-    --surface-2: #36342f;
-    --tint-base: #2b2a27;
-    --line: #3b3934;
+    --bg: #151412;
+    --surface: #201f1c;
+    --surface-2: #2b2a26;
+    --tint-base: #201f1c;
+    --line: #34322d;
     --line-strong: #4f4c45;
     --text: #ecebe5;
     --muted: #a29e94;
@@ -1060,7 +1060,7 @@
     --shadow: none;
     --key: #4a4843;
     --key-text: #f1efe9;
-    --grille: rgba(255, 255, 255, 0.09);
+    --grille: rgba(255, 255, 255, 0.045);
     --holiday: #ff9a66;
     --school-text: #8cc3dc;
     --school: color-mix(in srgb, #8cc3dc 9%, transparent);
@@ -1071,7 +1071,7 @@
   }
   [data-style='minimal'] .view,
   [data-style='minimal'] .dw {
-    border: 1px solid var(--line);
+    border: 1px solid transparent;
   }
   [data-style='minimal'] .title {
     font-weight: 500;
@@ -1093,11 +1093,12 @@
   [data-style='minimal'] .wg-kpi-big,
   [data-style='minimal'] .sx-grade-big,
   [data-style='minimal'] .sx-sub-avg,
+  [data-style='minimal'] .wx-big,
   [data-style='minimal'] .tm-clock,
   [data-style='minimal'] .w-timer-big {
-    font-family: 'IBM Plex Mono', ui-monospace, monospace;
-    font-weight: 400;
-    letter-spacing: -0.02em;
+    font-family: 'Inter Tight Variable', 'Helvetica Neue', Helvetica, Arial, sans-serif;
+    font-weight: 300;
+    letter-spacing: -0.035em;
     font-variant-numeric: tabular-nums;
   }
   [data-style='minimal'] .tg-hour-label,
@@ -1106,7 +1107,6 @@
   [data-style='minimal'] .dw-hr-v,
   [data-style='minimal'] .dw-d-min,
   [data-style='minimal'] .dw-d-max,
-  [data-style='minimal'] .wx-big,
   [data-style='minimal'] .wx-tl-temp,
   [data-style='minimal'] .wx-tl-time,
   [data-style='minimal'] .wx-wd-max,
@@ -1218,7 +1218,7 @@
     border-radius: 4px;
   }
   [data-style='minimal'] .switch input:checked + .switch-track {
-    background: var(--ok);
+    background: var(--accent);
   }
   /* modules: round keys, the active one is the orange switch */
   [data-style='minimal'] .module-btn,
@@ -1251,15 +1251,14 @@
   }
   [data-style='minimal'] .module-btn.active .module-svg {
     background: var(--accent);
-    color: #fff;
+    color: var(--accent-text);
   }
   @media (min-width: 641px) {
     /* speaker grille */
     [data-style='minimal'] .module-nav {
       background:
-        radial-gradient(var(--grille) 1.3px, transparent 1.7px) 0 0 / 9px 9px,
+        radial-gradient(var(--grille) 1px, transparent 1.4px) 0 0 / 9px 9px,
         var(--surface);
-      border-right: 1px solid var(--line);
       padding-right: 8px;
     }
     [data-style='minimal'] .module-nav-pinned {
@@ -1620,10 +1619,18 @@
    paper white, dark: pure OLED black), Doto dot-matrix displays & Geist UI, configurable
    accent (default: Nothing Red #d71921)
    ===================================================================================== */
+  /* Doto draws the zero as a diamond and the colon as a cross: numerals and their signs come from
+     Bitcount Single (same character width). The fixed weight keeps the round dots apart. */
+  @font-face {
+    font-family: 'Digital Numerals';
+    font-style: normal;
+    font-display: swap;
+    font-weight: 370;
+    src: url('@fontsource-variable/bitcount-single/files/bitcount-single-latin-wght-normal.woff2') format('woff2-variations');
+    unicode-range: U+25, U+2B-3A, U+B0, U+2212;
+  }
   :root[data-style='minimum'] {
-    --bg: #f2f2f3;
-    --bg-image: radial-gradient(rgba(10, 10, 12, 0.11) 1px, transparent 1px);
-    --bg-size: 16px 16px;
+    --bg: #eaeaec;
     --surface: #ffffff;
     --surface-2: #e9e9ec;
     --sheet: #ffffff;
@@ -1642,7 +1649,7 @@
     --radius: 18px;
     --panel-border: #c8c8cf;
     --shadow: none;
-    --display: 'Doto Variable', 'Geist Mono Variable', ui-monospace, monospace;
+    --display: 'Digital Numerals', 'Doto Variable', 'Geist Mono Variable', ui-monospace, monospace;
     --mono: 'Geist Mono Variable', 'IBM Plex Mono', ui-monospace, monospace;
     --holiday: #b91c1c;
     --school-text: #1d4ed8;
@@ -1657,12 +1664,10 @@
   }
   :root[data-style='minimum'][data-mode='dark'] {
     --bg: #000000;
-    --bg-image: radial-gradient(rgba(255, 255, 255, 0.085) 1px, transparent 1px);
-    --bg-size: 16px 16px;
-    --surface: #0c0c0e;
-    --surface-2: #16161a;
-    --sheet: #111114;
-    --tint-base: #121215;
+    --surface: #141416;
+    --surface-2: #1e1e22;
+    --sheet: #18181b;
+    --tint-base: #18181b;
     --line: #232329;
     --line-strong: #393942;
     --text: #f7f7f8;
@@ -1686,7 +1691,7 @@
   [data-style='minimum'] .view,
   [data-style='minimum'] .dw {
     background: var(--surface);
-    border: 1px solid var(--panel-border);
+    border: 1px solid transparent;
     box-shadow: none;
   }
   [data-style='minimum'] .modal {
@@ -1703,19 +1708,11 @@
   [data-style='minimum'] .event-detail h2,
   [data-style='minimum'] .shop-pane-head h2,
   [data-style='minimum'] .fin-kpi-val,
-  [data-style='minimum'] .fin-amount-lg,
-  [data-style='minimum'] .fin-bonus-val,
   [data-style='minimum'] .dw-count-num,
-  [data-style='minimum'] .dw-myday-num,
-  [data-style='minimum'] .myday-ring-num,
   [data-style='minimum'] .w-std-num,
-  [data-style='minimum'] .w-dep-cd,
   [data-style='minimum'] .cyc-wheel-day,
-  [data-style='minimum'] .trn-ring-txt,
   [data-style='minimum'] .std-timer-txt,
   [data-style='minimum'] .std-kpi-big,
-  [data-style='minimum'] .bday-hero-count,
-  [data-style='minimum'] .dev-bat-val,
   [data-style='minimum'] .waste-cal-num,
   [data-style='minimum'] .waste-hcal-day-num,
   [data-style='minimum'] .meal-hcal-day-num,
@@ -1724,12 +1721,11 @@
   [data-style='minimum'] .prep-kpi-big,
   [data-style='minimum'] .w-wg-big,
   [data-style='minimum'] .wg-kpi-big,
-  [data-style='minimum'] .sx-grade-big,
-  [data-style='minimum'] .sx-sub-avg,
-  [data-style='minimum'] .sx-rc-avg {
+  [data-style='minimum'] .sx-grade-big {
     font-family: var(--display);
     font-weight: 700;
-    font-variation-settings: 'ROND' 35;
+    font-variation-settings: 'ROND' 100;
+    font-synthesis: none;
     font-variant-numeric: tabular-nums;
     letter-spacing: 0.01em;
   }
@@ -1737,17 +1733,15 @@
   [data-style='minimum'] .clock-time,
   [data-style='minimum'] .dw-clock-time,
   [data-style='minimum'] .tm-clock,
-  [data-style='minimum'] .w-timer-big,
   [data-style='minimum'] .dw-cd-num,
   [data-style='minimum'] .dw-sky-temp,
   [data-style='minimum'] .wx-now-temp,
-  [data-style='minimum'] .wx-big,
-  [data-style='minimum'] .dw-bat-pct,
   [data-style='minimum'] .ck-digital,
   [data-style='minimum'] .ck-bold {
     font-family: var(--display);
     font-weight: 800;
-    font-variation-settings: 'ROND' 20;
+    font-variation-settings: 'ROND' 100;
+    font-synthesis: none;
     font-variant-numeric: tabular-nums;
     letter-spacing: 0.03em;
   }
@@ -1760,7 +1754,21 @@
   [data-style='minimum'] .tm-ring-fg {
     stroke-linecap: butt;
   }
-  /* Technical Mono Metadata: dates, times, table cells & small readouts */
+  /* Technical Mono Metadata: dates, times, table cells & small readouts
+     (below about 24px the dots of the matrix font blur) */
+  [data-style='minimum'] .fin-amount-lg,
+  [data-style='minimum'] .fin-bonus-val,
+  [data-style='minimum'] .dw-myday-num,
+  [data-style='minimum'] .myday-ring-num,
+  [data-style='minimum'] .w-dep-cd,
+  [data-style='minimum'] .trn-ring-txt,
+  [data-style='minimum'] .bday-hero-count,
+  [data-style='minimum'] .dev-bat-val,
+  [data-style='minimum'] .sx-sub-avg,
+  [data-style='minimum'] .w-timer-big,
+  [data-style='minimum'] .wx-big,
+  [data-style='minimum'] .dw-bat-pct,
+  [data-style='minimum'] .sx-rc-avg,
   [data-style='minimum'] .month-dn,
   [data-style='minimum'] .tg-dn,
   [data-style='minimum'] .agenda-dn,
@@ -1941,7 +1949,7 @@
       overflow: hidden;
       border-radius: 24px;
       background: var(--surface);
-      border: 1px solid var(--panel-border);
+      border: 1px solid transparent;
       box-shadow: none;
     }
     [data-style='minimum'] .module-nav-pinned {

@@ -189,7 +189,7 @@ export const DESIGN_PREVIEW_PALETTES: Record<UiStyle, { light: DesignPreviewPale
   },
   minimal: {
     light: {
-      bg: '#f2f0eb',
+      bg: '#e8e6e0',
       surface: '#faf8f4',
       surface2: '#ebe7df',
       rail: '#f6f4ef',
@@ -202,9 +202,9 @@ export const DESIGN_PREVIEW_PALETTES: Record<UiStyle, { light: DesignPreviewPale
       pillRadius: '8px',
     },
     dark: {
-      bg: '#161513',
-      surface: '#1f1e1b',
-      surface2: '#292724',
+      bg: '#151412',
+      surface: '#201f1c',
+      surface2: '#2b2a26',
       rail: '#1b1a18',
       line: '#33302b',
       text: '#f2efe9',
@@ -245,7 +245,7 @@ export const DESIGN_PREVIEW_PALETTES: Record<UiStyle, { light: DesignPreviewPale
   },
   minimum: {
     light: {
-      bg: '#f4f4f2',
+      bg: '#eaeaec',
       surface: '#ffffff',
       surface2: '#ebebea',
       rail: '#ffffff',
@@ -259,10 +259,10 @@ export const DESIGN_PREVIEW_PALETTES: Record<UiStyle, { light: DesignPreviewPale
       font: 'monospace',
     },
     dark: {
-      bg: '#050506',
-      surface: '#111113',
-      surface2: '#1b1b1e',
-      rail: '#0d0d0f',
+      bg: '#000000',
+      surface: '#141416',
+      surface2: '#1e1e22',
+      rail: '#141416',
       line: 'rgba(255, 255, 255, 0.14)',
       text: '#f5f5f7',
       muted: '#8d8d94',

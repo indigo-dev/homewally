@@ -61,7 +61,7 @@ export type ColorPalette = 'vivid' | 'muted' | 'wally';
 /** the palette a UI style draws with */
 export function stylePalette(style: UiStyle): ColorPalette {
   if (style === 'wally') return 'wally';
-  if (style === 'minimal') return 'muted';
+  if (style === 'minimal' || style === 'minimum') return 'muted';
   return 'vivid';
 }
 

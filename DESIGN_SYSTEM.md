@@ -234,6 +234,7 @@ Große Symbole in Karten, Listen, Dialogen und Leer-Zuständen folgen einer **ei
 
 - Alle acht Stile (`wally`, `classic`, `clear`, `flow`, `aurora`, `minimal`, `robot`, `minimum`) unterstützen Hell und Dunkel. Rollen und Bedienorte bleiben stabil. Bestehende bereichsspezifische `--hue`-Akzente sind Altbestand und keine Vorlage für neue Bedienfarben.
 - Grundflächen, Text und Aktionen beziehen ihre Werte aus den zentralen Design-Tokens. Solide aktive Standard-Chips nutzen `--accent` mit `--accent-text`. Für ausgewählte Personen in der integrierten Leiste gilt die Personenfüllung mit kontrastgeprüfter Schrift. Getönte aktive Chips ohne Avatar erhalten `.tinted` und `--text`. Dialoge und Menüs liegen auf deckendem `--sheet`, besonders bei Glas-Stilen.
+- **Punktmatrix in `minimum`:** Große Zahlen nutzen `--display` (Buchstaben Doto, Ziffern Bitcount Single). Zahlen unter etwa 24 px stehen in `--mono`, weil die Punkte dort verschwimmen.
 - Information immer zusätzlich durch Form, Position, Symbol oder Text vermitteln. Im gerenderten Zustand mindestens 4,5:1 für normalen Text und 3:1 für große Schrift sowie wesentliche Bedienelemente und Zustandsmarkierungen anstreben. Kontrast auf dem tatsächlichen Hintergrund prüfen, einschließlich Auswahl, Fokus und Tönungen.
 
 ## 7. Bedienung, Zustände und Übergänge

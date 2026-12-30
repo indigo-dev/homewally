@@ -25,7 +25,7 @@ describe('stylePalette', () => {
     expect(stylePalette('minimal')).toBe('muted');
     expect(stylePalette('classic')).toBe('vivid');
     expect(stylePalette('robot')).toBe('vivid');
-    expect(stylePalette('minimum')).toBe('vivid');
+    expect(stylePalette('minimum')).toBe('muted');
     for (const p of ['vivid', 'muted', 'wally'] as const) expect(paletteColors(p)).toHaveLength(PALETTE.length);
   });
 });

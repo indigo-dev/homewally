@@ -23,7 +23,7 @@ import '@fontsource-variable/sora/wght.css';
 import '@fontsource-variable/manrope/wght.css';
 import '@fontsource/ibm-plex-mono/400.css';
 import '@fontsource/ibm-plex-mono/500.css';
-// Workflow, Diagramm, Minimal, Robot and Digital (Doto dot-matrix, SIL OFL-1.1) styles
+// Workflow, Diagramm, Minimal, Robot and Digital (Doto dot-matrix, SIL OFL-1.1; its numerals: Bitcount Single in themes.css) styles
 import '@fontsource-variable/open-sans/wght.css';
 import '@fontsource-variable/inter/wght.css';
 import '@fontsource-variable/inter-tight/wght.css';

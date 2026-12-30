@@ -6,6 +6,7 @@ The [HomeWally license](LICENSE) applies only to original HomeWally material. Th
 
 - @capacitor/android 8.6.2 — [MIT](public/notices/@capacitor-android.txt)
 - @capacitor/core 8.6.2 — [MIT](public/notices/@capacitor-core.txt)
+- @fontsource-variable/bitcount-single 5.3.1 — [OFL-1.1](public/notices/@fontsource-variable-bitcount-single.txt)
 - @fontsource-variable/doto 5.3.1 — [OFL-1.1](public/notices/@fontsource-variable-doto.txt)
 - @fontsource-variable/geist 5.3.0 — [OFL-1.1](public/notices/@fontsource-variable-geist.txt)
 - @fontsource-variable/geist-mono 5.3.0 — [OFL-1.1](public/notices/@fontsource-variable-geist-mono.txt)
