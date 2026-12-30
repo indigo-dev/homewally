@@ -6,7 +6,7 @@ import { pinboardFacts, pinboardNotes, type PinboardFact, type PinboardNote } fr
 import { myDayStore, type MyDayTask } from './myday';
 import { shopping, type ListEntry } from './shopping';
 import { birthdays, type Birthday } from './birthdays';
-import { allowancePeriod, financeStore } from './finance';
+import { allowancePeriod, financeStore, type FinancePerson } from './finance';
 import { defaultEmergencyPlan, preppingStore } from './prepping';
 import {
   CLEANING_ICON_COLORS,
@@ -376,6 +376,27 @@ export function loadDemo(today = new Date()): { members: Member[]; photos: Promi
     const chore1Id = demoId();
     const chore2Id = demoId();
     const chore3Id = demoId();
+    const tripId = demoId();
+    const person = (m: (typeof members)[number]) => ({ id: m.id, memberId: m.id, name: m.name });
+    const spent = (group: string, title: string, daysAgo: number, cents: number, payer: FinancePerson, participants: FinancePerson[]) => ({
+      id: demoId(),
+      group,
+      title,
+      date: dayKey(addDays(today, -daysAgo)),
+      cents,
+      payer,
+      participants,
+      settlement: false,
+    });
+    const saved = (memberId: string, daysAgo: number, cents: number, kind: 'credit' | 'payout', note: string) => ({
+      id: demoId(),
+      memberId,
+      date: dayKey(addDays(today, -daysAgo)),
+      cents,
+      kind,
+      note,
+      createdAt: addDays(today, -daysAgo).getTime(),
+    });
     financeStore.set((cur) => ({
       ...cur,
       plans: [
@@ -415,50 +436,42 @@ export function loadDemo(today = new Date()): { members: Member[]; photos: Promi
         },
         ...cur.choreLogs,
       ],
+      allowanceTxs: [
+        saved(kid1.id, 3, 550, 'payout', isDe ? 'Comic' : 'Comic book'),
+        saved(kid1.id, 9, 2000, 'credit', isDe ? 'Geld von Oma' : 'Money from Grandma'),
+        saved(kid2.id, 6, 1250, 'credit', isDe ? 'Flohmarkt' : 'Flea market'),
+        ...(cur.allowanceTxs ?? []),
+      ],
       groups: [
         ...(cur.groups ?? []),
         ...(parent1 && parent2
           ? [
-              {
-                id: demoId(),
-                name: isDe ? 'Haushalt' : 'Household',
-                icon: '🏠',
-                memberIds: [parent1.id, parent2.id],
-              },
+              { id: demoId(), name: isDe ? 'Haushalt' : 'Household', icon: '🏠', memberIds: [parent1.id, parent2.id] },
+              { id: tripId, groupId: tripId, name: isDe ? 'Ostsee' : 'Seaside', icon: '🏕️', memberIds: [parent1.id, parent2.id] },
             ]
           : []),
       ],
       expenses: [
         ...cur.expenses,
         ...(parent1 && parent2
-          ? [
-              {
-                id: demoId(),
-                group: isDe ? 'Haushalt' : 'Household',
-                title: isDe ? 'Wocheneinkauf' : 'Weekly groceries',
-                date: dayKey(addDays(today, -2)),
-                cents: 7850,
-                payer: { id: parent1.id, memberId: parent1.id, name: parent1.name },
-                participants: [
-                  { id: parent1.id, memberId: parent1.id, name: parent1.name },
-                  { id: parent2.id, memberId: parent2.id, name: parent2.name },
-                ],
-                settlement: false,
-              },
-              {
-                id: demoId(),
-                group: isDe ? 'Haushalt' : 'Household',
-                title: isDe ? 'Eisdiele am Sonntag' : 'Sunday ice cream',
-                date: dayKey(addDays(today, -1)),
-                cents: 1800,
-                payer: { id: parent2.id, memberId: parent2.id, name: parent2.name },
-                participants: [
-                  { id: parent1.id, memberId: parent1.id, name: parent1.name },
-                  { id: parent2.id, memberId: parent2.id, name: parent2.name },
-                ],
-                settlement: false,
-              },
-            ]
+          ? (() => {
+              const [a, b, gran] = [person(parent1), person(parent2), { id: demoId(), name: isDe ? 'Oma' : 'Grandma' }];
+              const home = isDe ? 'Haushalt' : 'Household';
+              const trip = isDe ? 'Ostsee' : 'Seaside';
+              return [
+                spent(home, isDe ? 'Tanken' : 'Fuel', 12, 6200, b, [a, b]),
+                spent(home, isDe ? 'Drogerie' : 'Drugstore', 9, 2340, a, [a, b]),
+                spent(home, isDe ? 'Kino' : 'Cinema', 6, 3600, b, [a, b]),
+                spent(home, isDe ? 'Wocheneinkauf' : 'Weekly groceries', 2, 7850, a, [a, b]),
+                spent(home, isDe ? 'Eisdiele' : 'Ice cream', 1, 1800, b, [a, b]),
+                ...[
+                  spent(trip, isDe ? 'Ferienhaus' : 'Holiday home', 30, 42000, a, [a, b, gran]),
+                  spent(trip, isDe ? 'Fähre' : 'Ferry', 28, 9600, gran, [a, b, gran]),
+                  spent(trip, isDe ? 'Fischbrötchen' : 'Fish and chips', 27, 2750, b, [a, b, gran]),
+                  spent(trip, isDe ? 'Leihräder' : 'Bike hire', 26, 7200, gran, [a, b, gran]),
+                ].map((entry) => ({ ...entry, groupId: tripId })),
+              ];
+            })()
           : []),
       ],
     }));
@@ -1590,6 +1603,7 @@ export async function removeDemo(): Promise<void> {
     chores: cur.chores.filter((c) => !isDemoId(c.id)),
     choreLogs: cur.choreLogs.filter((l) => !isDemoId(l.id) && !isDemoId(l.memberId)),
     expenses: cur.expenses.filter((e) => !isDemoId(e.id)),
+    allowanceTxs: (cur.allowanceTxs ?? []).filter((tx) => !isDemoId(tx.id) && !isDemoId(tx.memberId)),
   }));
   medsStore.set((cur) => ({
     ...cur,

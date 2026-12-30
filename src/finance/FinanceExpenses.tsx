@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState, type FormEvent } from 'react';
+import { useEffect, useMemo, useRef, useState, type FormEvent } from 'react';
 import { Avatar, AvatarStack } from '../components/Avatar';
 import { ConfirmDialog } from '../components/ConfirmDialog';
 import { GlyphIcon } from '../components/Icon';
@@ -7,7 +7,7 @@ import { OverlayToast } from '../components/OverlayToast';
 import { OptionGroup } from '../components/OptionGroup';
 import { PersonPicker } from '../components/PersonPicker';
 import { ViewTabs } from '../components/ViewTabs';
-import { locale, t } from '../i18n';
+import { t } from '../i18n';
 import { fmt } from '../lib/dates';
 import { proxyOf } from '../lib/icsFetch';
 import {
@@ -15,46 +15,73 @@ import {
   centsFromInput,
   expenseGroupKey,
   financeStore,
-  groupLedgers,
   paymentPreview,
   splitCents,
-  visibleTransfers,
   type Expense,
   type ExpenseGroup,
+  type FinanceData,
   type FinancePerson,
   type ResolvedExpenseGroup,
   type Transfer,
 } from '../lib/finance';
 import { haptic } from '../lib/haptics';
 import { uid } from '../lib/id';
-import { storage, usePersisted } from '../lib/persisted';
+import { storage } from '../lib/persisted';
 import { publicDemo } from '../lib/publicDemo';
+import { playSound } from '../lib/sounds';
 import { mergeSplid, SplidSyncError, syncSplidGroup, type SplidErrorCode } from '../lib/splid';
 import { capabilities } from '../native/platform';
 import { useStore } from '../store';
 import type { Member } from '../types';
-import { compactDate, Empty, FormButtons, money, saved, todayDate } from './financeShared';
+import { compactDate, Empty, FormButtons, memberOf, money, saved, todayDate } from './financeShared';
+import type { ExpenseCard } from './useExpenseCards';
+import { ZeroLine } from './ZeroLine';
+
+export type ExpenseEditorTarget = {
+  group: ResolvedExpenseGroup;
+  entry?: Expense;
+  settlement: boolean;
+  proposal?: Transfer;
+} | null;
 
 export function Expenses({
+  cards,
+  card,
+  onSelect,
   filterMemberIds,
   groupModal,
   setGroupModal,
+  editor,
+  setEditor,
 }: {
+  /** the groups to choose from and the one that is open */
+  cards: readonly ExpenseCard[];
+  card?: ExpenseCard;
+  onSelect: (key: string) => void;
   filterMemberIds: readonly string[];
   groupModal: ResolvedExpenseGroup | 'new' | null;
   setGroupModal: (val: ResolvedExpenseGroup | 'new' | null) => void;
+  editor: ExpenseEditorTarget;
+  setEditor: (val: ExpenseEditorTarget) => void;
 }) {
   const { members, memberById, config } = useStore();
-  const data = usePersisted(financeStore);
-  const language = locale();
-
-  const [editor, setEditor] = useState<{
-    group: ResolvedExpenseGroup;
-    entry?: Expense;
-    settlement: boolean;
-    proposal?: Transfer;
-  } | null>(null);
+  // On the phone the groups lie side by side: the open one must not hide behind the edge.
+  const rail = useRef<HTMLDivElement>(null);
+  const openKey = card?.group.key;
+  useEffect(() => {
+    const el = rail.current;
+    const item = el?.querySelector<HTMLElement>('.on');
+    if (el && item) el.scrollLeft = item.offsetLeft - el.offsetLeft - 24;
+  }, [openKey]);
+  const [changed, setChanged] = useState(false);
+  const [undo, setUndo] = useState<{ ids: string[] } | null>(null);
+  useEffect(() => {
+    if (!undo) return;
+    const timer = setTimeout(() => setUndo(null), 8000);
+    return () => clearTimeout(timer);
+  }, [undo]);
   const [historyGroupKey, setHistoryGroupKey] = useState<string | null>(null);
+  const historyCard = cards.find((c) => c.group.key === historyGroupKey);
   const [syncingGroupId, setSyncingGroupId] = useState<string | null>(null);
   const [syncMessage, setSyncMessage] = useState<{ kind: 'ok' | 'err'; text: string } | null>(null);
 
@@ -66,13 +93,7 @@ export function Expenses({
   }, [syncMessage]);
   const filterSet = useMemo(() => (filterMemberIds.length > 0 ? new Set(filterMemberIds) : null), [filterMemberIds]);
 
-  const person = (ref: FinancePerson): Member =>
-    (ref.memberId && memberById.get(ref.memberId)) || {
-      id: ref.id,
-      name: ref.name,
-      avatar: { type: 'initials' },
-      color: 'var(--accent)',
-    };
+  const person = (ref: FinancePerson) => memberOf(ref, memberById);
 
   const splidErrorText = (code: SplidErrorCode): string => t(`finance.splidErrors.${code}`);
 
@@ -107,58 +128,42 @@ export function Expenses({
     }
   };
 
-  // Build rich group cards with entries, full participant lists, and balances
-  const groupCards = useMemo(() => {
-    const all = groupLedgers(data, language);
-    return all.map(({ group: grp, entries, balances: rawBalances, transfers, label, last }) => {
-      const balanceMap = new Map(rawBalances.map((b) => [b.person.memberId ?? b.person.id, b]));
+  const settle = (payments: Transfer[], snapshot: FinanceData) => {
+    if (!card || financeStore.get() !== snapshot) {
+      setChanged(true);
+      return;
+    }
+    const entries = payments.map(({ from, to, cents }): Expense => ({
+      id: uid(),
+      group: card.group.name,
+      groupId: card.group.groupId,
+      title: t('finance.paymentShort'),
+      date: todayDate(),
+      cents,
+      payer: from,
+      participants: [to],
+      settlement: true,
+    }));
+    financeStore.set((cur) => ({ ...cur, expenses: [...cur.expenses, ...entries] }));
+    haptic('match');
+    playSound('todoDone');
+    setUndo({ ids: entries.map((entry) => entry.id) });
+  };
 
-      // Combine explicit group members + any people appearing in expenses
-      const allBalances: { person: FinancePerson; cents: number }[] = [];
-      const seen = new Set<string>();
+  const statusOf = ({ group, entries, transfers }: ExpenseCard) => {
+    if (group.stored?.splid?.skipped) return t('finance.partial');
+    if (!entries.length) return t('finance.groupEmptyShort');
+    if (!transfers.length) return t('finance.settled');
+    if (transfers.length > 1) return t('finance.openTransfers', { n: transfers.length });
+    const [{ from, to, cents }] = transfers;
+    return t('finance.gives', { name: person(from).name, list: `${person(to).name} ${money(cents)}` });
+  };
 
-      for (const mId of grp.memberIds) {
-        const mem = memberById.get(mId);
-        if (!mem) continue;
-        seen.add(mId);
-        const existing = balanceMap.get(mId);
-        allBalances.push(existing ?? { person: { id: mem.id, name: mem.name, memberId: mem.id }, cents: 0 });
-      }
-      for (const b of rawBalances) {
-        const k = b.person.memberId ?? b.person.id;
-        if (!seen.has(k)) {
-          seen.add(k);
-          allBalances.push(b);
-        }
-      }
-
-      // Sort balances: largest absolute non-zero first, then alphabetically
-      allBalances.sort((a, b) => Math.abs(b.cents) - Math.abs(a.cents) || a.person.name.localeCompare(b.person.name, locale()));
-
-      const participantMembers: Member[] = allBalances.map((b) => person(b.person));
-      const participantMemberIds = new Set<string>([
-        ...grp.memberIds,
-        ...allBalances.map((b) => b.person.memberId).filter((id): id is string => Boolean(id)),
-      ]);
-
-      const total = entries.reduce((sum, entry) => sum + (entry.settlement ? 0 : entry.cents), 0);
-      const expenseCount = entries.filter((entry) => !entry.settlement).length;
-      return { group: grp, entries, allBalances, participantMembers, participantMemberIds, total, expenseCount, transfers, label, last };
-    });
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [data, language, memberById]);
-
-  const visibleCards = useMemo(() => {
-    if (!filterSet) return groupCards;
-    return groupCards.filter((card) => {
-      for (const id of filterSet) {
-        if (card.participantMemberIds.has(id)) return true;
-      }
-      return false;
-    });
-  }, [groupCards, filterSet]);
-
-  const historyCard = historyGroupKey ? (groupCards.find((c) => c.group.key === historyGroupKey) ?? null) : null;
+  const isSplid = Boolean(card?.group.stored?.splid);
+  const incomplete = Boolean(card?.group.stored?.splid?.skipped);
+  const code = isSplid ? storage.read('fc.splid.code.' + card!.group.groupId) : undefined;
+  const isSyncing = isSplid && syncingGroupId === card!.group.groupId;
+  const lastSync = card?.group.stored?.splid?.lastSync;
 
   return (
     <>
@@ -167,181 +172,132 @@ export function Expenses({
           {syncMessage.text}
         </OverlayToast>
       )}
-      {visibleCards.length > 0 ? (
-        <div className="fin-groups-stack">
-          {visibleCards.map(({ group, allBalances, participantMembers, total, expenseCount, entries, transfers, label, last }) => {
-            const payments = visibleTransfers(transfers, filterSet);
-            const displayBalances = filterSet
-              ? allBalances.filter((b) => b.person.memberId && filterSet.has(b.person.memberId))
-              : allBalances;
-            const isSplid = Boolean(group.stored?.splid);
-            const incomplete = Boolean(group.stored?.splid?.skipped);
-            const code = isSplid ? storage.read('fc.splid.code.' + group.groupId) : undefined;
-            const isSyncing = isSplid && syncingGroupId === group.groupId;
-            const canSettle = participantMembers.length >= 2 || (!group.memberIds.length && members.length >= 2);
+      {changed && (
+        <OverlayToast tone="danger" onClose={() => setChanged(false)}>
+          {t('finance.changed')}
+        </OverlayToast>
+      )}
+      {undo && !changed && (
+        <OverlayToast
+          tone="ok"
+          onClose={() => setUndo(null)}
+          action={
+            <button
+              type="button"
+              className="btn"
+              onClick={() => {
+                financeStore.set((cur) => ({ ...cur, expenses: cur.expenses.filter((entry) => !undo.ids.includes(entry.id)) }));
+                playSound('shopPop');
+                setUndo(null);
+              }}
+            >
+              {t('finance.undo')}
+            </button>
+          }
+        >
+          {t('finance.settledToast')}
+        </OverlayToast>
+      )}
+      {card ? (
+        <div className="fin-ledger">
+          <div ref={rail} className="fin-rail" role="group" aria-label={t('finance.group')}>
+            {cards.map((item) => {
+              const on = item.group.key === card.group.key;
+              return (
+                <button
+                  key={item.group.key}
+                  type="button"
+                  className={`fin-rail-item${on ? ' on' : ''}`}
+                  aria-pressed={on}
+                  onClick={() => {
+                    haptic('tap');
+                    onSelect(item.group.key);
+                  }}
+                >
+                  <span className="fin-group-orb sm" aria-hidden>
+                    {item.group.icon}
+                  </span>
+                  <span className="fin-rail-text">
+                    <strong>{item.label || t('finance.household')}</strong>
+                    <span className="muted">{statusOf(item)}</span>
+                  </span>
+                </button>
+              );
+            })}
+            <button
+              type="button"
+              className="fin-rail-item is-new"
+              aria-label={t('finance.createGroupBtn')}
+              onClick={() => {
+                haptic('tap');
+                setGroupModal('new');
+              }}
+            >
+              <span aria-hidden>+</span>
+              <span>{t('finance.group')}</span>
+            </button>
+          </div>
 
-            return (
-              <section key={group.key} className="fin-group-card" tabIndex={-1} id={'finance-expenses-' + group.key}>
-                <header className="fin-group-head">
-                  <div className="fin-group-ident">
-                    <span className="fin-group-orb" aria-hidden>
-                      {group.icon}
-                    </span>
-                    <div className="fin-group-title-wrap">
-                      <div className="fin-group-title-row">
-                        <h3>{label || t('finance.household')}</h3>
-                        {isSplid && <span className="fin-pill accent">Splid</span>}
-                      </div>
-                      <div className="fin-group-meta">
-                        {incomplete ? (
-                          t('finance.splidIncomplete')
-                        ) : last ? (
-                          <span>
-                            {person(last.payer).name} · {last.title} · {money(last.cents)}
-                          </span>
-                        ) : (
-                          t('finance.groupNoEntries')
-                        )}
-                      </div>
-                    </div>
-                  </div>
-                </header>
-                {!incomplete &&
-                  (payments.length ? (
-                    <div className="fin-payments">
-                      {payments.map(({ from, to, cents }, i) => {
-                        const content = (
-                          <>
-                            <Avatar member={person(from)} size={30} ring={false} />
-                            <strong>
-                              {person(from).name} → {person(to).name}
-                            </strong>
-                            <b>{money(cents)}</b>
-                          </>
-                        );
-                        return isSplid ? (
-                          <div key={i} className="fin-payment">
-                            {content}
-                          </div>
-                        ) : (
-                          <button
-                            key={i}
-                            className="fin-payment"
-                            type="button"
-                            onClick={() => setEditor({ group, settlement: true, proposal: { from, to, cents } })}
-                          >
-                            {content}
-                            <span aria-hidden>›</span>
-                          </button>
-                        );
-                      })}
-                    </div>
-                  ) : (
-                    entries.length > 0 && <strong>{t(transfers.length ? 'finance.filteredSettled' : 'finance.settled')}</strong>
-                  ))}
-                <div className="fin-group-actions">
-                  <button type="button" className="btn fin-btn-sm" onClick={() => setHistoryGroupKey(group.key)}>
-                    {t('finance.historyBtn')}
-                  </button>
-                  {!isSplid && (
-                    <button
-                      type="button"
-                      className="btn primary fin-btn-sm"
-                      disabled={!members.length && !participantMembers.length}
-                      onClick={() => setEditor({ group, settlement: false })}
-                    >
-                      {t('finance.addExpenseShort')}
-                    </button>
-                  )}
+          <section key={card.group.key} className="fin-board" tabIndex={-1} id={'finance-expenses-' + card.group.key}>
+            <header className="fin-board-head">
+              <div className="fin-group-title-wrap">
+                <div className="fin-group-title-row">
+                  <h3>{card.label || t('finance.household')}</h3>
+                  {isSplid && <span className="fin-pill accent">Splid</span>}
                 </div>
-                <details className="fin-details">
-                  <summary>{t('finance.balances')}</summary>
-                  <div className="fin-group-actions">
-                    {!incomplete && (
-                      <span>
-                        {money(total)} · {t('finance.expenseCount', { n: expenseCount })}
-                      </span>
-                    )}
-                    {isSplid && !!code && (
-                      <button
-                        type="button"
-                        className={`btn fin-icon-btn ${isSyncing ? 'is-spinning' : ''}`}
-                        disabled={syncingGroupId !== null}
-                        title={
-                          group.stored?.splid?.lastSync
-                            ? t('finance.splidLastSync', {
-                                time: fmt(new Date(group.stored?.splid?.lastSync), {
-                                  day: 'numeric',
-                                  month: 'short',
-                                  hour: '2-digit',
-                                  minute: '2-digit',
-                                }),
-                              })
-                            : t('finance.splidRefreshNow')
-                        }
-                        aria-label={t('finance.splidRefreshNow')}
-                        onClick={() => void runSplidSync(typeof code === 'string' ? code : '', group.icon, group.memberIds, group.groupId!)}
-                      >
-                        <GlyphIcon name="refresh" glyph="↻" />
-                      </button>
-                    )}
-
-                    {!isSplid && canSettle && (
-                      <button
-                        type="button"
-                        className="btn fin-btn-sm"
-                        onClick={() => {
-                          haptic('tap');
-                          setEditor({ group, settlement: true, proposal: payments[0] });
-                        }}
-                      >
-                        {t('finance.settleNow')}
-                      </button>
-                    )}
-
-                    <button
-                      type="button"
-                      className="btn fin-icon-btn"
-                      aria-label={t('common.edit')}
-                      title={t('common.edit')}
-                      disabled={isSyncing}
-                      onClick={() => setGroupModal(group)}
-                    >
-                      <GlyphIcon name="edit" glyph="✎" />
-                    </button>
-                  </div>
-
-                  <div className="fin-group-body">
-                    {incomplete ? (
-                      <p className="muted">{t('finance.splidIncomplete')}</p>
-                    ) : displayBalances.length > 0 ? (
-                      <ul className="fin-group-balance-grid">
-                        {displayBalances.map(({ person: ref, cents }) => {
-                          const m = person(ref);
-                          const tone = cents > 0 ? 'pos' : cents < 0 ? 'neg' : 'zero';
-                          return (
-                            <li key={ref.id} className="fin-balance-tile">
-                              <Avatar member={m} size={34} ring={false} />
-                              <div className="fin-balance-mid">
-                                <div className="fin-balance-top">
-                                  <strong>{m.name}</strong>
-                                  <span className={`fin-balance-amt ${tone}`}>
-                                    {cents > 0 ? `+${money(cents)}` : cents < 0 ? `−${money(Math.abs(cents))}` : money(0)}
-                                  </span>
-                                </div>
-                              </div>
-                            </li>
-                          );
-                        })}
-                      </ul>
-                    ) : (
-                      <p className="muted small fin-group-empty-note">{t('finance.groupNoEntries')}</p>
-                    )}
-                  </div>
-                </details>
-              </section>
-            );
-          })}
+                {!incomplete && card.expenseCount > 0 && (
+                  <span className="muted">
+                    {money(card.total)} · {t('finance.expenseCount', { n: card.expenseCount })}
+                  </span>
+                )}
+              </div>
+              <div className="fin-board-tools">
+                <button type="button" className="btn fin-btn-sm" onClick={() => setHistoryGroupKey(card.group.key)}>
+                  {t('finance.historyBtn')}
+                </button>
+                {typeof code === 'string' && !!code && (
+                  <button
+                    type="button"
+                    className={`btn fin-icon-btn ${isSyncing ? 'is-spinning' : ''}`}
+                    disabled={syncingGroupId !== null}
+                    title={
+                      lastSync
+                        ? t('finance.splidLastSync', {
+                            time: fmt(new Date(lastSync), { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' }),
+                          })
+                        : t('finance.splidRefreshNow')
+                    }
+                    aria-label={t('finance.splidRefreshNow')}
+                    onClick={() => void runSplidSync(code, card.group.icon, card.group.memberIds, card.group.groupId!)}
+                  >
+                    <GlyphIcon name="refresh" glyph="↻" />
+                  </button>
+                )}
+                <button
+                  type="button"
+                  className="btn fin-icon-btn"
+                  aria-label={t('finance.editGroupTitle')}
+                  title={t('finance.editGroupTitle')}
+                  disabled={isSyncing}
+                  onClick={() => setGroupModal(card.group)}
+                >
+                  <GlyphIcon name="edit" glyph="✎" />
+                </button>
+              </div>
+            </header>
+            {incomplete ? (
+              <p className="muted">{t('finance.splidIncomplete')}</p>
+            ) : (
+              <ZeroLine
+                card={card}
+                filter={filterSet}
+                readOnly={isSplid}
+                onSettle={settle}
+                onEditPayment={(proposal) => setEditor({ group: card.group, settlement: true, proposal })}
+                onOpenEntry={(entry) => setEditor({ group: card.group, entry, settlement: Boolean(entry.settlement) })}
+              />
+            )}
+          </section>
         </div>
       ) : (
         <Empty
@@ -376,6 +332,7 @@ export function Expenses({
               return { ...cur, groups: nextGroups, expenses: nextExpenses };
             });
             saved();
+            onSelect(draft.groupId ? 'group:' + draft.groupId : 'local:' + draft.name);
             setGroupModal(null);
           }}
           onDelete={(grp) => {
@@ -415,7 +372,7 @@ export function Expenses({
           settlement={editor.settlement}
           group={editor.group}
           members={members}
-          groupEntries={groupCards.find((c) => c.group.key === editor.group.key)?.entries ?? []}
+          groupEntries={cards.find((c) => c.group.key === editor.group.key)?.entries ?? []}
           onSave={(draft) => {
             const entry: Expense = {
               ...draft,
@@ -744,6 +701,16 @@ function ExpenseEditor({
     return out;
   });
   const [remove, setRemove] = useState(false);
+  /** what this group usually pays for, so that the purpose is one tap */
+  const suggestions = useMemo(() => {
+    if (entry || settlement) return [];
+    const uses = new Map<string, number>();
+    for (const row of groupEntries) if (!row.settlement) uses.set(row.title, (uses.get(row.title) ?? 0) + 1);
+    return [...uses]
+      .sort((a, b) => b[1] - a[1])
+      .slice(0, 5)
+      .map(([title]) => title);
+  }, [entry, groupEntries, settlement]);
 
   const ref = (id: string): FinancePerson | undefined => {
     const member = members.find((item) => item.id === id);
@@ -866,13 +833,38 @@ function ExpenseEditor({
         <h2>{title}</h2>
         <div className="finance-fields">
           <label>
+            {t('finance.amount')}
+            <input
+              className="fin-amount-input fin-amount-lg"
+              inputMode="decimal"
+              autoComplete="off"
+              autoFocus={!entry}
+              value={amount}
+              onChange={(event) => setAmount(event.target.value)}
+              required
+            />
+          </label>
+          <label>
             {t('finance.description')}
             <input value={label} onChange={(event) => setLabel(event.target.value)} required />
           </label>
-          <label>
-            {t('finance.amount')}
-            <input inputMode="decimal" value={amount} onChange={(event) => setAmount(event.target.value)} required />
-          </label>
+        </div>
+        {suggestions.length > 0 && (
+          <div className="fin-quick-presets" role="group" aria-label={t('finance.usualTitles')}>
+            {suggestions.map((title) => (
+              <button
+                key={title}
+                type="button"
+                className={`chip small${label === title ? ' on' : ''}`}
+                aria-pressed={label === title}
+                onClick={() => setLabel(title)}
+              >
+                {title}
+              </button>
+            ))}
+          </div>
+        )}
+        <div className="finance-fields">
           <label>
             {t('finance.date')}
             <input type="date" value={date} onChange={(event) => setDate(event.target.value)} required />
