@@ -204,6 +204,9 @@
     font-size: 0.85rem;
     color: var(--accent-ink, var(--accent));
   }
+  .wg-extras .wg-bridge h3 small {
+    color: var(--muted);
+  }
   .wg-all {
     min-height: 44px;
     width: 100%;

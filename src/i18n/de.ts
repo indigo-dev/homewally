@@ -5556,7 +5556,7 @@ export const de = {
     supplyOk: 'Da',
     supplyOkBy: 'Da · zuletzt {name}',
     supplyLow: 'Fast leer',
-    bridgeCleaningDue: '{n} fällig',
+    bridgeCleaningDue: '{n} dran',
     bridgeCleaningOk: 'Heute alles sauber',
     bridgeCleaningEmpty: 'Noch keine Putzaufgaben angelegt',
     bridgeOpenCleaning: 'Zum Putzplan',

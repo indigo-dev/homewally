@@ -5508,7 +5508,7 @@ export const en: Messages = {
     supplyOk: 'In stock',
     supplyOkBy: 'In stock · last {name}',
     supplyLow: 'Running low',
-    bridgeCleaningDue: '{n} due',
+    bridgeCleaningDue: '{n} up',
     bridgeCleaningOk: 'All tidy today',
     bridgeCleaningEmpty: 'No cleaning tasks yet',
     bridgeOpenCleaning: 'Open cleaning plan',

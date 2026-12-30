@@ -8,3 +8,5 @@ public/weather-icons
 src/lib/symbol-manifest.json
 scripts/line-icons.json
 android
+# other checkouts of this project
+.claude/worktrees
