@@ -13,7 +13,7 @@ Die Einstellungen sind die ruhige, aufgeräumte Schaltzentrale im Hintergrund vo
 ## 3. Typische Alltagssituationen
 - **Ersteinrichtung am Wochenende:** In zehn Minuten alle Haushaltsmitglieder anlegen, den Stil fürs Wand-Tablet wählen und zwei Smartphones koppeln, ohne eine Anleitung studieren zu müssen.
 - **Haushalt verändert sich:** Ein neues Familienmitglied, ein neuer WG-Mitbewohner oder ein neues Smartphone kommt hinzu – das Ergänzen geht direkt und ohne alles neu einzurichten.
-- **Das eigene Handy kommt dazu:** Ein Mitglied lädt HomeWally aufs Handy, scannt die Einladung vom Wand-Tablet und wählt die eigene Person. Ab dann startet das Handy persönlich, das Tablet bleibt bei „Alle“.
+- **Das eigene Handy kommt dazu:** Ein Mitglied lädt HomeWally aufs Handy, scannt die Einladung vom Admin-Gerät (dem persönlichen Handy eines Erwachsenen, nicht dem Wand-Tablet) und wählt die eigene Person. Ab dann startet das Handy persönlich, das Tablet bleibt bei „Alle“.
 - **Abendliche Nachjustierung:** Im Flur wirkt die Darstellung nachts zu hell oder eine Wapp zeigt mehr Optionen als nötig; die passende Stellschraube ist in Sekunden gefunden und wirkt sofort.
 - **Gerätewechsel oder Sicherheitsgefühl:** Vor einem Tablet-Tausch wird ein vollständiges Backup erstellt, sicher abgelegt und auf dem neuen Gerät ohne Datenverlust wieder eingespielt.
 - **Sync-Check nach WLAN-Ausfall:** Jemand bemerkt, dass ein Eintrag vom Smartphone noch nicht an der Wand steht; die Einstellungen zeigen nüchtern und verständlich den aktuellen Stand und den nächsten sinnvollen Schritt.

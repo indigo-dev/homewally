@@ -41,7 +41,8 @@ export const en: Messages = {
     first: 'Set up the first device',
     ownerHint:
       'Open the web configuration of your prepared Firebase project. Never use a service account key. Check the project ID before signing in.',
-    ownerHintShort: 'Prepared your own Firebase project and have the JSON configuration file ready?',
+    ownerHintShort:
+      'Prepared your own Firebase project and have the JSON configuration file ready? This device will then manage all others. Use a personal phone, not the wall tablet.',
     ownerConfirmHint: 'Verify the project ID and enroll this device as the first device in your project.',
     confirmProjectTitle: 'Confirm project',
     projectLabel: 'Firebase project',
@@ -4861,7 +4862,7 @@ export const en: Messages = {
     startFreshTitle: 'Set up fresh',
     startFreshBody: 'Start a new household locally on this device or as your first family device.',
     joinFamilyTitle: 'Join a family',
-    joinFamilyBody: 'For your phone or another device: scan the QR code from the wall tablet and see the same data.',
+    joinFamilyBody: 'For your phone or another device: scan the QR code from the admin device and see the same data.',
     personaTitle: 'Which template fits your home?',
     personaSub:
       'Tap a template — style, Wapps, and dashboard layout update live right away. Every template is just a starting point and can be individually customised and expanded anytime.',

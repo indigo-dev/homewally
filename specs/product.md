@@ -57,6 +57,10 @@ Einen zentralen HomeWally-Server gibt es in keinem Modus. Die öffentliche Demo 
 | Familienverbindung, eigenes Firebase-Projekt | „Cloud-Sync“ ohne Angabe, wo die Daten liegen |
 | Open Source unter AGPL-3.0, kostenlos und werbefrei | „Nur für nichtkommerzielle Nutzung“, denn die AGPL erlaubt auch kommerzielle Nutzung |
 
+## Geräterollen
+
+Genau ein Gerät ist Admin, empfohlen ist das persönliche Handy eines Erwachsenen. Das Wand-Tablet hängt offen und bekommt **Bearbeiten**. Neue Geräte starten mit **Nur lesen**. App, Anleitungen und Bilder nennen das Tablet nie als Ort zum Einladen oder Sperren. Rollen gelten für Geräte, nicht für Personen ([Backend](backend.md#weitere-geräte)).
+
 ## Erklärmaterial
 
 Die [Einstiegsanleitung](../docs/GETTING_STARTED.de.md) ([English](../docs/GETTING_STARTED.md)) erklärt das Zusammenspiel für Anwender. Die Bilder unter `docs/images/` entstehen mit `npm run images:explain` aus der echten Demo. Nach sichtbaren Änderungen an Übersicht, Mein Tag oder Betriebsmodi neu erzeugen. Texte und Status stehen in `scripts/explain-scenes.mjs`.

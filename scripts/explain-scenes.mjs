@@ -11,16 +11,16 @@ const TEXT = {
       note: 'Damit Tablet und Handys denselben Stand zeigen, wird einmalig die Familienverbindung eingerichtet.',
     },
     setup: {
-      title: 'In drei Schritten zum gemeinsamen Haushalt',
+      title: 'So verbindest du mehrere Geräte',
       steps: [
-        ['Tablet einrichten', 'HomeWally öffnen, Personen anlegen, Wapps auswählen. Das genügt bereits für den Alltag an der Wand.'],
         [
-          'Verbindung einrichten',
-          'Eine Person legt einmalig das eigene Familien-Backend an. Danach zeigt das Tablet einen QR-Code zum Einladen.',
+          'Admin-Handy einrichten',
+          'Am besten das Handy eines Elternteils. Einmalig das eigene Familien-Backend anlegen, dann per QR-Code einladen.',
         ],
-        ['Handys dazunehmen', 'App aufs Handy laden, QR-Code scannen und unter „Wem gehört dieses Gerät?“ die eigene Person wählen.'],
+        ['Wand-Tablet koppeln', 'QR-Code vom Admin-Handy scannen und den Prüfwert auf beiden Geräten vergleichen.'],
+        ['Weitere Handys dazunehmen', 'Genauso koppeln und unter „Wem gehört dieses Gerät?“ die eigene Person wählen.'],
       ],
-      optional: ['Reicht für ein Tablet', 'Nur für mehrere Geräte'],
+      roles: ['Rolle: Administration', 'Rolle: Bearbeiten', 'Rolle: Bearbeiten oder Nur lesen'],
     },
     modes: {
       title: 'So lässt sich HomeWally betreiben',
@@ -46,13 +46,13 @@ const TEXT = {
       note: 'A one-time family connection setup keeps the tablet and phones on the same page.',
     },
     setup: {
-      title: 'Three steps to a shared household',
+      title: 'How to connect several devices',
       steps: [
-        ['Set up the tablet', 'Open HomeWally, add your people, choose your Wapps. That is all you need for everyday use on the wall.'],
-        ['Set up the connection', 'One person creates the family’s own backend once. The tablet can then show a QR code to invite others.'],
-        ['Add the phones', 'Get the app on your phone, scan the QR code and pick yourself under “Who uses this device?”.'],
+        ['Set up the admin phone', 'Ideally a parent’s phone. Create the family’s own backend once, then invite others with a QR code.'],
+        ['Pair the wall tablet', 'Scan the QR code from the admin phone and compare the code shown on both devices.'],
+        ['Add more phones', 'Pair them the same way and pick yourself under “Who uses this device?”.'],
       ],
-      optional: ['Enough for one tablet', 'Only for several devices'],
+      roles: ['Role: Administrator', 'Role: Edit', 'Role: Edit or Read only'],
     },
     modes: {
       title: 'Ways to run HomeWally',
@@ -112,10 +112,10 @@ function setup(t, img, icon) {
   const code = qrcode(0, 'M');
   code.addData('https://indigo-dev.github.io/homewally/');
   code.make();
-  const qr = code.createSvgTag({ cellSize: 6, margin: 12 });
+  const qr = code.createSvgTag({ cellSize: 5, margin: 10 });
   const visuals = [
+    `<div class="phone qr"><div><img src="${icon}" alt="">${qr}</div></div>`,
     `<div class="tablet" style="width:400px"><img src="${img.wall}"></div>`,
-    `<div class="tablet qr"><div><img src="${icon}" alt="" style="width:64px;border-radius:14px">${qr}</div></div>`,
     `<div class="phone" style="width:190px"><img src="${img.myday}"></div>`,
   ];
   return {
@@ -123,13 +123,13 @@ function setup(t, img, icon) {
     html: page(
       `.row{display:grid;grid-template-columns:repeat(3,1fr);gap:56px;margin-top:44px}
       .vis{height:400px;display:flex;align-items:center;justify-content:center}
-      .qr{width:400px;height:270px}.qr>div{height:100%;border-radius:16px;background:#2a2560;display:flex;align-items:center;justify-content:center;gap:28px}.qr svg{border-radius:12px}.qr .tablet img{width:auto}
+      .qr{width:190px;height:372px}.qr>div{height:100%;border-radius:30px;background:#2a2560;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:28px}.qr img{width:56px;border-radius:12px}.qr svg{width:148px;height:148px;border-radius:12px}
       h2{margin:20px 0 10px}
-      .bars{display:grid;grid-template-columns:1fr 2fr;gap:56px;position:absolute;left:80px;right:80px;bottom:52px}
-      .bars div{border-top:5px solid #1d1b3a;padding-top:12px;font-size:21px;font-weight:600}.bars div+div{border-top-style:dashed;margin-left:18px}`,
+      .bars{display:grid;grid-template-columns:repeat(3,1fr);gap:56px;position:absolute;left:80px;right:80px;bottom:52px}
+      .bars div{border-top:5px solid #1d1b3a;padding-top:12px;font-size:21px;font-weight:600}`,
       `<h1>${t.title}</h1><div class="row">${t.steps
         .map(([h, p], i) => `<div><div class="vis">${visuals[i]}</div><h2>${i + 1}. ${h}</h2><p>${p}</p></div>`)
-        .join('')}</div><div class="bars"><div>${t.optional[0]}</div><div>${t.optional[1]}</div></div>`,
+        .join('')}</div><div class="bars">${t.roles.map((r) => `<div>${r}</div>`).join('')}</div>`,
     ),
   };
 }

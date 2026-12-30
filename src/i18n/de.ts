@@ -42,7 +42,8 @@ export const de = {
     first: 'Erstes Gerät einrichten',
     ownerHint:
       'Öffne die Web-Konfiguration deines vorbereiteten Firebase-Projekts. Verwende niemals einen Dienstkontoschlüssel. Prüfe die Projekt-ID vor der Anmeldung.',
-    ownerHintShort: 'Du hast dein eigenes Firebase-Projekt vorbereitet und die JSON-Datei zur Hand?',
+    ownerHintShort:
+      'Du hast dein eigenes Firebase-Projekt vorbereitet und die JSON-Datei zur Hand? Dieses Gerät verwaltet dann alle anderen. Nimm dafür ein persönliches Handy, nicht das Wand-Tablet.',
     ownerConfirmHint: 'Prüfe die Projekt-ID und melde dieses Gerät als erstes Gerät in deinem Projekt an.',
     confirmProjectTitle: 'Projekt prüfen',
     projectLabel: 'Firebase-Projekt',
@@ -4909,7 +4910,7 @@ export const de = {
     startFreshTitle: 'Neu einrichten',
     startFreshBody: 'Haushalt lokal auf diesem Gerät oder als erstes Familiengerät starten.',
     joinFamilyTitle: 'Einer Familie beitreten',
-    joinFamilyBody: 'Für dein Handy oder ein weiteres Gerät: QR-Code vom Wand-Tablet scannen und denselben Stand sehen.',
+    joinFamilyBody: 'Für dein Handy oder ein weiteres Gerät: QR-Code vom Admin-Gerät scannen und denselben Stand sehen.',
     personaTitle: 'Welche Vorlage passt zu dir?',
     personaSub:
       'Tippe eine Vorlage an – Design, Wapps und Dashboard-Raster werden direkt live angepasst. Jede Vorlage ist nur ein Startpunkt und lässt sich jederzeit individuell anpassen und erweitern.',

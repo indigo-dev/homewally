@@ -66,8 +66,12 @@ Prüfe die angezeigten Schritte und bestätige mit `APPLY`. Der Assistent führt
 
 > **Empfehlung zur Rollenwahl:** Richte als **Admin-Gerät** ein **persönliches Gerät** (z. B. dein Smartphone oder deinen PC) ein – nicht das gemeinsam genutzte Wand-Tablet. Das Wand-Tablet koppelst du in Schritt 6 einfach als normales Gerät mit der Rolle **Bearbeiten**, damit niemand versehentlich Geräte verwaltet oder entzieht. Falls du die Admin-Rolle später wechseln möchtest, geht das jederzeit über [Admin-Wiederherstellung (`--cloud-recover`)](#admin-wiederherstellung-bei-geräteverlust).
 
+Welche Rolle zu welchem Gerät passt, zeigt die [Rollenübersicht](GETTING_STARTED.de.md#welches-gerät-bekommt-welche-rolle).
+
+> **Daten vorher umziehen:** Der gemeinsame Stand beginnt mit den Daten des Admin-Geräts. Weitere Geräte ersetzen beim Beitritt ihre Einträge. Wird HomeWally bereits auf dem Tablet genutzt, exportiere dort zuerst eine Sicherung und importiere sie auf dem künftigen Admin-Gerät.
+
 1. Öffne HomeWally auf deinem persönlichen Hauptgerät unter **Einstellungen → Gerät & Daten → Familienverbindung**.
-2. Wähle auf der Karte **Erstes Gerät einrichten** die gespeicherte Datei `homewally-web-config.json`.
+2. Wähle auf der Karte **Erstes Gerät einrichten** die gespeicherte Datei `homewally-web-config.json`. Ist das Admin-Gerät ein Handy, übertrage die Datei vorher vom PC dorthin.
 3. Prüfe die angezeigte **Projekt-ID** sowie die **Datenschutz- & Kostenhinweise** und tippe auf **Gerät anmelden & ID erzeugen**.
 4. Kopiere die angezeigte **Geräte-ID** (Knopf **ID kopieren**) und gib das Gerät im Terminal frei:
 
@@ -86,7 +90,7 @@ Für das zweite Gerät (z. B. Wand-Tablet oder Smartphone) sind **weder Node.js 
 2. Am zweiten Gerät entweder direkt im ersten Schritt des Einrichtungs-Assistenten **Einer Familie beitreten** wählen oder unter **Einstellungen → Gerät & Daten → Familienverbindung** **QR-Code scannen** (oder **Einladung als PNG wählen**) tippen.
 3. Projekt-ID sowie Datenschutz-/Kostenhinweis prüfen (falls lokal bereits Daten vorhanden sind, optional mit einem Klick vorab sichern – beim Beitritt wird sauber der gemeinsame Familienstand übernommen) und **Bestätigen & Zugriff anfragen** tippen.
 4. Am Admin-Gerät **Anfrage prüfen** tippen und den **10-stelligen Prüfwert** Zeichen für Zeichen auf beiden Geräten vergleichen. Bei Abweichung sofort **Einladung zurückziehen**.
-5. Rolle wählen (**Nur lesen** als Standard oder **Bearbeiten**) und **Prüfwert stimmt – freigeben** wählen.
+5. Rolle wählen (**Nur lesen** als Standard, für das Wand-Tablet **Bearbeiten**) und **Prüfwert stimmt – freigeben** wählen.
 6. Am zweiten Gerät **Prüfwert stimmt – verbinden** tippen und den Erstabgleich bestätigen.
 
 ---
