@@ -1351,8 +1351,14 @@
       flex-wrap: wrap;
     }
     .agenda .agenda-time {
-      width: 4.9em;
+      width: 64px;
       font-size: 0.82rem;
+    }
+    .agenda .agenda-time.all-day {
+      padding-right: 0;
+      font-size: 0.75rem;
+      mask-image: none;
+      -webkit-mask-image: none;
     }
     .agenda .agenda-text {
       min-width: min(100%, 8rem);
@@ -5966,6 +5972,14 @@
   .vtabs.more-right {
     --fade-right: 10px;
   }
+  @media (max-width: 640px) {
+    .vtabs.more-left {
+      --fade-left: 20px;
+    }
+    .vtabs.more-right {
+      --fade-right: 20px;
+    }
+  }
   .vtabs:is(.more-left, .more-right) {
     mask-image: linear-gradient(to right, transparent, black var(--fade-left, 0px), black calc(100% - var(--fade-right, 0px)), transparent);
   }
@@ -6176,6 +6190,10 @@
     padding: 8px max(10px, env(safe-area-inset-right)) max(8px, env(safe-area-inset-bottom)) max(10px, env(safe-area-inset-left));
     border-top: 1px solid var(--line);
     background: var(--sheet, var(--surface));
+    /* Horizontal movement belongs to the Wapp swipe */
+    touch-action: pan-y;
+    user-select: none;
+    -webkit-user-select: none;
   }
   .phone-nav-btn {
     flex: 1 1 0;
@@ -6192,29 +6210,64 @@
     font-weight: 700;
     transition:
       background-color 0.18s cubic-bezier(0.2, 0.8, 0.2, 1),
-      color 0.18s ease,
-      flex-grow 0.18s cubic-bezier(0.2, 0.8, 0.2, 1);
+      color 0.18s ease;
   }
   .phone-nav-btn .ui-glyph {
     font-size: 1.25rem;
     line-height: 1;
   }
   .phone-nav-label {
-    display: none;
+    min-width: 0;
     white-space: nowrap;
     overflow: hidden;
     text-overflow: ellipsis;
   }
-  .phone-nav-btn.active {
-    flex: 1.65 1 0;
-    min-width: max-content;
-    padding: 0 13px;
+  .phone-nav-btn.active,
+  .phone-nav-wapp.active {
     background: color-mix(in srgb, var(--accent) 14%, var(--surface-2));
     color: var(--text);
   }
-  .phone-nav-btn.active .phone-nav-label {
-    display: inline;
+  /* Current Wapp and "all Wapps" share one field. Every target keeps its place in all views. */
+  .phone-nav-wapp {
+    flex: 2.9 1 0;
+    min-width: 0;
+    display: flex;
+    border-radius: 14px;
+    background: var(--surface-2);
+    transition: background-color 0.18s ease;
   }
+  .phone-nav-wapp.active .phone-nav-btn {
+    color: var(--text);
+  }
+  .phone-nav-wapp .phone-nav-wapps {
+    flex: 0 0 44px;
+    padding: 0;
+  }
+  .phone-nav-wapp .phone-nav-wapps:only-child {
+    flex: 1;
+  }
+  .phone-nav-current {
+    padding: 0 0 0 10px;
+    justify-content: flex-start;
+  }
+  .phone-nav-current > :not(.phone-nav-label) {
+    flex: none;
+  }
+  .phone-nav-current.swiping .phone-nav-label {
+    animation: hwNavSwap 0.16s ease-out;
+  }
+  @keyframes hwNavSwap {
+    from {
+      opacity: 0;
+      transform: translateY(6px);
+    }
+  }
+  @media (prefers-reduced-motion: reduce) {
+    .phone-nav-current.swiping .phone-nav-label {
+      animation: none;
+    }
+  }
+  .phone-nav-wapp.active .phone-nav-current .ui-icon,
   .phone-nav-btn.active .ui-icon {
     color: var(--accent-ink, var(--accent));
   }
@@ -6231,6 +6284,11 @@
     justify-content: center;
     animation: hwPopIn 0.16s ease;
   }
+  /* Ends above the bar, which stays visible */
+  dialog.wapps-sheet-backdrop {
+    bottom: var(--phone-nav-h, 0px);
+    height: calc(100% - var(--phone-nav-h, 0px));
+  }
   .wapps-sheet {
     width: 100%;
     max-width: 560px;
@@ -6242,7 +6300,7 @@
     border-radius: 24px 24px 0 0;
     border-top: 1px solid var(--line-strong);
     box-shadow: 0 -16px 48px rgba(0, 0, 0, 0.28);
-    padding: 10px 16px max(18px, env(safe-area-inset-bottom));
+    padding: 10px 16px 14px;
     animation: hwSheetUp 0.22s cubic-bezier(0.2, 0.8, 0.2, 1);
   }
   .wapps-sheet-head {
@@ -6250,6 +6308,8 @@
     flex-direction: column;
     gap: 8px;
     padding-bottom: 10px;
+    touch-action: none;
+    cursor: grab;
   }
   .wapps-sheet-handle {
     width: 40px;

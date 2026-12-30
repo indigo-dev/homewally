@@ -127,7 +127,8 @@ export function FinanceModule({ onSettings }: { onSettings: () => void }) {
     activeTab === 'expenses'
       ? {
           label: t('finance.createGroupBtn'),
-          icon: 'wappPlus' as const,
+          // A plus here would read as "new expense", which lives in each group card.
+          icon: 'family' as const,
           onClick: () => {
             haptic('tap');
             setGroupModal('new');

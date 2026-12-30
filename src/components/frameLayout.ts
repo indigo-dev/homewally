@@ -11,6 +11,28 @@ export function menuInset(anchorRight: number, width: number, viewport: number) 
   return anchorRight - right;
 }
 
+/** First step after 36 px of finger travel, every further 56 px moves one Wapp on. Left = forward. */
+export function navSwipeSteps(dx: number) {
+  const travel = Math.abs(dx);
+  if (travel < 36) return 0;
+  const steps = 1 + Math.floor((travel - 36) / 56);
+  return dx < 0 ? steps : -steps;
+}
+
+/** Wapp reached by swiping. From a core view the first step returns to the last used Wapp. */
+export function steppedWapp<T>(ids: readonly T[], current: T, steps: number, fromCore: boolean): T | undefined {
+  if (!ids.length || !steps) return undefined;
+  const offset = fromCore ? steps - Math.sign(steps) : steps;
+  const index = Math.max(0, ids.indexOf(current)) + offset;
+  return ids[((index % ids.length) + ids.length) % ids.length];
+}
+
+/** Adds the view being left to the phone's back trail. Each view appears once; the overview is the root. */
+export function pushTrail<T>(trail: readonly T[], from: T, to: T, root: T): T[] {
+  if (to === root) return [];
+  return [...trail.filter((id) => id !== from && id !== to), ...(from === root ? [] : [from])];
+}
+
 export interface PhoneHeadroomState {
   hidden: boolean;
   lastTop: number;

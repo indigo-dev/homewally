@@ -1102,7 +1102,7 @@
     box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.18);
   }
   .dw-nc-title {
-    font-size: 0.62rem;
+    font-size: 0.7rem;
     font-weight: 800;
     letter-spacing: 0.06em;
     text-transform: uppercase;
@@ -1582,11 +1582,9 @@
     font-variant-numeric: tabular-nums;
   }
   .dw-event-time.all-day {
+    width: 5.2em;
+    font-size: 0.72rem;
     white-space: nowrap;
-    overflow: hidden;
-    padding-right: 4px;
-    mask-image: linear-gradient(to right, #000 0%, #000 calc(100% - 12px), transparent 100%);
-    -webkit-mask-image: linear-gradient(to right, #000 0%, #000 calc(100% - 12px), transparent 100%);
   }
   .dw-event.running .dw-event-time {
     color: var(--accent-ink, var(--accent));

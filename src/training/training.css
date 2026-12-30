@@ -685,7 +685,8 @@
       display: none;
     }
     .trn-track {
-      --trn-card-w: min(304px, 84vw);
+      /* the track is 78px narrower than the screen: keep the card and a hint of its neighbours inside */
+      --trn-card-w: min(304px, calc(100vw - 98px));
       gap: 12px;
     }
     .trn-week-card,

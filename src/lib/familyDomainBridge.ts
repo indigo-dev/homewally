@@ -1171,6 +1171,8 @@ function createMyDayAdapter(): DomainStoreAdapter {
           note: task.note,
           memberIds: [...task.memberIds],
           due: task.due,
+          recurrence: task.recurrence,
+          completedDates: task.completedDates?.length ? [...task.completedDates] : undefined,
           bucket: task.bucket,
           done: task.done,
           createdAt: task.createdAt,

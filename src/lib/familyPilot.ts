@@ -4,6 +4,7 @@ import { useSyncExternalStore } from 'react';
 import { publicDemo } from './publicDemo';
 import { connectShopping, shopping } from './shopping';
 import { clearSyncedDomainStores, createActiveDomainsSource, createDomainStoreAdapters } from './familyDomainBridge';
+import type { ExtendedSyncDomain } from './familyDomains';
 import type { ShoppingRole } from './familyShopping';
 type Row = { label?: string; itemId: string; qty: number };
 type Status =
@@ -21,7 +22,18 @@ type Status =
   | 'binding-changed'
   | 'sequence-conflict'
   | 'epoch-changed';
+export interface DomainVersion {
+  removed: boolean;
+  /** Missing where the area is confidential or the record has no title. */
+  label?: string;
+}
+export interface DomainSyncStatus {
+  pending: number;
+  issues: { domain: ExtendedSyncDomain; code: 'retry' | 'quota' | 'blocked' }[];
+  conflicts: { domain: ExtendedSyncDomain; id: string; local: DomainVersion; remote: DomainVersion }[];
+}
 interface State {
+  domainSync?: DomainSyncStatus | null;
   devices?: { uid: string; role: ShoppingRole; active: boolean }[];
   diagnostics?: { epoch: number; active: number; tombstones: number; totalRows: number } | null;
   enabledDomains?: string[] | null;
@@ -93,6 +105,7 @@ type Action =
   | 'family'
   | 'private'
   | 'discard'
+  | 'resolveDomain'
   | 'backup'
   | 'restore'
   | 'acceptCopy'

@@ -2036,6 +2036,7 @@
     backdrop-filter: blur(18px);
     -webkit-backdrop-filter: blur(18px);
   }
+  [data-style='clear'] .phone-nav-wapp,
   [data-style='clear'] .phone-nav-btn {
     border-radius: 999px;
   }

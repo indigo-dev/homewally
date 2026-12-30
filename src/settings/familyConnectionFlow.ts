@@ -90,6 +90,19 @@ export function resolveSyncFlow(s: SyncFlowInput, ctx: SyncFlowContext): Resolve
   return { view: 'start', stepper: null, step: 0 };
 }
 
+/** The shopping list may be fine while another area is stuck. The headline must not claim "in sync" then. */
+export function overallSyncStatus<T extends string>(
+  status: T,
+  domainSync?: { issues: readonly { code: string }[]; conflicts: readonly unknown[] } | null,
+): T | 'conflict' | 'quota' | 'retry' | 'areaIssue' {
+  if (!domainSync || (status !== 'synced' && status !== 'reader')) return status;
+  const codes = new Set(domainSync.issues.map((issue) => issue.code));
+  if (codes.has('blocked')) return 'areaIssue';
+  if (domainSync.conflicts.length > 0) return 'conflict';
+  if (codes.has('quota')) return 'quota';
+  return codes.size > 0 ? 'retry' : status;
+}
+
 export type StatusTone = 'ok' | 'warn' | 'danger' | 'neutral';
 
 export function syncStatusTone(status: string, pending = 0, saving = false): StatusTone {
@@ -100,6 +113,7 @@ export function syncStatusTone(status: string, pending = 0, saving = false): Sta
     status === 'retry' ||
     status === 'quota' ||
     status === 'conflict' ||
+    status === 'areaIssue' ||
     status === 'epoch-changed' ||
     status === 'waiting' ||
     pending > 0 ||

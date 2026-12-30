@@ -1,5 +1,6 @@
 import { expectedDevice } from './device-binding.mjs';
 import { ALL_SYNC_DOMAINS, planDomainChange, validateDomain, validateRecordId } from './domain-sync.mjs';
+import { createDomainLive } from './domain-live.mjs';
 import { named, validLabel, items, validateItem, validateChange, planChange } from './shopping.mjs';
 import { deleteApp, initializeApp } from 'firebase/app';
 import {
@@ -175,6 +176,43 @@ export function shoppingDevice(auth, db, disconnect, epoch = 1) {
         return [d.id, data];
       }),
     );
+  const recordRows = (snap) => {
+    const records = Object.create(null);
+    for (const d of snap.docs) {
+      validateRecordId(d.id);
+      records[d.id] = d.data();
+    }
+    return records;
+  };
+  const recordsOf = (domain) => collection(db, epochPath + '/domains/' + domain + '/records');
+  const liveDomains = new Map();
+  const liveDomain = (domain) => {
+    if (!liveDomains.has(domain))
+      liveDomains.set(
+        domain,
+        createDomainLive({
+          load: async () => recordRows(await getDocsFromServer(recordsOf(domain))),
+          listen: (next, fail) =>
+            onSnapshot(
+              recordsOf(domain),
+              { includeMetadataChanges: true },
+              (snap) => {
+                if (snap.metadata.fromCache || snap.metadata.hasPendingWrites) return;
+                let records;
+                try {
+                  records = recordRows(snap);
+                } catch (error) {
+                  fail(error);
+                  return;
+                }
+                next(records);
+              },
+              fail,
+            ),
+        }),
+      );
+    return liveDomains.get(domain);
+  };
   const refFor = (id) => rows[id] ?? doc(inventory, id);
 
   const watchMembership = (next, fail) =>
@@ -205,41 +243,48 @@ export function shoppingDevice(auth, db, disconnect, epoch = 1) {
         return { role: member.role, cursor: (await tx.get(domainCursor)).data() };
       });
       if (state.revoked || state.disabled) return state;
-      const snap = await getDocsFromServer(collection(db, epochPath + '/domains/' + domain + '/records'));
-      const domainRows = Object.create(null);
-      for (const d of snap.docs) {
-        validateRecordId(d.id);
-        domainRows[d.id] = d.data();
+      const live = liveDomain(domain);
+      const records = await live.rows();
+      // After a lost reply the listener may still trail behind this device's own last write.
+      const last = state.cursor;
+      if (last?.domain === domain && (records[last.recordId]?.revision ?? 0) < last.revision) {
+        records[last.recordId] = (await getDocFromServer(doc(recordsOf(domain), last.recordId))).data();
+        live.remember(last.recordId, records[last.recordId]);
       }
-      return { ...state, rows: domainRows };
+      return { ...state, rows: records };
     },
     async applyDomain(domain, action) {
       validateDomain(domain);
       validateRecordId(action.recordId);
       if (action.uid !== uid || !Number.isSafeInteger(action.seq) || action.seq < 1) throw new Error('Invalid domain action');
-      const ref = doc(db, epochPath + '/domains/' + domain + '/records', action.recordId);
-      return runTransaction(db, async (tx) => {
+      const ref = doc(recordsOf(domain), action.recordId);
+      let known;
+      const result = await runTransaction(db, async (tx) => {
+        known = undefined;
         const last = (await tx.get(domainCursor)).data();
         if (last?.seq === action.seq && last.actionId === action.id && last.domain === domain && last.recordId === action.recordId)
           return { status: 'duplicate', revision: last.revision };
         if (action.seq !== (last?.seq ?? 0) + 1) return { status: 'sequence-conflict' };
         const old = (await tx.get(ref)).data();
+        known = old;
         const change = planDomainChange(old, action);
         if (change.status !== 'write') return change;
         const revision = (old?.revision ?? 0) + 1;
         const removed = change.state === 'removed';
-        tx.set(ref, {
+        known = {
           generation: old?.state === 'active' ? old.generation : action.id,
           revision,
           state: change.state,
           ...(removed ? {} : { payload: stripUndefined(change.payload) }),
-          updatedAt: serverTimestamp(),
           writer: uid,
           seq: action.seq,
-        });
+        };
+        tx.set(ref, { ...known, updatedAt: serverTimestamp() });
         tx.set(domainCursor, { seq: action.seq, actionId: action.id, domain, recordId: action.recordId, revision });
         return { status: 'confirmed', revision };
       });
+      liveDomain(domain).remember(action.recordId, known);
+      return result;
     },
     async shoppingSnapshot(fresh = false) {
       baseline = await runTransaction(db, async (tx) => {
@@ -285,23 +330,7 @@ export function shoppingDevice(auth, db, disconnect, epoch = 1) {
     watchMembership,
     watchDomain(domain, next, fail) {
       validateDomain(domain);
-      let closed = false;
-      const col = collection(db, epochPath + '/domains/' + domain + '/records');
-      const off = onSnapshot(
-        col,
-        { includeMetadataChanges: true },
-        (snap) => {
-          if (closed || snap.metadata.fromCache || snap.metadata.hasPendingWrites) return;
-          next();
-        },
-        (error) => {
-          if (!closed) fail(error);
-        },
-      );
-      return () => {
-        closed = true;
-        off();
-      };
+      return liveDomain(domain).watch(next, fail);
     },
     watchChanges(next, fail) {
       let closed = false;

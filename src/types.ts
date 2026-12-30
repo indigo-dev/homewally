@@ -90,6 +90,8 @@ export interface Settings {
   multiDays: number;
   refreshMinutes: number;
   idleResetMinutes: number;
+  /** also return to the overview on phones (off: a personal phone stays where it was) */
+  idleResetPhone: boolean;
   keepAwake: boolean;
   /** hide Android system status bar (top bar) in wall/kiosk mode */
   hideStatusBar: boolean;

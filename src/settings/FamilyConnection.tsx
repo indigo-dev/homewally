@@ -5,15 +5,24 @@ import { PersonPicker } from '../components/PersonPicker';
 import { t } from '../i18n';
 import { exportBackup } from '../lib/backup';
 import { hasLocalSyncedData } from '../lib/familyDomainBridge';
-import { cloudPilot, guestPilot, pilot, regularFamily, usePilot } from '../lib/familyPilot';
+import type { ExtendedSyncDomain } from '../lib/familyDomains';
+import { cloudPilot, guestPilot, pilot, regularFamily, usePilot, type DomainVersion } from '../lib/familyPilot';
 import { BUILTIN } from '../lib/shopping';
 import { useStore } from '../store';
 import { Group, Row } from './controls';
-import { resolveSyncFlow, syncStatusTone, type StepperKind } from './familyConnectionFlow';
+import { overallSyncStatus, resolveSyncFlow, syncStatusTone, type StepperKind } from './familyConnectionFlow';
 import { InvitationCamera } from './InvitationCamera';
 import './familyConnection.css';
 
 const itemLabel = (id: string) => BUILTIN.find((i) => i.id === id)?.name;
+
+const areaLabel = (domain: ExtendedSyncDomain) =>
+  domain === 'members' || domain === 'localEvents'
+    ? t(`familyPilot.areas.${domain}`)
+    : t(`titles.${domain === 'school' ? 'timetable' : domain}`);
+
+const versionLabel = (version: DomainVersion) =>
+  version.removed ? t('familyPilot.versionRemoved') : (version.label ?? t('familyPilot.versionHidden'));
 
 function StepperBar({ kind, current }: { kind: Exclude<StepperKind, null>; current: number }) {
   const labels =
@@ -73,8 +82,9 @@ export function FamilyConnection() {
   const [choices, setChoices] = useState<Record<string, string>>({});
   const [role, setRole] = useState('reader');
 
-  const status = s.status === 'binding-changed' || s.status === 'sequence-conflict' ? 'blocked' : s.status;
-  const tone = syncStatusTone(status, s.pending ?? 0, Boolean(s.saving));
+  const status = overallSyncStatus(s.status === 'binding-changed' || s.status === 'sequence-conflict' ? 'blocked' : s.status, s.domainSync);
+  const pendingCount = (s.pending ?? 0) + (s.domainSync?.pending ?? 0);
+  const tone = syncStatusTone(status, pendingCount, Boolean(s.saving));
   const flow = resolveSyncFlow(s, { camera, guestPilot, regularFamily });
 
   const copyUid = (uid: string) => {
@@ -159,7 +169,7 @@ export function FamilyConnection() {
     );
 
   const statusText =
-    status === 'synced' && (s.pending || s.saving)
+    status === 'synced' && (pendingCount > 0 || s.saving)
       ? t('familyPilot.transferring')
       : status === 'epoch-changed'
         ? t('familyPilot.epochChangedShort')
@@ -556,7 +566,7 @@ export function FamilyConnection() {
                   {s.role && <span className="fs-pill accent">{t(`familyPilot.${s.role}`)}</span>}
                   {s.project && <span className="fs-pill">{s.project}</span>}
                   {s.saving && <span className="fs-pill">{t('familyPilot.saving')}</span>}
-                  {!!s.pending && <span className="fs-pill">{t('familyPilot.pending', { count: s.pending })}</span>}
+                  {pendingCount > 0 && <span className="fs-pill">{t('familyPilot.pending', { count: pendingCount })}</span>}
                 </div>
               </div>
             </section>
@@ -580,6 +590,42 @@ export function FamilyConnection() {
                     </div>
                     {actionBtn('discard', { arg: c.id })}
                   </div>
+                ))}
+              </section>
+            )}
+
+            {!!s.domainSync?.conflicts.length && (
+              <section className="fs-callout warn" data-pilot="domainConflicts">
+                <strong>{t('familyPilot.areaConflictTitle')}</strong>
+                {s.domainSync.conflicts.map((c) => (
+                  <div key={`${c.domain}/${c.id}`} className="fs-conflict-row">
+                    <div>
+                      <strong>{areaLabel(c.domain)}</strong>
+                      <p className="muted">{t('familyPilot.areaDiff', { local: versionLabel(c.local), remote: versionLabel(c.remote) })}</p>
+                    </div>
+                    <div className="fs-actions">
+                      {actionBtn('resolveDomain', {
+                        arg: { domain: c.domain, id: c.id, choice: 'local' },
+                        labelKey: 'familyPilot.keepMine',
+                      })}
+                      {actionBtn('resolveDomain', {
+                        arg: { domain: c.domain, id: c.id, choice: 'family' },
+                        labelKey: 'familyPilot.discard',
+                      })}
+                    </div>
+                  </div>
+                ))}
+              </section>
+            )}
+
+            {!!s.domainSync?.issues.length && status !== 'offline' && (
+              <section className="fs-callout warn" data-pilot="domainIssues">
+                <strong>{t('familyPilot.areaIssueTitle')}</strong>
+                <p className="muted">{t('familyPilot.areaIssueHint')}</p>
+                {s.domainSync.issues.map((issue) => (
+                  <p key={issue.domain}>
+                    {areaLabel(issue.domain)} · {t(`familyPilot.areaIssues.${issue.code}`)}
+                  </p>
                 ))}
               </section>
             )}

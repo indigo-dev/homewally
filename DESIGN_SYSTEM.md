@@ -93,14 +93,18 @@ Die Leiste bleibt beim Scrollen sichtbar. Reihenfolge und Anzahl der Ziele sind 
 | Kalender | Kalenderblatt | Zentralen Kalender öffnen |
 | Android-Launcher | Vier Quadrate | Geräte-Apps öffnen, nur bei verfügbarem und aktiviertem Launcher |
 | Mein Tag | Tagesring | Persönliche Tagesübersicht öffnen |
-| Wapps | Neun Felder | Aktive Wapps in ihrer konfigurierten Reihenfolge zur Auswahl zeigen |
+| Aktuelle Wapp | Symbol und Name der Wapp | Zur zuletzt genutzten Wapp zurückkehren, in einer geöffneten Wapp die Auswahl zeigen |
+| Wapps | Neun Felder, im selben Feld rechts | Aktive Wapps in ihrer konfigurierten Reihenfolge zur Auswahl zeigen |
 
-- In der PWA und ohne Launcher verteilen sich die vier übrigen Ziele über die volle Breite. Es bleibt kein leerer Platz.
+- In der PWA und ohne Launcher verteilen sich die übrigen Ziele über die volle Breite. Es bleibt kein leerer Platz. **Jedes Ziel behält in allen Ansichten seinen Platz und seine Breite.**
+- **Wischen über die Leiste wechselt die Wapp.** Nach links geht es zur nächsten, nach rechts zur vorherigen Wapp der eingestellten Reihenfolge. Weiterziehen überspringt mehrere, der Name im Feld zeigt laufend das Ziel, Loslassen öffnet es. Von Übersicht, Kalender und Mein Tag führt der erste Schritt zur zuletzt genutzten Wapp. Im Inhalt wechselt Wischen nie die Wapp, dort gehören horizontale Gesten der Wapp. Pfeiltasten und Auswahl sind die Alternativen ohne Geste.
 - Die SVG-Symbole messen 22 × 22 CSS-Pixel. Die Höhe der Leiste bleibt gleich, einschließlich des Platzes für die Gestenzone.
-- Das aktive Ziel erhält eine abgerundete, getönte Fläche mit Symbol und Text. Die übrigen Ziele zeigen jeweils ein Symbol mit zugänglichem Namen. In einer geöffneten Wapp bleibt „Wapps“ hervorgehoben. Der Titel oben nennt die konkrete Wapp.
+- Das aktive Ziel erhält eine abgerundete, getönte Fläche. Übersicht, Kalender, Mein Tag und Launcher zeigen ein Symbol mit zugänglichem Namen. Das Wapp-Feld nennt die Wapp beim Namen und ist hervorgehoben, solange sie geöffnet ist.
 - „Wapp hinzufügen“ öffnet den Store in der Wapp-Auswahl. Das Plus im Kopf erstellt Inhalte der aktuellen Wapp.
-- „Wapps“ öffnet eine kompakte Auswahl von unten. Hier darf die Sammlung scrollen. Schließen ohne Wechsel stellt den vorherigen Fokus und die bisherige Ansicht wieder her. Systemränder und Gestenbereich freihalten. Der letzte Inhalt bleibt oberhalb der Leiste erreichbar. Für bewusstes Vollbild gilt Abschnitt 7.
+- „Wapps“ öffnet eine kompakte Auswahl von unten. Hier darf die Sammlung scrollen. Sie endet oberhalb der Leiste, die sichtbar bleibt. Ein zweiter Tipp auf „Wapps“, Herunterziehen am Kopf oder ein Tipp daneben schließt sie. Die geöffnete Wapp ist beim Öffnen im Blick. Schließen ohne Wechsel stellt den vorherigen Fokus und die bisherige Ansicht wieder her. Systemränder und Gestenbereich freihalten. Der letzte Inhalt bleibt oberhalb der Leiste erreichbar. Für bewusstes Vollbild gilt Abschnitt 7.
 - Beim Öffnen erhält „Schließen“ den Fokus. Tab und Umschalt+Tab bleiben in der Auswahl. Escape oder Zurück führt wieder zur Taste „Wapps“. Beim Übergang zur Seitenleiste schließt die Auswahl und bleibt auch bei der Rückkehr geschlossen.
+- **Zurück** schließt auf dem Smartphone zuerst Offenes und führt dann schrittweise durch die zuletzt besuchten Ansichten bis zur Übersicht, in Browser, PWA und Android gleich.
+- **Automatische Rückkehr zur Übersicht** gilt der Wand. Auf dem Smartphone ist sie aus und lässt sich unter „Gerät“ einschalten. Zyklus und Gesundheit schließen sich auch dort.
 
 #### Übergang zwischen Gerätegrößen
 

@@ -1,5 +1,14 @@
 import { describe, expect, it } from 'vitest';
-import { menuInset, PHONE_HEADROOM_LOCK_MS, stepPhoneHeadroom, tabScrollLeft, type PhoneHeadroomState } from './frameLayout';
+import {
+  menuInset,
+  navSwipeSteps,
+  PHONE_HEADROOM_LOCK_MS,
+  pushTrail,
+  steppedWapp,
+  stepPhoneHeadroom,
+  tabScrollLeft,
+  type PhoneHeadroomState,
+} from './frameLayout';
 
 describe('Wapp frame', () => {
   it('reveals either end of a resized strip without moving a visible selection', () => {
@@ -45,5 +54,29 @@ describe('Wapp frame', () => {
     const reHidden = stepPhoneHeadroom(revealed, 190, 320, 900);
     expect(reHidden.hidden).toBe(true);
     expect(stepPhoneHeadroom(reHidden, 4, 320, 1300).hidden).toBe(false);
+  });
+});
+
+describe('phone bar swipe and back trail', () => {
+  const ids = ['a', 'b', 'c'];
+
+  it('needs a deliberate swipe and moves on with further travel', () => {
+    expect([0, 35, -35].map((dx) => navSwipeSteps(dx) + 0)).toEqual([0, 0, 0]);
+    expect([-36, -91, -92, 40, 148].map(navSwipeSteps)).toEqual([1, 1, 2, -1, -3]);
+  });
+
+  it('steps through the Wapps, wraps around and first returns to the last used one from a core view', () => {
+    expect(steppedWapp(ids, 'a', 1, false)).toBe('b');
+    expect(steppedWapp(ids, 'a', -1, false)).toBe('c');
+    expect(steppedWapp(ids, 'b', 1, true)).toBe('b');
+    expect(steppedWapp(ids, 'b', -2, true)).toBe('a');
+    expect(steppedWapp([], 'a', 1, false)).toBeUndefined();
+  });
+
+  it('keeps every view once and starts over at the overview', () => {
+    expect(pushTrail([], 'home', 'a', 'home')).toEqual([]);
+    expect(pushTrail([], 'a', 'b', 'home')).toEqual(['a']);
+    expect(pushTrail(['a', 'b'], 'c', 'a', 'home')).toEqual(['b', 'c']);
+    expect(pushTrail(['a'], 'b', 'home', 'home')).toEqual([]);
   });
 });

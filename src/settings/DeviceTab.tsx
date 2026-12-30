@@ -6,6 +6,7 @@ import { Group, Row, Stepper, Switch } from './controls';
 import { LANGUAGES, resolveLanguage, t, withLanguage, type LanguageSetting } from '../i18n';
 import { useMinute } from '../lib/clock';
 import { fmt, fmtTime } from '../lib/dates';
+import { useIsPhone } from '../lib/hooks';
 
 /** Today's date and time as the language writes it – tiny memoized leaf so minute ticks never re-render DeviceTab. */
 const LanguageSample = memo(function LanguageSample({ setting }: { setting: LanguageSetting }) {
@@ -23,6 +24,7 @@ const LanguageSample = memo(function LanguageSample({ setting }: { setting: Lang
 
 export function DeviceTab() {
   const { settings, updateSettings, members, deviceMemberId, setDeviceMember } = useStore();
+  const isPhone = useIsPhone();
   const options = useMemo<{ id: LanguageSetting; label: string; note: string }[]>(() => {
     const deviceName = LANGUAGES.find((l) => l.id === resolveLanguage('auto'))!.label;
     return [
@@ -92,6 +94,15 @@ export function DeviceTab() {
               onChange={(v) => updateSettings({ idleResetMinutes: v })}
             />
           </Row>
+          {isPhone && settings.idleResetMinutes > 0 && (
+            <Row label={t('settings.device.idlePhone')} hint={t('settings.device.idlePhoneHint')}>
+              <Switch
+                checked={settings.idleResetPhone}
+                onChange={(idleResetPhone) => updateSettings({ idleResetPhone })}
+                label={t('settings.device.idlePhone')}
+              />
+            </Row>
+          )}
           <Row label={t('settings.device.keepAwake')} hint={t('settings.device.keepAwakeHint')}>
             <Switch
               checked={settings.keepAwake}

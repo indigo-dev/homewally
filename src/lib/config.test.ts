@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { clampDays, DEFAULT_SETTINGS, initials, parseConfig } from './config';
+import { clampDays, DEFAULT_SETTINGS, idleResetApplies, initials, parseConfig } from './config';
 
 const base = {
   schemaVersion: 3,
@@ -114,5 +114,14 @@ describe('helpers', () => {
     expect(initials('Lena')).toBe('LE');
     expect(initials('Anna Maria Schmidt')).toBe('AS');
     expect(initials('  ')).toBe('?');
+  });
+});
+
+describe('idleResetApplies', () => {
+  it('returns to the overview on the wall by default and on phones only when switched on', () => {
+    expect(idleResetApplies({ idleResetMinutes: 3, idleResetPhone: false }, false)).toBe(true);
+    expect(idleResetApplies({ idleResetMinutes: 3, idleResetPhone: false }, true)).toBe(false);
+    expect(idleResetApplies({ idleResetMinutes: 3, idleResetPhone: true }, true)).toBe(true);
+    expect(idleResetApplies({ idleResetMinutes: 0, idleResetPhone: true }, true)).toBe(false);
   });
 });

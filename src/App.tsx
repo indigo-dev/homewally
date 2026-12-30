@@ -6,7 +6,7 @@ import { oneOf, onStorageWriteError, persisted, usePersisted } from './lib/persi
 import { OverlayToast } from './components/OverlayToast';
 import { useStudyFocusAlarm } from './lib/studyFocus';
 import { clearSessionState, useIsPhone, useWakeLock } from './lib/hooks';
-import { stepPhoneHeadroom, type PhoneHeadroomState } from './components/frameLayout';
+import { pushTrail, stepPhoneHeadroom, type PhoneHeadroomState } from './components/frameLayout';
 import type { MedSlot } from './lib/meds';
 import { onMinute, useMinute } from './lib/clock';
 import { ModuleHeader } from './components/Header';
@@ -41,7 +41,7 @@ import { useOnboardingOpen, useOnboardingRequest } from './lib/onboarding';
 import { computeWakeServiceConfig, shouldKeepScreenAwake, usePowerSettings } from './lib/power';
 import { isVoiceConfigured, updateVoiceSettings, useVoiceSettings } from './voice/settings';
 import { startBootDismiss } from './lib/boot';
-import { capabilities } from './native/platform';
+import { capabilities, platform } from './native/platform';
 import { consumeSharedUrl, onAndroidBack, onAndroidHome, onSharedUrl, setSystemBars } from './native/launcher';
 import { onSoundActivity, setScreenDim, startWakeWord, stopWakeWord, wakeScreen } from './native/wakeword';
 import {
@@ -53,6 +53,8 @@ import {
   normalizeHexColor,
 } from './lib/colors';
 import { t, useLanguage } from './i18n';
+import { idleResetApplies } from './lib/config';
+import { useWebBack } from './lib/webBack';
 import { pickLocalized } from './modules/manifest';
 import { ParticipantSetup } from './components/ParticipantSetup';
 import { hasNoParticipants, miniAppsStore, useMiniApps } from './modules/miniAppsStore';
@@ -460,8 +462,10 @@ export function App() {
   const leaveTimetable = useRef<((next: () => void) => void) | null>(null);
   const gameNavigation = useRef<GameNavigation | null>(null);
   /** switches the area with the cross-fade (rail, widgets, voice, links) */
+  // Views to go back to on a phone, oldest first. The overview is always the root.
+  const [trail, setTrail] = useState<ModuleId[]>([]);
   const goModule = useCallback(
-    (id: ModuleId, slot?: MedSlot) => {
+    (id: ModuleId, slot?: MedSlot, back = false) => {
       if (id === module) return;
       const loader = isMiniAppModuleId(id) ? MiniAppHost : MODULE_LOADER[id];
       const ready = loader ? loader.isLoaded() : true;
@@ -471,6 +475,7 @@ export function App() {
           () => {
             setMedSlot(id === 'meds' ? slot : undefined);
             setModule(id);
+            setTrail((cur) => (back ? cur.filter((x) => x !== id) : pushTrail(cur, module, id, 'dashboard')));
             setDashEditing(false);
           },
           navIndex(id) >= navIndex(module) ? 1 : -1,
@@ -482,6 +487,14 @@ export function App() {
     },
     [module],
   );
+  const goBack = () => {
+    const previous = isPhone
+      ? [...trail]
+          .reverse()
+          .find((id) => id === 'calendar' || id === 'myday' || isAnyModuleEnabled(id, settings.schoolEnabled, games.enabled, miniApps))
+      : undefined;
+    goModule(previous ?? 'dashboard', undefined, true);
+  };
   const preloadModule = useCallback((id: ModuleId) => {
     const loader = isMiniAppModuleId(id) ? MiniAppHost : MODULE_LOADER[id];
     loader?.preload().catch(() => {});
@@ -593,7 +606,10 @@ export function App() {
   useEffect(
     () =>
       onMinute(() => {
-        if (!settings.idleResetMinutes || overlayOpen || voiceActiveRef.current || document.visibilityState !== 'visible') return;
+        // On a phone only the confidential areas close by themselves unless the user wants more.
+        const confidential = module === 'cycle' || module === 'health';
+        if (!idleResetApplies(settings, isPhone && !confidential)) return;
+        if (overlayOpen || voiceActiveRef.current || document.visibilityState !== 'visible') return;
         if (Date.now() - lastInteraction.current < settings.idleResetMinutes * 60_000) return;
         if (gameNavigation.current?.pauseRound) {
           gameNavigation.current.pauseRound();
@@ -602,13 +618,14 @@ export function App() {
         const reset = () => {
           clearSessionState();
           setModule('dashboard');
+          setTrail([]);
           setDashEditing(false);
           resetMemberFilter();
         };
         if (leaveTimetable.current) leaveTimetable.current(reset);
         else reset();
       }),
-    [settings.idleResetMinutes, overlayOpen, resetMemberFilter],
+    [settings, isPhone, module, overlayOpen, resetMemberFilter],
   );
 
   // screensaver: the photo frame after inactivity
@@ -674,6 +691,7 @@ export function App() {
     gamesEnabled: games.enabled,
     miniApps,
     goModule,
+    goBack,
   });
   useEffect(() => {
     nativeNavRef.current = {
@@ -688,6 +706,7 @@ export function App() {
       gamesEnabled: games.enabled,
       miniApps,
       goModule,
+      goBack,
     };
   });
 
@@ -732,35 +751,43 @@ export function App() {
     [],
   );
 
-  useEffect(
-    () =>
-      onAndroidBack(() => {
-        const nav = nativeNavRef.current;
-        if (nav.bootActive) {
-          document.getElementById('hw-boot')?.click();
-          return;
-        }
-        if (nav.asleep) {
-          nav.wakeUp();
-          return;
-        }
-        lastInteraction.current = Date.now();
-        if (voiceBack.current) return voiceBack.current();
-        if (dismissFrameOverlay()) return;
-        if (nav.frame) setFrame(null);
-        else if (nav.wappStoreOpen) {
-          if (!storeBack.current?.()) setWappStoreOpen(false);
-        } else if (nav.settingsOpen) {
-          if (settingsBack.current?.()) return;
-          setSettingsOpen(false);
-          setReloadKey((n) => n + 1);
-        } else if (nav.dashEditing) setDashEditing(false);
-        else if (gameNavigation.current) gameNavigation.current.back();
-        else if (appsBack.current?.()) return;
-        else nav.goModule('dashboard');
-      }),
-    [],
-  );
+  const handleBack = useCallback(() => {
+    const nav = nativeNavRef.current;
+    if (nav.bootActive) {
+      document.getElementById('hw-boot')?.click();
+      return;
+    }
+    if (nav.asleep) {
+      nav.wakeUp();
+      return;
+    }
+    lastInteraction.current = Date.now();
+    if (voiceBack.current) return voiceBack.current();
+    if (dismissFrameOverlay()) return;
+    if (nav.frame) setFrame(null);
+    else if (nav.wappStoreOpen) {
+      if (!storeBack.current?.()) setWappStoreOpen(false);
+    } else if (nav.settingsOpen) {
+      if (settingsBack.current?.()) return;
+      setSettingsOpen(false);
+      setReloadKey((n) => n + 1);
+    } else if (nav.dashEditing) setDashEditing(false);
+    else if (gameNavigation.current) gameNavigation.current.back();
+    else if (appsBack.current?.()) return;
+    else nav.goBack();
+  }, []);
+  useEffect(() => onAndroidBack(handleBack), [handleBack]);
+  // Browser and PWA: the back gesture walks the same steps. The wall display and the store demo keep the plain history.
+  const backLevel =
+    isPhone && platform === 'web' && !publicDemo
+      ? trail.length + (module === 'dashboard' ? 0 : 1) + [!!frame, wappStoreOpen, settingsOpen, dashEditing].filter(Boolean).length
+      : 0;
+  useWebBack(backLevel, () => {
+    // Dialogs of a Wapp close first, through their own close handling (unsaved input, inner steps).
+    const dialog = [...document.querySelectorAll<HTMLDialogElement>('dialog[open]')].at(-1);
+    if (dialog && !dialog.querySelector('.wapps-sheet')) dialog.dispatchEvent(new Event('cancel', { cancelable: true }));
+    else handleBack();
+  });
 
   const openWappStore = useCallback((target?: { section?: 'wapps' | 'designs'; id?: string; openPermissions?: boolean }) => {
     setSettingsOpen(false);

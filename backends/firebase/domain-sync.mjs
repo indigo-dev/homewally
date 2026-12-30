@@ -38,16 +38,14 @@ export function validateDomain(domain) {
   if (typeof domain !== 'string' || !EXTENDED_DOMAINS.includes(domain)) throw Error('Unsupported domain');
 }
 
+export function isRecordId(id) {
+  return (
+    typeof id === 'string' && RECORD_ID_RE.test(id) && !id.startsWith('demo-') && !['__proto__', 'constructor', 'prototype'].includes(id)
+  );
+}
+
 export function validateRecordId(id) {
-  if (
-    typeof id !== 'string' ||
-    !RECORD_ID_RE.test(id) ||
-    id.startsWith('demo-') ||
-    id === '__proto__' ||
-    id === 'constructor' ||
-    id === 'prototype'
-  )
-    throw Error('Invalid record ID');
+  if (!isRecordId(id)) throw Error('Invalid record ID');
 }
 
 function stableStringify(value) {
@@ -83,12 +81,12 @@ export function planDomainChange(oldRow, action) {
   // type === 'put'
   if (!action.payload || typeof action.payload !== 'object' || Array.isArray(action.payload)) throw Error('Invalid payload');
   if (active && samePayload(oldRow.payload, action.payload)) return { status: 'satisfied' };
-  if (action.baseRevision === 0) {
-    if (!active && oldRev === 0) return { status: 'write', state: 'active', payload: action.payload };
-    if (!active) return { status: 'write', state: 'active', payload: action.payload };
-    return { status: 'conflict' };
+  if (!active) {
+    // A new record, or one deliberately created again after its known deletion (e.g. the same meal slot).
+    const known = action.baseGeneration === null && (action.baseRevision === 0 || action.baseRevision === oldRev);
+    return known ? { status: 'write', state: 'active', payload: action.payload } : { status: 'conflict' };
   }
-  if (!active || oldRev !== action.baseRevision || oldGen !== action.baseGeneration) return { status: 'conflict' };
+  if (oldRev !== action.baseRevision || oldGen !== action.baseGeneration) return { status: 'conflict' };
   return { status: 'write', state: 'active', payload: action.payload };
 }
 
@@ -106,34 +104,50 @@ function park(state, recordId) {
   if (state.blocked[recordId][0]) delete state.blocked[recordId][0].action.seq;
 }
 
-function reconcile(state, snapshot, domain) {
+/** Lets follow-up edits of the same record continue from the version the server actually holds. */
+function rebase(state, recordId, row) {
+  const next = state.pending.find((entry) => entry.action.recordId === recordId);
+  if (!next || !row) return;
+  next.action.baseRevision = revisionOf(row);
+  next.action.baseGeneration = generationOf(row);
+}
+
+function sameState(a, b) {
+  if (a?.state !== 'active' || b?.state !== 'active') return a?.state !== 'active' && b?.state !== 'active';
+  return samePayload(a.payload, b.payload);
+}
+
+function reconcile(state, snapshot, domain, uid) {
   const { rows, cursor, role } = snapshot;
-  const head = state.pending[0];
   const seq = cursor?.seq ?? 0;
   if (Object.keys(state.rows).some((id) => revisionOf(rows[id]) < revisionOf(state.rows[id])) || seq < state.seq)
     throw Error('Stale snapshot');
+  // Earlier versions stopped a domain for good here. Its queued edits are still valid and are sent again.
+  delete state.conflict;
   if (seq !== state.seq) {
-    if (cursor?.domain !== domain && (!head || head.action.seq === undefined)) {
-      // Another domain on the same device advanced the shared `domainCursors/{uid}` sequence cleanly.
-      state.seq = seq;
-    } else {
-      const row = rows[cursor.recordId];
-      if (
-        head?.action.seq !== seq ||
-        head.action.id !== cursor.actionId ||
-        cursor.domain !== domain ||
-        head.action.recordId !== cursor.recordId ||
-        cursor.revision > revisionOf(row)
-      ) {
-        state.conflict = 'sequence-conflict';
-        return;
-      }
+    const head = state.pending[0];
+    const row = head && rows[head.action.recordId];
+    if (head && cursor.domain === domain && head.action.id === cursor.actionId) {
+      if (cursor.revision > revisionOf(row)) throw Error('Stale snapshot');
       state.pending.shift();
-      state.seq = seq;
+      if (cursor.revision === revisionOf(row)) rebase(state, head.action.recordId, row);
+    } else if (head?.action.seq !== undefined) {
+      // The reply got lost and another domain advanced the shared cursor meanwhile.
+      if (row?.writer === uid && row.seq === head.action.seq) {
+        state.pending.shift();
+        rebase(state, head.action.recordId, row);
+      } else {
+        // Safe to repeat: an applied edit is `satisfied`, a competing one becomes a visible conflict.
+        delete head.action.seq;
+      }
     }
+    state.seq = seq;
   }
   state.rows = rows;
   state.role = role;
+  for (const id of Object.keys(state.blocked)) {
+    if (sameState(draft(state, id), rows[id])) delete state.blocked[id];
+  }
 }
 
 function append(state, uid, domain, type, recordId, payload, overrideBase) {
@@ -169,6 +183,61 @@ function append(state, uid, domain, type, recordId, payload, overrideBase) {
   };
   state.pending.push({ action, result });
   return id;
+}
+
+const versionOf = (row) => ({ revision: revisionOf(row), generation: generationOf(row) });
+
+/**
+ * Queues everything the user changed since `seen`, the local state after the last sync, based on the version
+ * they actually saw. Edits to a parked record update its draft, so one conflict never stops other records.
+ */
+function captureLocal(state, uid, domain, local, seen) {
+  const next = Object.create(null);
+  let queued = 0;
+  const edit = (type, id, payload) => {
+    const parked = state.blocked[id];
+    if (parked) {
+      const { revision, generation } = parked.at(-1).result;
+      const result = { revision, generation };
+      parked.at(-1).result =
+        type === 'put' ? { ...result, state: 'active', payload: structuredClone(payload) } : { ...result, state: 'removed' };
+      return;
+    }
+    const current = draft(state, id);
+    if (type === 'put' ? current?.state === 'active' && samePayload(current.payload, payload) : current?.state !== 'active') return;
+    let base = current;
+    if (!state.pending.some((entry) => entry.action.recordId === id)) {
+      const prior = seen[id];
+      if (prior && (prior.revision !== revisionOf(current) || prior.generation !== generationOf(current)))
+        base = { state: 'active', revision: prior.revision, generation: prior.generation };
+      else if (!prior && current?.state === 'active') base = { state: 'removed', revision: 0 };
+    }
+    if (append(state, uid, domain, type, id, payload, base)) queued++;
+  };
+  for (const [id, payload] of Object.entries(local)) {
+    const prior = seen[id];
+    if (prior && samePayload(prior.payload, payload)) {
+      next[id] = prior;
+      continue;
+    }
+    edit('put', id, payload);
+    next[id] = { payload: structuredClone(payload), ...versionOf(draft(state, id)) };
+  }
+  for (const id of Object.keys(seen)) {
+    if (!Object.hasOwn(local, id)) edit('delete', id);
+  }
+  return { seen: next, queued };
+}
+
+/** Without a stored baseline, today's local state counts as already seen. Only later edits are changes. */
+function initialBaseline(state, local) {
+  const seen = Object.create(null);
+  const ids = new Set([...Object.keys(state.rows), ...Object.keys(state.blocked), ...state.pending.map((e) => e.action.recordId)]);
+  for (const id of ids) {
+    const row = draft(state, id);
+    if (row?.state === 'active' && Object.hasOwn(local, id)) seen[id] = { payload: structuredClone(local[id]), ...versionOf(row) };
+  }
+  return seen;
 }
 
 export async function openDomainJournal(device, domain, { storage = globalThis.indexedDB, now = Date.now } = {}) {
@@ -233,6 +302,7 @@ export async function openDomainJournal(device, domain, { storage = globalThis.i
       });
     try {
       let previous;
+      let resequenced = 0;
       for (;;) {
         signal?.throwIfAborted();
         checkBinding();
@@ -246,15 +316,19 @@ export async function openDomainJournal(device, domain, { storage = globalThis.i
           }
           if (snapshot.disabled) return 'disabled';
           if (!state.role && !state.pending.length) state.seq = snapshot.cursor?.seq ?? 0;
-          reconcile(state, snapshot, domain);
+          reconcile(state, snapshot, domain, uid);
           let head = state.pending[0];
           if (previous && head?.action.id === previous.id) {
             if (previous.status === 'conflict') park(state, head.action.recordId);
-            else if (previous.status === 'satisfied') state.pending.shift();
-            else if (previous.status === 'sequence-conflict') state.conflict = previous.status;
-            else throw Error('Missing confirmation');
+            else if (previous.status === 'satisfied') {
+              state.pending.shift();
+              rebase(state, head.action.recordId, state.rows[head.action.recordId]);
+            } else if (previous.status === 'sequence-conflict') {
+              // Another tab or domain was faster. Take the next free number instead of giving up.
+              if (++resequenced > 3) throw Object.assign(Error('Sequence busy'), { code: 'aborted' });
+              delete head.action.seq;
+            } else throw Error('Missing confirmation');
           }
-          if (state.conflict) return state.conflict;
           if (!writable(state.role)) return 'reader';
           head = state.pending[0];
           if (!head) return Object.keys(state.blocked).length ? 'conflict' : 'synced';
@@ -289,6 +363,34 @@ export async function openDomainJournal(device, domain, { storage = globalThis.i
       }),
     put: (recordId, payload) => access((state) => append(state, uid, domain, 'put', recordId, payload)),
     remove: (recordId) => access((state) => append(state, uid, domain, 'delete', recordId)),
+    /**
+     * Records local edits atomically with the state they were compared to. `seen` is null after a start and
+     * then comes from the last session. Returns null while this device may not write.
+     */
+    capture: (local, seen = null) =>
+      access((state) => {
+        if (!writable(state.role)) return null;
+        let base = seen ?? state.baseline;
+        // A completely empty store after a start means lost storage, not that the family deleted everything.
+        if (!seen && base && Object.keys(local).length === 0 && Object.keys(base).length > 1) base = null;
+        const result = captureLocal(state, uid, domain, local, base ?? initialBaseline(state, local));
+        state.baseline = result.seen;
+        return result;
+      }),
+    saveBaseline: (seen) =>
+      access((state) => {
+        state.baseline = seen;
+      }),
+    resolveConflict: (recordId, choice) =>
+      access((state) => {
+        validateRecordId(recordId);
+        if (!['local', 'family'].includes(choice)) throw Error('Invalid choice');
+        if (!state.blocked[recordId]) throw Error('No confirmed conflict');
+        const mine = draft(state, recordId);
+        delete state.blocked[recordId];
+        if (choice === 'family') return null;
+        return append(state, uid, domain, mine.state === 'active' ? 'put' : 'delete', recordId, mine.payload, state.rows[recordId]);
+      }),
     discardConflict: (recordId) =>
       access((state) => {
         validateRecordId(recordId);

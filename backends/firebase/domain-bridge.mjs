@@ -1,6 +1,11 @@
-import { EXTENDED_DOMAINS, openDomainJournal, samePayload } from './domain-sync.mjs';
+import { EXTENDED_DOMAINS, isRecordId, openDomainJournal, samePayload } from './domain-sync.mjs';
 
 const writable = (role) => role === 'editor' || role === 'admin';
+const minute = 60000;
+
+/** Areas whose contents must not appear on the shared settings screen, only that something differs. */
+const DISCREET_DOMAINS = new Set(['health', 'meds', 'finance', 'school', 'training']);
+const LABEL_KEYS = ['title', 'text', 'name', 'customTitle', 'label'];
 
 function activeMapOf(rows) {
   const active = {};
@@ -12,19 +17,49 @@ function activeMapOf(rows) {
   return { active, removed };
 }
 
+function sameRecords(a, b) {
+  const ids = Object.keys(a);
+  return ids.length === Object.keys(b).length && ids.every((id) => Object.hasOwn(b, id) && samePayload(a[id], b[id]));
+}
+
+function describe(domain, row) {
+  if (row?.state !== 'active') return { removed: true };
+  if (DISCREET_DOMAINS.has(domain) || row.payload?.masked) return { removed: false };
+  const label = LABEL_KEYS.map((key) => row.payload?.[key]).find((value) => typeof value === 'string' && value.trim());
+  return { removed: false, ...(label ? { label: label.trim().slice(0, 80) } : {}) };
+}
+
+function issueCode(error) {
+  if (error?.code === 'resource-exhausted') return 'quota';
+  if (error?.code === 'permission-denied') return 'blocked';
+  return 'retry';
+}
+
 /**
- * Coordinates live bidirectional sync between HomeWally's 6 extended local stores
- * (`members`, `pinboard`, `localEvents`, `meals`, `birthdays`, `school`) and Firestore
- * via each domain's IndexedDB offline journal.
+ * Coordinates live bidirectional sync between HomeWally's extended local stores and Firestore via each
+ * domain's IndexedDB offline journal.
+ *
+ * Local edits always enter the journal before a remote state is applied. The journal also keeps the local
+ * state of the last sync, so edits made while no sync was running are recognized after a restart.
  *
  * All journal syncs are serialized through a single FIFO queue so every domain safely
  * shares the device's monotonic `epochs/{ep}/domainCursors/{uid}` sequence.
  */
-export function createDomainSyncCoordinator({ device, domains, storage, debounceMs = 120, onError = () => {} }) {
+export function createDomainSyncCoordinator({
+  device,
+  domains,
+  storage,
+  debounceMs = 120,
+  retryMs = 1000,
+  random = Math.random,
+  onError = () => {},
+  onStatus = () => {},
+}) {
   if (!device || !domains) {
     return {
       reconcile: async () => {},
       flush: async () => {},
+      resolve: async () => {},
       stop: () => {},
     };
   }
@@ -32,7 +67,6 @@ export function createDomainSyncCoordinator({ device, domains, storage, debounce
   let closed = false;
   let currentRole = null;
   let queue = Promise.resolve();
-  /** @type {Map<string, { journal: any; adapter: any; offStore: () => void; offRemote: () => void; timer?: any; lastSynced: Record<string, any> }>} */
   const active = new Map();
 
   const enqueue = (fn) => {
@@ -41,98 +75,185 @@ export function createDomainSyncCoordinator({ device, domains, storage, debounce
     return run;
   };
 
-  async function pullAndApply(domain, adoptLocal) {
-    const entry = active.get(domain);
-    if (!entry || closed) return;
-    try {
-      const status = await entry.journal.sync();
-      if (status === 'disabled' || status === 'revoked' || closed) return;
-      let view = await entry.journal.view();
-      let { active: remoteActive, removed } = activeMapOf(view.rows);
-      entry.adapter.apply(remoteActive, removed);
-
-      if (adoptLocal && writable(currentRole)) {
-        const localNow = entry.adapter.read();
-        let queued = false;
-        for (const [id, payload] of Object.entries(localNow)) {
-          if (view.rows[id]) continue; // Already on server (active or tombstoned)
-          const res = await entry.journal.put(id, payload);
-          if (res) queued = true;
-        }
-        if (queued) {
-          await entry.journal.sync();
-          view = await entry.journal.view();
-          ({ active: remoteActive, removed } = activeMapOf(view.rows));
-          entry.adapter.apply(remoteActive, removed);
-        }
-      }
-
-      entry.lastSynced = remoteActive;
-    } catch (err) {
-      onError(domain, err);
+  function report() {
+    if (closed) return;
+    const status = { pending: 0, issues: [], conflicts: [] };
+    for (const [domain, entry] of active) {
+      status.pending += entry.pending;
+      status.conflicts.push(...entry.conflicts);
+      if (entry.issue) status.issues.push({ domain, code: entry.issue });
     }
+    onStatus(status);
   }
 
-  async function pushLocalDiff(domain) {
-    const entry = active.get(domain);
-    if (!entry || closed || !writable(currentRole)) return;
-    try {
-      const localNow = entry.adapter.read();
-      const prev = entry.lastSynced;
-      let queued = false;
+  function summarize(domain, entry, view) {
+    entry.pending = view.pending;
+    entry.conflicts = view.conflicts.map((id) => ({
+      domain,
+      id,
+      local: describe(domain, view.rows[id]),
+      remote: describe(domain, view.confirmedRows[id]),
+    }));
+  }
 
-      for (const [id, payload] of Object.entries(localNow)) {
-        if (!prev[id] || !samePayload(prev[id], payload)) {
-          const res = await entry.journal.put(id, payload);
-          if (res) queued = true;
-        }
-      }
-      for (const id of Object.keys(prev)) {
-        if (!(id in localNow)) {
-          const res = await entry.journal.remove(id);
-          if (res) queued = true;
-        }
-      }
+  function retryLater(domain, entry, error) {
+    clearTimeout(entry.retry);
+    entry.retry = undefined;
+    // The `online` event starts the next attempt.
+    if (globalThis.navigator?.onLine === false) return;
+    const base = error?.code === 'resource-exhausted' ? Math.max(retryMs, minute) : retryMs;
+    const delay = Math.min(base * 2 ** Math.min(entry.failures - 1, 8), 5 * minute);
+    entry.retry = setTimeout(
+      () => {
+        entry.retry = undefined;
+        schedule(domain);
+      },
+      Math.round(delay * (1 + random() * 0.25)),
+    );
+  }
 
-      if (!queued) return;
-      entry.lastSynced = structuredClone(localNow);
-      const status = await entry.journal.sync();
-      if (status === 'disabled' || status === 'revoked' || closed) return;
-      const view = await entry.journal.view();
-      const { active: remoteActive, removed } = activeMapOf(view.rows);
-      entry.adapter.apply(remoteActive, removed);
-      entry.lastSynced = remoteActive;
-    } catch (err) {
-      onError(domain, err);
+  function failed(domain, entry, error) {
+    if (closed || active.get(domain) !== entry) return;
+    entry.failures++;
+    const code = issueCode(error);
+    // A single failure usually repairs itself unnoticed. Everything lasting becomes visible.
+    if (entry.failures > 1 || code === 'quota') entry.issue = code;
+    onError(domain, error);
+    retryLater(domain, entry, error);
+  }
+
+  function listen(domain, entry) {
+    if (entry.offRemote || !device.watchDomain) return;
+    entry.offRemote = device.watchDomain(
+      domain,
+      () => schedule(domain),
+      (error) => {
+        entry.offRemote?.();
+        entry.offRemote = undefined;
+        failed(domain, entry, error);
+        report();
+      },
+    );
+  }
+
+  /** Current local records. An unusable ID stays on this device and is reported, all others still sync. */
+  function readLocal(entry) {
+    const local = {};
+    entry.invalid = false;
+    for (const [id, payload] of Object.entries(entry.adapter.read())) {
+      if (isRecordId(id)) local[id] = payload;
+      else entry.invalid = true;
     }
+    return local;
+  }
+
+  /** Local payloads with the server version they belong to. */
+  function baselineOf(local, rows) {
+    const seen = {};
+    for (const [id, payload] of Object.entries(local)) {
+      const row = rows[id];
+      if (row?.state === 'active') seen[id] = { payload, revision: row.revision, generation: row.generation };
+    }
+    return seen;
+  }
+
+  async function saveSeen(entry, seen) {
+    entry.seen = seen;
+    await entry.journal.saveBaseline(seen);
+  }
+
+  /** Records local edits. Returns false if this device may not write yet. */
+  async function capture(entry, local) {
+    if (!writable(currentRole)) return false;
+    const result = await entry.journal.capture(local, entry.seen);
+    if (result) entry.seen = result.seen;
+    return !!result;
+  }
+
+  async function runCycle(domain, entry) {
+    const gone = () => closed || active.get(domain) !== entry;
+    const before = readLocal(entry);
+    const captured = await capture(entry, before);
+    if (gone()) return;
+    const status = await entry.journal.sync();
+    if (gone() || status === 'disabled' || status === 'revoked') return;
+    if (status === 'busy') throw Object.assign(Error('Sender busy'), { code: 'aborted' });
+    const view = await entry.journal.view();
+    if (gone()) return;
+    summarize(domain, entry, view);
+    // Edited while syncing: keep the local state and record the edit first, never overwrite it.
+    if (writable(view.role) && writable(currentRole) && !sameRecords(readLocal(entry), before)) {
+      if (!captured) await saveSeen(entry, baselineOf(before, view.rows));
+      schedule(domain);
+      return;
+    }
+    const { active: remoteActive, removed } = activeMapOf(view.rows);
+    entry.adapter.apply(remoteActive, removed);
+    // Compare later edits with what the store really kept, not with the raw remote payload.
+    await saveSeen(entry, baselineOf(readLocal(entry), view.rows));
+    if (gone() || !entry.adoptLocal) return;
+    if (await capture(entry, readLocal(entry))) {
+      await entry.journal.sync();
+      if (!gone()) summarize(domain, entry, await entry.journal.view());
+    }
+    entry.adoptLocal = false;
+  }
+
+  async function cycle(domain) {
+    const entry = active.get(domain);
+    if (!entry || closed) return;
+    entry.queued = false;
+    clearTimeout(entry.timer);
+    entry.timer = undefined;
+    try {
+      listen(domain, entry);
+      await runCycle(domain, entry);
+      if (closed || active.get(domain) !== entry) return;
+      entry.failures = 0;
+      entry.issue = entry.invalid ? 'blocked' : undefined;
+      clearTimeout(entry.retry);
+      entry.retry = undefined;
+    } catch (error) {
+      if (closed || active.get(domain) !== entry) return;
+      failed(domain, entry, error);
+      try {
+        summarize(domain, entry, await entry.journal.view());
+      } catch {
+        // The original error is already reported.
+      }
+    }
+    report();
+  }
+
+  function schedule(domain) {
+    const entry = active.get(domain);
+    if (!entry || closed || entry.queued) return;
+    entry.queued = true;
+    void enqueue(() => cycle(domain));
   }
 
   function schedulePush(domain) {
     const entry = active.get(domain);
     if (!entry || closed || !writable(currentRole)) return;
-    if (entry.timer) clearTimeout(entry.timer);
+    clearTimeout(entry.timer);
     if (debounceMs <= 0) {
-      void enqueue(() => pushLocalDiff(domain));
+      schedule(domain);
       return;
     }
     entry.timer = setTimeout(() => {
       entry.timer = undefined;
-      void enqueue(() => pushLocalDiff(domain));
+      schedule(domain);
     }, debounceMs);
-  }
-
-  function schedulePull(domain) {
-    if (!active.has(domain) || closed) return;
-    void enqueue(() => pullAndApply(domain, false));
   }
 
   function teardownDomain(domain) {
     const entry = active.get(domain);
     if (!entry) return;
     active.delete(domain);
-    if (entry.timer) clearTimeout(entry.timer);
+    clearTimeout(entry.timer);
+    clearTimeout(entry.retry);
     entry.offStore();
-    entry.offRemote();
+    entry.offRemote?.();
     entry.journal.close();
   }
 
@@ -149,61 +270,63 @@ export function createDomainSyncCoordinator({ device, domains, storage, debounce
       journal,
       adapter,
       offStore: () => {},
-      offRemote: () => {},
+      offRemote: undefined,
       timer: undefined,
-      lastSynced: {},
+      retry: undefined,
+      queued: false,
+      failures: 0,
+      issue: undefined,
+      pending: 0,
+      conflicts: [],
+      seen: null,
+      invalid: false,
+      adoptLocal,
     };
     active.set(domain, entry);
-    await pullAndApply(domain, adoptLocal);
-    if (closed || !active.has(domain)) return;
     entry.offStore = adapter.subscribe(() => schedulePush(domain));
-    entry.offRemote = device.watchDomain
-      ? device.watchDomain(
-          domain,
-          () => schedulePull(domain),
-          (err) => onError(domain, err),
-        )
-      : () => {};
+    await cycle(domain);
   }
 
   const onOnline = () => {
-    for (const domain of EXTENDED_DOMAINS) {
-      if (active.has(domain)) schedulePull(domain);
-    }
+    for (const domain of active.keys()) schedule(domain);
   };
   globalThis.addEventListener?.('online', onOnline);
 
   return {
     reconcile(enabledDomains, role, { adoptLocal = true } = {}) {
+      const roleChanged = currentRole !== (role ?? null);
       currentRole = role ?? null;
       const wanted = new Set(EXTENDED_DOMAINS.filter((d) => Array.isArray(enabledDomains) && enabledDomains.includes(d)));
       return enqueue(async () => {
-        if (closed) return;
         for (const domain of [...active.keys()]) {
           if (!wanted.has(domain)) teardownDomain(domain);
         }
         // Always start in prerequisite order (`members` before `pinboard`/`localEvents`/`meals`/`school`)
         for (const domain of EXTENDED_DOMAINS) {
-          if (wanted.has(domain)) {
-            if (!active.has(domain)) await startDomain(domain, adoptLocal);
-            else await pullAndApply(domain, false);
-          }
+          if (!wanted.has(domain)) continue;
+          const entry = active.get(domain);
+          if (!entry) await startDomain(domain, adoptLocal);
+          // Running domains follow their live listener. Another full round would only cost reads.
+          else if (roleChanged || !device.watchDomain) await cycle(domain);
         }
+        report();
       });
     },
     flush() {
       return enqueue(async () => {
-        if (closed) return;
         for (const domain of EXTENDED_DOMAINS) {
-          const entry = active.get(domain);
-          if (!entry) continue;
-          if (entry.timer) {
-            clearTimeout(entry.timer);
-            entry.timer = undefined;
-          }
-          await pushLocalDiff(domain);
-          await pullAndApply(domain, false);
+          if (active.has(domain)) await cycle(domain);
         }
+      });
+    },
+    /** Settles one parked record with this device's version (`local`) or the family's (`family`). */
+    resolve(domain, recordId, choice) {
+      return enqueue(async () => {
+        const entry = active.get(domain);
+        if (!entry) throw Error('Inactive domain');
+        await capture(entry, readLocal(entry));
+        await entry.journal.resolveConflict(recordId, choice);
+        await cycle(domain);
       });
     },
     stop() {

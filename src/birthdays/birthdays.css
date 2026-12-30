@@ -876,6 +876,9 @@
       max-width: none;
     }
     .bday-mod .vtabs + .wapp-toolbar-actions .wapp-primary-btn {
+      grid-area: 1/2;
+    }
+    .bday-mod .vtabs + .wapp-toolbar-actions .wapp-extras {
       grid-area: 2/2;
     }
     .bday-mod .wapp-toolbar-actions {

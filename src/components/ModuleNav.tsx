@@ -1,4 +1,4 @@
-import { memo, useEffect, useLayoutEffect, useRef, useState, type PointerEvent as RPointerEvent } from 'react';
+import { memo, useEffect, useLayoutEffect, useRef, useState, type PointerEvent as RPointerEvent, type ReactNode } from 'react';
 import { createPortal } from 'react-dom';
 import { Modal, useModalClose } from './Modal';
 import { useGamesSettings } from '../games/store';
@@ -6,6 +6,7 @@ import { useStore } from '../store';
 import { externalWappIconName, GlyphIcon, Icon } from './Icon';
 import { useIsPhone } from '../lib/hooks';
 import { haptic } from '../lib/haptics';
+import { navSwipeSteps, steppedWapp } from './frameLayout';
 import { arrayOf, persisted, usePersisted } from '../lib/persisted';
 import { capabilities } from '../native/platform';
 import { t, useLanguage } from '../i18n';
@@ -75,6 +76,8 @@ export const moduleOrderStore = persisted<ModuleId[]>(ORDER_KEY, (raw) => {
   return [...new Set([...known, ...SORTABLE])];
 });
 const orderStore = moduleOrderStore;
+/** Last opened Wapp of this device; it keeps its place in the phone bar while a core view is open. */
+const lastWappStore = persisted<ModuleId | null>('fc.lastWapp', (raw) => (isValidOrderEntry(raw) ? raw : null), { syncTabs: false });
 export const setModuleOrder = (order: ModuleId[]) => orderStore.set(order);
 
 /** Moves a sortable module up/left (-1) or down/right (+1) among visible modules in the order store. */
@@ -156,7 +159,7 @@ interface RailDrag {
 /**
  * App switcher (DESIGN_SYSTEM §2):
  * - Tablet: side rail with pinned core (Overview, Calendar, My Day, optional Android Launcher), independently scrolling active Wapps, and pinned Store button.
- * - Phone: fixed, non-scrolling bottom bar with 4 (PWA) or 5 (Android Launcher) targets + compact Wapps bottom sheet.
+ * - Phone: fixed bottom bar with the core targets and the current Wapp. Swiping the bar changes the Wapp; the grid button opens all of them.
  */
 export const ModuleNav = memo(function ModuleNav({
   active,
@@ -190,6 +193,10 @@ export const ModuleNav = memo(function ModuleNav({
   const sheetBtns = useRef(new Map<ModuleId, HTMLButtonElement>());
   const swallowClick = useRef(false);
   const sheetSwallowClick = useRef(false);
+  const lastWapp = usePersisted(lastWappStore);
+  const navSwipe = useRef<{ pointerId: number; x: number; y: number; active: boolean; steps: number } | null>(null);
+  const navSwallowClick = useRef(false);
+  const [swipeTarget, setSwipeTarget] = useState<ModuleId | null>(null);
 
   // Core (`dashboard`, `calendar`, `myday`, optional `apps`) + active Wapps in configured order
   const extItems = miniApps.installed.map((app) => ({
@@ -463,8 +470,42 @@ export const ModuleNav = memo(function ModuleNav({
 
   const closeRef = useRef<HTMLButtonElement>(null);
   useLayoutEffect(() => {
-    if (wappsSheetOpen) closeRef.current?.focus({ preventScroll: true });
+    if (!wappsSheetOpen) return;
+    // The sheet ends above the bar, so the bar stays visible and in place.
+    document.documentElement.style.setProperty('--phone-nav-h', `${navRef.current?.offsetHeight ?? 0}px`);
+    closeRef.current?.focus({ preventScroll: true });
+    const grid = sheetGridRef.current;
+    const tile = grid?.querySelector<HTMLElement>('[aria-current="page"]');
+    if (grid && tile) {
+      const g = grid.getBoundingClientRect();
+      const b = tile.getBoundingClientRect();
+      if (b.bottom > g.bottom || b.top < g.top) grid.scrollTop += b.top - g.top - (g.height - b.height) / 2;
+    }
   }, [wappsSheetOpen]);
+
+  // The open sheet makes the page inert. A tap on another target in the bar still goes straight there.
+  useEffect(() => {
+    if (!wappsSheetOpen) return;
+    const onUp = (e: PointerEvent) => {
+      const nav = navRef.current;
+      if (!nav || e.clientY < nav.getBoundingClientRect().top) return;
+      const hit = [...nav.querySelectorAll<HTMLButtonElement>('button[data-module]')].find((b) => {
+        const box = b.getBoundingClientRect();
+        return e.clientX >= box.left && e.clientX <= box.right;
+      });
+      const id = hit?.dataset.module as ModuleId | undefined;
+      if (!id || id === active) return;
+      e.stopPropagation();
+      setWappsSheetOpen(false);
+      onSelect(id);
+    };
+    window.addEventListener('pointerup', onUp, true);
+    return () => window.removeEventListener('pointerup', onUp, true);
+  }, [wappsSheetOpen, active, onSelect]);
+
+  useEffect(() => {
+    if (!isPinned(active)) lastWappStore.set(active);
+  }, [active]);
 
   const onPointerDown = (id: ModuleId) => (e: RPointerEvent<HTMLButtonElement>) => {
     if (e.pointerType === 'mouse') onPreload?.(id);
@@ -561,6 +602,55 @@ export const ModuleNav = memo(function ModuleNav({
   if (isPhone) {
     const isWappActive = !isPinned(active);
     const wappsHighlighted = wappsSheetOpen || isWappActive;
+    const currentId = isWappActive ? active : lastWapp && visibleSortableIds.includes(lastWapp) ? lastWapp : visibleSortableIds[0];
+    const shownWapp = allById.get(swipeTarget ?? currentId);
+    const wappAt = (steps: number) => steppedWapp(visibleSortableIds, currentId, steps, !isWappActive);
+    const openWapp = (id: ModuleId | undefined) => {
+      if (!id || id === active) return;
+      setWappsSheetOpen(false);
+      onSelect(id);
+    };
+    const endNavSwipe = (commit: boolean) => {
+      const s = navSwipe.current;
+      navSwipe.current = null;
+      if (!s?.active) return;
+      // The click that belongs to this gesture follows immediately.
+      window.setTimeout(() => (navSwallowClick.current = false), 50);
+      setSwipeTarget(null);
+      if (commit) openWapp(wappAt(s.steps));
+    };
+    const onNavPointerDown = (e: RPointerEvent<HTMLElement>) => {
+      navSwallowClick.current = false;
+      navSwipe.current =
+        e.isPrimary && e.button === 0 && visibleSortableIds.length
+          ? { pointerId: e.pointerId, x: e.clientX, y: e.clientY, active: false, steps: 0 }
+          : null;
+    };
+    const onNavPointerMove = (e: RPointerEvent<HTMLElement>) => {
+      const s = navSwipe.current;
+      if (!s || s.pointerId !== e.pointerId) return;
+      const dx = e.clientX - s.x;
+      const dy = Math.abs(e.clientY - s.y);
+      if (!s.active) {
+        if (Math.abs(dx) < 12 && dy < 12) return;
+        if (Math.abs(dx) < dy * 1.3) {
+          navSwipe.current = null;
+          return;
+        }
+        s.active = true;
+        navSwallowClick.current = true;
+        e.currentTarget.setPointerCapture(e.pointerId);
+      }
+      const steps = navSwipeSteps(dx);
+      if (steps === s.steps) return;
+      s.steps = steps;
+      const target = wappAt(steps) ?? null;
+      if (target) {
+        haptic('tap');
+        onPreload?.(target);
+      }
+      setSwipeTarget(target);
+    };
     const closeSheet = (restoreFocus = true) => {
       finishSheetDrag();
       setWappsSheetOpen(false);
@@ -639,7 +729,7 @@ export const ModuleNav = memo(function ModuleNav({
                   }
                 }}
               >
-                <div className="wapps-sheet-head">
+                <SheetHead onClose={closeSheet}>
                   <span className="wapps-sheet-handle" aria-hidden />
                   <div className="wapps-sheet-title-row">
                     <h2>{t('nav.wapps')}</h2>
@@ -648,7 +738,7 @@ export const ModuleNav = memo(function ModuleNav({
                       {onOpenStore && sortableItems.length > 0 && (
                         <button
                           type="button"
-                          className="btn primary wapps-sheet-add"
+                          className="btn wapps-sheet-add"
                           onClick={() => {
                             haptic('tap');
                             closeSheet(false);
@@ -661,8 +751,8 @@ export const ModuleNav = memo(function ModuleNav({
                       )}
                     </div>
                   </div>
-                  {sortableItems.length > 1 && <p className="wapps-sheet-hint muted small">{t('nav.sortHint')}</p>}
-                </div>
+                  {sortableItems.length > 1 && <p className="wapps-sheet-hint muted small">{t('nav.sheetHint')}</p>}
+                </SheetHead>
                 {sortableItems.length === 0 ? (
                   <div className="wapps-sheet-empty">
                     <p className="muted">{t('nav.noActiveWapps')}</p>
@@ -731,7 +821,21 @@ export const ModuleNav = memo(function ModuleNav({
 
     return (
       <>
-        <nav ref={navRef} className="module-nav module-nav-phone" aria-label={t('app.sections')}>
+        <nav
+          ref={navRef}
+          className="module-nav module-nav-phone"
+          aria-label={t('app.sections')}
+          onPointerDown={onNavPointerDown}
+          onPointerMove={onNavPointerMove}
+          onPointerUp={() => endNavSwipe(true)}
+          onPointerCancel={() => endNavSwipe(false)}
+          onClickCapture={(e) => {
+            if (!navSwallowClick.current) return;
+            navSwallowClick.current = false;
+            e.preventDefault();
+            e.stopPropagation();
+          }}
+        >
           <button
             type="button"
             className={`phone-nav-btn ${active === 'dashboard' && !wappsSheetOpen ? 'active' : ''}`}
@@ -745,7 +849,6 @@ export const ModuleNav = memo(function ModuleNav({
             }}
           >
             <GlyphIcon glyph="🏠" name="home" />
-            <span className="phone-nav-label">{t('nav.dashboard')}</span>
           </button>
 
           <button
@@ -762,7 +865,6 @@ export const ModuleNav = memo(function ModuleNav({
             }}
           >
             <GlyphIcon glyph="📅" name="calendar" />
-            <span className="phone-nav-label">{t('nav.calendar')}</span>
           </button>
 
           <button
@@ -779,7 +881,6 @@ export const ModuleNav = memo(function ModuleNav({
             }}
           >
             <GlyphIcon glyph="⭕" name="myday" />
-            <span className="phone-nav-label">{t('nav.myday')}</span>
           </button>
 
           {appsItem && (
@@ -797,25 +898,56 @@ export const ModuleNav = memo(function ModuleNav({
               }}
             >
               <GlyphIcon glyph="🤖" name="launcherGrid" />
-              <span className="phone-nav-label">{appsItem.label}</span>
             </button>
           )}
 
-          <button
-            ref={wappsBtnRef}
-            type="button"
-            className={`phone-nav-btn phone-nav-wapps ${wappsHighlighted ? 'active' : ''}`}
-            aria-label={t('nav.wapps')}
-            aria-expanded={wappsSheetOpen}
-            aria-haspopup="dialog"
-            onClick={() => {
-              haptic('tap');
-              setWappsSheetOpen((v) => !v);
-            }}
-          >
-            <GlyphIcon glyph="▦" name="wappsGrid" />
-            <span className="phone-nav-label">{t('nav.wapps')}</span>
-          </button>
+          <div className={`phone-nav-wapp ${wappsHighlighted || swipeTarget ? 'active' : ''}`}>
+            {shownWapp && (
+              <button
+                type="button"
+                className={`phone-nav-btn phone-nav-current ${swipeTarget ? 'swiping' : ''}`}
+                data-module={shownWapp.id}
+                aria-label={isWappActive ? t('nav.switchWapp', { name: shownWapp.label }) : shownWapp.label}
+                aria-current={isWappActive ? 'page' : undefined}
+                aria-haspopup={isWappActive ? 'dialog' : undefined}
+                aria-expanded={isWappActive ? wappsSheetOpen : undefined}
+                onPointerDown={() => currentId && onPreload?.(currentId)}
+                onKeyDown={(e) => {
+                  if (e.key !== 'ArrowLeft' && e.key !== 'ArrowRight') return;
+                  e.preventDefault();
+                  openWapp(wappAt(e.key === 'ArrowRight' ? 1 : -1));
+                }}
+                onClick={() => {
+                  haptic('tap');
+                  if (isWappActive) setWappsSheetOpen((v) => !v);
+                  else openWapp(currentId);
+                }}
+              >
+                <span className="ui-glyph" aria-hidden>
+                  {shownWapp.icon}
+                </span>
+                <Icon name={isMiniAppModuleId(shownWapp.id) ? externalWappIconName(miniAppIdOf(shownWapp.id)) : shownWapp.id} />
+                <span key={shownWapp.id} className="phone-nav-label">
+                  {shownWapp.label}
+                </span>
+              </button>
+            )}
+            <button
+              ref={wappsBtnRef}
+              type="button"
+              className="phone-nav-btn phone-nav-wapps"
+              aria-label={t('nav.wapps')}
+              aria-expanded={wappsSheetOpen}
+              aria-haspopup="dialog"
+              onClick={() => {
+                haptic('tap');
+                setWappsSheetOpen((v) => !v);
+              }}
+            >
+              <GlyphIcon glyph="▦" name="wappsGrid" />
+              {!shownWapp && <span className="phone-nav-label">{t('nav.wapps')}</span>}
+            </button>
+          </div>
         </nav>
         {sheet}
       </>
@@ -895,5 +1027,38 @@ function SheetCloseButton({ ref, onClose }: { ref: React.Ref<HTMLButtonElement>;
     <button ref={ref} type="button" className="icon-btn wapps-sheet-close" aria-label={t('common.close')} onClick={close}>
       <GlyphIcon glyph="✕" name="wappClose" />
     </button>
+  );
+}
+
+/** Head of the Wapps sheet: dragging it down closes the sheet. */
+function SheetHead({ onClose, children }: { onClose: () => void; children: ReactNode }) {
+  const close = useModalClose(onClose);
+  const drag = useRef<{ id: number; y: number; at: number } | null>(null);
+  const end = (e: RPointerEvent<HTMLDivElement>, commit: boolean) => {
+    const d = drag.current;
+    if (!d || d.id !== e.pointerId) return;
+    drag.current = null;
+    const dy = e.clientY - d.y;
+    if (commit && (dy > 72 || (dy > 24 && dy / Math.max(1, e.timeStamp - d.at) > 0.5))) close();
+    else e.currentTarget.parentElement?.style.removeProperty('transform');
+  };
+  return (
+    <div
+      className="wapps-sheet-head"
+      onPointerDown={(e) => {
+        if (!e.isPrimary || e.button !== 0 || (e.target as Element).closest('button')) return;
+        drag.current = { id: e.pointerId, y: e.clientY, at: e.timeStamp };
+        e.currentTarget.setPointerCapture(e.pointerId);
+      }}
+      onPointerMove={(e) => {
+        const d = drag.current;
+        if (d?.id !== e.pointerId) return;
+        e.currentTarget.parentElement?.style.setProperty('transform', `translateY(${Math.max(0, e.clientY - d.y)}px)`);
+      }}
+      onPointerUp={(e) => end(e, true)}
+      onPointerCancel={(e) => end(e, false)}
+    >
+      {children}
+    </div>
   );
 }

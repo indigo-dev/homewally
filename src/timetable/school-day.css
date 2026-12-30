@@ -74,6 +74,10 @@
     min-width: min(100%, 320px);
   }
   @media (max-width: 700px) {
+    /* one child below the other; wrapping a column would push the second one off screen */
+    .tt-view.multi .tt-sheets {
+      flex-wrap: nowrap;
+    }
     .tt-sheet-head {
       padding: 7px 10px;
       gap: 4px 8px;

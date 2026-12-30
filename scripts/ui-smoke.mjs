@@ -493,8 +493,13 @@ async function checkFrame(cdp, sessionId, cfg, mod) {
       await paint();
       if (!find('.fact-board')) throw new Error('Pinboard category view missing');
       if (find('.phone-nav-btn[data-module="myday"]').offsetWidth < 44) throw new Error('Missing direct My Day navigation');
+      const field = find('.phone-nav-current');
+      if (field.dataset.module !== 'pinboard' || field.scrollWidth > field.clientWidth + 1)
+        throw new Error('Bottom bar must name the current Wapp');
       find('.phone-nav-wapps').focus();
       await click('.phone-nav-wapps');
+      if (find('.wapps-sheet').getBoundingClientRect().bottom > find('.module-nav-phone').getBoundingClientRect().top + 1)
+        throw new Error('Wapps sheet covers the bottom bar');
       const close = find('.wapps-sheet-close');
       if (!close.matches(':focus') || close.offsetWidth < 44 || close.offsetHeight < 44)
         throw new Error('Invalid Wapps sheet focus or close target');
@@ -514,6 +519,26 @@ async function checkFrame(cdp, sessionId, cfg, mod) {
     await evaluate("find('.module-nav-scroll')");
     await resize(cfg.width, cfg.height);
     await evaluate("find('.phone-nav-wapps[aria-expanded=false]')");
+    // Swiping the bar opens the neighbour, swiping back returns; neither may trigger the button underneath.
+    const swipe = async (dx) => {
+      const { x, y } = await evaluate(
+        "const r=find('.phone-nav-current').getBoundingClientRect();return {x:Math.round(r.left+r.width/2),y:Math.round(r.top+r.height/2)}",
+      );
+      const send = (type, px, buttons) =>
+        cdp.send('Input.dispatchMouseEvent', { type, x: px, y, button: 'left', buttons, clickCount: 1 }, sessionId);
+      await send('mousePressed', x, 1);
+      for (const part of [0.4, 0.8, 1]) await send('mouseMoved', x + dx * part, 1);
+      await send('mouseReleased', x + dx, 0);
+      return evaluate(`
+        for (let i=0;i<40;i++) await paint();
+        if (document.querySelector('.wapps-sheet')) throw new Error('Swipe opened the Wapps sheet');
+        return find('.shell').dataset.module;
+      `);
+    };
+    const neighbour = await swipe(-60);
+    if (neighbour === 'pinboard') throw new Error('Swiping the bottom bar did not change the Wapp');
+    const returned = await swipe(60);
+    if (returned !== 'pinboard') throw new Error('Swiping back reached ' + returned);
   }
   if (mod === 'waste') {
     await evaluate(`

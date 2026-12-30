@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { resolveSyncFlow, syncStatusTone } from './familyConnectionFlow';
+import { overallSyncStatus, resolveSyncFlow, syncStatusTone } from './familyConnectionFlow';
 
 const REGULAR = { camera: false, guestPilot: true, regularFamily: true };
 
@@ -76,6 +76,23 @@ describe('resolveSyncFlow', () => {
       stepper: 'owner',
       step: 2,
     });
+  });
+});
+
+describe('overallSyncStatus', () => {
+  const area = (codes: string[], conflicts = 0) => ({ issues: codes.map((code) => ({ code })), conflicts: Array(conflicts).fill({}) });
+  it('never reports "in sync" while another area is stuck', () => {
+    expect(overallSyncStatus('synced')).toBe('synced');
+    expect(overallSyncStatus('synced', area([]))).toBe('synced');
+    expect(overallSyncStatus('synced', area(['retry']))).toBe('retry');
+    expect(overallSyncStatus('synced', area(['retry', 'quota']))).toBe('quota');
+    expect(overallSyncStatus('synced', area(['quota'], 1))).toBe('conflict');
+    expect(overallSyncStatus('synced', area(['blocked'], 1))).toBe('areaIssue');
+    expect(syncStatusTone('areaIssue')).toBe('warn');
+  });
+  it('keeps more important connection states', () => {
+    expect(overallSyncStatus('offline', area(['retry'], 1))).toBe('offline');
+    expect(overallSyncStatus('revoked', area(['blocked']))).toBe('revoked');
   });
 });
 

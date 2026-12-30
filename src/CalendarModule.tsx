@@ -26,7 +26,8 @@ import {
 } from './lib/localEvents';
 import { playSound } from './lib/sounds';
 import { useHolidayMarks } from './lib/holidays';
-import { clampDays } from './lib/config';
+import { clampDays, idleResetApplies } from './lib/config';
+import { isSameDay } from './lib/dates';
 import { useIsPhone, useSessionState, useSessionTab, useSwipe } from './lib/hooks';
 import { Modal } from './components/Modal';
 import { Header } from './components/Header';
@@ -135,6 +136,8 @@ export function CalendarModule({ reloadKey, settingsOpen, onSettings, onOpenTime
     () =>
       onMinute(() => {
         if (!settings.idleResetMinutes || settingsOpen) return;
+        // A phone keeps its place, but starts at today again on a new day.
+        if (!idleResetApplies(settings, phone) && isSameDay(new Date(lastInteraction.current), new Date())) return;
         if (Date.now() - lastInteraction.current < settings.idleResetMinutes * 60_000) return;
         setSelected(null);
         setPicked(null);
@@ -143,7 +146,7 @@ export function CalendarModule({ reloadKey, settingsOpen, onSettings, onOpenTime
         setView(resetView);
         setDate(anchorForView(resetView, new Date(), settings.weekStartsOn));
       }),
-    [settings.idleResetMinutes, settings.defaultView, settings.weekStartsOn, settingsOpen, setDate, setPicked, setView, phone],
+    [settings, settings.defaultView, settings.weekStartsOn, settingsOpen, setDate, setPicked, setView, phone],
   );
 
   // the voice control: "geh in die Wochenansicht", "zeig mir den nächsten Monat"

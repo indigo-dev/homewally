@@ -85,7 +85,13 @@ export function WeatherModule() {
           <span aria-hidden>＋</span>
           <span className="wx-pill-add-t">{t('weather.places')}</span>
         </button>
-        <button type="button" className="wx-pill wx-pill-radar" aria-haspopup="dialog" onClick={() => setRadarOpen(true)}>
+        <button
+          type="button"
+          className="wx-pill wx-pill-radar"
+          aria-haspopup="dialog"
+          aria-label={t('weather.radar.title')}
+          onClick={() => setRadarOpen(true)}
+        >
           <span aria-hidden>🌧</span>
           <span className="wx-pill-add-t">{t('weather.radar.title')}</span>
         </button>

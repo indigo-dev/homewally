@@ -56,6 +56,7 @@ export function createPilot({
     offActiveDomains = undefined;
     domainCoordinator?.stop();
     domainCoordinator = undefined;
+    update({ domainSync: null });
     release?.();
     release = undefined;
     update({ active: false });
@@ -104,7 +105,11 @@ export function createPilot({
         clearLocalSynced?.();
         guestReplaceOnJoin = false;
       }
-      domainCoordinator ??= createDomainSyncCoordinator({ device, domains });
+      domainCoordinator ??= createDomainSyncCoordinator({
+        device,
+        domains,
+        onStatus: (domainSync) => update({ domainSync }),
+      });
       const syncList = activeDomains ? activeDomains.read() : EXTENDED_DOMAINS;
       void domainCoordinator.reconcile(syncList, view.role, { adoptLocal });
       if (activeDomains && !offActiveDomains) {
@@ -399,6 +404,10 @@ export function createPilot({
     async discard(id) {
       await session.discardConflict(id);
       await refresh();
+    },
+    async resolveDomain({ domain, id, choice }) {
+      if (!domainCoordinator) throw Error('Unavailable');
+      await domainCoordinator.resolve(domain, id, choice);
     },
     async backup() {
       const text = await session.exportFamily();

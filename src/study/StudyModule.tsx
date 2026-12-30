@@ -45,6 +45,13 @@ import './study.css';
 type Entry = StudyCourse | StudyDeadline;
 const shortDate = (date: Date) => fmt(date, { day: 'numeric', month: 'short' });
 
+/** "in 8 Std. 47 Min." – plain minutes stop being readable after an hour. */
+const startsIn = (min: number) => {
+  const h = Math.floor(min / 60);
+  const m = min % 60;
+  return h === 0 ? t('study.inMin', { n: m }) : m === 0 ? t('study.inHours', { h }) : t('study.inHoursMin', { h, m });
+};
+
 export function StudyModule() {
   const { state, settings, upsertCourse, removeCourse, upsertDeadline, removeDeadline } = useStudy();
   const { config, members, memberById, selectedIds, paint } = useStore();
@@ -250,7 +257,7 @@ export function StudyModule() {
               {next && (
                 <button type="button" className="std-card std-next" onClick={() => edit(next, date)}>
                   <b>
-                    {live.current ? t('study.nowActive') : t('study.inMin', { n: live.next!.startsInMin })} · {person(next)}
+                    {live.current ? t('study.nowActive') : startsIn(live.next!.startsInMin)} · {person(next)}
                   </b>
                   <strong>{next.title}</strong>
                   <span>

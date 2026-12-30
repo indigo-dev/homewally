@@ -100,6 +100,7 @@ export const DEFAULT_SETTINGS: Settings = {
   multiDays: 3,
   refreshMinutes: 5,
   idleResetMinutes: 3,
+  idleResetPhone: false,
   keepAwake: true,
   hideStatusBar: false,
   theme: 'auto',
@@ -115,6 +116,10 @@ export const DEFAULT_SETTINGS: Settings = {
   localCalendarEnabled: true,
   wallDiscreet: false,
 };
+
+/** The automatic return to the overview is meant for the wall. A phone only joins in when asked to. */
+export const idleResetApplies = (s: Pick<Settings, 'idleResetMinutes' | 'idleResetPhone'>, phone: boolean): boolean =>
+  s.idleResetMinutes > 0 && (!phone || s.idleResetPhone);
 
 export const DEFAULT_STYLE: UiStyle = 'wally';
 export const STYLE_IDS: readonly UiStyle[] = ['wally', 'classic', 'clear', 'flow', 'aurora', 'minimal', 'robot', 'minimum'];
