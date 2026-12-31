@@ -1,19 +1,31 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { t } from '../i18n';
 
 export function AimControls({
   onShoot,
+  onAim,
   angle = 0,
   maxPull,
 }: {
   onShoot: (dx: number, dy: number) => void;
+  /** the pull while the sliders are open (to draw the aim on the field), then `null` */
+  onAim?: (pull: { x: number; y: number } | null) => void;
   angle?: number;
   maxPull: number;
 }) {
   const [degrees, setDegrees] = useState(angle);
   const [power, setPower] = useState(60);
+  const [open, setOpen] = useState(false);
+  const radians = (degrees * Math.PI) / 180;
+  const pull = (power * maxPull) / 100;
+  const x = -Math.cos(radians) * pull;
+  const y = Math.sin(radians) * pull;
+  useEffect(() => {
+    onAim?.(open ? { x, y } : null);
+    return () => onAim?.(null);
+  });
   return (
-    <details className="game-aim">
+    <details className="game-aim" onToggle={(e) => setOpen(e.currentTarget.open)}>
       <summary className="btn">{t('games.aim')}</summary>
       <div>
         <label>
@@ -30,11 +42,9 @@ export function AimControls({
         <button
           className="btn primary"
           onClick={(e) => {
-            const radians = (degrees * Math.PI) / 180;
-            const pull = (power * maxPull) / 100;
             const details = e.currentTarget.closest('details');
             if (details) details.open = false;
-            onShoot(-Math.cos(radians) * pull, Math.sin(radians) * pull);
+            onShoot(x, y);
           }}
         >
           {t('games.shoot')}

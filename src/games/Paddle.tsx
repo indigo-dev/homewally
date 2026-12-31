@@ -1,4 +1,4 @@
-import { useDuelNames, useRound } from './round';
+import { litColor, useDuelColors, useDuelNames, useRound } from './round';
 import { useLiveScore } from './live';
 import { RoundButton } from './RoundButton';
 import { useEffect, useRef, useState, type PointerEvent as RPointerEvent } from 'react';
@@ -17,6 +17,7 @@ import {
   aiMove,
   clampPaddle,
   newDuel,
+  rallyHeat,
   step,
   winner,
   type Duel,
@@ -106,7 +107,17 @@ interface PaddleFx {
   rightGlow: number;
   bursts: Burst[];
   trail: { x: number; y: number }[];
+  /** where the paddles were a frame ago, to know how fast they swipe */
+  before: [number, number];
+  /** the number of a long rally pops up in the middle */
+  shout: number;
 }
+
+const freshFx = (): PaddleFx => ({ leftGlow: 0, rightGlow: 0, bursts: [], trail: [], before: [FIELD_H / 2, FIELD_H / 2], shout: 0 });
+const HOT = [
+  [251, 146, 60],
+  [239, 68, 68],
+] as const;
 
 /** Paddle duel: two players (one side of the tablet each, multi-touch) or against the tablet. */
 export function Paddle({ player, initialBoard }: { player: string; initialBoard?: string }) {
@@ -119,7 +130,7 @@ export function Paddle({ player, initialBoard }: { player: string; initialBoard?
   const [wrapRef, size] = useSize<HTMLDivElement>();
   const canvas = useRef<HTMLCanvasElement>(null);
   const duel = useRef<Duel>(newDuel());
-  const fx = useRef<PaddleFx>({ leftGlow: 0, rightGlow: 0, bursts: [], trail: [] });
+  const fx = useRef<PaddleFx>(freshFx());
   const stageRectRef = useRef<DOMRect | null>(null);
   const themes = useGamesThemes();
   const themeRef = useRef<PaddleVisual & { font: string }>({
@@ -130,6 +141,8 @@ export function Paddle({ player, initialBoard }: { player: string; initialBoard?
 
   const paused = useRound(phase !== 'ready', phase === 'over');
   const names = useDuelNames();
+  const [leftColor, rightColor] = useDuelColors(mode === 'solo');
+  const [longest, setLongest] = useState(0);
   // every point is a part of the next win, so the own face moves during the round, not only at its end
   const [points, setPoints] = useState(0);
   useLiveScore(
@@ -142,13 +155,15 @@ export function Paddle({ player, initialBoard }: { player: string; initialBoard?
     const pal = PADDLE_VISUALS[themes.paddle];
     themeRef.current = {
       ...pal,
+      left: leftColor ? litColor(leftColor, pal.field) : pal.left,
+      right: rightColor ? litColor(rightColor, pal.field) : pal.right,
       field: themes.paddle === 'midnight' ? css?.getPropertyValue('--field').trim() || pal.field : pal.field,
       line: themes.paddle === 'midnight' ? css?.getPropertyValue('--field-line').trim() || pal.line : pal.line,
       score: themes.paddle === 'midnight' ? css?.getPropertyValue('--field-score').trim() || pal.score : pal.score,
       ball: themes.paddle === 'midnight' ? css?.getPropertyValue('--ball').trim() || pal.ball : pal.ball,
       font: css?.fontFamily || 'system-ui, sans-serif',
     };
-  }, [themes.paddle, size.width, size.height, phase, mode]);
+  }, [themes.paddle, size.width, size.height, phase, mode, leftColor, rightColor]);
 
   useEffect(() => {
     const element = canvas.current;
@@ -273,12 +288,32 @@ export function Paddle({ player, initialBoard }: { player: string; initialBoard?
     ctx.textBaseline = 'middle';
     ctx.fillText(String(d.score[0]), FIELD_W / 4, FIELD_H / 2);
     ctx.fillText(String(d.score[1]), (FIELD_W * 3) / 4, FIELD_H / 2);
-    // ball trail
+    // a long rally warms up the whole field from its edges
+    const heat = rallyHeat(d.rally);
+    if (heat > 0) {
+      const glow = ctx.createRadialGradient(FIELD_W / 2, FIELD_H / 2, 30, FIELD_W / 2, FIELD_H / 2, 95);
+      glow.addColorStop(0, 'rgba(249, 115, 22, 0)');
+      glow.addColorStop(1, `rgba(249, 115, 22, ${heat * 0.42})`);
+      ctx.fillStyle = glow;
+      ctx.beginPath();
+      ctx.roundRect(0, 0, FIELD_W, FIELD_H, 5);
+      ctx.fill();
+    }
+    if ((d.rally ?? 0) >= 5) {
+      const pop = 1 + fx.current.shout * 0.35;
+      ctx.globalAlpha = 0.5 + heat * 0.4;
+      ctx.fillStyle = th.material === 'ice' ? '#c2410c' : '#fdba74';
+      ctx.font = `900 ${11 * pop}px ${th.font}`;
+      ctx.fillText(String(d.rally), FIELD_W / 2, 12);
+      ctx.globalAlpha = 1;
+    }
+    // ball trail: with heat it turns into a tail of fire
     const trail = fx.current.trail;
-    const ballColor = th.ball;
+    const hot = HOT[heat > 0.6 ? 1 : 0];
+    const ballColor = heat > 0.05 ? `rgb(${hot.join(',')})` : th.ball;
     for (let i = 0; i < trail.length; i++) {
       const frac = (i + 1) / (trail.length + 1);
-      ctx.globalAlpha = frac * 0.25;
+      ctx.globalAlpha = frac * (0.25 + heat * 0.45);
       ctx.fillStyle = ballColor;
       ctx.beginPath();
       ctx.arc(trail[i].x, trail[i].y, BALL_R * (0.45 + frac * 0.45), 0, Math.PI * 2);
@@ -334,6 +369,10 @@ export function Paddle({ player, initialBoard }: { player: string; initialBoard?
         ctx.beginPath();
         ctx.roundRect(rx, ry, rw, rh, rw / 2);
         ctx.fill();
+        // a person's colour may be close to the field: a fine edge keeps the paddle visible
+        ctx.strokeStyle = 'rgba(255,255,255,0.75)';
+        ctx.lineWidth = 0.4;
+        ctx.stroke();
       }
       if (glow > 0.05 || isGlowMat) {
         ctx.globalAlpha = glow > 0.05 ? glow * 0.65 : 0.45;
@@ -357,6 +396,26 @@ export function Paddle({ player, initialBoard }: { player: string; initialBoard?
     ctx.beginPath();
     ctx.arc(d.ball.x, d.ball.y, BALL_R, 0, Math.PI * 2);
     ctx.fill();
+    if (heat > 0.05) {
+      ctx.fillStyle = '#fff7ed';
+      ctx.beginPath();
+      ctx.arc(d.ball.x, d.ball.y, BALL_R * 0.55, 0, Math.PI * 2);
+      ctx.fill();
+    }
+    // spin shows as two small arcs turning around the ball
+    const spin = d.ball.spin ?? 0;
+    if (Math.abs(spin) > 0.2) {
+      const turn = (performance.now() / 1000) * spin * 9;
+      ctx.strokeStyle = ballColor;
+      ctx.globalAlpha = 0.8;
+      ctx.lineWidth = 0.55;
+      for (const at of [0, Math.PI]) {
+        ctx.beginPath();
+        ctx.arc(d.ball.x, d.ball.y, BALL_R * 1.75, turn + at, turn + at + 1.5);
+        ctx.stroke();
+      }
+      ctx.globalAlpha = 1;
+    }
   };
 
   // the game loop – only while playing and visible
@@ -389,16 +448,26 @@ export function Paddle({ player, initialBoard }: { player: string; initialBoard?
         const targetScore = mode === 'solo' ? spec.winScore : WIN_SCORE;
         const startSpeed = mode === 'solo' ? spec.startSpeed : undefined;
         if (mode === 'solo') d = { ...d, right: aiMove(d, dt, spec.aiSkill) };
+        const curFx = fx.current;
+        if (dt > 0) {
+          // smoothed over a few frames: a finger reports in jumps
+          const swing = d.swing ?? [0, 0];
+          const now: [number, number] = [d.left, d.right];
+          const next = now.map((y, i) => swing[i] * 0.7 + ((y - curFx.before[i]) / dt) * 0.3) as [number, number];
+          if (mode === 'solo') next[1] = 0;
+          curFx.before = now;
+          d = { ...d, swing: next };
+        }
         const r = step(d, dt, Math.random, startSpeed);
         duel.current = r.duel;
-        const curFx = fx.current;
+        curFx.shout = Math.max(0, curFx.shout - dt * 4);
         curFx.leftGlow = Math.max(0, curFx.leftGlow - dt * 4.5);
         curFx.rightGlow = Math.max(0, curFx.rightGlow - dt * 4.5);
         for (const b of curFx.bursts) b.age += dt;
         curFx.bursts = curFx.bursts.filter((b) => b.age < b.dur);
         if (!reduced && r.duel.wait === 0) {
           curFx.trail.push({ x: r.duel.ball.x, y: r.duel.ball.y });
-          if (curFx.trail.length > 6) curFx.trail.shift();
+          if (curFx.trail.length > 6 + rallyHeat(r.duel.rally) * 10) curFx.trail.shift();
         } else {
           curFx.trail.length = 0;
         }
@@ -407,7 +476,11 @@ export function Paddle({ player, initialBoard }: { player: string; initialBoard?
           if (hitLeft) curFx.leftGlow = 1;
           else curFx.rightGlow = 1;
           spawnBurst(r.duel.ball.x, r.duel.ball.y, hitLeft ? themeRef.current.left : themeRef.current.right, hitLeft ? 1 : -1);
-          playSound('gameHit', { pitch: hitLeft ? 1 : 0.94 });
+          const rally = r.duel.rally ?? 0;
+          curFx.shout = 1;
+          setLongest((n) => Math.max(n, rally));
+          // the longer it goes on, the higher it sounds
+          playSound(r.duel.ball.spin ? 'gameSplit' : 'gameHit', { pitch: (hitLeft ? 1 : 0.94) + rallyHeat(rally) * 0.45 });
           haptic('hit');
         } else if (r.event === 'wall') {
           spawnBurst(r.duel.ball.x, r.duel.ball.y, themeRef.current.wallBurst, 0);
@@ -469,7 +542,7 @@ export function Paddle({ player, initialBoard }: { player: string; initialBoard?
     playSound('gameSelect');
     haptic('tap');
     duel.current = newDuel();
-    fx.current = { leftGlow: 0, rightGlow: 0, bursts: [], trail: [] };
+    fx.current = freshFx();
     stageRectRef.current = null;
     setWon(null);
     setRecord(false);
@@ -480,11 +553,12 @@ export function Paddle({ player, initialBoard }: { player: string; initialBoard?
     setMode(m);
     setDiff(d);
     duel.current = newDuel(Math.random, m === 'solo' ? PADDLE_DIFF_SPEC[d].startSpeed : undefined);
-    fx.current = { leftGlow: 0, rightGlow: 0, bursts: [], trail: [] };
+    fx.current = freshFx();
     stageRectRef.current = null;
     setWon(null);
     setRecord(false);
     setPoints(0);
+    setLongest(0);
     setPhase('play');
   };
 
@@ -562,6 +636,7 @@ export function Paddle({ player, initialBoard }: { player: string; initialBoard?
                 label: t('games.stats.difficulty'),
                 value: mode === 'duo' ? t('games.paddle.duo') : t(`games.mines.${diff}`),
               },
+              { label: t('games.paddle.rally'), value: String(longest) },
               ...(mode === 'solo' ? [{ label: t('games.stats.wins'), value: String(wins) }] : []),
             ]}
             record={record}

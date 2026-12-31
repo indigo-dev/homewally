@@ -1,4 +1,4 @@
-/* Pocket billiards (10-ball rack for brisk family rounds): slingshot cue pull on the cue ball, realistic 2D collisions. */
+/* Pocket billiards for brisk family rounds: pull back at the cue ball, 2D collisions, and a line that tells where the struck ball goes. */
 
 export const POOL_W = 160;
 export const POOL_H = 100;
@@ -51,6 +51,8 @@ export interface PoolStepEvent {
   y?: number;
   color?: string;
   ballId?: number;
+  /** where and how fast a ball went over the edge of the pocket */
+  from?: { x: number; y: number; vx: number; vy: number };
 }
 
 const BALL_COLORS = [
@@ -172,16 +174,17 @@ export function stepPool(m: PoolMatch, dt: number): { match: PoolMatch; events: 
         }
       }
       if (inPocket) {
+        const from = { x: b.x, y: b.y, vx: b.vx, vy: b.vy };
         b.potted = true;
         b.vx = 0;
         b.vy = 0;
         if (b.id === 0) {
           cueFoul = true;
-          events.push({ type: 'foul', x: inPocket.x, y: inPocket.y });
+          events.push({ type: 'foul', x: inPocket.x, y: inPocket.y, color: b.color, ballId: 0, from });
         } else {
           pocketedThisTurn++;
           scores = m.turn === 'left' ? [scores[0] + 1, scores[1]] : [scores[0], scores[1] + 1];
-          events.push({ type: 'pot', x: inPocket.x, y: inPocket.y, color: b.color, ballId: b.id });
+          events.push({ type: 'pot', x: inPocket.x, y: inPocket.y, color: b.color, ballId: b.id, from });
         }
         continue;
       }
@@ -290,6 +293,94 @@ export function stepPool(m: PoolMatch, dt: number): { match: PoolMatch; events: 
     match: { ...m, balls, scores, pocketedThisTurn, cueFoul, moving: true },
     events,
   };
+}
+
+export interface AimPath {
+  /** the cue ball: from where it lies, perhaps off one cushion, to where it stops being predictable */
+  cue: { x: number; y: number }[];
+  /** the ball it will strike, and where that one will roll */
+  target?: { id: number; to: { x: number; y: number } };
+  /** where the cue ball itself goes on after the hit */
+  after?: { x: number; y: number };
+}
+
+/** First of the lying balls in the way of a ball rolling from (x, y) in direction (nx, ny). */
+function firstHit(balls: readonly PoolBall[], x: number, y: number, nx: number, ny: number, skip: number[]) {
+  let best: { id: number; d: number } | undefined;
+  for (const b of balls) {
+    if (b.potted || skip.includes(b.id)) continue;
+    const along = (b.x - x) * nx + (b.y - y) * ny;
+    if (along <= 0) continue;
+    const off = (b.x - x) * ny - (b.y - y) * nx;
+    const gap = 4 * BALL_R * BALL_R - off * off;
+    if (gap <= 0) continue;
+    const d = Math.max(0, along - Math.sqrt(gap));
+    if (!best || d < best.d) best = { id: b.id, d };
+  }
+  return best;
+}
+
+/** How far until a cushion? */
+function toCushion(x: number, y: number, nx: number, ny: number) {
+  const lo = RAIL + BALL_R;
+  const dx = nx > 0 ? (POOL_W - lo - x) / nx : nx < 0 ? (lo - x) / nx : Infinity;
+  const dy = ny > 0 ? (POOL_H - lo - y) / ny : ny < 0 ? (lo - y) / ny : Infinity;
+  return { d: Math.max(0, Math.min(dx, dy)), side: dx < dy };
+}
+
+const TARGET_LINE = 38;
+const AFTER_LINE = 13;
+
+/** What will this shot do? Up to the first ball, over one cushion at most. */
+export function aimPath(balls: readonly PoolBall[], vx: number, vy: number): AimPath {
+  let { x, y } = balls[0];
+  const speed = Math.hypot(vx, vy) || 1;
+  let nx = vx / speed;
+  let ny = vy / speed;
+  const cue = [{ x, y }];
+  for (let leg = 0; leg < 2; leg++) {
+    const hit = firstHit(balls, x, y, nx, ny, [0]);
+    const wall = toCushion(x, y, nx, ny);
+    if (hit && hit.d <= wall.d) {
+      x += nx * hit.d;
+      y += ny * hit.d;
+      cue.push({ x, y });
+      const b = balls.find((o) => o.id === hit.id)!;
+      const ox = (b.x - x) / (2 * BALL_R);
+      const oy = (b.y - y) / (2 * BALL_R);
+      const full = nx * ox + ny * oy;
+      const next = firstHit(balls, b.x, b.y, ox, oy, [0, b.id]);
+      const reach = Math.min(TARGET_LINE * Math.max(0.25, full), next?.d ?? Infinity, toCushion(b.x, b.y, ox, oy).d);
+      const tx = nx - full * ox;
+      const ty = ny - full * oy;
+      return {
+        cue,
+        target: { id: b.id, to: { x: b.x + ox * reach, y: b.y + oy * reach } },
+        after: { x: x + tx * AFTER_LINE, y: y + ty * AFTER_LINE },
+      };
+    }
+    const d = leg ? Math.min(wall.d, 30) : wall.d;
+    x += nx * d;
+    y += ny * d;
+    cue.push({ x, y });
+    if (wall.side) nx = -nx;
+    else ny = -ny;
+  }
+  return { cue };
+}
+
+/** A point on the ball (the spot with the number) after it has rolled by (dx, dy). */
+export function rollSpot(p: readonly [number, number, number], dx: number, dy: number): [number, number, number] {
+  const d = Math.hypot(dx, dy);
+  if (d < 1e-6) return [p[0], p[1], p[2]];
+  const a = d / BALL_R;
+  // turned about the axis lying across the way
+  const ax = -dy / d;
+  const ay = dx / d;
+  const cos = Math.cos(a);
+  const sin = Math.sin(a);
+  const dot = (ax * p[0] + ay * p[1]) * (1 - cos);
+  return [p[0] * cos + ay * p[2] * sin + ax * dot, p[1] * cos - ax * p[2] * sin + ay * dot, p[2] * cos + (ax * p[1] - ay * p[0]) * sin];
 }
 
 export function poolRemaining(balls: readonly PoolBall[]): number {

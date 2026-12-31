@@ -107,10 +107,19 @@ export type PinballEvent =
   | { kind: 'spinner'; x: number; y: number; points: number }
   | { kind: 'flipper'; side: 'left' | 'right' }
   | { kind: 'launch' }
+  | { kind: 'mission'; bonus: number }
   | { kind: 'stageClear'; level: number; bonus: number; multiball: boolean }
   | { kind: 'ballSaved'; x: number; y: number }
   | { kind: 'drain'; ballsLeft: number }
   | { kind: 'wall'; x: number; y: number };
+
+/** One small task per table, beside clearing the targets. */
+export type MissionKind = 'bumper' | 'spinner' | 'rollover' | 'slingshot';
+export interface PinballMission {
+  kind: MissionKind;
+  goal: number;
+  count: number;
+}
 
 export interface PinballGame {
   level: number;
@@ -125,6 +134,7 @@ export interface PinballGame {
   balls: PinballBall[];
   bumpers: PinballBumper[];
   targets: DropTarget[];
+  mission: PinballMission;
   rollovers: RolloverLane[];
   leftFlipper: FlipperState;
   rightFlipper: FlipperState;
@@ -294,6 +304,20 @@ export function buildTargets(level: number): DropTarget[] {
   return targets;
 }
 
+const MISSIONS: readonly [MissionKind, number][] = [
+  ['bumper', 10],
+  ['rollover', 4],
+  ['spinner', 2],
+  ['slingshot', 6],
+];
+
+/** Every table has its own task; from the fifth on they come round again and ask for a little more. */
+export function buildMission(level: number): PinballMission {
+  const [kind, goal] = MISSIONS[(level - 1) % MISSIONS.length];
+  const lap = Math.floor((level - 1) / MISSIONS.length);
+  return { kind, goal: Math.round(goal * (1 + lap * 0.5)), count: 0 };
+}
+
 export function spawnLaneBall(id: number): PinballBall {
   return {
     id,
@@ -320,6 +344,7 @@ export function newPinballGame(): PinballGame {
     balls: [spawnLaneBall(1)],
     bumpers: buildBumpers(1),
     targets: buildTargets(1),
+    mission: buildMission(1),
     rollovers: buildRollovers(),
     leftFlipper: { angle: LEFT_REST_ANGLE, omega: 0, pressed: false },
     rightFlipper: { angle: RIGHT_REST_ANGLE, omega: 0, pressed: false },
@@ -359,6 +384,11 @@ export function launchPlunger(g: PinballGame, strength = 0.88, rand = Math.rando
     },
     launched: true,
   };
+}
+
+/** The spring follows the finger: `pull` 0..1 is how far it has been drawn back. */
+export function pullPlunger(g: PinballGame, pull: number): PinballGame {
+  return hasWaitingBall(g) ? { ...g, plungerCharge: Math.max(0, Math.min(1, pull)) } : g;
 }
 
 /** Applies a gentle cabinet nudge if off cooldown (helps save sluggish balls without breaking fairness). */
@@ -749,6 +779,17 @@ export function stepPinball(
     }
   }
 
+  if (g.mission.count < g.mission.goal) {
+    const count = Math.min(g.mission.goal, g.mission.count + events.filter((e) => e.kind === g.mission.kind).length);
+    if (count !== g.mission.count) g.mission = { ...g.mission, count };
+    if (count === g.mission.goal) {
+      const bonus = 1500 * g.level * g.multiplier;
+      g.score += bonus;
+      g.ballSaver = Math.max(g.ballSaver, BALL_SAVER_SECS);
+      events.push({ kind: 'mission', bonus });
+    }
+  }
+
   // Check Stage Clear (all drop targets hit!) -> advance Stage + Multiball frenzy!
   if (g.targets.length > 0 && g.targets.every((tg) => tg.hit)) {
     const bonus = 1000 * g.level * g.multiplier;
@@ -756,6 +797,7 @@ export function stepPinball(
     g.level += 1;
     g.bumpers = buildBumpers(g.level);
     g.targets = buildTargets(g.level);
+    g.mission = buildMission(g.level);
     g.ballSaver = Math.max(g.ballSaver, BALL_SAVER_SECS + 2);
     g.shake = 0.8;
     // Launch a celebratory Multiball up to 2 simultaneous balls!

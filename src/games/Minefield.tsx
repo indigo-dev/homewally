@@ -4,7 +4,19 @@ import { RoundButton } from './RoundButton';
 import { useEffect, useRef, useState, type CSSProperties } from 'react';
 import { OptionGroup } from '../components/OptionGroup';
 import { t } from '../i18n';
-import { LEVELS, emptyField, isLost, isWon, layMines, open, type Field, type Level } from './logic/mines';
+import {
+  LEVELS,
+  emptyField,
+  isLost,
+  isWon,
+  laySolvable,
+  neighbours,
+  open,
+  openAround,
+  waveFrom,
+  type Field,
+  type Level,
+} from './logic/mines';
 import { MINE_THEMES, clockTime, submitResult, updateGamesThemes, useGamesThemes, useRecords, type MineTheme } from './store';
 import { GameStart, GameThemePicker, Result } from './shared';
 
@@ -20,6 +32,8 @@ const MINE_THEME_SWATCHES: Record<MineTheme, [string, string]> = {
 };
 
 const HOLD_MS = 420;
+/** one step of the opening wave */
+const WAVE_MS = 38;
 
 /** Minefield: tap opens, long press (or right-click) toggles a flag. Record = best time per level. */
 export function Minefield({ player, initialBoard }: { player: string; initialBoard?: string }) {
@@ -34,6 +48,13 @@ export function Minefield({ player, initialBoard }: { player: string; initialBoa
   const records = useRecords();
   const themes = useGamesThemes();
   const [stageRef, stage] = useSize<HTMLDivElement>();
+
+  /** when each field opens in the wave that opened it */
+  const [delays, setDelays] = useState<Map<number, number>>(new Map());
+  /** closed neighbours of a number whose flags do not add up yet */
+  const [nudge, setNudge] = useState<{ ids: number[]; n: number } | null>(null);
+  /** won or lost, but the wave is still running */
+  const closing = useRef(false);
 
   const clearHold = () => {
     if (hold.current) window.clearTimeout(hold.current.timer);
@@ -58,6 +79,9 @@ export function Minefield({ player, initialBoard }: { player: string; initialBoa
     setMark(false);
     setLevel(l);
     setFields(emptyField(l.w, l.h));
+    setDelays(new Map());
+    setNudge(null);
+    closing.current = false;
     setStarted(null);
     setEnd(null);
     setStartedGame(keepStarted);
@@ -66,7 +90,7 @@ export function Minefield({ player, initialBoard }: { player: string; initialBoa
   // the clock runs while playing
   const paused = useRound(startedGame, !!end);
   const [zoom, setZoom] = useState(false);
-  const { now: nowMs } = useGameClock(paused);
+  const { now: nowMs, sleep } = useGameClock(paused);
   useEffect(() => {
     if (paused) {
       clearHold();
@@ -74,47 +98,66 @@ export function Minefield({ player, initialBoard }: { player: string; initialBoa
       return;
     }
     if (started === null || end) return;
-    const id = window.setInterval(() => setNow(nowMs()), 250);
+    const id = window.setInterval(() => {
+      if (!closing.current) setNow(nowMs());
+    }, 250);
     return () => window.clearInterval(id);
   }, [paused, nowMs, started, end]);
   const seconds = started === null ? 0 : Math.max(0, Math.floor((now - started) / 1000));
   useLiveScore(startedGame ? key : null, end?.won ? end.seconds : seconds);
 
-  const finish = (next: Field[]) => {
-    if (isLost(next)) {
-      // Result overlay plays `gameLose` on mount; avoid colliding with `gameBlast` on the same frame
+  const finish = (before: Field[], opened: Field[], from: number, w: number) => {
+    const lost = isLost(opened);
+    const next = lost ? opened.map((f) => (f.mine ? { ...f, open: true } : f)) : opened;
+    const wave = waveFrom(before, next, w, from);
+    const longest = Math.max(0, ...wave.values()) * WAVE_MS;
+    setDelays((cur) => new Map([...cur, ...[...wave].map(([i, d]): [number, number] => [i, d * WAVE_MS])]));
+    setNudge(null);
+    if (lost) {
       haptic('error');
-      setFields(next.map((f) => (f.mine ? { ...f, open: true } : f)));
-      setEnd({ won: false, seconds, record: false });
+      playSound('gameBlast');
+      setFields(next);
+      closing.current = true;
+      void sleep(longest + 500).then(() => setEnd({ won: false, seconds, record: false }));
     } else if (isWon(next)) {
       haptic('combo');
       const s = Math.max(1, Math.round((nowMs() - (started ?? nowMs())) / 1000));
       setFields(next.map((f) => (f.mine ? { ...f, flag: true } : f)));
-      setEnd({ won: true, seconds: s, record: submitResult(key, player, s, true) });
+      const record = submitResult(key, player, s, true);
+      closing.current = true;
+      void sleep(longest + 350).then(() => setEnd({ won: true, seconds: s, record }));
     } else {
-      playSound('gameSelect');
-      haptic('tap');
+      // a large area opens with a rising ripple instead of a single click
+      playSound(wave.size > 6 ? 'gameLine' : 'gameSelect', { pitch: wave.size > 6 ? 0.8 : 1 });
+      haptic(wave.size > 6 ? 'match' : 'tap');
       setFields(next);
     }
     setNow(nowMs());
   };
 
   const tap = (i: number) => {
-    if (!startedGame || end) return;
+    if (!startedGame || end || closing.current) return;
     const f = fields[i];
-    if (f.flag || f.open) return;
+    if (f.open) {
+      const next = openAround(fields, dims.w, dims.h, i);
+      if (next) return finish(fields, next, i, dims.w);
+      const ids = f.n ? neighbours(i, dims.w, dims.h).filter((j) => !fields[j].open && !fields[j].flag) : [];
+      if (ids.length) setNudge((cur) => ({ ids, n: (cur?.n ?? 0) + 1 }));
+      return;
+    }
+    if (f.flag) return;
     if (started === null) {
-      // the first tap is always safe: the mines are laid now
-      const laid = layMines(dims.w, dims.h, level.mines, i);
+      // the first tap is always safe: the mines are laid now, and never so that luck decides
+      const laid = laySolvable(dims.w, dims.h, level.mines, i);
       setGameDims(dims);
       setStarted(nowMs());
-      return finish(open(laid, dims.w, dims.h, i));
+      return finish(laid, open(laid, dims.w, dims.h, i), i, dims.w);
     }
-    finish(open(fields, dims.w, dims.h, i));
+    finish(fields, open(fields, dims.w, dims.h, i), i, dims.w);
   };
 
   const toggleFlag = (i: number) => {
-    if (!startedGame || end || fields[i].open || started === null) return;
+    if (!startedGame || end || closing.current || fields[i].open || started === null) return;
     playSound('gameWall');
     haptic('hit');
     setFields((cur) => cur.map((f, j) => (j === i ? { ...f, flag: !f.flag } : f)));
@@ -157,7 +200,8 @@ export function Minefield({ player, initialBoard }: { player: string; initialBoa
           {fields.map((f, i) => (
             <button
               key={i}
-              className={`mines-cell ${f.open ? 'open' : ''} ${f.open && f.mine ? 'mine' : ''} ${f.flag ? 'flag' : ''} n${f.n}`}
+              style={{ '--wait': `${delays.get(i) ?? 0}ms` } as CSSProperties}
+              className={`mines-cell ${nudge?.ids.includes(i) ? `look look-${nudge.n % 2}` : ''} ${f.open ? 'open' : ''} ${f.open && f.mine ? 'mine' : ''} ${f.flag ? 'flag' : ''} n${f.n}`}
               onPointerDown={(e) => {
                 if (e.button !== 0) return;
                 clearHold();
@@ -187,7 +231,7 @@ export function Minefield({ player, initialBoard }: { player: string; initialBoa
                   return;
                 }
                 hold.current = null;
-                if (mark) toggleFlag(i);
+                if (mark && !f.open) toggleFlag(i);
                 else tap(i);
               }}
               aria-label={f.open ? (f.mine ? '💣' : String(f.n)) : f.flag ? '⚑' : t('games.cell', { n: i + 1 })}

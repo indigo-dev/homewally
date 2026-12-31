@@ -1,4 +1,4 @@
-/* Mini Golf: 6 distinct courses with wooden walls, sand bunkers, water hazards, moving gates, and slingshot putting. */
+/* Mini golf: nine lanes with hedges, hills, slopes, jumps, sand, water and a windmill. Pull back at the ball to putt. */
 
 export const MG_W = 160;
 export const MG_H = 100;
@@ -26,10 +26,43 @@ export interface MovingGate {
   speed: number;
 }
 
+/** A round hill (`push` > 0 rolls the ball off) or a hollow (< 0 gathers it). Flat in the middle and at the edge. */
+export interface Hill {
+  x: number;
+  y: number;
+  r: number;
+  push: number;
+}
+
+/** A leaning piece of green that pulls the ball along (ax, ay). */
+export interface Slope extends Rect {
+  ax: number;
+  ay: number;
+}
+
+/** A jump: whoever is quick enough over its upper edge, in the direction it faces, takes off. */
+export interface Ramp extends Rect {
+  dir: 1 | -1;
+}
+
+/** Four sails turning over a gap in the wall; they knock the ball away. */
+export interface Windmill {
+  x: number;
+  y: number;
+  r: number;
+  speed: number;
+}
+
 export interface GolfCourse {
   par: number;
   tee: { x: number; y: number };
   hole: { x: number; y: number };
+  /** parts of the rectangle that do not belong to the lane: planted, and as solid as a wall */
+  cuts: readonly Rect[];
+  hills: readonly Hill[];
+  slopes?: readonly Slope[];
+  ramps?: readonly Ramp[];
+  mill?: Windmill;
   walls: readonly Rect[];
   sand: readonly Rect[];
   water: readonly Rect[];
@@ -40,128 +73,135 @@ export const MG_COURSE_LENGTHS = [3, 6, 9] as const;
 export type MinigolfLength = (typeof MG_COURSE_LENGTHS)[number];
 
 export const COURSES: readonly GolfCourse[] = [
-  // 1: Straight starter with a center blocker
+  // 1: one friendly hill in a straight lane
   {
     par: 2,
-    tee: { x: 24, y: 50 },
-    hole: { x: 136, y: 50 },
-    walls: [{ x: 78, y: 34, w: 6, h: 32 }],
+    tee: { x: 22, y: 50 },
+    hole: { x: 138, y: 50 },
+    cuts: [
+      { x: 6, y: 6, w: 148, h: 18 },
+      { x: 6, y: 76, w: 148, h: 18 },
+    ],
+    hills: [{ x: 80, y: 50, r: 22, push: 42 }],
+    walls: [],
     sand: [],
     water: [],
   },
-  // 2: L-bend wall bank shot
+  // 2: round the corner, where a hollow gathers the ball
   {
     par: 2,
-    tee: { x: 24, y: 76 },
-    hole: { x: 134, y: 26 },
-    walls: [
-      { x: 58, y: 6, w: 7, h: 52 },
-      { x: 96, y: 42, w: 7, h: 52 },
-    ],
-    sand: [{ x: 108, y: 68, w: 30, h: 18 }],
+    tee: { x: 24, y: 74 },
+    hole: { x: 130, y: 22 },
+    cuts: [{ x: 6, y: 6, w: 98, h: 46 }],
+    hills: [{ x: 129, y: 71, r: 21, push: -46 }],
+    walls: [],
+    sand: [{ x: 60, y: 82, w: 24, h: 10 }],
     water: [],
   },
-  // 3: Slalom + sand trap
+  // 3: jump over the brook, or take the long way over the bridge
   {
-    par: 3,
-    tee: { x: 22, y: 24 },
-    hole: { x: 136, y: 74 },
-    walls: [
-      { x: 48, y: 6, w: 7, h: 54 },
-      { x: 105, y: 40, w: 7, h: 54 },
-      { x: 120, y: 46, w: 34, h: 7 },
-    ],
-    sand: [
-      { x: 65, y: 22, w: 30, h: 20 },
-      { x: 65, y: 66, w: 28, h: 22 },
-    ],
-    water: [],
+    par: 2,
+    tee: { x: 20, y: 38 },
+    hole: { x: 134, y: 38 },
+    cuts: [{ x: 6, y: 6, w: 148, h: 10 }],
+    hills: [],
+    ramps: [{ x: 50, y: 27, w: 16, h: 22, dir: 1 }],
+    walls: [{ x: 116, y: 58, w: 38, h: 6 }],
+    sand: [],
+    water: [{ x: 70, y: 17, w: 22, h: 57 }],
   },
-  // 4: Bridge between two water ponds
+  // 4: the windmill
   {
     par: 3,
     tee: { x: 20, y: 50 },
     hole: { x: 138, y: 50 },
-    walls: [{ x: 114, y: 34, w: 6, h: 32 }],
-    sand: [],
-    water: [
-      { x: 54, y: 8, w: 46, h: 28 },
-      { x: 54, y: 64, w: 46, h: 28 },
+    cuts: [
+      { x: 72, y: 6, w: 16, h: 24 },
+      { x: 72, y: 70, w: 16, h: 24 },
     ],
-  },
-  // 5: Moving windmill gate
-  {
-    par: 3,
-    tee: { x: 22, y: 50 },
-    hole: { x: 138, y: 50 },
-    walls: [
-      { x: 76, y: 6, w: 6, h: 20 },
-      { x: 76, y: 74, w: 6, h: 20 },
+    hills: [{ x: 138, y: 50, r: 16, push: -26 }],
+    mill: { x: 80, y: 50, r: 17, speed: 1.15 },
+    walls: [],
+    sand: [
+      { x: 104, y: 10, w: 26, h: 16 },
+      { x: 104, y: 74, w: 26, h: 16 },
     ],
-    sand: [{ x: 100, y: 20, w: 20, h: 20 }],
     water: [],
-    gate: { cx: 79, cy: 50, spanY: 16, w: 5.5, h: 22, speed: 2.2 },
   },
-  // 6: Finale island
+  // 5: the leaning lane: aim high, it comes down by itself
+  {
+    par: 2,
+    tee: { x: 20, y: 34 },
+    hole: { x: 140, y: 44 },
+    cuts: [{ x: 6, y: 78, w: 148, h: 16 }],
+    hills: [],
+    slopes: [{ x: 42, y: 6, w: 74, h: 72, ax: 0, ay: 44 }],
+    walls: [{ x: 74, y: 26, w: 6, h: 18 }],
+    sand: [{ x: 50, y: 64, w: 60, h: 13 }],
+    water: [],
+  },
+  // 6: up through the S, past two hills
   {
     par: 3,
-    tee: { x: 20, y: 78 },
-    hole: { x: 134, y: 24 },
-    walls: [
-      { x: 46, y: 38, w: 7, h: 56 },
-      { x: 94, y: 6, w: 7, h: 48 },
+    tee: { x: 20, y: 76 },
+    hole: { x: 138, y: 24 },
+    cuts: [
+      { x: 6, y: 6, w: 48, h: 48 },
+      { x: 106, y: 46, w: 48, h: 48 },
     ],
-    sand: [{ x: 60, y: 18, w: 26, h: 22 }],
-    water: [{ x: 108, y: 58, w: 42, h: 32 }],
+    hills: [
+      { x: 72, y: 60, r: 17, push: 48 },
+      { x: 92, y: 32, r: 17, push: 48 },
+    ],
+    walls: [],
+    sand: [{ x: 84, y: 76, w: 20, h: 16 }],
+    water: [],
   },
-  // 7: Twin Ricochet Pillars
+  // 7: the hole is on top of the hill
   {
     par: 3,
-    tee: { x: 22, y: 50 },
-    hole: { x: 136, y: 50 },
-    walls: [
-      { x: 56, y: 20, w: 7, h: 26 },
-      { x: 56, y: 54, w: 7, h: 26 },
-      { x: 98, y: 32, w: 7, h: 36 },
+    tee: { x: 20, y: 50 },
+    hole: { x: 118, y: 50 },
+    cuts: [
+      { x: 40, y: 6, w: 26, h: 26 },
+      { x: 40, y: 68, w: 26, h: 26 },
     ],
+    hills: [{ x: 118, y: 50, r: 32, push: 46 }],
+    walls: [],
     sand: [
-      { x: 112, y: 14, w: 26, h: 16 },
-      { x: 112, y: 70, w: 26, h: 16 },
+      { x: 136, y: 10, w: 16, h: 18 },
+      { x: 136, y: 72, w: 16, h: 18 },
     ],
-    water: [{ x: 72, y: 40, w: 16, h: 20 }],
+    water: [],
   },
-  // 8: Narrow Canal & Moving Gate
+  // 8: jump, then through the sliding gate
+  {
+    par: 3,
+    tee: { x: 20, y: 28 },
+    hole: { x: 138, y: 72 },
+    cuts: [{ x: 6, y: 52, w: 42, h: 42 }],
+    hills: [{ x: 138, y: 72, r: 15, push: -24 }],
+    ramps: [{ x: 42, y: 17, w: 14, h: 22, dir: 1 }],
+    walls: [{ x: 108, y: 6, w: 6, h: 38 }],
+    sand: [{ x: 122, y: 10, w: 28, h: 18 }],
+    water: [{ x: 60, y: 6, w: 20, h: 52 }],
+    gate: { cx: 111, cy: 69, spanY: 14, w: 5.5, h: 20, speed: 1.9 },
+  },
+  // 9: windmill below, volcano above
   {
     par: 4,
-    tee: { x: 20, y: 24 },
-    hole: { x: 138, y: 76 },
-    walls: [
-      { x: 44, y: 46, w: 42, h: 7 },
-      { x: 100, y: 6, w: 6, h: 30 },
+    tee: { x: 18, y: 74 },
+    hole: { x: 130, y: 30 },
+    cuts: [{ x: 6, y: 6, w: 82, h: 48 }],
+    hills: [
+      { x: 130, y: 30, r: 23, push: 44 },
+      { x: 130, y: 76, r: 17, push: -30 },
     ],
-    sand: [{ x: 22, y: 64, w: 30, h: 22 }],
-    water: [
-      { x: 58, y: 6, w: 30, h: 26 },
-      { x: 106, y: 6, w: 44, h: 26 },
-    ],
-    gate: { cx: 103, cy: 64, spanY: 16, w: 5.5, h: 20, speed: 2.8 },
-  },
-  // 9: Grand Championship Loop
-  {
-    par: 4,
-    tee: { x: 22, y: 78 },
-    hole: { x: 136, y: 78 },
-    walls: [
-      { x: 74, y: 46, w: 12, h: 48 },
-      { x: 44, y: 6, w: 6, h: 42 },
-      { x: 110, y: 6, w: 6, h: 42 },
-    ],
-    sand: [
-      { x: 64, y: 14, w: 32, h: 18 },
-      { x: 20, y: 24, w: 16, h: 26 },
-    ],
-    water: [{ x: 122, y: 24, w: 26, h: 30 }],
-    gate: { cx: 80, cy: 38, spanY: 8, w: 18, h: 5, speed: 2.5 },
+    slopes: [{ x: 26, y: 54, w: 22, h: 40, ax: -22, ay: 0 }],
+    mill: { x: 74, y: 74, r: 16, speed: -1.25 },
+    walls: [],
+    sand: [{ x: 90, y: 8, w: 12, h: 22 }],
+    water: [],
   },
 ];
 
@@ -174,6 +214,11 @@ export interface GolfBallState {
   lastY: number;
   sunk: boolean;
   holeStrokes: number;
+  /** height above the green, and how fast it climbs */
+  z?: number;
+  vz?: number;
+  /** running round the rim before it drops */
+  rim?: { angle: number; spin: number; age: number; dur: number };
 }
 
 export interface GolfMatch {
@@ -183,9 +228,28 @@ export interface GolfMatch {
   totals: [number, number];
   time: number;
   moving: boolean;
+  /** how long this shot has rolled, and how long it has been as good as lying */
+  rolling?: number;
+  idle?: number;
 }
 
-export type GolfEvent = { type: 'wall' | 'water' | 'cup'; x: number; y: number; side: 0 | 1; strokes?: number };
+export type GolfEvent = {
+  type: 'wall' | 'water' | 'cup' | 'rim' | 'jump' | 'land' | 'mill';
+  x: number;
+  y: number;
+  side: 0 | 1;
+  strokes?: number;
+};
+
+const RAMP_PULL = 40;
+const GRAVITY = 130;
+/** slower than this over the edge of the ramp, the ball just rolls on */
+const TAKE_OFF = 55;
+const LIFT = 0.33;
+/** faster than this the ball shoots over the hole */
+const CUP_SPEED = 76;
+/** no shot lasts for ever, whatever sails and slopes may do with it */
+const MAX_ROLL = 10;
 
 const clamp = (v: number, lo: number, hi: number) => Math.min(hi, Math.max(lo, v));
 
@@ -198,11 +262,41 @@ export function gateRect(gate: MovingGate, time: number): Rect {
   return { x: gate.cx - gate.w / 2, y: cy - gate.h / 2, w: gate.w, h: gate.h };
 }
 
+/** The four sails at a moment, as lines from the hub outwards. */
+export function millBlades(mill: Windmill, time: number): { x: number; y: number }[] {
+  return [0, 1, 2, 3].map((i) => {
+    const a = time * mill.speed + (i * Math.PI) / 2;
+    return { x: mill.x + Math.cos(a) * mill.r, y: mill.y + Math.sin(a) * mill.r };
+  });
+}
+
+/** Which way does the green pull here? */
+export function pullAt(course: GolfCourse, x: number, y: number): { ax: number; ay: number } {
+  let ax = 0;
+  let ay = 0;
+  for (const h of course.hills) {
+    const dx = x - h.x;
+    const dy = y - h.y;
+    const d = Math.hypot(dx, dy);
+    if (d >= h.r || d < 0.001) continue;
+    const a = h.push * Math.sin((Math.PI * d) / h.r);
+    ax += (a * dx) / d;
+    ay += (a * dy) / d;
+  }
+  for (const s of course.slopes ?? [])
+    if (rectContains(s, x, y)) {
+      ax += s.ax;
+      ay += s.ay;
+    }
+  for (const r of course.ramps ?? []) if (rectContains(r, x, y)) ax -= r.dir * RAMP_PULL;
+  return { ax, ay };
+}
+
 function holeStartBalls(course: GolfCourse): [GolfBallState, GolfBallState] {
-  return [
-    { x: course.tee.x, y: course.tee.y - 3.5, vx: 0, vy: 0, lastX: course.tee.x, lastY: course.tee.y - 3.5, sunk: false, holeStrokes: 0 },
-    { x: course.tee.x, y: course.tee.y + 3.5, vx: 0, vy: 0, lastX: course.tee.x, lastY: course.tee.y + 3.5, sunk: false, holeStrokes: 0 },
-  ];
+  return [-3.5, 3.5].map((dy) => {
+    const y = course.tee.y + dy;
+    return { x: course.tee.x, y, vx: 0, vy: 0, lastX: course.tee.x, lastY: y, sunk: false, holeStrokes: 0 };
+  }) as [GolfBallState, GolfBallState];
 }
 
 export function newGolfMatch(): GolfMatch {
@@ -283,13 +377,36 @@ export function stepMinigolf(
   const balls: [GolfBallState, GolfBallState] = [{ ...m.balls[0] }, { ...m.balls[1] }];
   const totals: [number, number] = [...m.totals];
   const active = balls[m.turn];
-  const allWalls = course.gate ? [...course.walls, gateRect(course.gate, nextTime)] : course.walls;
+  const allWalls = [...course.walls, ...course.cuts, ...(course.gate ? [gateRect(course.gate, nextTime)] : [])];
+  const { mill } = course;
+  const blades = mill ? millBlades(mill, nextTime) : [];
+  let milled = false;
 
   const substeps = 4;
   const subDt = dt / substeps;
 
   for (let s = 0; s < substeps; s++) {
     if (active.sunk) break;
+
+    if (active.rim) {
+      const rim = { ...active.rim, age: active.rim.age + subDt };
+      const p = Math.min(1, rim.age / rim.dur);
+      rim.angle += rim.spin * subDt;
+      const r = MG_HOLE_R * 0.92 * (1 - p * p * 0.75);
+      active.rim = rim;
+      active.x = course.hole.x + Math.cos(rim.angle) * r;
+      active.y = course.hole.y + Math.sin(rim.angle) * r;
+      if (p >= 1) {
+        active.x = course.hole.x;
+        active.y = course.hole.y;
+        active.rim = undefined;
+        active.sunk = true;
+        events.push({ type: 'cup', x: active.x, y: active.y, side: m.turn, strokes: active.holeStrokes });
+      }
+      continue;
+    }
+
+    const beforeX = active.x;
     active.x += active.vx * subDt;
     active.y += active.vy * subDt;
 
@@ -314,10 +431,54 @@ export function stepMinigolf(
       events.push({ type: 'wall', x: active.x, y: active.y, side: m.turn });
     }
 
+    if (active.z !== undefined) {
+      // in the air: nothing on the green can touch it
+      active.vz = (active.vz ?? 0) - GRAVITY * subDt;
+      active.z += active.vz * subDt;
+      if (active.z > 0) continue;
+      active.z = undefined;
+      active.vz = undefined;
+      events.push({ type: 'land', x: active.x, y: active.y, side: m.turn });
+    }
+    for (const r of course.ramps ?? []) {
+      const lip = r.dir > 0 ? r.x + r.w : r.x;
+      const over = r.dir > 0 ? beforeX <= lip && active.x > lip : beforeX >= lip && active.x < lip;
+      if (!over || active.y < r.y || active.y > r.y + r.h || active.vx * r.dir < TAKE_OFF) continue;
+      active.z = 0.01;
+      active.vz = active.vx * r.dir * LIFT;
+      events.push({ type: 'jump', x: active.x, y: active.y, side: m.turn });
+    }
+    if (active.z !== undefined) continue;
+
     // Internal obstacles
     for (const w of allWalls) {
       if (bounceRect(active, w)) events.push({ type: 'wall', x: active.x, y: active.y, side: m.turn });
     }
+
+    if (mill)
+      for (const tip of blades) {
+        const bx = tip.x - mill.x;
+        const by = tip.y - mill.y;
+        const along = clamp(((active.x - mill.x) * bx + (active.y - mill.y) * by) / (mill.r * mill.r), 0, 1);
+        const dx = active.x - (mill.x + bx * along);
+        const dy = active.y - (mill.y + by * along);
+        const d = Math.hypot(dx, dy);
+        const reach = MG_BALL_R + 0.8;
+        if (d >= reach || d < 0.001) continue;
+        const nx = dx / d;
+        const ny = dy / d;
+        active.x += nx * (reach - d);
+        active.y += ny * (reach - d);
+        // the sail itself moves: it gives its speed to the ball
+        const wx = -by * along * mill.speed;
+        const wy = bx * along * mill.speed;
+        const rel = (active.vx - wx) * nx + (active.vy - wy) * ny;
+        if (rel >= 0) continue;
+        active.vx -= 1.75 * rel * nx;
+        active.vy -= 1.75 * rel * ny;
+        if (!milled && rel < -8) events.push({ type: 'mill', x: active.x, y: active.y, side: m.turn });
+        milled = true;
+      }
 
     // Water hazard check
     if (course.water.some((pool) => rectContains(pool, active.x, active.y))) {
@@ -335,19 +496,25 @@ export function stepMinigolf(
     const dHole = Math.hypot(active.x - course.hole.x, active.y - course.hole.y);
     const speed = Math.hypot(active.vx, active.vy);
     if (dHole <= MG_HOLE_R) {
-      if (speed <= 76) {
-        active.x = course.hole.x;
-        active.y = course.hole.y;
+      if (speed <= CUP_SPEED) {
+        // straight and gentle drops at once, quick and off the middle runs round the rim first
+        const angle = dHole > 0.01 ? Math.atan2(active.y - course.hole.y, active.x - course.hole.x) : 0;
+        const across = dHole > 0.01 ? (Math.cos(angle) * active.vy - Math.sin(angle) * active.vx) / Math.max(1, speed) : 0;
+        const verve = clamp(speed / CUP_SPEED, 0, 1) * Math.min(1, Math.abs(across) * 1.6);
+        active.rim = { angle, spin: Math.sign(across || 1) * (9 + 8 * verve), age: 0, dur: 0.14 + 0.85 * verve };
         active.vx = 0;
         active.vy = 0;
-        active.sunk = true;
-        events.push({ type: 'cup', x: course.hole.x, y: course.hole.y, side: m.turn, strokes: active.holeStrokes });
-        break;
+        if (verve > 0.25) events.push({ type: 'rim', x: course.hole.x, y: course.hole.y, side: m.turn });
+        continue;
       }
       // Lip out deflects slightly if moving too quickly
       active.vx *= 0.88;
       active.vy *= 0.88;
     }
+
+    const pull = pullAt(course, active.x, active.y);
+    active.vx += pull.ax * subDt;
+    active.vy += pull.ay * subDt;
 
     // Grass vs sand friction
     const inSand = course.sand.some((bunker) => rectContains(bunker, active.x, active.y));
@@ -357,10 +524,16 @@ export function stepMinigolf(
   }
 
   const speedAfter = Math.hypot(active.vx, active.vy);
-  const stopped = active.sunk || speedAfter < MG_STOP_SPEED;
+  const { ax, ay } = pullAt(course, active.x, active.y);
+  const held = !!active.rim || active.z !== undefined;
+  // on a slope it may stand still for a moment and roll back; within reach of the sails it is not over yet
+  const uneasy = Math.hypot(ax, ay) > 2 || (!!mill && Math.hypot(active.x - mill.x, active.y - mill.y) < mill.r + MG_BALL_R + 1);
+  const idle = speedAfter < 5 ? (m.idle ?? 0) + dt : 0;
+  const rolling = (m.rolling ?? 0) + dt;
+  const stopped = active.sunk || (!held && (rolling > MAX_ROLL || (speedAfter < MG_STOP_SPEED && (!uneasy || idle > (mill ? 2 : 0.6)))));
   if (!stopped) {
     return {
-      match: { ...m, balls, totals, time: nextTime, moving: true },
+      match: { ...m, balls, totals, time: nextTime, moving: true, rolling, idle },
       events,
       holeComplete: false,
       matchComplete: false,
@@ -407,7 +580,7 @@ export function stepMinigolf(
 
   const nextTurn: 0 | 1 = duo ? (m.turn === 0 ? (balls[1].sunk ? 0 : 1) : balls[0].sunk ? 1 : 0) : 0;
   return {
-    match: { ...m, balls, totals, turn: nextTurn, time: nextTime, moving: false },
+    match: { ...m, balls, totals, turn: nextTurn, time: nextTime, moving: false, rolling: 0, idle: 0 },
     events,
     holeComplete: false,
     matchComplete: false,

@@ -15,7 +15,6 @@ import {
   MG_H,
   MG_HOLE_R,
   MG_MAX_PULL,
-  MG_RAIL,
   MG_W,
   gateRect,
   newGolfMatch,
@@ -27,6 +26,7 @@ import {
 import { MINIGOLF_THEMES, submitResult, updateGamesThemes, useGamesThemes, useRecords, type MinigolfTheme } from './store';
 import { GameStart, GameThemePicker, Result, type ResultStat } from './shared';
 import { canvasScale, releaseCanvas } from './canvas';
+import { MINIGOLF_VISUALS, paintGround, paintMill, type MinigolfVisual } from './minigolfArt';
 
 const MINIGOLF_THEME_SWATCHES: Record<MinigolfTheme, [string, string]> = {
   modern: ['#10b981', '#1e293b'],
@@ -45,65 +45,13 @@ interface Ring {
   dur: number;
 }
 
-interface MinigolfVisual {
-  frame: [string, string];
-  turf: [string, string, string];
-  bumper: string;
-  bumperStroke: string;
-  gate: string;
-  gateStroke: string;
-  flag: string;
-  material: MinigolfTheme;
-}
-
-const MINIGOLF_VISUALS: Record<MinigolfTheme, MinigolfVisual> = {
-  modern: {
-    frame: ['#1e293b', '#0f172a'],
-    turf: ['#10b981', '#059669', '#047857'],
-    bumper: '#334155',
-    bumperStroke: 'rgba(255,255,255,0.32)',
-    gate: '#f97316',
-    gateStroke: '#fed7aa',
-    flag: '#fb7185',
-    material: 'modern',
-  },
-  club: {
-    frame: ['#14532d', '#052e16'],
-    turf: ['#22c55e', '#16a34a', '#15803d'],
-    bumper: '#e2e8f0',
-    bumperStroke: '#64748b',
-    gate: '#ef4444',
-    gateStroke: '#fecaca',
-    flag: '#ef4444',
-    material: 'club',
-  },
-  dune: {
-    frame: ['#44403c', '#292524'],
-    turf: ['#84cc16', '#65a30d', '#4d7c0f'],
-    bumper: '#78716c',
-    bumperStroke: 'rgba(254,243,199,0.45)',
-    gate: '#f59e0b',
-    gateStroke: '#fef08a',
-    flag: '#f97316',
-    material: 'dune',
-  },
-  night: {
-    frame: ['#0b1224', '#020617'],
-    turf: ['#0f172a', '#0a1026', '#050816'],
-    bumper: '#06b6d4',
-    bumperStroke: '#67e8f9',
-    gate: '#ec4899',
-    gateStroke: '#fbcfe8',
-    flag: '#22d3ee',
-    material: 'night',
-  },
-};
-
-/** Modern Mini Golf course (3 / 6 / 9 holes) with slingshot putting, sand traps, water hazards, and moving gates. */
+/** Mini golf over 3, 6 or 9 lanes: pull back at the ball, over hills, jumps and past the windmill. */
 export function Minigolf({ player, initialBoard }: { player: string; initialBoard?: string }) {
   const [started, setStarted] = useState(false);
   const [mode, setMode] = useState<Mode>(initialBoard === 'duo' ? 'duo' : 'solo');
-  const [courseLength, setCourseLength] = useState<MinigolfLength>(initialBoard === 'minigolf:9' ? 9 : initialBoard === 'minigolf' ? 6 : 3);
+  const [courseLength, setCourseLength] = useState<MinigolfLength>(
+    initialBoard === 'minigolf2:9' ? 9 : initialBoard === 'minigolf2:6' ? 6 : 3,
+  );
   const [over, setOver] = useState<{
     won: boolean;
     title?: string;
@@ -124,6 +72,8 @@ export function Minigolf({ player, initialBoard }: { player: string; initialBoar
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const matchRef = useRef<GolfMatch>(newGolfMatch());
   const dragRef = useRef<{ pointerId: number; x: number; y: number; rect: DOMRect } | null>(null);
+  const aimRef = useRef<{ x: number; y: number } | null>(null);
+  const groundRef = useRef<{ key: string; canvas?: HTMLCanvasElement }>({ key: '' });
   const fxRef = useRef<{ rings: Ring[]; trail: { x: number; y: number }[]; banner: { text: string; age: number } | null }>({
     rings: [],
     trail: [],
@@ -135,7 +85,7 @@ export function Minigolf({ player, initialBoard }: { player: string; initialBoar
     font: 'system-ui, sans-serif',
   });
   const records = useRecords();
-  const recordKey = courseLength === 6 ? 'minigolf' : `minigolf:${courseLength}`;
+  const recordKey = `minigolf2:${courseLength}`;
   const best = records[recordKey]?.[player];
 
   const paused = useRound(started, !!over);
@@ -162,7 +112,12 @@ export function Minigolf({ player, initialBoard }: { player: string; initialBoar
 
   useEffect(() => {
     const element = canvasRef.current;
-    return () => releaseCanvas(element);
+    const ground = groundRef.current;
+    return () => {
+      releaseCanvas(element);
+      releaseCanvas(ground.canvas ?? null);
+      ground.key = '';
+    };
   }, []);
 
   const geometry = () => {
@@ -184,7 +139,9 @@ export function Minigolf({ player, initialBoard }: { player: string; initialBoar
     const { s, ox, oy } = geometry();
     const m = matchRef.current;
     const course = COURSES[m.holeIndex];
-    const drag = dragRef.current;
+    const aim = aimRef.current;
+    const lying = m.balls[m.turn];
+    const drag = dragRef.current ?? (aim ? { x: lying.x + aim.x, y: lying.y + aim.y } : null);
     const fx = fxRef.current;
 
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
@@ -192,112 +149,21 @@ export function Minigolf({ player, initialBoard }: { player: string; initialBoar
     ctx.translate(ox, oy);
     ctx.scale(s, s);
 
-    // Modern architectural border (no traditional brown wood)
-    const frameGrad = ctx.createLinearGradient(0, 0, MG_W, MG_H);
-    frameGrad.addColorStop(0, th.frame[0]);
-    frameGrad.addColorStop(1, th.frame[1]);
-    ctx.fillStyle = frameGrad;
-    ctx.beginPath();
-    ctx.roundRect(0, 0, MG_W, MG_H, 7);
-    ctx.fill();
-    ctx.strokeStyle = 'rgba(255,255,255,0.12)';
-    ctx.lineWidth = 0.6;
-    ctx.stroke();
-
-    // Fresh modern putting surface
-    const turfGrad = ctx.createLinearGradient(MG_RAIL, MG_RAIL, MG_W - MG_RAIL, MG_H - MG_RAIL);
-    turfGrad.addColorStop(0, th.turf[0]);
-    turfGrad.addColorStop(0.55, th.turf[1]);
-    turfGrad.addColorStop(1, th.turf[2]);
-    ctx.fillStyle = turfGrad;
-    ctx.beginPath();
-    ctx.roundRect(MG_RAIL, MG_RAIL, MG_W - MG_RAIL * 2, MG_H - MG_RAIL * 2, 4);
-    ctx.fill();
-
-    // Subtle surface texture: cyber grid for neon night, mown strips for club, dot matrix otherwise
-    if (th.material === 'night') {
-      ctx.strokeStyle = 'rgba(34, 211, 238, 0.1)';
-      ctx.lineWidth = 0.35;
-      for (let gx = MG_RAIL + 10; gx < MG_W - MG_RAIL; gx += 10) {
-        ctx.beginPath();
-        ctx.moveTo(gx, MG_RAIL);
-        ctx.lineTo(gx, MG_H - MG_RAIL);
-        ctx.stroke();
+    const ground = groundRef.current;
+    const wanted = `${m.holeIndex}|${th.material}|${cw}x${ch}`;
+    if (ground.key !== wanted) {
+      // hills and hedges stand still: painted once per lane, not sixty times a second
+      ground.canvas ??= document.createElement('canvas');
+      ground.canvas.width = Math.max(1, Math.round(MG_W * s * dpr));
+      ground.canvas.height = Math.max(1, Math.round(MG_H * s * dpr));
+      const g = ground.canvas.getContext('2d');
+      if (g) {
+        g.scale(s * dpr, s * dpr);
+        paintGround(g, course, th);
+        ground.key = wanted;
       }
-      for (let gy = MG_RAIL + 10; gy < MG_H - MG_RAIL; gy += 10) {
-        ctx.beginPath();
-        ctx.moveTo(MG_RAIL, gy);
-        ctx.lineTo(MG_W - MG_RAIL, gy);
-        ctx.stroke();
-      }
-      ctx.strokeStyle = 'rgba(34, 211, 238, 0.32)';
-      ctx.lineWidth = 1.4;
-      ctx.beginPath();
-      ctx.roundRect(MG_RAIL, MG_RAIL, MG_W - MG_RAIL * 2, MG_H - MG_RAIL * 2, 4);
-      ctx.stroke();
-    } else if (th.material === 'club') {
-      ctx.fillStyle = 'rgba(255, 255, 255, 0.06)';
-      for (let sx = MG_RAIL; sx < MG_W - MG_RAIL; sx += 16) {
-        ctx.fillRect(sx, MG_RAIL, Math.min(8, MG_W - MG_RAIL - sx), MG_H - MG_RAIL * 2);
-      }
-    } else {
-      ctx.fillStyle = 'rgba(255,255,255,0.08)';
-      ctx.beginPath();
-      for (let gx = MG_RAIL + 8; gx < MG_W - MG_RAIL; gx += 12) {
-        for (let gy = MG_RAIL + 8; gy < MG_H - MG_RAIL; gy += 12) {
-          ctx.moveTo(gx + 0.45, gy);
-          ctx.arc(gx, gy, 0.45, 0, Math.PI * 2);
-        }
-      }
-      ctx.fill();
     }
-    ctx.strokeStyle = th.material === 'night' ? 'rgba(103, 232, 249, 0.7)' : 'rgba(255,255,255,0.22)';
-    ctx.lineWidth = 0.55;
-    ctx.beginPath();
-    ctx.roundRect(MG_RAIL, MG_RAIL, MG_W - MG_RAIL * 2, MG_H - MG_RAIL * 2, 4);
-    ctx.stroke();
-
-    // Sculpted warm travertine sand bunkers
-    for (const b of course.sand) {
-      ctx.fillStyle = 'rgba(0,0,0,0.12)';
-      ctx.beginPath();
-      ctx.roundRect(b.x + 0.5, b.y + 0.7, b.w, b.h, 5);
-      ctx.fill();
-
-      const sandGrad = ctx.createLinearGradient(b.x, b.y, b.x, b.y + b.h);
-      sandGrad.addColorStop(0, '#fef3c7');
-      sandGrad.addColorStop(1, '#fde68a');
-      ctx.fillStyle = sandGrad;
-      ctx.beginPath();
-      ctx.roundRect(b.x, b.y, b.w, b.h, 5);
-      ctx.fill();
-      ctx.strokeStyle = 'rgba(245, 158, 11, 0.55)';
-      ctx.lineWidth = 0.6;
-      ctx.stroke();
-    }
-
-    // Translucent azure water lagoons with clean shoreline highlight
-    for (const w of course.water) {
-      const waterGrad = ctx.createLinearGradient(w.x, w.y, w.x + w.w, w.y + w.h);
-      waterGrad.addColorStop(0, '#38bdf8');
-      waterGrad.addColorStop(1, '#0284c7');
-      ctx.fillStyle = waterGrad;
-      ctx.beginPath();
-      ctx.roundRect(w.x, w.y, w.w, w.h, 5);
-      ctx.fill();
-      ctx.strokeStyle = 'rgba(224, 242, 254, 0.75)';
-      ctx.lineWidth = 0.65;
-      ctx.stroke();
-
-      ctx.strokeStyle = 'rgba(255,255,255,0.25)';
-      ctx.lineWidth = 0.5;
-      ctx.beginPath();
-      ctx.moveTo(w.x + 4, w.y + w.h * 0.38);
-      ctx.quadraticCurveTo(w.x + w.w * 0.5, w.y + w.h * 0.25, w.x + w.w - 4, w.y + w.h * 0.38);
-      ctx.moveTo(w.x + 5, w.y + w.h * 0.68);
-      ctx.quadraticCurveTo(w.x + w.w * 0.5, w.y + w.h * 0.55, w.x + w.w - 5, w.y + w.h * 0.68);
-      ctx.stroke();
-    }
+    if (ground.canvas) ctx.drawImage(ground.canvas, 0, 0, MG_W, MG_H);
 
     // Moving gate slide track
     if (course.gate) {
@@ -347,6 +213,8 @@ export function Minigolf({ player, initialBoard }: { player: string; initialBoar
     if (gateR) {
       drawBlock(gateR.x, gateR.y, gateR.w, gateR.h, th.gate, th.gateStroke);
     }
+
+    if (course.mill) paintMill(ctx, course.mill, m.time, th);
 
     // Sleek modern tee pad
     ctx.fillStyle = 'rgba(255,255,255,0.18)';
@@ -410,16 +278,25 @@ export function Minigolf({ player, initialBoard }: { player: string; initialBoar
     for (let idx = 0; idx < count; idx++) {
       const b = m.balls[idx];
       if (b.sunk) continue;
-      ctx.fillStyle = 'rgba(0,0,0,0.25)';
-      ctx.beginPath();
-      ctx.arc(b.x + 0.5, b.y + 0.6, MG_BALL_R, 0, Math.PI * 2);
-      ctx.fill();
-
+      // in the air the ball grows and its shadow falls behind; at the rim it leans into the hole
+      const z = b.z ?? 0;
+      const sunkBy = b.rim ? Math.min(1, b.rim.age / b.rim.dur) : 0;
+      const r = MG_BALL_R * (1 + z * 0.05) * (1 - sunkBy * 0.35);
+      if (!b.rim) {
+        ctx.fillStyle = `rgba(0,0,0,${0.25 - Math.min(0.12, z * 0.012)})`;
+        ctx.beginPath();
+        ctx.arc(b.x + 0.5 + z * 0.35, b.y + 0.6 + z * 0.7, MG_BALL_R * (1 + z * 0.02), 0, Math.PI * 2);
+        ctx.fill();
+      }
       const ballColor = idx === 0 ? '#ffffff' : '#38bdf8';
       ctx.fillStyle = ballColor;
       ctx.beginPath();
-      ctx.arc(b.x, b.y, MG_BALL_R, 0, Math.PI * 2);
+      ctx.arc(b.x, b.y - z * 0.25, r, 0, Math.PI * 2);
       ctx.fill();
+      if (sunkBy > 0) {
+        ctx.fillStyle = `rgba(2, 6, 23, ${sunkBy * 0.55})`;
+        ctx.fill();
+      }
       if (mode === 'duo') {
         ctx.strokeStyle = idx === 0 ? '#fb923c' : '#0284c7';
         ctx.lineWidth = 0.8;
@@ -538,6 +415,11 @@ export function Minigolf({ player, initialBoard }: { player: string; initialBoar
           fx.trail.length = 0;
         }
 
+        // round the rim: ticking faster and higher until it drops
+        const rolling = res.match.balls[matchRef.current.turn].rim;
+        if (rolling && Math.floor(rolling.age / 0.11) !== Math.floor((rolling.age - dt) / 0.11))
+          playSound('gameSelect', { pitch: 1.1 + (rolling.age / rolling.dur) * 0.6 });
+
         let playedWall = false;
         for (const ev of res.events) {
           if (ev.type === 'wall') {
@@ -546,6 +428,16 @@ export function Minigolf({ player, initialBoard }: { player: string; initialBoar
               playSound('gameWall');
               haptic('tap');
             }
+          } else if (ev.type === 'jump') {
+            playSound('gameSplit', { pitch: 0.9 });
+            haptic('tap');
+          } else if (ev.type === 'land') {
+            if (!reduced) fx.rings.push({ x: ev.x, y: ev.y, color: '#ffffff', age: 0, dur: 0.25 });
+            playSound('gameWall', { pitch: 0.7 });
+            haptic('hit');
+          } else if (ev.type === 'mill') {
+            playSound('gameHit', { pitch: 0.75 });
+            haptic('hit');
           } else if (ev.type === 'water') {
             if (!reduced) fx.rings.push({ x: ev.x, y: ev.y, color: '#7dd3fc', age: 0, dur: 0.35 });
             playSound('gameSplash');
@@ -742,6 +634,9 @@ export function Minigolf({ player, initialBoard }: { player: string; initialBoar
           {!over && (
             <AimControls
               maxPull={MG_MAX_PULL}
+              onAim={(pull) => {
+                aimRef.current = pull;
+              }}
               onShoot={(dx, dy) => {
                 const m = matchRef.current;
                 const b = m.balls[m.turn];

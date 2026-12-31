@@ -906,9 +906,9 @@ export function buildPreviewDashData(members: Member[], lang: string): DashData 
   const previewGames = {
     members,
     records: {
-      [`gems@${monthKey(now)}`]: { [kidA.id]: 1420, [kidB.id]: 1180, [adultA.id]: 940 },
+      [`gems2@${monthKey(now)}`]: { [kidA.id]: 1420, [kidB.id]: 1180, [adultA.id]: 940 },
       [`mines:easy@${monthKey(now)}`]: { [adultA.id]: 34, [kidA.id]: 48 },
-      [`tiles:easy@${monthKey(now)}`]: { [kidB.id]: 29, [kidA.id]: 35 },
+      [`tiles2:easy@${monthKey(now)}`]: { [kidB.id]: 29, [kidA.id]: 35 },
     },
   };
 

@@ -1,10 +1,11 @@
-import { useDuelNames, useRound } from './round';
+import { litColor, useDuelColors, useDuelNames, useRound } from './round';
 import { useLiveScore } from './live';
 import { RoundButton } from './RoundButton';
 import { AimControls } from './AimControls';
 import { useEffect, useRef, useState, type PointerEvent as RPointerEvent } from 'react';
 import { OptionGroup } from '../components/OptionGroup';
 import { t } from '../i18n';
+import { personSegmentColors } from '../lib/colors';
 import { useSize } from '../lib/hooks';
 import { playSound } from '../lib/sounds';
 import { haptic } from '../lib/haptics';
@@ -92,6 +93,14 @@ interface Puff {
   r: number;
 }
 
+interface Path {
+  points: { x: number; y: number }[];
+  pull?: { x: number; y: number };
+}
+const noPath = (): Path => ({ points: [] });
+/** beside both launchers, out of the line of fire */
+const FLAG_X = [6, ROCKET_W - 6];
+
 const STARS = Array.from({ length: 24 }, (_, i) => ({
   x: ((i * 37 + 11) % 154) + 3,
   y: ((i * 23 + 7) % 42) + 4,
@@ -123,6 +132,10 @@ export function RocketDuel({ player, initialBoard }: { player: string; initialBo
     explosions: [],
     shake: 0,
   });
+  const aimRef = useRef<{ x: number; y: number } | null>(null);
+  /** the way of the last shot of each side, to correct the next one by */
+  const pathsRef = useRef<{ left: Path; right: Path }>({ left: noPath(), right: noPath() });
+  const clockRef = useRef(0);
   const aiTimerRef = useRef<number | undefined>(undefined);
   const themes = useGamesThemes();
   const themeRef = useRef<RocketTheme>(themes.rockets);
@@ -131,6 +144,11 @@ export function RocketDuel({ player, initialBoard }: { player: string; initialBo
 
   const paused = useRound(started, !!over);
   const names = useDuelNames();
+  const [leftMember = '#fb923c', rightMember = '#0ea5e9'] = useDuelColors(mode === 'solo');
+  const sky = BATTLEGROUND_THEMES[themes.rockets].sky[1];
+  const leftColor = litColor(leftMember, sky);
+  const rightColor = litColor(rightMember, sky);
+  const chip = personSegmentColors(hud.turn === 'left' ? leftMember : rightMember);
   // every hit is a part of the next win
   const hits = over ? 0 : 1 - Math.max(0, hud.hp[1]) / rocketStageSpec(stage).enemyHp;
   useLiveScore(started && mode === 'solo' ? 'rockets' : null, wins + Math.max(0, hits));
@@ -187,7 +205,9 @@ export function RocketDuel({ player, initialBoard }: { player: string; initialBo
     const { s, ox, oy } = geometry();
     const m = matchRef.current;
     const fx = fxRef.current;
-    const drag = dragRef.current;
+    const aim = aimRef.current;
+    const from = playerPos(m.terrain, m.turn);
+    const drag = dragRef.current ?? (aim && { anchorX: from.x, anchorY: from.y, x: from.x + aim.x, y: from.y + aim.y });
 
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
     ctx.clearRect(0, 0, size.width, size.height);
@@ -278,6 +298,61 @@ export function RocketDuel({ player, initialBoard }: { player: string; initialBo
     }
     ctx.stroke();
 
+    // Flags tell the wind: limp when calm, flat out and fluttering in a storm
+    const wind = m.wind;
+    const blow = Math.min(1, Math.abs(wind) / 11);
+    const way = wind < 0 ? -1 : 1;
+    for (const fx0 of FLAG_X) {
+      const gy = groundYAt(m.terrain, fx0);
+      const top = gy - 15;
+      ctx.strokeStyle = '#e2e8f0';
+      ctx.lineWidth = 0.6;
+      ctx.lineCap = 'round';
+      ctx.beginPath();
+      ctx.moveTo(fx0, gy + 1);
+      ctx.lineTo(fx0, top);
+      ctx.stroke();
+      const hang = (1 - blow) * 1.35;
+      const cloth = (offset: number) =>
+        Array.from({ length: 6 }, (_, i) => {
+          const u = i / 5;
+          const wave = Math.sin(clockRef.current * (4 + blow * 9) - u * 5) * u * (0.35 + blow * 0.8);
+          return [fx0 + way * Math.cos(hang) * u * 9.5, top + offset * (1 - u * 0.25) + Math.sin(hang) * u * 8 + wave] as const;
+        });
+      ctx.fillStyle = '#f43f5e';
+      ctx.beginPath();
+      cloth(0).forEach(([x, y], i) => (i ? ctx.lineTo(x, y) : ctx.moveTo(x, y)));
+      cloth(4.6)
+        .reverse()
+        .forEach(([x, y]) => ctx.lineTo(x, y));
+      ctx.closePath();
+      ctx.fill();
+    }
+
+    // The way of the last shot, as a string of beads, and where the hand let go
+    for (const side of ['left', 'right'] as const) {
+      const path = pathsRef.current[side];
+      if (path.points.length < 2) continue;
+      const mine = m.turn === side && !m.rocket && !m.bomblets?.length;
+      ctx.fillStyle = side === 'left' ? leftColor : rightColor;
+      ctx.globalAlpha = mine ? 0.85 : 0.25;
+      ctx.beginPath();
+      path.points.forEach((q, i) => {
+        if (i % 2) return;
+        ctx.moveTo(q.x + 0.6, q.y);
+        ctx.arc(q.x, q.y, 0.6, 0, Math.PI * 2);
+      });
+      ctx.fill();
+      if (mine && path.pull) {
+        ctx.strokeStyle = '#ffffff';
+        ctx.lineWidth = 0.5;
+        ctx.beginPath();
+        ctx.arc(path.pull.x, path.pull.y, 2.4, 0, Math.PI * 2);
+        ctx.stroke();
+      }
+      ctx.globalAlpha = 1;
+    }
+
     // Active turn indicator + aim preview
     const leftP = playerPos(m.terrain, 'left');
     const rightP = playerPos(m.terrain, 'right');
@@ -286,7 +361,7 @@ export function RocketDuel({ player, initialBoard }: { player: string; initialBo
 
     if (!hasFlying && !over && started) {
       const act = m.turn === 'left' ? leftP : rightP;
-      const actColor = m.turn === 'left' ? '#fb923c' : '#0ea5e9';
+      const actColor = m.turn === 'left' ? leftColor : rightColor;
       if (!(mode === 'solo' && m.turn === 'right')) {
         ctx.strokeStyle = actColor;
         ctx.globalAlpha = 0.35;
@@ -315,13 +390,13 @@ export function RocketDuel({ player, initialBoard }: { player: string; initialBo
       ctx.lineTo(px, py);
       ctx.stroke();
 
-      ctx.fillStyle = m.turn === 'left' ? '#fb923c' : '#0ea5e9';
+      ctx.fillStyle = m.turn === 'left' ? leftColor : rightColor;
       ctx.beginPath();
       ctx.arc(px, py, 2.2, 0, Math.PI * 2);
       ctx.fill();
 
       if (aimShot.valid) {
-        // Short Angry-Birds-style trajectory hint
+        // Only the beginning of the way: the rest is up to the eye
         ctx.fillStyle = '#fde047';
         for (let stepIdx = 1; stepIdx <= 8; stepIdx++) {
           const tSim = stepIdx * 0.085;
@@ -350,7 +425,7 @@ export function RocketDuel({ player, initialBoard }: { player: string; initialBo
 
     // Draw both launcher characters
     const drawPlayer = (pos: { x: number; y: number }, side: Turn, hp: number) => {
-      const color = side === 'left' ? '#fb923c' : '#0ea5e9';
+      const color = side === 'left' ? leftColor : rightColor;
       const aimingThis = drag && m.turn === side && aimShot?.valid;
       const aimAngle = aimingThis ? Math.atan2(aimShot.vy, aimShot.vx) : side === 'left' ? -Math.PI / 4 : (-Math.PI * 3) / 4;
 
@@ -375,6 +450,9 @@ export function RocketDuel({ player, initialBoard }: { player: string; initialBo
       ctx.beginPath();
       ctx.arc(pos.x, pos.y + 0.6, 3.6, 0, Math.PI * 2);
       ctx.fill();
+      ctx.strokeStyle = 'rgba(255,255,255,0.7)';
+      ctx.lineWidth = 0.4;
+      ctx.stroke();
 
       // Friendly eye visor
       ctx.fillStyle = '#0f172a';
@@ -436,7 +514,7 @@ export function RocketDuel({ player, initialBoard }: { player: string; initialBo
       ctx.roundRect(-2.6, -1.2, 4.4, 2.4, 1);
       ctx.fill();
       // Nose cone
-      ctx.fillStyle = isHeavy ? '#e879f9' : isCluster ? '#eab308' : r.owner === 'left' ? '#fb923c' : '#0ea5e9';
+      ctx.fillStyle = isHeavy ? '#e879f9' : isCluster ? '#eab308' : r.owner === 'left' ? leftColor : rightColor;
       ctx.beginPath();
       ctx.moveTo(1.4, -1.2);
       ctx.lineTo(3.6, 0);
@@ -504,7 +582,15 @@ export function RocketDuel({ player, initialBoard }: { player: string; initialBo
         for (const ex of fx.explosions) ex.age += dt;
         fx.explosions = fx.explosions.filter((ex) => ex.age < ex.dur);
 
+        if (!reduced) clockRef.current += dt;
         const cur = matchRef.current;
+        // a cluster shot goes on with its middle part
+        const lead = cur.rocket ?? (cur.bomblets?.length === 5 ? cur.bomblets[2] : undefined);
+        if (lead) {
+          const { points } = pathsRef.current[lead.owner];
+          const tip = points[points.length - 1];
+          if (!tip || Math.hypot(tip.x - lead.x, tip.y - lead.y) > 1.7) points.push({ x: lead.x, y: lead.y });
+        }
         const activeCount = (cur.rocket ? 1 : 0) + (cur.bomblets?.length ?? 0);
         if (activeCount > 0) {
           puffAccum += dt;
@@ -605,6 +691,7 @@ export function RocketDuel({ player, initialBoard }: { player: string; initialBo
       const from = playerPos(m.terrain, 'right');
       const { vx, vy } = aiAimRocket(m, Math.random, rocketStageSpec(stage).aiSpread);
       const aiCluster = stage >= 2 && (m.ammo?.[1].cluster ?? 0) > 0 && Math.random() < 0.35;
+      pathsRef.current.right = noPath();
       matchRef.current = fireRocket(m, from.x, from.y, vx, vy, aiCluster ? 'cluster' : 'standard');
       syncHud(matchRef.current);
       playSound('gameHit', { pitch: 0.85 });
@@ -652,6 +739,12 @@ export function RocketDuel({ player, initialBoard }: { player: string; initialBo
     const m = matchRef.current;
     const shot = pullToVelocity(drag.anchorX, drag.anchorY, drag.x, drag.y);
     if (!shot.valid || m.rocket || m.bomblets?.length || over) return;
+    const pulled = Math.hypot(drag.x - drag.anchorX, drag.y - drag.anchorY);
+    const reach = Math.min(1, MAX_PULL / pulled);
+    pathsRef.current[m.turn] = {
+      points: [],
+      pull: { x: drag.anchorX + (drag.x - drag.anchorX) * reach, y: drag.anchorY + (drag.y - drag.anchorY) * reach },
+    };
     matchRef.current = fireRocket(m, drag.anchorX, drag.anchorY, shot.vx, shot.vy, selectedAmmo);
     syncHud(matchRef.current);
     playSound('gameHit', { pitch: selectedAmmo === 'heavy' ? 0.8 : 1.1 });
@@ -662,6 +755,7 @@ export function RocketDuel({ player, initialBoard }: { player: string; initialBo
     window.clearTimeout(aiTimerRef.current);
     dragRef.current = null;
     fxRef.current = { puffs: [], explosions: [], shake: 0 };
+    pathsRef.current = { left: noPath(), right: noPath() };
     matchRef.current = nextMode === 'solo' ? newRocketMatch(Math.random, nextStage) : newRocketMatch();
     setMode(nextMode);
     setStage(nextStage);
@@ -692,7 +786,7 @@ export function RocketDuel({ player, initialBoard }: { player: string; initialBo
           <span className="game-stat">
             {t('games.rockets.wind')}: {windDir} {windStr}
           </span>
-          <span className={`game-turn ${hud.turn}`}>
+          <span className="game-turn" style={{ background: chip.bg, color: chip.fg }}>
             {hud.turn === 'left'
               ? t('games.duel.turn', { name: names[0] })
               : mode === 'solo'
@@ -732,6 +826,9 @@ export function RocketDuel({ player, initialBoard }: { player: string; initialBo
               key={hud.turn}
               angle={hud.turn === 'left' ? 45 : 135}
               maxPull={MAX_PULL}
+              onAim={(pull) => {
+                aimRef.current = pull;
+              }}
               onShoot={(dx, dy) => {
                 const m = matchRef.current;
                 const a = playerPos(m.terrain, m.turn);

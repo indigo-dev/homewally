@@ -13,12 +13,14 @@ export interface BoardSpec {
   format: RecordFormat;
   label: () => string;
   shortLabel: () => string;
+  /** counted under older rules: still to be seen, but nobody can add to it and it carries no crown */
+  retired?: boolean;
 }
 
-/** All record categories tracked across the games corner, in display order. */
-export const GAME_BOARDS: readonly BoardSpec[] = [
+/** All boards that are played for, in display order. */
+const ACTIVE_BOARDS: readonly BoardSpec[] = [
   {
-    key: 'gems',
+    key: 'gems2',
     gameId: 'gems',
     icon: '💎',
     lowerIsBetter: false,
@@ -63,7 +65,7 @@ export const GAME_BOARDS: readonly BoardSpec[] = [
     shortLabel: () => t('games.hopper.name'),
   },
   {
-    key: 'flappy',
+    key: 'flappy2',
     gameId: 'flappy',
     icon: '🦋',
     lowerIsBetter: false,
@@ -72,7 +74,7 @@ export const GAME_BOARDS: readonly BoardSpec[] = [
     shortLabel: () => t('games.flappy.name'),
   },
   {
-    key: 'things',
+    key: 'things2',
     gameId: 'things',
     icon: '🔍',
     lowerIsBetter: false,
@@ -117,7 +119,7 @@ export const GAME_BOARDS: readonly BoardSpec[] = [
     shortLabel: () => `${t('games.pool.name')} (${t('games.pool.rack15')})`,
   },
   {
-    key: 'minigolf:3',
+    key: 'minigolf2:3',
     gameId: 'minigolf',
     icon: '⛳',
     lowerIsBetter: true,
@@ -126,7 +128,7 @@ export const GAME_BOARDS: readonly BoardSpec[] = [
     shortLabel: () => `${t('games.minigolf.name')} (3)`,
   },
   {
-    key: 'minigolf',
+    key: 'minigolf2:6',
     gameId: 'minigolf',
     icon: '⛳',
     lowerIsBetter: true,
@@ -135,7 +137,7 @@ export const GAME_BOARDS: readonly BoardSpec[] = [
     shortLabel: () => `${t('games.minigolf.name')} (6)`,
   },
   {
-    key: 'minigolf:9',
+    key: 'minigolf2:9',
     gameId: 'minigolf',
     icon: '⛳',
     lowerIsBetter: true,
@@ -144,7 +146,7 @@ export const GAME_BOARDS: readonly BoardSpec[] = [
     shortLabel: () => `${t('games.minigolf.name')} (9)`,
   },
   {
-    key: 'tiles:easy',
+    key: 'tiles2:easy',
     gameId: 'tiles',
     icon: '🀄',
     lowerIsBetter: true,
@@ -153,7 +155,7 @@ export const GAME_BOARDS: readonly BoardSpec[] = [
     shortLabel: () => `${t('games.tiles.name')} (${t('games.mines.easy')})`,
   },
   {
-    key: 'tiles:medium',
+    key: 'tiles2:medium',
     gameId: 'tiles',
     icon: '🀄',
     lowerIsBetter: true,
@@ -162,7 +164,7 @@ export const GAME_BOARDS: readonly BoardSpec[] = [
     shortLabel: () => `${t('games.tiles.name')} (${t('games.mines.medium')})`,
   },
   {
-    key: 'tiles',
+    key: 'tiles2:hard',
     gameId: 'tiles',
     icon: '🀄',
     lowerIsBetter: true,
@@ -197,6 +199,27 @@ export const GAME_BOARDS: readonly BoardSpec[] = [
     label: () => `${t('games.mines.name')} · ${t('games.mines.hard')}`,
     shortLabel: () => `${t('games.mines.name')} (${t('games.mines.hard')})`,
   },
+];
+
+/** Boards whose rules have changed since (new key, old key). Their records stay to be seen for ever. */
+const RETIRED: readonly [string, string][] = [
+  ['gems2', 'gems'],
+  ['flappy2', 'flappy'],
+  ['things2', 'things'],
+  ['minigolf2:3', 'minigolf:3'],
+  ['minigolf2:6', 'minigolf'],
+  ['minigolf2:9', 'minigolf:9'],
+  ['tiles2:easy', 'tiles:easy'],
+  ['tiles2:medium', 'tiles:medium'],
+  ['tiles2:hard', 'tiles'],
+];
+
+export const GAME_BOARDS: readonly BoardSpec[] = [
+  ...ACTIVE_BOARDS,
+  ...RETIRED.map(([now, key]) => {
+    const spec = ACTIVE_BOARDS.find((b) => b.key === now)!;
+    return { ...spec, key, retired: true };
+  }),
 ];
 
 export interface BoardEntry {
@@ -296,11 +319,11 @@ export function buildLeaderboard(records: Records, members: Member[]): FamilyLea
     assignRanks(entries, (e) => e.value);
     const bestVal = entries[0].value;
     const leaders = entries.filter((e) => e.value === bestVal);
-    for (const e of entries) {
+    for (const e of spec.retired ? [] : entries) {
       const st = ensureStat(e.playerId, e.name, e.member);
       st.boardsPlayed++;
     }
-    for (const l of leaders) {
+    for (const l of spec.retired ? [] : leaders) {
       ensureStat(l.playerId, l.name, l.member).crowns++;
     }
 
@@ -331,15 +354,16 @@ export const scopedRecords = (records: Records, scope: Scope, month?: string): R
 
 /** Who is ahead right now: this month, or for ever as long as nobody has played this month (widget, voice). */
 export function currentLeaderboard(records: Records, members: Member[]): FamilyLeaderboard & { month: string | null } {
-  const monthly = buildLeaderboard(monthRecords(records), members);
+  const active = (lb: FamilyLeaderboard) => ({ ...lb, boards: lb.boards.filter((b) => !b.spec.retired) });
+  const monthly = active(buildLeaderboard(monthRecords(records), members));
   return monthly.boards.length
     ? { ...monthly, month: new Date().toLocaleDateString(locale(), { month: 'long' }) }
-    : { ...buildLeaderboard(records, members), month: null };
+    : { ...active(buildLeaderboard(records, members)), month: null };
 }
 
 /** The board a game is compared on: one the player has a result on, else the one most people have played. */
 export function railBoard(gameId: GameId, records: Records, player: string): BoardSpec {
-  const boards = GAME_BOARDS.filter((b) => b.gameId === gameId);
+  const boards = ACTIVE_BOARDS.filter((b) => b.gameId === gameId);
   const weight = (b: BoardSpec) => Object.keys(records[b.key] ?? {}).length + (records[b.key]?.[player] !== undefined ? 100 : 0);
   return boards.reduce((best, b) => (weight(b) > weight(best) ? b : best));
 }

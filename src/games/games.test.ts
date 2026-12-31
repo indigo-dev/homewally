@@ -2,18 +2,7 @@ import { describe, expect, it, vi } from 'vitest';
 import { createGameClock } from './round';
 import { LEVELS, emptyField, isLost, isWon, layMines, neighbours, open } from './logic/mines';
 import { KINDS, LAYOUT, TILE_LEVELS, findPair, isFree, newDeal, reshuffle, shouldIgnoreTileClick } from './logic/tiles';
-import {
-  SIZE,
-  collapse,
-  findMatchRuns,
-  findMatches,
-  findMove,
-  gemLevelTarget,
-  kindsOf,
-  newBoard,
-  resolveGemStep,
-  type Gem,
-} from './logic/gems';
+import { SIZE, collapse, findMatchRuns, findMatches, findMove, kindsOf, newBoard, resolveGemStep, type Gem } from './logic/gems';
 import { FIELD_H, FIELD_W, PADDLE_DIFF_SPEC, PADDLE_X, newDuel, step, winner, type Duel } from './logic/paddle';
 import { BRICK_FIELD_H, BRICK_FIELD_W, buildLevel, dragBrickPaddle, launchBall, newBrickGame, stepBricks } from './logic/bricks';
 import {
@@ -32,7 +21,7 @@ import {
   stepRocket,
 } from './logic/rockets';
 import { POCKETS, newPoolMatch, poolRemaining, pullCueShot, stepPool } from './logic/pool';
-import { COURSES, gateRect, newGolfMatch, pullPuttShot, stepMinigolf } from './logic/minigolf';
+import { COURSES, gateRect, newGolfMatch, pullPuttShot, stepMinigolf, type GolfMatch, type MinigolfLength } from './logic/minigolf';
 import {
   FLIPPER_LEFT_PIVOT,
   PINBALL_H,
@@ -45,7 +34,7 @@ import {
   stepPinball,
 } from './logic/pinball';
 import { HERO_R, HOPPER_H, HOPPER_W, hopperStageForScore, newHopperGame, platformWidthForStage, stepHopper } from './logic/hopper';
-import { BIRD_X, GROUND_Y, PIPE_W, flapBird, flappyStageForScore, flappyStageSpec, newFlappyGame, stepFlappy } from './logic/flappy';
+import { BIRD_X, GROUND_Y, PIPE_W, flapBird, flappyStageForGates, flappyStageSpec, newFlappyGame, stepFlappy } from './logic/flappy';
 import {
   SILHOUETTE_ORDER,
   advanceThingsStage,
@@ -171,8 +160,6 @@ describe('gem row', () => {
     expect(fresh.has(next[0].id)).toBe(true);
     expect(drops.get(above.id)).toBe(1);
     expect(drops.get(next[0].id)).toBe(1);
-    expect(gemLevelTarget(1)).toBe(250);
-    expect(gemLevelTarget(2)).toBeGreaterThan(gemLevelTarget(1));
   });
 
   it('spawns and triggers 4-match line blasts, L/T lasers, and adjacent or swapped multicolor orbs', () => {
@@ -303,7 +290,7 @@ describe('brick breaker', () => {
 });
 
 describe('rocket duel', () => {
-  it('converts Angry-Birds slingshot drag into clamped arc velocities', () => {
+  it('converts a slingshot drag into clamped arc velocities', () => {
     expect(pullToVelocity(20, 70, 21, 70).valid).toBe(false);
     const shot = pullToVelocity(20, 70, 5, 85);
     expect(shot.valid).toBe(true);
@@ -408,6 +395,13 @@ describe('pool billiards', () => {
   });
 });
 
+/** the ball runs round the rim for a moment before it drops */
+function untilSunk(match: GolfMatch, duo: boolean, holes?: MinigolfLength) {
+  let res = stepMinigolf(match, 0.02, duo, holes);
+  for (let i = 0; i < 100 && !res.holeComplete; i++) res = stepMinigolf(res.match, 0.02, duo, holes);
+  return res;
+}
+
 describe('mini golf', () => {
   it('defines 9 progressive courses, computes putts, sinks ball into cup, and applies water penalty', () => {
     expect(COURSES).toHaveLength(9);
@@ -418,21 +412,20 @@ describe('mini golf', () => {
 
     // 3-hole sprint finishes cleanly after hole 3
     const hole3 = COURSES[2].hole;
-    const sprintEnd = stepMinigolf(
+    const sprintEnd = untilSunk(
       {
         ...newGolfMatch(),
         holeIndex: 2,
         moving: true,
         balls: [{ ...newGolfMatch().balls[0], x: hole3.x, y: hole3.y, vx: 10, vy: 0, holeStrokes: 2 }, newGolfMatch().balls[1]],
       },
-      0.02,
       false,
       3,
     );
     expect(sprintEnd.matchComplete).toBe(true);
 
-    // Moving gate oscillates cleanly on course 5
-    const g5 = COURSES[4].gate!;
+    // Moving gate oscillates cleanly on course 8
+    const g5 = COURSES[7].gate!;
     expect(gateRect(g5, 0).y).not.toBe(gateRect(g5, 0.7).y);
 
     // Sinking ball on course 1 advances to course 2
@@ -443,15 +436,15 @@ describe('mini golf', () => {
       moving: true,
       balls: [{ ...m.balls[0], x: hole.x - 0.5, y: hole.y, vx: 15, vy: 0, holeStrokes: 2 }, m.balls[1]] as typeof m.balls,
     };
-    const res = stepMinigolf(sunkMatch, 0.02, false);
+    const res = untilSunk(sunkMatch, false);
     expect(res.holeComplete).toBe(true);
     expect(res.match.holeIndex).toBe(1);
 
-    // Water hazard on course 4 adds penalty stroke and restores ball to last safe spot
-    const waterPool = COURSES[3].water[0];
+    // Water hazard on course 3 adds penalty stroke and restores ball to last safe spot
+    const waterPool = COURSES[2].water[0];
     const mWater = {
       ...newGolfMatch(),
-      holeIndex: 3,
+      holeIndex: 2,
       totals: [1, 0] as [number, number],
       moving: true,
       balls: [
@@ -488,7 +481,7 @@ describe('mini golf', () => {
       moving: true,
       balls: [{ x: c1Hole.x, y: c1Hole.y, vx: 5, vy: 0, lastX: 24, lastY: 50, sunk: false, holeStrokes: 2 }, m.balls[1]] as typeof m.balls,
     };
-    const cupRes = stepMinigolf(mCup, 0.02, false, 3);
+    const cupRes = untilSunk(mCup, false, 3);
     expect(cupRes.holeComplete).toBe(true);
     expect(cupRes.matchComplete).toBe(false);
     expect(cupRes.holeSummary).toEqual({ hole: 1, par: COURSES[0].par, strokes: [2, 0] });
@@ -812,9 +805,9 @@ describe('flappy wing (Flatterflug)', () => {
     expect(launched.pipes.length).toBeGreaterThanOrEqual(3);
 
     // Progressive stage thresholds & difficulty scaling
-    expect(flappyStageForScore(0)).toBe(1);
-    expect(flappyStageForScore(5)).toBe(2);
-    expect(flappyStageForScore(12)).toBe(3);
+    expect(flappyStageForGates(0)).toBe(1);
+    expect(flappyStageForGates(5)).toBe(2);
+    expect(flappyStageForGates(12)).toBe(3);
     expect(flappyStageSpec(3).speed).toBeGreaterThan(flappyStageSpec(1).speed);
     expect(flappyStageSpec(3).gapH).toBeLessThan(flappyStageSpec(1).gapH);
     expect(flappyStageSpec(3).oscChance).toBeGreaterThan(0);
@@ -827,13 +820,15 @@ describe('flappy wing (Flatterflug)', () => {
       baseGapY: 46,
       gapH: 31,
       passed: false,
+      nearest: Infinity,
+      judged: false,
       oscAmp: 0,
       oscSpeed: 1.5,
       oscPhase: 0,
       hasStar: true,
       starCollected: false,
     };
-    const passRes = stepFlappy({ ...launched, y: 46, vy: 0, score: 4, stage: 1, pipes: [gatePipe] }, 0.02, seeded(33));
+    const passRes = stepFlappy({ ...launched, y: 46, vy: 0, score: 4, gates: 4, stage: 1, pipes: [gatePipe] }, 0.02, seeded(33));
     expect(passRes.events.some((e) => e.kind === 'star')).toBe(true);
     expect(passRes.events.some((e) => e.kind === 'pass')).toBe(true);
     expect(passRes.events.some((e) => e.kind === 'stageUp' && e.stage === 2)).toBe(true);
@@ -853,6 +848,8 @@ describe('flappy wing (Flatterflug)', () => {
       baseGapY: 65,
       gapH: 26,
       passed: false,
+      nearest: Infinity,
+      judged: false,
       oscAmp: 0,
       oscSpeed: 1,
       oscPhase: 0,

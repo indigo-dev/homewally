@@ -21,7 +21,10 @@ import {
 } from './logic/flappy';
 import { FLAPPY_THEMES, submitResult, updateGamesThemes, useGamesThemes, useRecords, type FlappyTheme } from './store';
 import { GameStart, GameThemePicker, Result } from './shared';
+import { drawFlag, useFlags } from './flags';
 import { canvasScale, releaseCanvas } from './canvas';
+
+const BOARD = 'flappy2';
 
 const FLAPPY_THEME_SWATCHES: Record<FlappyTheme, [string, string]> = {
   day: ['#a5c9f3', '#fb7a5c'],
@@ -292,7 +295,7 @@ export function FlappyWing({ player }: { player: string }) {
 
   const themes = useGamesThemes();
   const records = useRecords();
-  const best = records.flappy?.[player];
+  const best = records[BOARD]?.[player];
 
   const [wrapRef, size] = useSize<HTMLDivElement>();
   const canvasRef = useRef<HTMLCanvasElement>(null);
@@ -303,13 +306,19 @@ export function FlappyWing({ player }: { player: string }) {
     flash: 0,
   });
 
+  const flags = useFlags(BOARD, player);
+  const flagsRef = useRef(flags);
+  useEffect(() => {
+    flagsRef.current = flags;
+  }, [flags]);
+
   const themeRef = useRef<{ vis: FlappyVisual; font: string }>({
     vis: FLAPPY_VISUALS[themes.flappy],
     font: 'system-ui, sans-serif',
   });
 
   const paused = useRound(started, hud.over);
-  useLiveScore(started ? 'flappy' : null, hud.score);
+  useLiveScore(started ? BOARD : null, hud.score);
   useEffect(() => {
     const el = wrapRef.current;
     const font = el ? getComputedStyle(el).fontFamily || 'system-ui, sans-serif' : 'system-ui, sans-serif';
@@ -381,6 +390,31 @@ export function FlappyWing({ player }: { player: string }) {
           playSound('gameMatch', { pitch: 1.06 + Math.min(0.35, ev.score * 0.015) });
           haptic('tap');
           fx.pops.push({ x: ev.x + 2, y: ev.y - 7, text: '+1', color: '#ffffff', age: 0, dur: 0.6 });
+          break;
+        case 'close':
+          // brushed past: leaves whirl up where it was closest
+          playSound('gameCombo', { pitch: 1.3 });
+          haptic('match');
+          for (let i = 0; i < 9; i++) {
+            fx.particles.push({
+              x: ev.x + (Math.random() - 0.5) * PIPE_W,
+              y: ev.y,
+              vx: -8 - Math.random() * 26,
+              vy: (ev.top ? 1 : -1) * (8 + Math.random() * 22),
+              color: i % 3 ? vis.leaf : vis.blossom,
+              r: 1.2 + Math.random() * 0.7,
+              age: 0,
+              dur: 0.5 + Math.random() * 0.3,
+            });
+          }
+          fx.pops.push({
+            x: BIRD_X + 4,
+            y: ev.y + (ev.top ? 12 : -10),
+            text: t('games.flappy.close'),
+            color: '#ffffff',
+            age: 0,
+            dur: 0.9,
+          });
           break;
         case 'star':
           playSound('gamePowerup', { pitch: 1.25 });
@@ -546,6 +580,18 @@ export function FlappyWing({ player }: { player: string }) {
       }
     }
 
+    // Little flags at the hedges where the others are overtaken
+    const ahead = g.pipes.filter((p) => !p.passed);
+    const planted = new Map<number, number>();
+    for (const flag of flagsRef.current) {
+      const p = ahead[flag.score - g.score];
+      if (!p) continue;
+      const row = planted.get(p.id) ?? 0;
+      planted.set(p.id, row + 1);
+      const at = { x: p.x + PIPE_W / 2 + row * 3, y: p.gapY + p.gapH / 2 + 1 + row * 11 };
+      if (at.y < GROUND_Y + 4) drawFlag(ctx, flag, at, { time: g.time, font, size: 3.6, won: false });
+    }
+
     // Meadow with blades of grass and a few flowers
     ctx.fillStyle = vis.meadow;
     ctx.fillRect(0, GROUND_Y, FLAPPY_W, FLAPPY_H - GROUND_Y);
@@ -638,9 +684,10 @@ export function FlappyWing({ player }: { player: string }) {
       ctx.globalAlpha = Math.max(0, 1 - p * p);
       ctx.textAlign = 'center';
       ctx.textBaseline = 'middle';
-      ctx.font = `800 ${pop.big ? 7.2 : 5}px ${font}`;
-      ctx.lineWidth = 1.6;
-      ctx.strokeStyle = 'rgba(15, 23, 42, 0.65)';
+      ctx.font = `800 ${pop.big ? 7.2 : 5.6}px ${font}`;
+      ctx.lineJoin = 'round';
+      ctx.lineWidth = 1.3;
+      ctx.strokeStyle = '#1e293b';
       ctx.strokeText(pop.text, pop.x, pop.y - p * 8);
       ctx.fillStyle = pop.color;
       ctx.fillText(pop.text, pop.x, pop.y - p * 8);
@@ -703,7 +750,7 @@ export function FlappyWing({ player }: { player: string }) {
 
         let isNewRecord = false;
         if (next.over && !prevOver) {
-          isNewRecord = next.score > 0 && submitResult('flappy', player, next.score, false);
+          isNewRecord = next.score > 0 && submitResult(BOARD, player, next.score, false);
           if (isNewRecord) playSound('gameRecord');
         }
         syncHud(next, isNewRecord);
@@ -798,7 +845,7 @@ export function FlappyWing({ player }: { player: string }) {
           <GameStart
             gameId="flappy"
             player={player}
-            recordKey="flappy"
+            recordKey={BOARD}
             hint={t('games.flappy.hint')}
             onStart={() => {
               gameRef.current = newFlappyGame();

@@ -1,5 +1,7 @@
 import { createContext, useContext, useLayoutEffect, useState } from 'react';
 import { t } from '../i18n';
+import { accentInk, relativeLuminance } from '../lib/colors';
+import { useStore } from '../store';
 import type { Scope } from './leaderboard';
 
 export type Phase = 'setup' | 'playing' | 'result';
@@ -32,6 +34,19 @@ export const RoundContext = createContext<Round | null>(null);
 export function useDuelNames(): [string, string] {
   return useContext(RoundContext)?.names ?? [t('games.duel.left'), t('games.duel.right')];
 }
+
+/** The colours of the two at the table. Without a person (guest, tablet) the game takes its own. */
+export function useDuelColors(solo: boolean): [string | undefined, string | undefined] {
+  const round = useContext(RoundContext);
+  const { members } = useStore();
+  const of = (id?: string) => members.find((m) => m.id === id)?.color;
+  const left = of(round?.player);
+  const right = solo ? undefined : of(round?.rival);
+  return [left, right === left ? undefined : right];
+}
+
+/** A person's colour, lifted where the playing field is dark so that it stays easy to see. */
+export const litColor = (color: string, field: string) => (relativeLuminance(field) < 0.2 ? accentInk(color, true) : color);
 
 export function useRound(started: boolean, finished: boolean) {
   const round = useContext(RoundContext);

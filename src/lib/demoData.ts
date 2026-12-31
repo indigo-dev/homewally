@@ -790,18 +790,18 @@ export function loadDemo(today = new Date()): { members: Member[]; photos: Promi
     const parent = parent2 ?? parent1;
     const month = `@${monthKey(today)}`;
     const scores: Record<string, Record<string, number>> = {
-      gems: { [kid1.id]: 1420, [kid2.id]: 1180, [parent1.id]: 940 },
+      gems2: { [kid1.id]: 1420, [kid2.id]: 1180, [parent1.id]: 940 },
       'mines:easy': { [parent1.id]: 34, [kid1.id]: 48 },
-      'tiles:easy': { [kid2.id]: 29, [kid1.id]: 35, [parent.id]: 41 },
-      'minigolf:3': { [parent.id]: 9, [parent1.id]: 11, [kid2.id]: 14 },
+      'tiles2:easy': { [kid2.id]: 29, [kid1.id]: 35, [parent.id]: 41 },
+      'minigolf2:3': { [parent.id]: 9, [parent1.id]: 11, [kid2.id]: 14 },
       paddle: { [kid2.id]: 7, [parent1.id]: 5 },
-      flappy: { [parent.id]: 31, [kid1.id]: 24, [kid2.id]: 19 },
+      flappy2: { [parent.id]: 31, [kid1.id]: 24, [kid2.id]: 19 },
       // this month: fewer rounds so far, and other people in front
-      [`gems${month}`]: { [kid2.id]: 1180, [kid1.id]: 1060, [parent1.id]: 940 },
-      [`tiles:easy${month}`]: { [kid1.id]: 35, [parent.id]: 41 },
-      [`minigolf:3${month}`]: { [parent.id]: 9, [parent1.id]: 11, [kid2.id]: 14 },
+      [`gems2${month}`]: { [kid2.id]: 1180, [kid1.id]: 1060, [parent1.id]: 940 },
+      [`tiles2:easy${month}`]: { [kid1.id]: 35, [parent.id]: 41 },
+      [`minigolf2:3${month}`]: { [parent.id]: 9, [parent1.id]: 11, [kid2.id]: 14 },
       [`paddle${month}`]: { [parent1.id]: 3, [kid2.id]: 2 },
-      [`flappy${month}`]: { [kid1.id]: 24, [kid2.id]: 19 },
+      [`flappy2${month}`]: { [kid1.id]: 24, [kid2.id]: 19 },
     };
     gamesRecordsStore.set((cur) => ({
       ...cur,

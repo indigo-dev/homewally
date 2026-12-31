@@ -488,14 +488,19 @@ export function GamesModule({
                           <span className="games-hs-board-icon" aria-hidden>
                             {b.spec.icon}
                           </span>
-                          <h4>{b.spec.label()}</h4>
-                          <button
-                            className="btn small games-hs-play"
-                            data-board={b.spec.key}
-                            onClick={() => startGame(b.spec.gameId, b.spec.key)}
-                          >
-                            {t('games.highscores.challenge')}
-                          </button>
+                          <h4>
+                            {b.spec.label()}
+                            {b.spec.retired && <small className="muted">{t('games.highscores.oldRules')}</small>}
+                          </h4>
+                          {!b.spec.retired && (
+                            <button
+                              className="btn small games-hs-play"
+                              data-board={b.spec.key}
+                              onClick={() => startGame(b.spec.gameId, b.spec.key)}
+                            >
+                              {t('games.highscores.challenge')}
+                            </button>
+                          )}
                         </div>
                         <ol className="games-hs-entries">
                           {b.entries.map((e) => {

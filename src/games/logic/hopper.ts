@@ -1,5 +1,5 @@
 /**
- * Pure, deterministic Doodle-Jump-style vertical climber engine ("Wolkenhüpfer / Sky Hopper").
+ * Pure, deterministic engine of an endless climb ("Wolkenhüpfer / Sky Hopper").
  * Coordinate space: 100 × 160 (vertical playfield, camera scrolls upward in negative world-Y).
  * Includes progressive stages (1, 2, 3 …), spring pads, jetpack boosts, moving & fragile platforms, and star pickups.
  */
@@ -15,6 +15,8 @@ const SPRING_VY = -192;
 const JETPACK_VY = -168;
 const JETPACK_DUR = 1.65;
 const MOVE_SPEED = 78;
+/** points per unit climbed */
+const CLIMB = 1.4;
 
 export type PlatformKind = 'solid' | 'moving' | 'fragile' | 'spring';
 
@@ -73,6 +75,20 @@ export function hopperStageForScore(score: number): number {
 export function platformWidthForStage(stage: number): number {
   return Math.max(15.5, 22 - (stage - 1) * 1.1);
 }
+
+/** Heights at which the sky has changed completely: meadow, blue, evening, the edge of space, far out. */
+export const SKY_STEPS = [0, 500, 1100, 1800, 2800] as const;
+
+/** Between which two skies the hero is, and how far (0–1). */
+export function skyAt(height: number): { from: number; t: number } {
+  const last = SKY_STEPS.length - 1;
+  if (height >= SKY_STEPS[last]) return { from: last, t: 0 };
+  const from = Math.max(0, SKY_STEPS.findIndex((h) => h > height) - 1);
+  return { from, t: Math.max(0, (height - SKY_STEPS[from]) / (SKY_STEPS[from + 1] - SKY_STEPS[from])) };
+}
+
+/** World Y of a height (and of a score, once the extra points have been taken off). */
+export const yOfHeight = (height: number) => 146 - HERO_R - height / CLIMB;
 
 function generatePlatform(id: number, y: number, stage: number, prevWasFragile: boolean, rand: () => number): HopperPlatform {
   const w = platformWidthForStage(stage);
@@ -205,7 +221,7 @@ export function stepHopper(
   const prevBottom = g.y + HERO_R;
   g.x += g.vx * dt;
 
-  // Classic Doodle Jump horizontal wrap-around
+  // Out on one side, in again on the other
   if (g.x < -HERO_R) g.x = HOPPER_W + HERO_R;
   else if (g.x > HOPPER_W + HERO_R) g.x = -HERO_R;
 
@@ -276,7 +292,7 @@ export function stepHopper(
     g.camY = targetCam;
   }
 
-  const climbed = Math.max(0, Math.round((146 - HERO_R - g.y) * 1.4));
+  const climbed = Math.max(0, Math.round((146 - HERO_R - g.y) * CLIMB));
   if (climbed > g.maxHeight) g.maxHeight = climbed;
   g.score = g.maxHeight + g.bonusScore;
 

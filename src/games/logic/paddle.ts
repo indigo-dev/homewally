@@ -30,6 +30,8 @@ export interface Ball {
   y: number;
   vx: number;
   vy: number;
+  /** how fast its way bends, in radians per second */
+  spin?: number;
 }
 
 export interface Duel {
@@ -40,7 +42,21 @@ export interface Duel {
   score: [number, number];
   /** seconds until the ball moves (after a point) */
   wait: number;
+  /** how fast the two paddles are moving right now (units per second, down is positive) */
+  swing?: [number, number];
+  /** hits since the serve */
+  rally?: number;
 }
+
+/** 0 = calm, 1 = the ball glows: a long rally heats up. */
+export const rallyHeat = (rally = 0) => clamp((rally - 3) / 11, 0, 1);
+
+const MAX_SPIN = 1.5;
+const FULL_SWING = 130;
+/** the bend wears off on the way */
+const SPIN_FADE = 0.55;
+/** never steeper than this, or the ball would only fly up and down */
+const STEEPEST = 1.15;
 
 const clamp = (v: number, min: number, max: number) => Math.min(max, Math.max(min, v));
 export const clampPaddle = (y: number) => clamp(y, PADDLE_H / 2, FIELD_H - PADDLE_H / 2);
@@ -68,44 +84,65 @@ export function step(d: Duel, dt: number, rnd = Math.random, startSpeed = START_
   const substeps = 4;
   const subDt = dt / substeps;
   let event: DuelEvent = null;
+  let rally = d.rally ?? 0;
 
-  const hit = (paddleY: number, side: 1 | -1) => {
+  const hit = (paddleY: number, side: 1 | -1, swing: number) => {
     const off = (b.y - paddleY) / (PADDLE_H / 2);
     if (Math.abs(off) > 1.15) return false;
     const speed = Math.min(MAX_SPEED, Math.hypot(b.vx, b.vy) * 1.06);
     const angle = clamp(off, -1, 1) * 1.0;
     b.vx = Math.cos(angle) * speed * side;
     b.vy = Math.sin(angle) * speed;
+    // a swipe while hitting bends the way in the direction of the swipe
+    b.spin = clamp(swing / FULL_SWING, -1, 1) * MAX_SPIN * side;
+    if (Math.abs(b.spin) < 0.25) b.spin = 0;
+    rally++;
     return true;
   };
 
   for (let s = 0; s < substeps; s++) {
+    if (b.spin) {
+      const dir = Math.sign(b.vx);
+      const speed = Math.hypot(b.vx, b.vy);
+      const angle = clamp(Math.atan2(b.vy, Math.abs(b.vx)) + b.spin * dir * subDt, -STEEPEST, STEEPEST);
+      b.vx = Math.cos(angle) * speed * dir;
+      b.vy = Math.sin(angle) * speed;
+      b.spin *= Math.pow(SPIN_FADE, subDt);
+    }
     b.x += b.vx * subDt;
     b.y += b.vy * subDt;
     if (b.y < BALL_R || b.y > FIELD_H - BALL_R) {
       b.y = clamp(b.y, BALL_R, FIELD_H - BALL_R);
       b.vy = -b.vy;
+      // off the wall it turns the other way round, and more tamely
+      if (b.spin) b.spin *= -0.5;
       event = event ?? 'wall';
     }
     if (b.vx < 0 && b.x - BALL_R <= PADDLE_X + PADDLE_W / 2 && b.x > PADDLE_X - PADDLE_W) {
-      if (hit(d.left, 1)) {
+      if (hit(d.left, 1, d.swing?.[0] ?? 0)) {
         b.x = PADDLE_X + PADDLE_W / 2 + BALL_R;
         event = 'hit';
       }
     } else if (b.vx > 0 && b.x + BALL_R >= FIELD_W - PADDLE_X - PADDLE_W / 2 && b.x < FIELD_W - PADDLE_X + PADDLE_W) {
-      if (hit(d.right, -1)) {
+      if (hit(d.right, -1, d.swing?.[1] ?? 0)) {
         b.x = FIELD_W - PADDLE_X - PADDLE_W / 2 - BALL_R;
         event = 'hit';
       }
     }
     if (b.x < -BALL_R * 2) {
-      return { duel: { ...d, ball: serve(-1, rnd, startSpeed), score: [d.score[0], d.score[1] + 1], wait: 1 }, event: 'pointRight' };
+      return {
+        duel: { ...d, ball: serve(-1, rnd, startSpeed), score: [d.score[0], d.score[1] + 1], wait: 1, rally: 0 },
+        event: 'pointRight',
+      };
     }
     if (b.x > FIELD_W + BALL_R * 2) {
-      return { duel: { ...d, ball: serve(1, rnd, startSpeed), score: [d.score[0] + 1, d.score[1]], wait: 1 }, event: 'pointLeft' };
+      return {
+        duel: { ...d, ball: serve(1, rnd, startSpeed), score: [d.score[0] + 1, d.score[1]], wait: 1, rally: 0 },
+        event: 'pointLeft',
+      };
     }
   }
-  return { duel: { ...d, ball: b }, event };
+  return { duel: { ...d, ball: b, rally }, event };
 }
 
 /** the tablet's paddle: follows the ball with limited speed and a little lag, so it can be beaten */

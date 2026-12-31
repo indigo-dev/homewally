@@ -136,7 +136,19 @@ export interface ThingsGame {
   hintsUsed: number;
   hintItemId: number | null;
   stageComplete: boolean;
+  /** place in the order of shapes the round began with, so that not every round opens with the heart */
+  first: number;
 }
+
+/** A round is three pictures: the same length for everybody, so results can be compared. */
+export const THINGS_PICTURES = 3;
+export const THINGS_SHAPES = 10;
+export const MISS_COST = 30;
+export const THINGS_HINT_COST = 80;
+/** Up to this much extra for a find at once, melting away over this many seconds. */
+const QUICK_BONUS = 100;
+const QUICK_SECONDS = 10;
+export const quickBonus = (seconds: number) => Math.round((QUICK_BONUS * Math.max(0, 1 - seconds / QUICK_SECONDS)) / 5) * 5;
 
 export type ThingsTapResult =
   | { kind: 'miss'; game: ThingsGame; x: number; y: number }
@@ -149,10 +161,10 @@ export type ThingsTapResult =
       stageBonus: number;
     };
 
-/** Progressive difficulty curve: Level 1 starts spacious and quick, escalating smoothly forever. */
-export function thingsStageSpec(stage: number): ThingsStageSpec {
+/** Every picture is a little denser than the one before. */
+export function thingsStageSpec(stage: number, first = 0): ThingsStageSpec {
   const s = Math.max(1, Math.floor(stage));
-  const silhouette = SILHOUETTE_ORDER[(s - 1) % SILHOUETTE_ORDER.length];
+  const silhouette = SILHOUETTE_ORDER[(first + s - 1) % SILHOUETTE_ORDER.length];
   return {
     stage: s,
     silhouette,
@@ -296,8 +308,7 @@ function shuffle<T>(arr: readonly T[], rand: () => number): T[] {
  * Generates a tightly packed, non-overlapping collage strictly inside the stage's silhouette.
  * Guarantees every requested search target is placed cleanly and never hidden underneath another object.
  */
-export function generateCollage(stage: number, rand = Math.random): { items: CollageItem[]; targets: SearchTarget[] } {
-  const spec = thingsStageSpec(stage);
+export function generateCollage(spec: ThingsStageSpec, rand = Math.random): { items: CollageItem[]; targets: SearchTarget[] } {
   const cx = THINGS_W / 2;
   const cy = THINGS_H / 2;
   const half = Math.min(THINGS_W * 0.46, THINGS_H * 0.47);
@@ -404,9 +415,9 @@ export function generateCollage(stage: number, rand = Math.random): { items: Col
   return { items, targets };
 }
 
-export function newThingsGame(stage = 1, rand = Math.random): ThingsGame {
-  const spec = thingsStageSpec(stage);
-  const { items, targets } = generateCollage(spec.stage, rand);
+export function newThingsGame(stage = 1, rand = Math.random, first = 0): ThingsGame {
+  const spec = thingsStageSpec(stage, first);
+  const { items, targets } = generateCollage(spec, rand);
   const stageGoal = targets.reduce((sum, tg) => sum + tg.total, 0);
   return {
     stage: spec.stage,
@@ -423,14 +434,15 @@ export function newThingsGame(stage = 1, rand = Math.random): ThingsGame {
     hintsUsed: 0,
     hintItemId: null,
     stageComplete: false,
+    first,
   };
 }
 
 /** Advances seamlessly to the next silhouette while preserving cumulative score & combo. */
 export function advanceThingsStage(prev: ThingsGame, rand = Math.random): ThingsGame {
   const nextStage = prev.stage + 1;
-  const spec = thingsStageSpec(nextStage);
-  const { items, targets } = generateCollage(spec.stage, rand);
+  const spec = thingsStageSpec(nextStage, prev.first);
+  const { items, targets } = generateCollage(spec, rand);
   const stageGoal = targets.reduce((sum, tg) => sum + tg.total, 0);
   return {
     ...prev,
@@ -466,8 +478,8 @@ export function findThingAt(g: ThingsGame, x: number, y: number): CollageItem | 
   return best;
 }
 
-/** Processes a player tap at world coordinates `(x, y)`. */
-export function tapThing(prev: ThingsGame, x: number, y: number): ThingsTapResult {
+/** A tap at world coordinates, `seconds` after the last find (or the start of the picture). */
+export function tapThing(prev: ThingsGame, x: number, y: number, seconds = Infinity): ThingsTapResult {
   if (prev.stageComplete) return { kind: 'miss', game: prev, x, y };
 
   const activeKinds = new Set(visibleTargets(prev).map((tg) => tg.kind));
@@ -488,7 +500,7 @@ export function tapThing(prev: ThingsGame, x: number, y: number): ThingsTapResul
   if (!chosen) {
     return {
       kind: 'miss',
-      game: { ...prev, combo: 0 },
+      game: { ...prev, combo: 0, score: Math.max(0, prev.score - MISS_COST) },
       x,
       y,
     };
@@ -496,7 +508,7 @@ export function tapThing(prev: ThingsGame, x: number, y: number): ThingsTapResul
 
   const nextCombo = prev.combo + 1;
   const bestCombo = Math.max(prev.bestCombo, nextCombo);
-  const points = 100 + Math.min(8, nextCombo - 1) * 25;
+  const points = 100 + Math.min(8, nextCombo - 1) * 25 + quickBonus(seconds);
 
   const items = prev.items.map((it) => (it.id === chosen.id ? { ...it, found: true } : it));
   const targets = prev.targets.map((tg) => (tg.kind === chosen.kind ? { ...tg, found: tg.found + 1 } : tg));
@@ -538,6 +550,7 @@ export function requestHint(prev: ThingsGame): { game: ThingsGame; item: Collage
     game: {
       ...prev,
       combo: 0,
+      score: Math.max(0, prev.score - THINGS_HINT_COST),
       hintsUsed: prev.hintsUsed + 1,
       hintItemId: candidate.id,
     },
