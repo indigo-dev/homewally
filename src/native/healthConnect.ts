@@ -44,6 +44,14 @@ export function useHealthConnectSettings() {
 export type HealthConnectSyncResult =
   { ok: true; workoutsAdded: number } | { ok: false; reason: 'unsupported' | 'requires_android_14' | 'denied' | 'error' };
 
+const FRESH_MS = 30 * 60_000;
+
+/** Opening Training brings in new workouts by itself, once the first sync was started by hand (it asks for permission). */
+export function refreshHealthConnectTraining(): void {
+  const { enabled, lastSyncedAt } = healthConnectStore.get();
+  if (capabilities.healthConnect && enabled && lastSyncedAt && Date.now() - lastSyncedAt > FRESH_MS) void syncHealthConnectTraining();
+}
+
 /** Reads recent workouts from Android Health Connect and merges them into trainingStore. */
 export async function syncHealthConnectTraining(days = 30): Promise<HealthConnectSyncResult> {
   if (!capabilities.healthConnect) return { ok: false, reason: 'unsupported' };
@@ -56,10 +64,9 @@ export async function syncHealthConnectTraining(days = 30): Promise<HealthConnec
   try {
     const payload = await HealthConnectBridge.syncTraining({ days });
     if (!valid()) return { ok: false, reason: 'error' };
-    const merged = mergeHealthConnectData(trainingStore.get(), payload, cfg.memberId);
-    if (merged.workoutsAdded > 0) {
-      trainingStore.set(merged.next);
-    }
+    const before = trainingStore.get();
+    const merged = mergeHealthConnectData(before, payload, cfg.memberId);
+    if (merged.next !== before) trainingStore.set(merged.next);
     healthConnectStore.set((cur) => ({ ...cur, lastSyncedAt: Date.now() }));
     return { ok: true, workoutsAdded: merged.workoutsAdded };
   } catch (err) {

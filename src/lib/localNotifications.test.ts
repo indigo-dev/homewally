@@ -107,6 +107,36 @@ describe('native Android local notification planner', () => {
     }
   });
 
+  it('nudges for training on fixed days and only at the next certain day otherwise', () => {
+    const plan = { title: 'Rücken', category: 'mobility' as const, weekday: 3, durationMin: 10, active: true, remindAt: '18:00' };
+    const base = {
+      sounds: { ...soundSettings.get(), quietEnabled: false },
+      reminders: [],
+      waste: { bins: [], putOut: {} },
+      wasteSettings: defaultWasteSettings(),
+      meds: [],
+      birthdays: [],
+      training: {
+        state: {
+          plan: [
+            { ...plan, id: 'fixed', weekdays: [3, 5] },
+            { ...plan, id: 'any', title: 'Egal', perWeek: 2 },
+          ],
+          logs: [],
+        },
+        settings: { showInCalendar: true },
+      },
+    };
+    const settings = { ...defaultLocalNotificationSettings(), enabled: true };
+    const list = planUpcomingLocalNotifications({ ...base, settings }, new Date(2026, 5, 10, 8), 6);
+    expect(list.map((i) => [i.title, new Date(i.triggerAtMs).getDate()])).toEqual([
+      ['Rücken', 10],
+      ['Egal', 10],
+      ['Rücken', 12],
+    ]);
+    expect(planUpcomingLocalNotifications({ ...base, settings: { ...settings, training: false } }, new Date(2026, 5, 10, 8))).toEqual([]);
+  });
+
   it('returns empty list when Master-Toggle is disabled', () => {
     const items = planUpcomingLocalNotifications(
       {

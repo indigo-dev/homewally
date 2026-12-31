@@ -2,9 +2,8 @@ import { beforeEach, describe, expect, it } from 'vitest';
 import { getCalendarProviders } from '../modules/calendarProviders';
 import { miniAppsStore } from '../modules/miniAppsStore';
 import {
-  buildStarterPlan,
+  buildStarter,
   completePlannedWorkout,
-  computeTrainingStats,
   defaultTrainingSettings,
   defaultTrainingState,
   expandTrainingEvents,
@@ -16,96 +15,83 @@ import {
   sanitizeTrainingSettings,
   sanitizeTrainingState,
   trainingFocus,
-  trainingRollingDays,
+  nextDueDate,
+  dueTrainingNudges,
   trainingSettingsStore,
   trainingStore,
   type TrainingState,
+  type WorkoutLog,
+  type WorkoutPlanItem,
 } from './training';
+import { dayKey } from './dates';
 
 beforeEach(() => {
   trainingStore.set(defaultTrainingState());
   trainingSettingsStore.set(defaultTrainingSettings());
 });
 
-describe('training analytics', () => {
-  it('calculates weekly progress, active days, and streak', () => {
-    // Wed 2026-06-17 (getDay() === 3)
-    const today = new Date(2026, 5, 17);
-    const state: TrainingState = {
-      plan: [
-        { id: 'p-mon', title: 'Kraft A', category: 'strength', weekday: 1, durationMin: 45, active: true },
-        { id: 'p-wed', title: 'Lauf', category: 'cardio', weekday: 3, durationMin: 30, active: true },
-      ],
-      logs: [
-        { id: 'l1', date: '2026-06-15', planId: 'p-mon', title: 'Kraft A', category: 'strength', durationMin: 45, loggedAt: 1 },
-        {
-          id: 'l2',
-          date: '2026-06-17',
-          planId: 'p-wed',
-          title: 'Lauf',
-          category: 'cardio',
-          durationMin: 30,
-          distanceKm: 5.4,
-          feeling: 'great',
-          notes: 'Lockeres Tempo',
-          loggedAt: 2,
-        },
-        { id: 'l3', date: '2026-06-08', planId: 'p-mon', title: 'Kraft A', category: 'strength', durationMin: 45, loggedAt: 3 },
-        { id: 'l4', date: '2026-06-10', planId: 'p-wed', title: 'Lauf', category: 'cardio', durationMin: 30, loggedAt: 4 },
-      ],
-    };
+const threeDays = (memberId?: string): WorkoutPlanItem[] =>
+  [1, 3, 5].map((weekday) => ({ ...buildStarter('back', memberId), id: `${memberId}-${weekday}`, perWeek: undefined, weekday }));
 
-    const stats = computeTrainingStats(state, today);
-    expect(stats.weekPlanned).toBe(2);
-    expect(stats.weekDone).toBe(2);
-    expect(stats.weekMinutes).toBe(75);
-    expect(stats.weekPlannedMinutes).toBe(75);
-    expect(stats.activeDays).toBe(2);
-    expect(stats.weekStreak).toBe(2);
-    expect(stats.weekByCategory).toEqual([
-      { category: 'strength', doneMinutes: 45, totalMinutes: 45, doneCount: 1, totalCount: 1 },
-      { category: 'cardio', doneMinutes: 30, totalMinutes: 30, doneCount: 1, totalCount: 1 },
-    ]);
-    expect(stats.consistency12w).toEqual({
-      sessions: 4,
-      minutes: 150,
-      activeDays: 4,
-      avgDaysPerWeek: 0.3,
-    });
-    expect(stats.minutes28d).toBe(150);
+describe('when something is due', () => {
+  // Wed 2026-06-17
+  const today = new Date(2026, 5, 17);
+  const base: WorkoutPlanItem = { id: 'p', title: 'Rücken', category: 'mobility', weekday: 1, durationMin: 10, active: true };
+  const log = (date: string, more: Partial<WorkoutLog> = {}): WorkoutLog => ({
+    id: date,
+    date,
+    planId: 'p',
+    title: 'Rücken',
+    category: 'mobility',
+    durationMin: 10,
+    loggedAt: 1,
+    ...more,
+  });
+  const due = (item: WorkoutPlanItem, logs: WorkoutLog[]) => dayKey(nextDueDate(item, logs, today));
+
+  it('follows several fixed days and does not catch up on a missed one', () => {
+    const item = { ...base, weekdays: [1, 5] };
+    expect(due(item, [])).toBe('2026-06-19');
+    expect(due({ ...item, weekdays: [3, 5] }, [])).toBe('2026-06-17');
+    expect(due({ ...item, weekdays: [3, 5] }, [log('2026-06-17')])).toBe('2026-06-19');
+    expect(due({ ...base, weekday: 3 }, [log('2026-06-17')])).toBe('2026-06-24');
   });
 
-  it('builds a centered rolling day window and aggregates open + done + ad-hoc weekly categories', () => {
-    // Sun 2026-06-21
-    const today = new Date(2026, 5, 21);
-    const state: TrainingState = {
-      plan: [
-        { id: 'p-mon', title: 'Kraft A', category: 'strength', weekday: 1, durationMin: 45, active: true },
-        { id: 'p-sun', title: 'Kraft B', category: 'strength', weekday: 0, durationMin: 40, active: true },
-      ],
-      logs: [
-        { id: 'l1', date: '2026-06-15', planId: 'p-mon', title: 'Kraft A', category: 'strength', durationMin: 45, loggedAt: 1 },
-        { id: 'l2', date: '2026-06-19', title: 'Spontan Yoga', category: 'mobility', durationMin: 20, loggedAt: 2 },
-      ],
-    };
-    const rolling = trainingRollingDays(state, today, 5, 5);
-    expect(rolling).toHaveLength(11);
-    expect(rolling[5].isToday).toBe(true);
-    expect(rolling[5].planned).toHaveLength(1);
-    expect(rolling[6].isFuture).toBe(true);
-    expect(rolling[6].planned).toHaveLength(1);
-
-    const stats = computeTrainingStats(state, today);
-    expect(stats.weekPlannedMinutes).toBe(105);
-    expect(stats.weekByCategory).toEqual([
-      { category: 'strength', doneMinutes: 45, totalMinutes: 85, doneCount: 1, totalCount: 2 },
-      { category: 'mobility', doneMinutes: 20, totalMinutes: 20, doneCount: 1, totalCount: 1 },
-    ]);
+  it('spreads "any day" items over the week and lets them wait instead of getting late', () => {
+    const item = { ...base, perWeek: 2 };
+    expect(due(item, [])).toBe('2026-06-17');
+    expect(due(item, [log('2026-05-01')])).toBe('2026-06-17');
+    expect(due(item, [log('2026-06-16')])).toBe('2026-06-19');
+    // twice this week is enough
+    expect(due(item, [log('2026-06-15'), log('2026-06-17')])).toBe('2026-06-22');
+    expect(due({ ...base, perWeek: 7 }, [log('2026-06-17')])).toBe('2026-06-18');
+    // someone else's entry changes nothing
+    expect(due(item, [log('2026-06-16', { memberId: 'x' })])).toBe('2026-06-17');
   });
 
+  it('nudges at the chosen time, for three hours, until it is done or answered', () => {
+    const state = { plan: [{ ...base, perWeek: 2, remindAt: '18:00' }], logs: [] };
+    const at = (h: number, answered = {}, logs: WorkoutLog[] = []) =>
+      dueTrainingNudges({ ...state, logs }, defaultTrainingSettings(), answered, new Date(2026, 5, 17, h)).length;
+    expect([17, 18, 20, 21].map((h) => at(h))).toEqual([0, 1, 1, 0]);
+    expect(at(18, { p: '2026-06-17' })).toBe(0);
+    expect(at(18, { p: '2026-06-16' })).toBe(1);
+    expect(at(18, {}, [log('2026-06-17')])).toBe(0);
+    expect(dueTrainingNudges(state, { showInCalendar: true, pausedMembers: { all: true } }, {}, new Date(2026, 5, 17, 18))).toEqual([]);
+  });
+
+  it('keeps the new fields only when they make sense', () => {
+    const read = (more: object) => sanitizeTrainingState({ plan: [{ ...base, ...more }], logs: [] }).plan[0];
+    expect(read({ weekdays: [5, 1, 1, 9], remindAt: '07:30' })).toMatchObject({ weekday: 1, weekdays: [1, 5], remindAt: '07:30' });
+    expect(read({ weekdays: [4], perWeek: 9, remindAt: '25:00' })).toEqual({ ...base, weekday: 4, memberId: undefined, notes: undefined });
+    expect(read({ perWeek: 3 }).perWeek).toBe(3);
+  });
+});
+
+describe('training plan and entries', () => {
   it('matches a completion only by person, plan and day, never by imported title or future date', () => {
     const today = new Date(2026, 5, 17);
-    const [a] = buildStarterPlan('fullbody', 'a');
+    const [a] = threeDays('a');
     const first = { ...a, weekday: 3 };
     const second = { ...first, id: 'second', memberId: 'b' };
     const later = { ...second, id: 'later', weekday: 4 };
@@ -119,11 +105,6 @@ describe('training analytics', () => {
         { ...log, id: 'future', date: '2026-06-18', memberId: 'b', planId: 'later' },
       ],
     };
-    expect(computeTrainingStats(state, today)).toMatchObject({
-      weekDone: 1,
-      weekTotalLogged: 3,
-      activeDays: 1,
-    });
     expect(trainingFocus(state, today).open).toEqual([second]);
     expect(trainingFocus(state, today).next?.item).toBe(later);
     expect(participantTraining(state, ['a'], 'b')).toEqual(defaultTrainingState());
@@ -192,10 +173,8 @@ describe('training analytics', () => {
     expect(cleanSettings).toEqual({ showInCalendar: false, pausedMembers: {} });
   });
 
-  it('builds starter templates cleanly', () => {
-    const plan = buildStarterPlan('fullbody', 'm1');
-    expect(plan).toHaveLength(3);
-    expect(plan.every((p) => p.memberId === 'm1')).toBe(true);
+  it('builds a small start for one person', () => {
+    expect(buildStarter('physio', 'm1')).toMatchObject({ memberId: 'm1', perWeek: 5, durationMin: 10, active: true });
   });
 });
 
@@ -204,7 +183,7 @@ describe('training calendar expansion & member pruning', () => {
     const provider = getCalendarProviders().find((p) => p.moduleId === 'training')!;
     const saved = miniAppsStore.get();
     const range = { start: new Date(2026, 5, 15), end: new Date(2026, 5, 22) };
-    const plan = [...buildStarterPlan('fullbody', 'a'), ...buildStarterPlan('fullbody', 'b')];
+    const plan = [...threeDays('a'), ...threeDays('b'), buildStarter('walk', 'a')];
     trainingStore.set({ ...defaultTrainingState(), plan });
     try {
       const all = provider.getSnapshot();
@@ -214,7 +193,7 @@ describe('training calendar expansion & member pruning', () => {
       expect(provider.expand(range).map((e) => e.memberIds)).toEqual([['a'], ['a'], ['a']]);
       trainingStore.set((cur) => ({ ...cur, plan: cur.plan.map((p) => ({ ...p, title: 'Yoga' })) }));
       expect(provider.getSnapshot()).not.toBe(scoped);
-      expect(trainingStore.get().plan).toHaveLength(6);
+      expect(trainingStore.get().plan).toHaveLength(7);
     } finally {
       miniAppsStore.set(saved);
     }
@@ -263,5 +242,41 @@ describe('training calendar expansion & member pruning', () => {
     const second = mergeHealthConnectData(first.next, payload, 'm1');
     expect(second.workoutsAdded).toBe(0);
     expect(second.next.logs).toHaveLength(2);
+    expect(second.next).toBe(first.next);
+  });
+
+  it('counts an imported workout for the plan and never twice for one ticked off by hand', () => {
+    const run: WorkoutPlanItem = { ...buildStarter('run', 'm1'), id: 'run' };
+    const workout = {
+      externalId: 'hc-1',
+      date: '2026-06-15',
+      title: 'Morning Run',
+      category: 'cardio' as const,
+      durationMin: 35,
+      distanceKm: 6.4,
+    };
+    const imported = mergeHealthConnectData({ plan: [run], logs: [] }, { workouts: [workout] }, 'm1');
+    expect(imported.next.logs[0]).toMatchObject({ planId: 'run', source: 'health_connect' });
+
+    const byHand: WorkoutLog = {
+      id: 'l1',
+      date: '2026-06-15',
+      planId: 'run',
+      title: 'Laufen',
+      category: 'cardio',
+      durationMin: 30,
+      notes: 'Schön war es',
+      memberId: 'm1',
+      loggedAt: 1,
+    };
+    const joined = mergeHealthConnectData({ plan: [run], logs: [byHand] }, { workouts: [workout] }, 'm1');
+    expect(joined.workoutsAdded).toBe(0);
+    expect(joined.next.logs).toEqual([
+      expect.objectContaining({ id: 'l1', title: 'Laufen', durationMin: 35, distanceKm: 6.4, externalId: 'hc-1', notes: 'Schön war es' }),
+    ]);
+    // a second run on the same day is a second workout
+    const again = mergeHealthConnectData(joined.next, { workouts: [workout, { ...workout, externalId: 'hc-2', durationMin: 20 }] }, 'm1');
+    expect(again.next.logs).toHaveLength(2);
+    expect(again.next.logs[1].planId).toBeUndefined();
   });
 });

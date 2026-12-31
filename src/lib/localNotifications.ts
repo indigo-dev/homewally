@@ -16,6 +16,16 @@ import {
   type RemindersSettings,
 } from './reminders';
 import { isQuietTime, soundSettings, type SoundSettings } from './sounds';
+import {
+  isFixedOn,
+  isPlanItemPaused,
+  nextDueDate,
+  participantTraining,
+  trainingSettingsStore,
+  trainingStore,
+  type TrainingSettings,
+  type TrainingState,
+} from './training';
 import { collectionsInRange, parseYmd, wasteSettingsStore, wasteStore, type WasteSettings, type WasteState } from './waste';
 import { timerStore } from '../timer/store';
 import type { ActiveTimer } from '../timer/types';
@@ -26,6 +36,7 @@ export interface LocalNotificationSettings {
   waste: boolean;
   meds: boolean;
   birthdays: boolean;
+  training: boolean;
 }
 
 export interface ScheduledLocalNotification {
@@ -42,6 +53,7 @@ export function defaultLocalNotificationSettings(): LocalNotificationSettings {
     waste: true,
     meds: true,
     birthdays: true,
+    training: true,
   };
 }
 
@@ -54,6 +66,7 @@ export function sanitizeLocalNotificationSettings(raw: unknown): LocalNotificati
     waste: typeof raw.waste === 'boolean' ? raw.waste : def.waste,
     meds: typeof raw.meds === 'boolean' ? raw.meds : def.meds,
     birthdays: typeof raw.birthdays === 'boolean' ? raw.birthdays : def.birthdays,
+    training: typeof raw.training === 'boolean' ? raw.training : def.training,
   };
 }
 
@@ -96,11 +109,12 @@ export interface NotificationPlannerInput {
   birthdays: readonly Birthday[];
   birthdaysLeadDays?: number;
   timers?: readonly ActiveTimer[];
+  training?: { state: TrainingState; settings: TrainingSettings };
 }
 
 /**
  * Computes the next upcoming OS-local Android notifications across Reminders, Waste (evening before),
- * Medications (daily slots) and Birthdays (09:00), respecting quiet hours and capping at 48 alarms.
+ * Medications (daily slots), Birthdays (09:00) and Training (chosen time), respecting quiet hours and capping at 48 alarms.
  */
 export function planUpcomingLocalNotifications(
   input: NotificationPlannerInput,
@@ -223,6 +237,26 @@ export function planUpcomingLocalNotifications(
     }
   }
 
+  if (input.settings.training && input.training) {
+    const { state, settings } = input.training;
+    for (const item of state.plan) {
+      if (!item.remindAt || isPlanItemPaused(item, settings)) continue;
+      const [hh, mm] = parseHm(item.remindAt, 18, 0);
+      const first = nextDueDate(item, state.logs, start);
+      for (let dayOffset = 0; dayOffset <= horizonDays; dayOffset++) {
+        const day = addDays(start, dayOffset);
+        // "Any day" items move on once they are done, so only the next one is certain.
+        if (item.perWeek ? dayKey(day) !== dayKey(first) : day < first || !isFixedOn(item, day)) continue;
+        push(
+          `training:${item.id}:${dayKey(day)}`,
+          item.title,
+          t('training.nudgeLead', { n: item.durationMin }),
+          new Date(day.getFullYear(), day.getMonth(), day.getDate(), hh, mm),
+        );
+      }
+    }
+  }
+
   if (input.timers?.length) {
     for (const tm of input.timers) {
       if (tm.done || tm.paused || tm.endsAt === null) continue;
@@ -250,6 +284,10 @@ export function buildCurrentLocalNotifications(now = new Date()): ScheduledLocal
       birthdays: birthdays.get(),
       birthdaysLeadDays: birthdaySettingsStore.get().leadDays ?? 7,
       timers: timerStore.get().activeTimers,
+      training: {
+        state: participantTraining(trainingStore.get(), miniApps.builtInMembers?.training, deviceMember && [...deviceMember][0]),
+        settings: trainingSettingsStore.get(),
+      },
     },
     now,
   );

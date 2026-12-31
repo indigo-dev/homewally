@@ -1112,7 +1112,7 @@ describe('full backup export & import', () => {
     const cfg = defaultConfig();
     cfg.settings.proxyKey = 'super-secret-worker-key';
     configStore.set(cfg);
-    localNotificationSettingsStore.restore({ enabled: true, reminders: true, waste: false, meds: true, birthdays: false });
+    localNotificationSettingsStore.restore({ enabled: true, reminders: true, waste: false, meds: true, birthdays: false, training: false });
 
     const exported = JSON.parse(JSON.stringify(backup.buildBackup(cfg)));
     expect(exported.settings.proxyKey).toBe('');
@@ -1136,6 +1136,7 @@ describe('full backup export & import', () => {
       waste: false,
       meds: true,
       birthdays: false,
+      training: false,
     });
   });
 });

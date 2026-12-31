@@ -27,7 +27,7 @@ import { medsStore } from './meds';
 import { wasteStore } from './waste';
 import { cycleStore, type CycleDayLog, type CycleSymptom, type FlowLevel } from './cycle';
 import { mealsStore, planKey } from './meals';
-import { trainingSettingsStore, trainingStore } from './training';
+import { trainingSettingsStore, trainingStore, type WorkoutLog } from './training';
 import { studyStore } from './study';
 import { timerStore } from '../timer/store';
 import { departuresStore } from './departures';
@@ -366,6 +366,7 @@ export function loadDemo(today = new Date()): { members: Member[]; photos: Promi
   const kid2 = members[3];
   const parent1 = members[0];
   const parent2 = members[1];
+  const child1 = members[2];
   const isDe = getLanguage() === 'de';
   const todayStart = startOfDay(today);
   const todayStr = dayKey(todayStart);
@@ -592,49 +593,80 @@ export function loadDemo(today = new Date()): { members: Member[]; photos: Promi
     if (addedKeys.length) marks.set((m) => ({ ...m, mealKeys: addedKeys }));
   }
 
-  // Demo training plan & logs
+  // Demo training: exercises today, a run in two days, and a rhythm that had a break
   if (parent1 && !trainingStore.get().plan.some((p) => isDemoId(p.id))) {
-    const p1 = demoId();
-    const p2 = demoId();
+    const back = demoId();
+    const run = demoId();
+    const football = demoId();
+    const entry = (planId: string, title: string, ago: number, more: Partial<WorkoutLog>): WorkoutLog => ({
+      id: demoId(),
+      planId,
+      title,
+      date: dayKey(addDays(todayStart, -ago)),
+      category: 'mobility',
+      durationMin: 10,
+      loggedAt: Date.now() - ago * 86_400_000,
+      ...more,
+    });
+    const backTitle = isDe ? 'Rückenübungen' : 'Back exercises';
+    const runTitle = isDe ? 'Laufen' : 'Running';
+    const footballTitle = isDe ? 'Fußball' : 'Soccer';
+    const weekday = (days: number) => (todayStart.getDay() + days + 7) % 7;
     trainingStore.set((cur) => ({
       ...cur,
       plan: [
         ...cur.plan,
         {
-          id: p1,
-          title: isDe ? 'Ganzkörper Kraft' : 'Full-body strength',
-          notes: isDe ? 'Kniebeugen, Rudern und Plank' : 'Squats, rows and plank',
-          category: 'strength',
-          weekday: todayStart.getDay(),
-          durationMin: 45,
+          id: back,
+          title: backTitle,
+          notes: isDe ? 'Matte steht im Flur' : 'The mat is in the hallway',
+          category: 'mobility',
+          weekday: weekday(0),
+          perWeek: 3,
+          durationMin: 10,
           active: true,
           memberId: parent1.id,
         },
         {
-          id: p2,
-          title: isDe ? '5 km Lauf' : '5 km run',
+          id: run,
+          title: runTitle,
           category: 'cardio',
-          weekday: (todayStart.getDay() + 2) % 7,
+          weekday: weekday(2),
           durationMin: 30,
           active: true,
           memberId: parent1.id,
         },
+        ...(child1
+          ? [
+              {
+                id: football,
+                title: footballTitle,
+                category: 'sport' as const,
+                weekday: weekday(4),
+                durationMin: 60,
+                active: true,
+                memberId: child1.id,
+              },
+            ]
+          : []),
       ],
       logs: [
         ...cur.logs,
-        {
-          id: demoId(),
-          date: dayKey(addDays(todayStart, -2)),
-          planId: p2,
-          title: isDe ? '5 km Lauf' : '5 km run',
-          category: 'cardio',
-          durationMin: 30,
-          distanceKm: 5.2,
-          feeling: 'good',
-          notes: isDe ? 'Lockeres Tempo im Park' : 'Easy pace in the park',
+        // two weeks without exercises lie between day 38 and day 24
+        ...[2, 7, 9, 14, 17, 21, 24, 38, 41, 43].map((ago) => entry(back, backTitle, ago, { memberId: parent1.id })),
+        entry(run, runTitle, 5, {
           memberId: parent1.id,
-          loggedAt: Date.now() - 172_800_000,
-        },
+          category: 'cardio',
+          durationMin: 34,
+          distanceKm: 5.2,
+          notes: isDe ? 'Lockeres Tempo im Park' : 'Easy pace in the park',
+        }),
+        entry(run, runTitle, 12, { memberId: parent1.id, category: 'cardio', durationMin: 31, distanceKm: 4.8, feeling: 'good' }),
+        ...(child1
+          ? [3, 10, 17, 24, 31].map((ago) =>
+              entry(football, footballTitle, ago, { memberId: child1.id, category: 'sport', durationMin: 60 }),
+            )
+          : []),
       ],
     }));
   }

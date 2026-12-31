@@ -3739,32 +3739,7 @@
     font-size: 0.86rem;
   }
 
-  /* ---- Training Widget & Progress Ring SVG ---- */
-  .trn-ring {
-    flex: none;
-  }
-  .trn-ring-bg {
-    fill: none;
-    stroke: var(--surface-2);
-    stroke-width: 8;
-  }
-  .trn-ring-fg {
-    fill: none;
-    stroke: var(--accent);
-    stroke-width: 8;
-    stroke-linecap: round;
-    transform: rotate(-90deg);
-    transform-origin: 42px 42px;
-    transition: stroke-dashoffset 0.35s cubic-bezier(0.2, 0.8, 0.2, 1);
-  }
-  .trn-ring.complete .trn-ring-fg {
-    stroke: var(--ok);
-  }
-  .trn-ring-txt {
-    font-size: 16px;
-    font-weight: 800;
-    fill: var(--text);
-  }
+  /* ---- Training Widget ---- */
   .w-trn {
     display: flex;
     flex-direction: column;
@@ -3791,43 +3766,58 @@
     color: var(--accent-ink, var(--accent));
     font-weight: var(--fw-label);
   }
-  .w-trn-body small,
-  .w-trn-body span {
+  .w-trn-body small {
     color: var(--muted);
     font-size: 0.87rem;
   }
-  .w-trn-row {
-    padding-block: 10px;
-    border-block: 1px solid var(--line);
+  .w-trn-lane {
+    --lane: var(--accent);
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+    min-width: 0;
   }
-  .w-trn-week {
-    display: grid;
-    grid-template-columns: repeat(7, minmax(0, 1fr));
-    gap: 4px;
-    text-align: center;
+  .w-trn-lane + .w-trn-lane {
+    margin-top: 8px;
   }
-  .w-trn-week b {
+  .w-trn-title {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    min-width: 0;
+  }
+  .w-trn-title strong {
+    flex: 1;
+    min-width: 0;
+  }
+  .w-trn-title > span:not(.avatar, .w-trn-caption) {
+    flex: none;
+    color: var(--muted);
+    font-size: 0.87rem;
+    font-weight: var(--fw-meta);
+  }
+  .w-trn-track {
     display: block;
-    background: var(--surface-2);
-    color: var(--text);
-    border-radius: 8px;
-    margin-top: 4px;
-    padding: 6px 0;
+    width: 100%;
+    height: auto;
+    overflow: visible;
   }
-  .w-trn-week .today b {
-    background: var(--accent);
-    color: var(--accent-text);
+  .w-trn-track path {
+    fill: none;
+    stroke: var(--lane);
+    stroke-width: 3;
+    stroke-linecap: round;
+    opacity: 0.6;
   }
-  @container dw (max-height:340px) {
-    .w-trn-week {
-      display: none;
-    }
-    .w-trn-row {
-      padding-block: 5px;
-    }
-    .w-trn.l .w-trn-body {
-      gap: 4px;
-    }
+  .w-trn-track .roll {
+    stroke-dasharray: 1 7;
+  }
+  .w-trn-track line {
+    stroke: var(--line-strong, var(--line));
+    stroke-width: 1.5;
+  }
+  .w-trn-track circle {
+    fill: var(--lane);
   }
   @container dw (max-height: 178px) {
     .w-trn {
@@ -3839,25 +3829,8 @@
       font-size: 0.86rem;
     }
     .w-trn-body small,
-    .w-trn-body span,
     .w-trn-caption {
       font-size: 0.78rem;
-    }
-    .w-trn.m .w-trn-body {
-      display: grid;
-      grid-template-columns: minmax(0, 1fr) auto;
-      align-content: safe center;
-    }
-    .w-trn.m .w-trn-body > :not(button) {
-      grid-column: 1;
-    }
-    .w-trn.m .w-trn-body button {
-      grid-column: 2;
-      grid-row: 1/4;
-      align-self: center;
-      padding: 6px 10px;
-      max-width: 130px;
-      white-space: normal;
     }
   }
   /* ---- Study & Finance Widget ---- */
@@ -5533,7 +5506,6 @@
   }
 
   @media (prefers-reduced-motion: reduce) {
-    .trn-ring-fg,
     .dw-myday-fill,
     .w-pr-house {
       transition: none;
