@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useState } from 'react';
 import { ConfirmDialog } from '../components/ConfirmDialog';
 import { IcsImportModal } from '../components/IcsImportModal';
 import { OverlayToast } from '../components/OverlayToast';
@@ -14,15 +14,13 @@ import { useCheckOff } from '../lib/useCheckOff';
 import {
   computeLiveCourseStatus,
   computeTermProgress,
-  deadlineWeeks,
+  freeStudyColor,
   previewStudyTerm,
   defaultStudyFeature,
   finishStudyTerm,
-  isOverdue,
   isoWeekNumber,
   newCourse,
   newDeadline,
-  openDeadlines,
   parseStudyYmd,
   studyDay,
   studyStore,
@@ -34,23 +32,19 @@ import {
   type StudyDeadline,
   type StudyFeatureId,
 } from '../lib/study';
+import { weekForPick } from '../lib/studyHorizon';
 import { onStudyRequest } from '../lib/studyNav';
 import { useMiniApps } from '../modules/miniAppsStore';
 import { useStore } from '../store';
 import { CourseEditor, DeadlineEditor } from './StudyEditors';
 import { StudyImport } from './StudyImport';
 import { StudyFocusPanel } from './StudyFocusPanel';
+import { StudyOutlook } from './StudyOutlook';
+import { WeekPlan } from './WeekPlan';
 import './study.css';
 
 type Entry = StudyCourse | StudyDeadline;
 const shortDate = (date: Date) => fmt(date, { day: 'numeric', month: 'short' });
-
-/** "in 8 Std. 47 Min." – plain minutes stop being readable after an hour. */
-const startsIn = (min: number) => {
-  const h = Math.floor(min / 60);
-  const m = min % 60;
-  return h === 0 ? t('study.inMin', { n: m }) : m === 0 ? t('study.inHours', { h }) : t('study.inHoursMin', { h, m });
-};
 
 export function StudyModule() {
   const { state, settings, upsertCourse, removeCourse, upsertDeadline, removeDeadline } = useStudy();
@@ -64,10 +58,14 @@ export function StudyModule() {
   const scrollRef = useSessionScroll<HTMLDivElement>(`study:scroll:${tab}`);
   const [editor, setEditor] = useState<{ item: Entry; fresh: boolean; occurrence?: string }>();
   const phone = useIsPhone(540);
+  const narrow = useIsPhone(760);
   const [importing, setImporting] = useState(false);
   const [closing, setClosing] = useState<ReturnType<typeof previewStudyTerm>>();
   const [ics, setIcs] = useState<string>();
-  const [toast, setToast] = useState<{ text: string; undo?: StudyDeadline; warn?: boolean }>();
+  const [toast, setToast] = useState<{ text: string; undo?: { now: StudyDeadline; before: StudyDeadline }; warn?: boolean }>();
+  const [picked, setPicked] = useState<string>();
+  const [openWeek, setOpenWeek] = useState<string>();
+  const [hat, setHat] = useState<number>();
   const { trigger: triggerCheckOff, isCompleting } = useCheckOff();
   const people = members.filter((m) => (!allowed || allowed.includes(m.id)) && (!selectedIds.size || selectedIds.has(m.id)));
   const defaultId = people.length === 1 ? people[0].id : undefined;
@@ -81,18 +79,9 @@ export function StudyModule() {
     });
   }, [date, scoped, settings]);
   const day = week.find((d) => d.key === date)!;
-  const live = computeLiveCourseStatus(day.courses, now);
-  const next = date === today ? (live.current?.course ?? live.next?.course) : undefined;
-  const pending = useMemo(() => openDeadlines(scoped.deadlines), [scoped.deadlines]);
-  const overdue = pending.filter((d) => isOverdue(d, now));
-  const later = pending.filter((d) => d.date > today);
-  const weeks = useMemo(() => deadlineWeeks(pending, parseStudyYmd(today)), [pending, today]);
-  const monday = startOfWeek(now, 1);
-  const completedDeadlines = scoped.deadlines.filter((d) => d.done);
   const preview = useMemo(() => (defaultId ? previewStudyTerm(state, settings, defaultId) : undefined), [state, settings, defaultId]);
   const staleTerm = closing && (preview?.memberId !== closing.memberId || state !== closing.state || settings !== closing.settings);
-  const past = day.courses.filter((c) => date === today && live.pastIds.has(c.id));
-  const agenda = day.entries.filter((e) => e !== next && ('start' in e ? !past.includes(e) : date !== today || !isOverdue(e, now)));
+  const past = date === today ? computeLiveCourseStatus(day.courses, now).pastIds : new Set<string>();
   const term = computeTermProgress(settings, now);
   const person = (e: Entry) => (e.memberId ? memberById.get(e.memberId)?.name : t('training.personNone'));
   const edit = (item: Entry, occurrence?: string) => {
@@ -101,6 +90,8 @@ export function StudyModule() {
   };
   const changed = () => setToast({ text: t('study.changed'), warn: true });
   const pick = (d: Date) => setChosen(dayKey(d) === today ? undefined : dayKey(d));
+  const several = new Set(scoped.courses.map((c) => c.memberId)).size > 1;
+  const hatGone = useCallback(() => setHat(undefined), []);
   const canWrite = people.length > 0 || (!allowed && !selectedIds.size);
 
   useEffect(
@@ -112,11 +103,17 @@ export function StudyModule() {
         }
         setTab(view);
         setChosen(undefined);
-        if (id) {
-          const item = view === 'deadlines' ? scoped.deadlines.find((d) => d.id === id) : scoped.courses.find((c) => c.id === id);
-          if (item) setEditor({ item, fresh: false, occurrence: today });
-          else changed();
+        if (!id) return;
+        if (view === 'deadlines') {
+          const dl = scoped.deadlines.find((d) => d.id === id);
+          setPicked(dl?.id);
+          setOpenWeek(dl && weekForPick(dl, new Date()));
+          if (!dl) changed();
+          return;
         }
+        const item = scoped.courses.find((c) => c.id === id);
+        if (item) setEditor({ item, fresh: false, occurrence: today });
+        else changed();
       }),
     [tabs, setChosen, setTab, scoped, today],
   );
@@ -126,6 +123,7 @@ export function StudyModule() {
     return () => window.clearTimeout(timer);
   }, [toast]);
 
+  const saved = (id: string) => studyStore.get().deadlines.find((d) => d.id === id);
   function toggle(dl: StudyDeadline) {
     if (!studyStore.get().deadlines.includes(dl) || !scoped.deadlines.includes(dl)) {
       changed();
@@ -133,29 +131,46 @@ export function StudyModule() {
     }
     if (!dl.done) {
       triggerCheckOff(dl.id, () => {
-        if (!studyStore.get().deadlines.includes(dl)) {
+        const cur = studyStore.get().deadlines;
+        if (!cur.includes(dl)) {
           changed();
           return;
         }
         upsertDeadline({ ...dl, done: true });
-        const saved = studyStore.get().deadlines.find((d) => d.id === dl.id);
-        setToast({ text: `${dl.title} · ${t('study.completedTitle')}`, undo: saved });
+        setPicked((id) => (id === dl.id ? undefined : id));
+        // The last exam of a person: rare enough for a hat in the air.
+        const last = dl.kind === 'exam' && !cur.some((d) => d !== dl && d.kind === 'exam' && !d.done && d.memberId === dl.memberId);
+        if (last && tab === 'deadlines') setHat(Date.now());
+        const after = saved(dl.id);
+        setToast({
+          text: last ? t('study.lastExam') : `${dl.title} · ${t('study.completedTitle')}`,
+          undo: after && { now: after, before: dl },
+        });
       });
       return;
     }
     haptic('tap');
     playSound('shopPop');
     upsertDeadline({ ...dl, done: false });
-    const saved = studyStore.get().deadlines.find((d) => d.id === dl.id);
-    setToast({ text: `${dl.title} · ${t('study.reopen')}`, undo: saved });
+    const after = saved(dl.id);
+    setToast({ text: `${dl.title} · ${t('study.reopen')}`, undo: after && { now: after, before: dl } });
   }
-  function row(item: Entry, showDate = false, conflict = false, occurrence = date) {
+  function startOn(id: string, startOn: string) {
+    const dl = scoped.deadlines.find((d) => d.id === id);
+    if (!dl || dl.startOn === startOn) return;
+    upsertDeadline({ ...dl, startOn });
+    const after = saved(id);
+    setToast({
+      text: t('study.startMoved', { title: dl.title, day: shortDate(parseStudyYmd(startOn)) }),
+      undo: after && { now: after, before: dl },
+    });
+  }
+  function row(item: Entry, conflict = false) {
     const course = 'start' in item;
-    const time = course ? item.start : item.time;
     const linked = !course && scoped.courses.find((c) => c.id === item.courseId);
     return (
-      <button type="button" className="std-entry" key={item.id} onClick={() => edit(item, occurrence)}>
-        <strong>{showDate && !course ? shortDate(parseStudyYmd(item.date)) : (time ?? t('common.allDay'))}</strong>
+      <button type="button" className={`std-entry ${past.has(item.id) ? 'is-past' : ''}`} key={item.id} onClick={() => edit(item, date)}>
+        <strong>{(course ? item.start : item.time) ?? t('common.allDay')}</strong>
         <span>
           <b>
             {course && <i aria-hidden className="std-course-dot" style={{ background: paint(item.color) }} />}
@@ -163,8 +178,8 @@ export function StudyModule() {
           </b>
           <small>
             {[
-              person(item),
-              course ? `${item.start}–${item.end}` : showDate ? time : undefined,
+              several ? person(item) : undefined,
+              course ? `${item.start}–${item.end}` : undefined,
               course && item.intervalWeeks === 2 ? t('study.scheduleModes.biweekly') : undefined,
               course ? item.room : t(`study.deadlineKinds.${item.kind}`),
               linked ? linked.short : !course && item.formerCourse,
@@ -178,46 +193,24 @@ export function StudyModule() {
       </button>
     );
   }
-  function group(title: string, items: StudyDeadline[], urgent = false, summary?: string) {
-    return (
-      items.length > 0 && (
-        <section key={items[0].date + title} className="std-card">
-          <h3 className={urgent ? 'std-alert' : ''}>
-            {title}
-            {!summary && ` · ${items.length}`}
-          </h3>
-          {summary && <b className="std-summary">{summary}</b>}
-          {items.map((dl) => {
-            const completing = isCompleting(dl.id);
-            return (
-              <div className={`std-task ${completing ? 'hw-completing' : ''}`} key={dl.id}>
-                {row(dl, true)}
-                <button
-                  type="button"
-                  className="btn"
-                  aria-label={t(dl.done ? 'study.reopen' : 'study.complete') + ' · ' + dl.title}
-                  disabled={completing}
-                  onClick={() => toggle(dl)}
-                >
-                  {phone || completing ? (dl.done ? '↶' : '✓') : dl.done ? t('study.reopen') : '✓ ' + t('study.mark')}
-                </button>
-              </div>
-            );
-          })}
-        </section>
-      )
-    );
-  }
-  const addCourse = () =>
+  const addCourse = (on: Date = day.date) => {
+    const from = dayKey(on);
     setEditor({
       item: {
-        ...newCourse(day.date.getDay(), defaultId, date),
-        startDate: date,
-        endDate: date <= settings.termEnd ? settings.termEnd : undefined,
+        ...newCourse(on.getDay(), defaultId, from),
+        color: freeStudyColor(state.courses),
+        startDate: from,
+        endDate: from <= settings.termEnd ? settings.termEnd : undefined,
       },
       fresh: true,
     });
-  const addDeadline = () => setEditor({ item: newDeadline(now, defaultId), fresh: true });
+  };
+  const addDeadline = () => {
+    const fresh = newDeadline(now, defaultId);
+    // Looking at a later week, the new entry belongs there: its Friday.
+    const friday = tab === 'deadlines' && openWeek && dayKey(addDays(parseStudyYmd(openWeek), 4));
+    setEditor({ item: friday && friday > today ? { ...fresh, date: friday } : fresh, fresh: true });
+  };
   const item = editor?.item;
   const stale =
     editor && !editor.fresh && ('start' in editor.item ? !scoped.courses.includes(editor.item) : !scoped.deadlines.includes(editor.item));
@@ -244,7 +237,7 @@ export function StudyModule() {
             : {
                 label: t(tab === 'schedule' ? 'study.addCourseBtn' : 'study.addDeadlineBtn'),
                 icon: 'wappPlus',
-                onClick: tab === 'schedule' ? addCourse : addDeadline,
+                onClick: tab === 'schedule' ? () => addCourse() : addDeadline,
               }
         }
       />
@@ -252,107 +245,51 @@ export function StudyModule() {
         {!canWrite ? (
           <p className="std-card">{t('study.unavailable')}</p>
         ) : tab === 'schedule' ? (
-          <div className="std-plan">
-            <div className="std-stack">
-              {next && (
-                <button type="button" className="std-card std-next" onClick={() => edit(next, date)}>
-                  <b>
-                    {live.current ? t('study.nowActive') : startsIn(live.next!.startsInMin)} · {person(next)}
-                  </b>
-                  <strong>{next.title}</strong>
-                  <span>
-                    {next.start}–{next.end} {next.room && `· ${next.room}`} · {t('study.openCourse')} ›
-                  </span>
-                  {day.conflicts.has(next.id) && <b className="std-alert">{t('study.conflict')}</b>}
+          <div className="std-stack">
+            <section className="std-card">
+              <div className="std-between">
+                <button type="button" className="btn" aria-label={t('study.prevWeek')} onClick={() => pick(addDays(day.date, -7))}>
+                  ‹
                 </button>
-              )}
-              {!!overdue.length && (
-                <section className="std-card">
-                  <div className="std-between">
-                    <h3 className="std-alert">
-                      {t('study.overdue')} · {overdue.length}
-                    </h3>
-                    <button className="chip" onClick={() => setTab('deadlines')}>
-                      {t('study.allDeadlines')} ›
-                    </button>
-                  </div>
-                  {overdue.slice(0, 2).map((d) => row(d, true))}
-                </section>
-              )}
-              <section className="std-card">
-                <div className="std-between">
-                  <h3>
-                    {date === today && `${t('common.today')} · `}
-                    {fmt(day.date, { weekday: 'long', day: 'numeric', month: 'long' })}
-                  </h3>
-                  <button className="btn" aria-label={t('study.addForDayTitle', { day: shortDate(day.date) })} onClick={addCourse}>
-                    +
-                  </button>
-                </div>
-                {!scoped.courses.length && !pending.length ? (
-                  <>
-                    <h3>{t('study.emptyTitle')}</h3>
-                    <span>{t('study.emptyHint')}</span>
-                    <button className="btn primary" onClick={addCourse}>
-                      {t('study.addCourseBtn')}
-                    </button>
-                  </>
-                ) : (
-                  !agenda.length && !next && <span>{t('study.freeDay')}</span>
-                )}
-                {agenda.map((e) => row(e, false, day.conflicts.has(e.id)))}
-                {!!past.length && (
-                  <details>
-                    <summary>
-                      {t('study.past')} · {past.length}
-                    </summary>
-                    {past.map((c) => row(c))}
-                  </details>
-                )}
-              </section>
-              {!!later.length && !week.some((d) => d.key === later[0].date) && (
-                <section className="std-card">
-                  <h3>{t('study.nextDeadline')}</h3>
-                  {row(later[0], true)}
-                </section>
-              )}
-            </div>
-            <aside className="std-stack">
-              <section className="std-card">
-                <div className="std-between">
-                  <button className="btn" aria-label={t('study.prevWeek')} onClick={() => pick(addDays(day.date, -7))}>
-                    ‹
-                  </button>
-                  <h3>
-                    {t('study.weekShort', { n: isoWeekNumber(week[0].date) })} · {shortDate(week[0].date)} – {shortDate(week[6].date)}
-                  </h3>
-                  <button className="btn" aria-label={t('study.nextWeek')} onClick={() => pick(addDays(day.date, 7))}>
-                    ›
-                  </button>
-                </div>
-                <div className="std-days">
-                  {week.map((d) => (
-                    <button key={d.key} aria-pressed={d === day} onClick={() => pick(d.date)}>
-                      {fmt(d.date, { weekday: 'short' })}
-                      <strong>{d.date.getDate()}</strong>
-                    </button>
-                  ))}
-                </div>
+                <h3>
+                  {shortDate(week[0].date)} – {shortDate(week[6].date)}
+                  <small>{t('study.weekShort', { n: isoWeekNumber(week[0].date) })}</small>
+                </h3>
                 {date !== today && (
-                  <button className="chip" onClick={() => setChosen(undefined)}>
+                  <button type="button" className="btn" onClick={() => setChosen(undefined)}>
                     {t('common.today')}
                   </button>
                 )}
-                {week
-                  .filter((d) => d !== day && (date !== today || d.key > today) && d.entries.length > 0)
-                  .map((d) => (
-                    <div key={d.key} className="std-preview">
-                      <b>{fmt(d.date, { weekday: 'short', month: 'short', day: 'numeric' })}</b>
-                      {d.entries.map((e) => row(e, false, d.conflicts.has(e.id), d.key))}
-                    </div>
-                  ))}
-              </section>
-              <section className="std-card">
+                <button type="button" className="btn" aria-label={t('study.nextWeek')} onClick={() => pick(addDays(day.date, 7))}>
+                  ›
+                </button>
+              </div>
+              {narrow ? (
+                <>
+                  <div className="std-days">
+                    {week.map((d) => (
+                      <button key={d.key} type="button" aria-pressed={d === day} onClick={() => pick(d.date)}>
+                        {fmt(d.date, { weekday: 'short' })}
+                        <strong>{d.date.getDate()}</strong>
+                        <i aria-hidden>
+                          {d.courses.slice(0, 4).map((c) => (
+                            <u key={c.id} style={{ background: paint(c.color) }} />
+                          ))}
+                        </i>
+                      </button>
+                    ))}
+                  </div>
+                  <div>
+                    {day.entries.map((e) => row(e, day.conflicts.has(e.id)))}
+                    {!day.entries.length && <p className="std-quiet">{t('study.freeDay')}</p>}
+                  </div>
+                </>
+              ) : (
+                <WeekPlan week={week} today={today} now={now} several={several} onOpen={edit} onAdd={addCourse} />
+              )}
+            </section>
+            <section className="std-card std-term">
+              <div>
                 <h3>{settings.termName}</h3>
                 <small>
                   {term.status === 'active'
@@ -361,60 +298,56 @@ export function StudyModule() {
                       ? t('study.termBeforeMeta', { days: term.daysUntilStart })
                       : t('study.termAfterMeta')}
                 </small>
-                <progress value={term.pct} max={100} aria-label={settings.termName} />
-                <small>
-                  {shortDate(parseStudyYmd(settings.termStart))} – {shortDate(parseStudyYmd(settings.termEnd))}
-                </small>
-                {scoped.courses.length > 0 && (
-                  <details>
-                    <summary>{t('study.manageCourses')}</summary>
-                    {scoped.courses.map((c) => (
-                      <button type="button" className="btn" key={c.id} onClick={() => edit(c)}>
-                        {c.title} · {person(c)}
-                      </button>
-                    ))}
-                  </details>
-                )}
-                {tabs.includes('focus') && (
-                  <button className="chip" onClick={() => setTab('focus')}>
-                    {t('study.focusWeek')} · {weeklyStudyMinutes(scoped.sessions, now)} min ›
-                  </button>
-                )}
-                {!defaultId && people.length > 1 && <small>{t('study.pickTermPerson')}</small>}
-                {preview && (preview.courses.length > 0 || preview.deadlines.length > 0) && (
-                  <button type="button" className="btn small" onClick={() => setClosing(preview)}>
-                    {t('study.finishTermBtn')}
-                  </button>
-                )}
-              </section>
-            </aside>
+              </div>
+              {tabs.includes('focus') && (
+                <button type="button" className="btn" onClick={() => setTab('focus')}>
+                  {t('study.focusWeek')} · {weeklyStudyMinutes(scoped.sessions, now)} min ›
+                </button>
+              )}
+              {preview && (preview.courses.length > 0 || preview.deadlines.length > 0) && (
+                <button type="button" className="btn" onClick={() => setClosing(preview)}>
+                  {t('study.finishTermBtn')}
+                </button>
+              )}
+              {!defaultId && people.length > 1 && <small>{t('study.pickTermPerson')}</small>}
+              {scoped.courses.length > 0 && (
+                <details>
+                  <summary>{t('study.manageCourses')}</summary>
+                  {scoped.courses.map((c) => (
+                    <button type="button" className="btn" key={c.id} onClick={() => edit(c)}>
+                      {c.title}
+                      {several && ` · ${person(c)}`}
+                    </button>
+                  ))}
+                </details>
+              )}
+            </section>
           </div>
         ) : tab === 'deadlines' ? (
-          <div className="std-stack">
-            {!pending.length && <p className="std-card">{t('study.noDeadlines')}</p>}
-            {group(t('study.overdue'), overdue, true)}
-            {group(
-              t('common.today'),
-              pending.filter((d) => d.date === today && !isOverdue(d, now)),
-            )}
-            {weeks.map(({ key, items, exams }) => {
-              const start = parseStudyYmd(key);
-              const label =
-                key === dayKey(monday) ? t('study.horizonThisWeek') : key === dayKey(addDays(monday, 7)) ? t('study.horizonNextWeek') : '';
-              const end = addDays(start, 6);
-              const range =
-                shortDate(start) + ' – ' + shortDate(end) + (end.getFullYear() !== now.getFullYear() ? ' ' + end.getFullYear() : '');
-              const n = items.length - exams;
-              const summary = [
-                n ? t(n === 1 ? 'study.oneSubmission' : 'study.submissions', { n }) : '',
-                exams ? t(exams === 1 ? 'study.oneExam' : 'study.exams', { n: exams }) : '',
-              ]
-                .filter(Boolean)
-                .join(' ' + t('study.and') + ' ');
-              return group([label, range].filter(Boolean).join(' · '), items, false, summary);
-            })}
-            {group(t('study.completedTitle'), completedDeadlines)}
-          </div>
+          <StudyOutlook
+            state={scoped}
+            settings={settings}
+            people={people}
+            picked={picked}
+            setPicked={setPicked}
+            monday={openWeek}
+            setMonday={setOpenWeek}
+            busy={!!editor || importing || ics !== undefined}
+            isCompleting={isCompleting}
+            hat={hat}
+            onHatGone={hatGone}
+            onToggle={toggle}
+            onEdit={edit}
+            onStart={startOn}
+            onCourse={(id, on) => {
+              const course = scoped.courses.find((c) => c.id === id);
+              if (course) edit(course, on);
+            }}
+            onAddCourse={() => addCourse()}
+            onAddDeadline={addDeadline}
+            onImport={() => setImporting(true)}
+            onSchedule={() => setTab('schedule')}
+          />
         ) : (
           <StudyFocusPanel people={people} state={scoped} now={now} />
         )}
@@ -428,8 +361,9 @@ export function StudyModule() {
               <button
                 className="btn"
                 onClick={() => {
-                  if (toast.undo && scoped.deadlines.includes(toast.undo)) {
-                    upsertDeadline({ ...toast.undo, done: !toast.undo.done });
+                  if (toast.undo && scoped.deadlines.includes(toast.undo.now)) {
+                    upsertDeadline(toast.undo.before);
+                    setHat(undefined);
                     setToast(undefined);
                   } else changed();
                 }}

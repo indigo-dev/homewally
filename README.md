@@ -147,7 +147,7 @@ Developers can [simulate a read-only Firebase inventory check](docs/BACKENDS.md#
   - **Cycle:** 100% local cycle tracking with 4-phase SVG wheel and a discreet wall-tablet mode.
   - **Meal Plan:** weekly planner with a 24-recipe starter repository, recipe URL import, recipe forking/variants and automatic Shopping pantry sync.
   - **Training:** for exercise, stretching and physio. A ball bounces from one workout to the next; press it down to tick one off. Fixed days or “twice a week”, optional reminders and Android Health Connect import.
-  - **Study:** semester timetable, ECTS progress ring, exam countdowns and Pomodoro focus timer.
+  - **Study:** the whole term in one strip that unfolds the week under your finger; exams and assignments grow as wedges from the day you start. Plus a weekly timetable, ICS import and an optional focus timer.
   - **Expenses:** track allowances (weekly/monthly plans with payout timeline), earnable household chores with bonus
     payouts, and shared euro expenses per group — including live **Splid** group sync (native on Android, via the
     Cloudflare Worker in PWA), local groups with settlement suggestions, and a Dashboard widget.

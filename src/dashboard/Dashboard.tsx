@@ -38,6 +38,7 @@ import { mealsSettingsStore, mealsStore, upcomingMeals } from '../lib/meals';
 import { requestMeal } from '../lib/mealsNav';
 import { requestTimetable } from '../lib/timetableNav';
 import { requestTraining } from '../lib/trainingNav';
+import { defaultStudyFeature, studySettingsStore } from '../lib/study';
 import { requestStudy } from '../lib/studyNav';
 import { SCHOOL_LOOKAHEAD } from '../lib/schoolDay';
 import { requestReminder } from '../lib/reminderNav';
@@ -805,7 +806,7 @@ export function Dashboard({ reloadKey, editing, onEditing, openModule, startFram
       const allowed = miniApps.builtInMembers?.study;
       if (deviceMemberId && allowed && !allowed.includes(deviceMemberId)) return;
       resetMemberFilter();
-      requestStudy('schedule');
+      requestStudy(defaultStudyFeature(studySettingsStore.get()));
     }
     if (mod === 'training') {
       const allowed = miniApps.builtInMembers?.training;

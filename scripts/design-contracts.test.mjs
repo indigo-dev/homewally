@@ -384,6 +384,7 @@ describe('HomeWally design & native bridge guardrails (AGENTS.md)', () => {
       schoolOverview: 'timetable',
       useSchoolDays: 'timetable',
       studyFocus: 'study',
+      studyHorizon: 'study',
       weatherIcons: 'weather',
       weatherTypes: 'weather',
     };
