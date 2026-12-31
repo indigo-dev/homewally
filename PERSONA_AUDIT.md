@@ -474,6 +474,8 @@ Herausragend gelöst ist die Geräteperspektive: Jede Displayklasse (`wide`, `po
 
 ### Vorsorge (`prepping`)
 
+> **Nachtrag 2026-12-31:** Die Wapp ist neu aufgebaut (Durchhalten, Im Ernstfall, Probealarm). Persönliche Notfallkontakte bleiben bewusst draußen. Nach dem Übernehmen gekaufter Vorräte lässt sich jetzt gleich das neue MHD eintragen. Die Punkte unten beschreiben den Stand davor.
+
 **Gesamturteil:** `Stark` — Die Vorsorge-Wapp überzeugt mit einem wohltuend nüchternen, an BBK-Empfehlungen orientierten Konzept ohne Panikmache: 18 Themen-Slots, Lagerort-Ansicht, Ablauf-Rotation, Einkaufslisten-Rückfluss und 6 komplett offline nutzbare Notfall-Leitfäden greifen nahtlos ineinander. Eine konkrete Hauptlücke trübt jedoch den Ernstfall-Check: Persönliche Notfallkontakte (Nachbarn, Angehörige, Hausarzt, Versorger) existieren zwar im Datenmodell, lassen sich aber nirgends anzeigen oder pflegen.
 
 **Kern-Erwartungen:**

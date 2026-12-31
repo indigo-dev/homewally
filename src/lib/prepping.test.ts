@@ -139,7 +139,7 @@ describe('prepping store & calculations', () => {
     expect(p.preppingStore.get().slotNotes).toBeUndefined();
   });
 
-  it('expands expiring items into calendar events when showInCalendar and checklist are enabled', async () => {
+  it('expands expiring items into calendar events when showInCalendar and the supplies are enabled', async () => {
     const p = await load();
     p.upsertPrepItem({
       id: 'exp-1',
@@ -156,9 +156,9 @@ describe('prepping store & calculations', () => {
     const range = { start: new Date(2026, 11, 1), end: new Date(2026, 11, 31) };
     const events = p.expandPreppingEvents(p.preppingStore.get(), { ...p.defaultPreppingSettings(), showInCalendar: true }, range);
     expect(events).toHaveLength(1);
-    const hiddenChecklist = p.defaultPreppingSettings();
-    hiddenChecklist.features.checklist = false;
-    expect(p.expandPreppingEvents(p.preppingStore.get(), hiddenChecklist, range)).toEqual([]);
+    const hiddenStock = p.defaultPreppingSettings();
+    hiddenStock.features.stock = false;
+    expect(p.expandPreppingEvents(p.preppingStore.get(), hiddenStock, range)).toEqual([]);
     expect(events[0].allDay).toBe(true);
     expect(events[0].sourceModuleId).toBe('prepping');
     expect(events[0].title).toContain('H-Milch');
@@ -193,8 +193,8 @@ describe('prepping store & calculations', () => {
       householdOverride: 0,
       expiryWarnDays: 7,
       showInCalendar: true,
-      features: { checklist: true },
-      featureOrder: ['dashboard', 'checklist'],
+      features: { stock: true },
+      featureOrder: ['stock', 'emergency'],
     });
 
     p.preppingSettingsStore.restore({ targetDays: 'bad', householdOverride: 'bad', expiryWarnDays: null });
@@ -202,13 +202,13 @@ describe('prepping store & calculations', () => {
 
     // Feature order & toggles sanitize cleanly and dashboard stays Basic
     p.preppingSettingsStore.restore({
-      features: { checklist: true },
-      featureOrder: ['checklist', 'bogus'],
+      features: { stock: true },
+      featureOrder: ['emergency', 'bogus'],
     });
     const custom = p.preppingSettingsStore.get();
-    expect(custom.featureOrder).toEqual(['checklist', 'dashboard']);
-    expect(p.enabledPreppingFeatures(custom)).toEqual(['checklist', 'dashboard']);
-    expect(p.defaultPreppingFeature(custom)).toBe('checklist');
+    expect(custom.featureOrder).toEqual(['emergency', 'stock']);
+    expect(p.enabledPreppingFeatures(custom)).toEqual(['emergency', 'stock']);
+    expect(p.defaultPreppingFeature(custom)).toBe('emergency');
   });
 
   it('provides complete bilingual scenarios and 18 BBK checklist slots across 5 G5 groups', () => {
@@ -230,21 +230,8 @@ describe('prepping store & calculations', () => {
     expect(enChecks.map((c) => c.kind)).toEqual(deChecks.map((c) => c.kind));
   });
 
-  it('groups supply items into 5 G5 groups, by room and by status with stable ordering', async () => {
+  it('groups supply items by place in a fixed order', async () => {
     const p = await load();
-    expect(p.groupOfCategory('water')).toBe('foodWater');
-    expect(p.groupOfCategory('food')).toBe('foodWater');
-    expect(p.groupOfCategory('light')).toBe('lightPower');
-    expect(p.groupOfCategory('radio')).toBe('lightPower');
-    expect(p.groupOfCategory('power')).toBe('lightPower');
-    expect(p.groupOfCategory('cooking')).toBe('heatTools');
-    expect(p.groupOfCategory('tools')).toBe('heatTools');
-    expect(p.groupOfCategory('firstAid')).toBe('careHealth');
-    expect(p.groupOfCategory('familyCare')).toBe('careHealth');
-    expect(p.groupOfCategory('hygiene')).toBe('careHealth');
-    expect(p.groupOfCategory('documents')).toBe('docsGrab');
-    expect(p.groupOfCategory('grabBag')).toBe('docsGrab');
-
     const items = [
       {
         id: '1',
@@ -315,21 +302,8 @@ describe('prepping store & calculations', () => {
       },
     ];
 
-    const byGroup = p.groupPrepItemsByGroup(items, 'de');
-    expect(byGroup.map((g) => g.group)).toEqual(['foodWater', 'lightPower', 'heatTools', 'careHealth']);
-    expect(byGroup[0].items.map((i) => i.id)).toEqual(['2', '1']);
-    expect(byGroup[1].items.map((i) => i.id)).toEqual(['3']);
-    expect(byGroup[2].items.map((i) => i.id)).toEqual(['4']);
-    expect(byGroup[3].items.map((i) => i.id)).toEqual(['6', '5']);
-
     const byLoc = p.groupPrepItemsByLocation(items, 'de');
     expect(byLoc.map((g) => g.location)).toEqual(['pantry', 'cellar', 'kitchen', 'backpack']);
-
-    const byStatus = p.groupPrepItemsByStatus(items, TODAY, 30, 'de');
-    expect(byStatus.map((g) => g.status)).toEqual(['expiring', 'low', 'ok']);
-    expect(byStatus[0].items.map((i) => i.id)).toEqual(['2']);
-    expect(byStatus[1].items.map((i) => i.id)).toEqual(['6', '1']);
-    expect(byStatus[2].items.map((i) => i.id)).toEqual(['4', '3', '5']);
   });
 
   it('links prepping supplies to shopping, tracks bought check-offs, and restocks stock cleanly', async () => {

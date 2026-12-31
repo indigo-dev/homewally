@@ -9,107 +9,10 @@ import {
   type PrepEmergencyPlan,
   type PrepItem,
 } from '../lib/prepping';
-import type { PrepScenario } from '../lib/preppingCatalog';
-import { PrepIcon, ScenarioIcon } from './PrepIcon';
+import { PrepIcon } from './PrepIcon';
 
 export function expiryText(days: number) {
   return days < 0 ? t('prepping.expiredAgo', { n: -days }) : t('prepping.expiresIn', { n: days });
-}
-
-export function ScenarioDialog({
-  scenario,
-  checkedKeys,
-  onToggle,
-  onReset,
-  onClose,
-}: {
-  scenario: PrepScenario;
-  checkedKeys: readonly string[];
-  onToggle: (key: string) => void;
-  onReset: () => void;
-  onClose: () => void;
-}) {
-  const hasChecked = scenario.immediateSteps.some((_, i) => checkedKeys.includes(`${scenario.id}:${i}`));
-  return (
-    <Modal onClose={onClose} label={scenario.title}>
-      <div className="modal event-editor prep-modal-sheet prep-sc-modal">
-        <div className="event-editor-head">
-          <div className="prep-sc-head">
-            <ScenarioIcon scenario={scenario.id} color={scenario.color} size={40} />
-            <div className="prep-sc-head-copy">
-              <h2>{scenario.title}</h2>
-              <p className="muted">{scenario.subtitle}</p>
-            </div>
-          </div>
-          <button type="button" className="icon-btn" onClick={onClose} aria-label={t('common.close')}>
-            ✕
-          </button>
-        </div>
-
-        <div className="event-editor-body prep-sc-modal-body">
-          <section className="prep-sc-block">
-            <div className="prep-sc-block-head">
-              <h3>⚡ {t('prepping.immediateTitle')}</h3>
-              {hasChecked && (
-                <button type="button" className="btn small" onClick={onReset}>
-                  ↻ {t('common.reset')}
-                </button>
-              )}
-            </div>
-            {hasChecked && <p>{t('prepping.savedSteps')}</p>}
-            <ol className="prep-sc-steps">
-              {scenario.immediateSteps.map((step, idx) => {
-                const key = `${scenario.id}:${idx}`;
-                const done = checkedKeys.includes(key);
-                return (
-                  <li key={key}>
-                    <button
-                      type="button"
-                      className={`prep-sc-step ${done ? 'done' : ''}`}
-                      aria-pressed={done}
-                      onClick={() => onToggle(key)}
-                    >
-                      <span className="prep-step-badge" aria-hidden>
-                        {done ? '✓' : idx + 1}
-                      </span>
-                      <span>{step}</span>
-                    </button>
-                  </li>
-                );
-              })}
-            </ol>
-          </section>
-
-          <div className="prep-sc-cols">
-            <section className="prep-sc-box tricks">
-              <h3>💡 {t('prepping.tricksTitle')}</h3>
-              <ul>
-                {scenario.tricks.map((tip, idx) => (
-                  <li key={idx}>{tip}</li>
-                ))}
-              </ul>
-            </section>
-
-            <section className="prep-sc-box warnings">
-              <h3>⚠️ {t('prepping.warningsTitle')}</h3>
-              <ul>
-                {scenario.warnings.map((warn, idx) => (
-                  <li key={idx}>{warn}</li>
-                ))}
-              </ul>
-            </section>
-          </div>
-        </div>
-
-        <div className="event-editor-foot">
-          <div style={{ flex: 1 }} />
-          <button type="button" className="btn primary" onClick={onClose}>
-            {t('common.close')}
-          </button>
-        </div>
-      </div>
-    </Modal>
-  );
 }
 
 export function HouseLocationsDialog({

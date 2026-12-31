@@ -372,6 +372,7 @@ describe('HomeWally design & native bridge guardrails (AGENTS.md)', () => {
       mealsCatalog: 'meals',
       medPack: 'meds',
       petNav: 'pets',
+      prepAreas: 'prepping',
       prepNav: 'prepping',
       presence: 'myday',
       preppingCatalog: 'prepping',
@@ -439,7 +440,7 @@ describe('HomeWally design & native bridge guardrails (AGENTS.md)', () => {
 
     // Multicolor pictorial/emoji tile classes must use neutral --tile-obj-bg (never --accent tint)
     const objectTileChecks = [
-      ['src/prepping/prepping.css', ['.prep-kpi-orb', '.prep-item-orb', '.prep-slot-ico', '.prep-ed-orb']],
+      ['src/prepping/prepping.css', ['.prep-ed-orb']],
       ['src/training/training.css', ['.trn-day-orb']],
       ['src/meals/meals.css', ['.meal-rec-orb', '.meal-detail-orb', '.meal-ed-orb', '.meal-pick-orb']],
       ['src/finance/finance.css', ['.fin-group-orb', '.fin-chore-icon']],

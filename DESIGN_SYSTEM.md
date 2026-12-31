@@ -29,8 +29,8 @@ HomeWally hilft Familien und WGs, ihren Alltag auf einen Blick zu organisieren. 
 | Muster | Passt, wenn … | Beispiele |
 | --- | --- | --- |
 | **Moment** | genau eine Sache als Nächstes dran ist | Müll, Geburtstage, Reminder, Training |
-| **Cockpit** | mehrere Themen erst zusammen ein Bild ergeben | Schule, Studium, Vorsorge |
-| **Objekt oder Ort** | man direkt am Gegenstand oder in einem Raum handelt | Medikamente, Pinnwand, Putzplan, Haustiere |
+| **Cockpit** | mehrere Themen erst zusammen ein Bild ergeben | Schule, Studium |
+| **Objekt oder Ort** | man direkt am Gegenstand oder in einem Raum handelt | Medikamente, Pinnwand, Putzplan, Haustiere, Vorsorge |
 
 **Prüffrage: Erkennt man die Wapp auch ohne Text?** Eine Liste aus weißen Karten mit Symbol, Titel, Datum und Pfeil könnte zu jeder Wapp gehören. Sie zeigt Datensätze statt der Sache selbst und ist als Startansicht zu wenig.
 
@@ -337,7 +337,7 @@ Die folgende Übersicht zeigt, wie die Regeln je nach Aufgabe zu unterschiedlich
 | Müll | Nächste Tonne mit Termin, durch Wischen wechseln. Ein Tipp öffnet den Deckel, ab und zu regt sich etwas darin | Synchronisierte Terminübersicht und „Meine Tonnen“ |
 | Zyklus | Diskreter Einstieg, danach die eigenen Zyklen als Ringe mit einem Zeiger, der durch alle geht | Zeilen und Kalender, die miteinander blättern |
 | Essen | Rollende Tage ab heute, daneben das Gericht groß mit Zutaten-Kacheln wie im Vorrat | Freie Tage als ruhige Zeile und Einladung mit Ideen, nie als leeres Feld; Einkauf für heute und morgen; Rezeptgalerie |
-| Vorsorge | Cockpit mit Lücken, Ablaufdaten und direktem Zugang zum Notfallplan | Inventar, Checklisten und Offline-Leitfäden |
+| Vorsorge | Haus als Querschnitt: Wie viele Tage reicht es, was wird zuerst knapp? | Bereiche, Lagerorte, Im Ernstfall und Probealarm |
 | Putzplan | Was lange nicht gemacht wurde, setzt Staub an. Darüberwischen erledigt es, daneben steht, wer was geschafft hat | „Unser Werk“ mit einer Kachel pro Erledigung und den Rekorden des Haushalts; Checkliste, Wochentag und Rotation nur im Dialog |
 | Reminder | Was gerade etwas braucht, ist wach und sagt, was bis wann zu tun ist. Alles andere schläft unter einer Decke und schaut weiter heraus, je näher es kommt | Vorspulen durch zwei Jahre; Steckbrief mit Anbieter, Nummer und Ablageort; „Was wir haben“ nach Objekten |
 | Haustiere | Jedes Tier an seinem Platz mit Napf, Käfig, Becken oder Terrarium. Füllt man den Napf, wird der Sack leerer; wie voll alles ist, sagt, was heute schon war | Gassirunden des Tages, nächste Pflege und Vorrat darunter; Tierakte mit Gesundheit und Papieren als zweite Funktion |
@@ -368,6 +368,8 @@ Die folgende Übersicht zeigt, wie die Regeln je nach Aufgabe zu unterschiedlich
 **Reminder.** Wach oder schlafend entscheidet allein `isReminderAwake` (`reminders.ts`): ab Beginn des Vorlaufs, ab dem Tag eines vereinbarten Termins oder ab dem Tag nach „Weiterschlafen“. Was heute fällig oder verstrichen ist, bleibt immer wach. Der Regler führt, die Decke antwortet ([Zusammenspiel](#zusammenspiel)): Beim Vorspulen steigen die Kacheln hoch und wachen auf, Striche auf der Leiste zeigen, wann. Vorgespult gibt es nichts zu drücken, nach 25 Sekunden gilt wieder heute. „Erledigt“ zeigt immer zuerst die nächste Frist, denn ein falsches Datum fiele erst nach Jahren auf. Bei Verträgen führt die Laufzeit, die Frist wird daraus berechnet. Vertragsnummern sind auf gemeinsamen Geräten verdeckt.
 
 **Training.** Die Bahn (`trainingBounce.ts`, `BounceTrack.tsx`) zeigt nur, was gemacht wurde. Bis acht Tage Abstand ist es ein Sprung, danach rollt der Ball aus und die Linie wird gepunktet: kein Rot, kein „überfällig“, keine leeren Tage. Drücken und die Taste „Gemacht“ bewirken dasselbe, wie fest man drückt, ändert nur die Höhe. „2× pro Woche“ verteilt sich über die Woche und wartet, bis es passt (`nextDueDate`). Erfolg steht in Worten („9× in vier Wochen“), nie als Prozent, Minuten oder Vergleich zwischen Personen. Bei „Alle“ hat jede Person eine eigene Bahn in ihrer Farbe. Augen bekommt der Ball nur, wenn er sich selten umschaut, und beim 1., 10., 25., 50. und dann jedem 50. Mal. Eine Erinnerung zur gewählten Uhrzeit erscheint nur, wenn etwas offen ist, „Heute nicht“ genügt als Antwort.
+
+**Notfallvorsorge.** Die Startseite beantwortet eine Frage: Wie viele Tage kommt der Haushalt allein zurecht (`prepOutlook` in `prepAreas.ts`)? Es zählt das Kleinere aus Wasser (2 Liter pro Person und Tag) und Essen (Schätzung aus den eigenen Zielmengen, immer „etwa“), abgerundet und ohne Abgelaufenes. Der Regler führt durch die Tage, Haus und Balken antworten ([Zusammenspiel](#zusammenspiel)), nach 25 Sekunden gilt wieder heute. Jeder Bereich ist ein Raum, Fehlendes bleibt als gestrichelter Umriss. Keine Prozente, kein Rot für Lücken. „Im Ernstfall“ zeigt Ereignisse und Notrufnummern ohne Scrollen, nennt je Schritt den eigenen Ort und braucht kein Netz. Dort gibt es keine Überraschungen. Der Probealarm fragt nur, was eingetragen ist, und kennt keine Punkte.
 
 **Standby.** Bühne und Vollbild zeichnen dieselbe Szene (`Scene.tsx`), die Bühne nur verkleinert. Tippen oder Wischen wechselt die Uhr, Ziehen legt sie in die Ecke oder groß in die Mitte. Ohne Fotos folgt der Hintergrund der Tageszeit (`standbySky.ts`), nachts fast schwarz, immer mit gut lesbarer weißer Schrift. Ein Tipp auf ein Foto zeigt es, das Häkchen entscheidet über die Diashow. Wetter und Termine kommen nur über Provider.
 

@@ -175,11 +175,11 @@ export function PreppingSettingsPlugin() {
     id,
     label: t(`prepping.features.${id}.title`),
     hint: t(`prepping.features.${id}.hint`),
-    icon: id === 'dashboard' ? '🛡️' : '☑️',
-    basic: id === 'dashboard',
+    icon: id === 'emergency' ? '🛡️' : '🏠',
+    basic: id === 'emergency',
     enabled: isPreppingFeatureEnabled(settings, id),
   }));
-  const checklistEnabled = isPreppingFeatureEnabled(settings, 'checklist');
+  const stockEnabled = isPreppingFeatureEnabled(settings, 'stock');
 
   return (
     <div className="form">
@@ -188,7 +188,7 @@ export function PreppingSettingsPlugin() {
           items={featureItems}
           ariaLabel={t('settings.features.sectionTitle')}
           onToggle={(id, on) => {
-            if (id === 'dashboard') return;
+            if (id === 'emergency') return;
             updateSettings({ features: { ...settings.features, [id]: on } });
           }}
           onMoveBy={moveFeatureInOrder}
@@ -215,7 +215,7 @@ export function PreppingSettingsPlugin() {
               onChange={(householdOverride) => updateSettings({ householdOverride })}
             />
           </Row>
-          {checklistEnabled && (
+          {stockEnabled && (
             <>
               <Row label={t('prepping.settingsExpiryWarn')} hint={t('prepping.settingsExpiryWarnHint')}>
                 <OptionGroup

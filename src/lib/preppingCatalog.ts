@@ -18,33 +18,54 @@ export type PrepCategory = (typeof PREP_CATEGORIES)[number];
 
 export type PrepSlotKind = 'supply' | 'gear' | 'check';
 
-export const PREP_GROUP_IDS = ['foodWater', 'lightPower', 'heatTools', 'careHealth', 'docsGrab'] as const;
-export type PrepGroupId = (typeof PREP_GROUP_IDS)[number];
+/** The six areas a household has to cover. Each one is a room in the house on the start view. */
+export const PREP_AREA_IDS = ['water', 'food', 'light', 'warmth', 'care', 'papers'] as const;
+export type PrepAreaId = (typeof PREP_AREA_IDS)[number];
 
-export const PREP_GROUP_CATEGORIES: Record<PrepGroupId, readonly PrepCategory[]> = {
-  foodWater: ['water', 'food'],
-  lightPower: ['light', 'radio', 'power'],
-  heatTools: ['cooking', 'tools'],
-  careHealth: ['firstAid', 'familyCare', 'hygiene'],
-  docsGrab: ['documents', 'grabBag'],
+export const PREP_AREA_CATEGORIES: Record<PrepAreaId, readonly PrepCategory[]> = {
+  water: ['water'],
+  food: ['food'],
+  light: ['light', 'radio', 'power'],
+  warmth: ['cooking', 'tools'],
+  care: ['firstAid', 'hygiene', 'familyCare'],
+  papers: ['documents', 'grabBag'],
 };
 
-export const PREP_GROUP_ICON: Record<PrepGroupId, PrepCategory> = {
-  foodWater: 'water',
-  lightPower: 'power',
-  heatTools: 'cooking',
-  careHealth: 'firstAid',
-  docsGrab: 'grabBag',
-};
-
-export function groupOfCategory(cat: PrepCategory): PrepGroupId {
-  for (const group of PREP_GROUP_IDS) {
-    if (PREP_GROUP_CATEGORIES[group].includes(cat)) return group;
-  }
-  return 'docsGrab';
+export function areaOfCategory(cat: PrepCategory): PrepAreaId {
+  return PREP_AREA_IDS.find((id) => PREP_AREA_CATEGORIES[id].includes(cat)) ?? 'papers';
 }
 
 export type PrepScenarioId = 'blackout' | 'flood' | 'coldWave' | 'waterOutage' | 'fireEvac' | 'storm';
+
+/** Places at home that a household can write down (`PrepEmergencyPlan`). */
+export type PrepSpotId =
+  | 'waterShutoff'
+  | 'fuseBox'
+  | 'gasShutoff'
+  | 'fireExtinguisher'
+  | 'firstAidLocation'
+  | 'documentsLocation'
+  | 'meetingPointNear'
+  | 'meetingPointFar'
+  | 'radioStation';
+
+export type PrepStepSlot =
+  'chk-radio-crank' | 'chk-grab-bag' | 'chk-cooking-warmth' | 'chk-water-store' | 'chk-hygiene-kit' | 'chk-power-bank';
+export type PrepStepPlace = { spot: PrepSpotId } | { slot: PrepStepSlot };
+
+/** What a step of a guide needs at home, so that the guide can say where it is. Index = position of the step. */
+export const PREP_STEP_PLACES: Record<PrepScenarioId, Readonly<Record<number, readonly PrepStepPlace[]>>> = {
+  blackout: { 3: [{ spot: 'fuseBox' }], 4: [{ spot: 'radioStation' }, { slot: 'chk-radio-crank' }] },
+  flood: {
+    1: [{ spot: 'fuseBox' }, { spot: 'gasShutoff' }],
+    2: [{ spot: 'documentsLocation' }, { slot: 'chk-grab-bag' }],
+    3: [{ spot: 'radioStation' }],
+  },
+  coldWave: { 3: [{ slot: 'chk-cooking-warmth' }], 4: [{ spot: 'waterShutoff' }] },
+  waterOutage: { 1: [{ slot: 'chk-water-store' }], 3: [{ slot: 'chk-hygiene-kit' }] },
+  fireEvac: { 3: [{ spot: 'documentsLocation' }, { slot: 'chk-grab-bag' }], 4: [{ spot: 'meetingPointNear' }] },
+  storm: { 3: [{ slot: 'chk-power-bank' }] },
+};
 
 export interface PrepScenario {
   id: PrepScenarioId;

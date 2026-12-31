@@ -1,0 +1,138 @@
+@layer modules {
+  .prep-house {
+    /* A room with light, a room without. White lifts the accent, a dark ground would turn it brown. */
+    --room-lit: color-mix(in srgb, var(--accent) 16%, #fff);
+    --room-ink: color-mix(in srgb, var(--accent) 55%, #1c2233);
+    --thing-ink: var(--room-ink);
+    --room-off: var(--surface-2);
+    display: block;
+    flex: 1 1 0;
+    width: 100%;
+    min-height: 260px;
+    max-height: 520px;
+    overflow: visible;
+  }
+  /* At night a lit room is only a lighter one, never a pale box on a dark wall. */
+  :root[data-mode='dark'] .prep-house {
+    --room-lit: color-mix(in srgb, var(--text) 24%, var(--surface));
+    --room-ink: var(--text);
+    --thing-ink: #14182a;
+  }
+  .prep-roof {
+    fill: var(--surface-2);
+    stroke: var(--line-strong, var(--line));
+    stroke-width: 1.5;
+    stroke-linejoin: round;
+  }
+  .prep-ground {
+    stroke: var(--line-strong, var(--line));
+    stroke-width: 2;
+    stroke-linecap: round;
+  }
+  .prep-wall {
+    fill: var(--room-off);
+    stroke: var(--line-strong, var(--line));
+    stroke-width: 1.2;
+    transition: fill 0.45s ease var(--off, 0ms);
+  }
+  .prep-room text {
+    font-size: 11.5px;
+    font-weight: 700;
+    fill: var(--muted);
+    transition: fill 0.45s ease var(--off, 0ms);
+    pointer-events: none;
+  }
+  .prep-room.lit .prep-wall {
+    fill: var(--room-lit);
+  }
+  .prep-room.lit text {
+    fill: var(--room-ink);
+  }
+  .prep-room.open .prep-wall {
+    stroke-dasharray: 5 4;
+  }
+  .prep-room[role='button'] {
+    cursor: pointer;
+    outline: none;
+  }
+  .prep-room[role='button']:hover .prep-wall,
+  .prep-room[role='button']:focus-visible .prep-wall {
+    stroke: var(--accent);
+    stroke-width: 2.5;
+  }
+  .prep-water {
+    fill: color-mix(in srgb, #38a5e8 62%, var(--room-lit));
+    transform-box: fill-box;
+    transform-origin: bottom;
+    transition: transform 0.4s cubic-bezier(0.3, 0.8, 0.3, 1);
+  }
+  .prep-can {
+    fill: transparent;
+    stroke: color-mix(in srgb, var(--room-ink) 38%, transparent);
+    stroke-width: 1;
+    stroke-dasharray: 2.5 2.5;
+    transition: fill 0.3s ease;
+  }
+  .prep-room:not(.lit) .prep-can {
+    stroke: var(--line-strong, var(--line));
+  }
+  .prep-can.full {
+    fill: color-mix(in srgb, var(--accent) 72%, #fff);
+    stroke: var(--thing-ink);
+    stroke-dasharray: none;
+  }
+  .prep-thing-body {
+    fill: color-mix(in srgb, var(--accent) 72%, #fff);
+    stroke: var(--thing-ink);
+    stroke-width: 1.2;
+    stroke-linejoin: round;
+  }
+  .prep-thing-mark {
+    fill: none;
+    stroke: var(--thing-ink);
+    stroke-width: 1.5;
+    stroke-linecap: round;
+    stroke-linejoin: round;
+  }
+  .prep-thing.is-part .prep-thing-body {
+    fill: color-mix(in srgb, var(--accent) 30%, #fff);
+  }
+  .prep-thing.is-missing .prep-thing-body {
+    fill: none;
+    stroke: color-mix(in srgb, var(--room-ink) 50%, transparent);
+    stroke-dasharray: 2.5 2.5;
+  }
+  .prep-room:not(.lit) .prep-thing.is-missing .prep-thing-body {
+    stroke: var(--muted);
+  }
+  .prep-mouse {
+    fill: color-mix(in srgb, var(--muted) 65%, #fff);
+    animation: prep-peek 2.6s ease both;
+  }
+  .prep-mouse-eye {
+    fill: var(--thing-ink);
+  }
+  @keyframes prep-peek {
+    0%,
+    100% {
+      opacity: 0;
+      translate: 0 14px;
+    }
+    22%,
+    78% {
+      opacity: 1;
+      translate: 0 0;
+    }
+  }
+  @media (prefers-reduced-motion: reduce) {
+    .prep-wall,
+    .prep-room text,
+    .prep-water,
+    .prep-can {
+      transition: none;
+    }
+    .prep-mouse {
+      animation: none;
+    }
+  }
+}
