@@ -44,6 +44,7 @@ import {
   type PinboardNote,
 } from './pinboard';
 import { defaultEmergencyPlan, preppingStore } from './prepping';
+import { presenceStore } from './presence';
 import { remindersStore } from './reminders';
 import { parseSchool, parseTimetable } from './school';
 import { schoolExtrasStore } from './schoolExtras';
@@ -868,9 +869,6 @@ const createFlatshareAdapter = () =>
       readIdList(out, state.supplies, { prefix: 'supply:', tagKey: 'kind', tagValue: 'supply' });
       readIdList(out, state.rules, { prefix: 'rule:', tagKey: 'kind', tagValue: 'rule' });
       readIdList(out, state.notes, { prefix: 'note:', tagKey: 'kind', tagValue: 'note' });
-      for (const [memberId, status] of Object.entries(state.presence)) {
-        if (!isDemoId(memberId) && validRecordId(memberId)) out[`presence:${memberId}`] = { kind: 'presence', memberId, status };
-      }
       // one record per answer, so that two people can answer at the same time
       for (const [noteId, answers] of Object.entries(state.replies)) {
         for (const [memberId, reply] of Object.entries(answers)) {
@@ -882,17 +880,6 @@ const createFlatshareAdapter = () =>
       return out;
     },
     merge(cur, activeRecords, removedSet) {
-      const presence: Record<string, unknown> = { ...cur.presence };
-      for (const id of removedSet) {
-        if (id.startsWith('presence:')) delete presence[id.slice(9)];
-      }
-      for (const [id, raw] of Object.entries(activeRecords)) {
-        const rec = asRecord(raw);
-        if (rec?.kind === 'presence' && id.startsWith('presence:') && typeof rec.status === 'string') {
-          const mid = id.slice(9);
-          if (validRecordId(mid)) presence[mid] = rec.status;
-        }
-      }
       const replies: Record<string, Record<string, unknown>> = {};
       for (const [noteId, answers] of Object.entries(cur.replies)) {
         replies[noteId] = Object.fromEntries(Object.entries(answers).filter(([mid]) => !removedSet.has(`reply:${noteId}:${mid}`)));
@@ -908,7 +895,6 @@ const createFlatshareAdapter = () =>
         supplies: mergeIdList(cur.supplies, activeRecords, removedSet, { prefix: 'supply:', tagKey: 'kind', tagValue: 'supply' }),
         rules: mergeIdList(cur.rules, activeRecords, removedSet, { prefix: 'rule:', tagKey: 'kind', tagValue: 'rule' }),
         notes: mergeIdList(cur.notes, activeRecords, removedSet, { prefix: 'note:', tagKey: 'kind', tagValue: 'note' }),
-        presence,
         replies,
       };
     },
@@ -1181,6 +1167,8 @@ const createTrainingAdapter = () =>
     },
   });
 
+const PRESENCE_PREFIX = 'presence:';
+
 function createMyDayAdapter(): DomainStoreAdapter {
   let applying = false;
   return {
@@ -1201,12 +1189,24 @@ function createMyDayAdapter(): DomainStoreAdapter {
           doneAt: task.doneAt,
         });
       }
+      // who is at home: one record per person. Older versions skip it, because it has no text.
+      for (const [memberId, entry] of Object.entries(presenceStore.get())) {
+        const id = `${PRESENCE_PREFIX}${memberId}`;
+        if (!isDemoId(memberId) && validRecordId(id)) out[id] = toRecord({ kind: 'presence', ...entry });
+      }
       return out;
     },
     apply(activeRecords, removedIds) {
       const removed = new Set(removedIds);
       applying = true;
       try {
+        const presence: Record<string, unknown> = { ...presenceStore.get() };
+        for (const id of removed) if (id.startsWith(PRESENCE_PREFIX)) delete presence[id.slice(PRESENCE_PREFIX.length)];
+        for (const [id, raw] of Object.entries(activeRecords)) {
+          const memberId = id.slice(PRESENCE_PREFIX.length);
+          if (id.startsWith(PRESENCE_PREFIX) && !isDemoId(memberId)) presence[memberId] = asRecord(raw);
+        }
+        presenceStore.restore(presence);
         myDayStore.set((cur) => {
           const demos = cur.tasks.filter((x) => isDemoId(x.id));
           const byId = new Map<string, MyDayTask>();
@@ -1246,9 +1246,15 @@ function createMyDayAdapter(): DomainStoreAdapter {
       }
     },
     subscribe(listener) {
-      return myDayStore.subscribe(() => {
+      const changed = () => {
         if (!applying) listener();
-      });
+      };
+      const offTasks = myDayStore.subscribe(changed);
+      const offPresence = presenceStore.subscribe(changed);
+      return () => {
+        offTasks();
+        offPresence();
+      };
     },
   };
 }
@@ -1348,7 +1354,7 @@ export function clearSyncedDomainStores(): void {
     remindersStore.restore({ entities: [], items: [], logs: [] });
     petsStore.restore({ pets: [], tasks: [], logs: [] });
     healthStore.restore({ profiles: {}, vaccines: [], allergies: [], conditions: [], checkups: [], appointments: [] });
-    flatshareStore.restore({ supplies: [], rules: [], notes: [], presence: {}, replies: {} });
+    flatshareStore.restore({ supplies: [], rules: [], notes: [], replies: {} });
     gamesRecordsStore.restore({});
     weatherSettings.set(() => ({ places: [], activeId: undefined }));
     departuresStore.set((cur) => ({ ...cur, stops: [], routes: [], home: undefined }));
@@ -1369,6 +1375,7 @@ export function clearSyncedDomainStores(): void {
     medsStore.set((cur) => ({ ...cur, medications: [], logs: [] }));
     trainingStore.restore({ plan: [], logs: [] });
     myDayStore.set((cur) => ({ ...cur, tasks: [] }));
+    presenceStore.restore({});
   });
 }
 

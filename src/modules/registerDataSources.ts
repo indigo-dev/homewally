@@ -11,4 +11,4 @@ registerDataSource('meals', { moduleId: 'meals', Source: lazy(() => import('../m
 registerDataSource('birthdays', { moduleId: 'birthdays', Source: lazy(() => import('../birthdays/BirthdaysSource')) });
 registerDataSource('cleaning', { moduleId: 'cleaning', Source: lazy(() => import('../cleaning/CleaningSource')) });
 registerDataSource('finance', { moduleId: 'finance', Source: lazy(() => import('../finance/FinanceSource')) });
-registerDataSource('presence', { moduleId: 'flatshare', Source: lazy(() => import('../flatshare/FlatsharePresenceSource')) });
+registerDataSource('presence', { moduleId: 'myday', Source: lazy(() => import('../myday/PresenceSource')) });

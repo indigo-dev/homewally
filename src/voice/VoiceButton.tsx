@@ -8,6 +8,7 @@ import { usePinboardNotes } from '../lib/pinboard';
 import { schoolFreeMap, useLocalEvents } from '../lib/localEvents';
 import { useBirthdays } from '../lib/birthdays';
 import { cleaningMembers, cleaningStore, completeCleaningTask, noteCleaning, undoCleaningLog } from '../lib/cleaning';
+import { presenceStore, setPresence } from '../lib/presence';
 import { requestCleaningView } from '../lib/cleaningNav';
 import { completeReminderItem, remindersStore, scopedReminders, undoReminderLog } from '../lib/reminders';
 import { reviewReminderCommand, type ReminderDraft } from './reminderDraft';
@@ -394,6 +395,8 @@ export function VoiceButton({
         ),
       undoCleaning: undoCleaningLog,
       noteCleaning,
+      presence: presenceStore.get(),
+      setPresence,
       remindersEnabled: isAnyModuleEnabled('reminders', settings.schoolEnabled, games.enabled, miniApps),
       remindersState: scopedReminders(remindersStore.get(), miniApps.builtInMembers?.reminders),
       completeReminder: (itemId) => completeReminderItem(itemId),

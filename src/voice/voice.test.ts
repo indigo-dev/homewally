@@ -969,6 +969,43 @@ describe('provider selection and local actions', () => {
     expect(doneCalls).toHaveLength(1);
   });
 
+  it('lets people say that they leave or come home and never guesses who is meant', () => {
+    const cmd = parseCommand({
+      transcript: 'Ich bin dann mal weg',
+      setPresence: [{ status: 'away' }, { status: 'moon' }],
+      askPresence: true,
+    });
+    expect(cmd.setPresence).toEqual([{ status: 'away', members: [] }]);
+    expect(isEmpty(parseCommand({ setPresence: [{ status: 'home' }] }))).toBe(false);
+    expect(isEmpty(parseCommand({ askPresence: true }))).toBe(false);
+    const said: unknown[] = [];
+    const deps: ApplyDeps = {
+      items: BUILTIN,
+      list: [],
+      add: () => {},
+      setQty: () => {},
+      createAndAdd: (name, emoji, cat) => ({ id: name, name, emoji, cat }),
+      removeItem: () => {},
+      check: () => {},
+      restore: () => {},
+      members: [member('a', 'Anna'), member('b', 'Ben')],
+      todos: [],
+      upsertTodo: () => {},
+      removeTodo: () => {},
+      presence: { a: { status: 'home' }, b: { status: 'home' } },
+      setPresence: (...args) => said.push(args),
+    };
+    expect(applyCommand({ ...cmd, askPresence: false }, deps).undo).toBeUndefined();
+    expect(said).toEqual([]);
+    const applied = applyCommand(cmd, { ...deps, deviceMemberId: 'a' });
+    expect(applied.speech.join(' ')).toContain('Nur Ben ist da');
+    applied.undo?.();
+    expect(said).toEqual([
+      ['a', 'away'],
+      ['a', 'home'],
+    ]);
+  });
+
   it('requires an unambiguous reminder and another turn to confirm the same dates', () => {
     const item = {
       id: 'r',

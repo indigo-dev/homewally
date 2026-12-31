@@ -4,6 +4,7 @@ import { configStore } from '../lib/config';
 import { usePersisted } from '../lib/persisted';
 import type { CalEvent } from '../types';
 import { isBuiltInMiniAppEnabled, useMiniApps } from './miniAppsStore';
+import type { PresenceEntries, PresenceStatus } from './presence';
 
 /*
  * Data that a Wapp offers to all others. The provider owns loading, refreshing and deciding whether its
@@ -81,10 +82,12 @@ export interface SharedMoney {
   hasEntries: boolean;
 }
 
-/** Members who said where they are. Whoever said nothing is in neither list. */
+/** Who said they are at home or out (words in `presence.ts`). Whoever said nothing has no entry. */
 export interface Presence {
-  home: string[];
-  out: string[];
+  /** by member */
+  entries: PresenceEntries;
+  /** passes on what somebody says; `null` takes it back */
+  set: (memberId: string, status: PresenceStatus | null) => void;
 }
 
 /** Consecutive days from `from` on. Keep the date stable between renders (`useToday`, `useMemo`). */

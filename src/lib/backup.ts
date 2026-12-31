@@ -4,6 +4,7 @@ import { localNotificationSettingsStore } from './localNotifications';
 import { isRecord, withStorageBatch } from './persisted';
 import { pinboardFacts, pinboardNotes, pinboardSettingsStore } from './pinboard';
 import { myDaySettingsStore, myDayStore } from './myday';
+import { presenceStore } from './presence';
 import { localEvents } from './localEvents';
 import { birthdaySettingsStore, birthdays } from './birthdays';
 import { medsStore } from './meds';
@@ -44,6 +45,7 @@ export interface BackupData {
   pinboardSettings?: unknown;
   myday?: unknown;
   mydaySettings?: unknown;
+  presence?: unknown;
   localEvents?: unknown;
   birthdays?: unknown;
   birthdaySettings?: unknown;
@@ -141,6 +143,7 @@ export function buildBackup(cfg: AppConfig, opened: ReadonlySet<string> = new Se
       pinboardSettings: pinboardSettingsStore.get(),
       myday: myDayStore.get(),
       mydaySettings: myDaySettingsStore.get(),
+      presence: presenceStore.get(),
       localEvents: localEvents.get(),
       birthdays: birthdays.get(),
       birthdaySettings: birthdaySettingsStore.get(),
@@ -227,6 +230,7 @@ export function parseBackup(raw: unknown): BackupPayload {
   if ('pinboardSettings' in d) data.pinboardSettings = d.pinboardSettings;
   if ('myday' in d) data.myday = d.myday;
   if ('mydaySettings' in d) data.mydaySettings = d.mydaySettings;
+  if ('presence' in d) data.presence = d.presence;
   if ('localEvents' in d) data.localEvents = d.localEvents;
   if ('birthdays' in d) data.birthdays = d.birthdays;
   if ('birthdaySettings' in d) data.birthdaySettings = d.birthdaySettings;
@@ -264,6 +268,8 @@ export function parseBackup(raw: unknown): BackupPayload {
     if (!('cleaning' in d) && isRecord(d.flatshare) && ('tasks' in d.flatshare || 'logs' in d.flatshare)) {
       data.cleaning = { tasks: d.flatshare.tasks, logs: d.flatshare.logs };
     }
+    // … and who is at home
+    if (!('presence' in d) && isRecord(d.flatshare) && 'presence' in d.flatshare) data.presence = d.flatshare.presence;
   }
   if ('shopping' in d) data.shopping = d.shopping;
   if ('weather' in d) data.weather = d.weather;
@@ -331,6 +337,7 @@ function restoreBackup(backup: BackupPayload, replaceConfig: (cfg: AppConfig) =>
   if ('pinboardSettings' in d) pinboardSettingsStore.restore(d.pinboardSettings);
   if ('myday' in d) myDayStore.restore(d.myday);
   if ('mydaySettings' in d) myDaySettingsStore.restore(d.mydaySettings);
+  if ('presence' in d) presenceStore.restore(d.presence);
   if ('localEvents' in d) localEvents.restore(d.localEvents);
   if ('birthdays' in d) birthdays.restore(d.birthdays);
   if ('birthdaySettings' in d) birthdaySettingsStore.restore(d.birthdaySettings);

@@ -5146,9 +5146,269 @@
     flex-shrink: 0;
   }
 
+  /* ---------------- Wer ist da? A house with the light on while somebody is home */
+  .w-pr {
+    position: relative;
+    display: flex;
+    flex-direction: column;
+    min-height: 0;
+    padding: 10px 12px 12px;
+    gap: 6px;
+  }
+  .w-pr-open {
+    position: absolute;
+    inset: 0;
+    border-radius: inherit;
+    background: none;
+  }
+  .w-pr > :not(.w-pr-open) {
+    position: relative;
+    z-index: 1;
+    pointer-events: none;
+  }
+  .w-pr-says {
+    margin: 0;
+    font-size: 0.95rem;
+    font-weight: var(--fw-label);
+    line-height: 1.2;
+    overflow-wrap: anywhere;
+  }
+  .w-pr.l .w-pr-says {
+    padding: 4px 4px 0;
+    font-size: 1.15rem;
+  }
+  .w-pr.s .w-pr-says {
+    font-size: 0.84rem;
+    display: -webkit-box;
+    -webkit-box-orient: vertical;
+    -webkit-line-clamp: 2;
+    line-clamp: 2;
+    overflow: hidden;
+  }
+  .w-pr-stage {
+    flex: 1;
+    min-height: 0;
+    display: grid;
+    grid-template: 100% / 64% 36%;
+  }
+  .w-pr.s .w-pr-stage {
+    grid-template-columns: 100%;
+  }
+  .w-pr-scene {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    overflow: visible;
+  }
+  /* one flat shape: the colour of the style means that somebody is there. Mixed with white, so that it
+     glows on dark ground as well and never turns muddy. */
+  .w-pr-house {
+    --house: color-mix(in srgb, var(--text) 12%, var(--sheet, var(--surface)));
+    fill: var(--house);
+    stroke: var(--house);
+    stroke-width: 14;
+    stroke-linejoin: round;
+    vector-effect: non-scaling-stroke;
+    transition:
+      fill 0.35s ease 0.42s,
+      stroke 0.35s ease 0.42s;
+  }
+  .w-pr.is-lit .w-pr-house {
+    --house: color-mix(in oklab, var(--accent) 26%, #fff);
+    transition-delay: 0.12s;
+  }
+  [data-mode='dark'] .w-pr.is-lit .w-pr-house {
+    --house: color-mix(in oklab, var(--accent) 80%, #fff);
+  }
+  .w-pr.is-lit .w-pr-in {
+    color: #16162c;
+  }
+  .w-pr-way {
+    position: absolute;
+    left: 63%;
+    bottom: 0;
+    width: 0;
+    height: 44px;
+  }
+  .w-pr-in,
+  .w-pr-out {
+    z-index: 1;
+    min-width: 0;
+    display: flex;
+    flex-wrap: wrap;
+    /* below the roof */
+    align-self: end;
+    height: 66%;
+    align-content: center;
+    justify-content: center;
+    gap: 2px 4px;
+    padding: 0 5%;
+  }
+  .w-pr-out {
+    height: 100%;
+    padding: 0 0 0 4%;
+  }
+  .w-pr.s .w-pr-in {
+    gap: 3px;
+    padding: 0 10%;
+  }
+  .w-pr-head {
+    position: relative;
+    pointer-events: auto;
+    display: grid;
+    justify-items: center;
+    align-content: center;
+    width: 44px;
+    min-height: 44px;
+    border-radius: 14px;
+    background: none;
+    touch-action: manipulation;
+  }
+  .w-pr-head:active > .avatar {
+    transform: scale(0.92);
+  }
+  .w-pr.is-roomy .w-pr-head {
+    width: 72px;
+    min-height: 84px;
+  }
+  .w-pr-head.is-unsaid > .avatar {
+    opacity: 0.5;
+  }
+  .w-pr-badge {
+    position: absolute;
+    top: 0;
+    right: 0;
+    display: grid;
+    place-items: center;
+    min-width: 19px;
+    height: 19px;
+    border-radius: 99px;
+    background: var(--surface);
+    font-size: 0.68rem;
+    font-weight: var(--fw-label);
+    line-height: 1;
+  }
+  .w-pr.is-roomy .w-pr-badge {
+    min-width: 26px;
+    height: 26px;
+    right: 2px;
+    font-size: 0.95rem;
+  }
+  .w-pr-name {
+    max-width: 100%;
+    font-size: 0.86rem;
+    font-weight: var(--fw-content);
+    line-height: 1.3;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+  .w-pr-rest {
+    align-self: center;
+    font-size: 0.82rem;
+    font-weight: var(--fw-label);
+  }
+  .w-pr .w-pr-own {
+    pointer-events: auto;
+    min-height: 48px;
+    justify-content: center;
+  }
+  .w-prd {
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+    width: min(460px, 100%);
+    padding: 18px;
+    background: var(--sheet, var(--surface));
+  }
+  .w-prd header {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+  }
+  .w-prd h2 {
+    flex: 1;
+    margin: 0;
+    font-size: 1.25rem;
+  }
+  .w-prd ul {
+    display: grid;
+    gap: 8px;
+    min-height: 0;
+    margin: 0;
+    padding: 0;
+    list-style: none;
+    overflow-y: auto;
+  }
+  .w-prd-person {
+    border-radius: 16px;
+    background: var(--surface-2);
+  }
+  .w-prd-row {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    width: 100%;
+    min-height: 60px;
+    padding: 10px 14px;
+    border-radius: inherit;
+    background: none;
+    text-align: left;
+  }
+  .w-prd-says {
+    flex: 1;
+    min-width: 0;
+    display: grid;
+    line-height: 1.3;
+    overflow-wrap: anywhere;
+  }
+  .w-prd-says > span {
+    font-size: 0.86rem;
+    color: color-mix(in srgb, var(--text) 78%, transparent);
+  }
+  .w-prd-emoji {
+    font-size: 1.35rem;
+  }
+  .w-prd-choose {
+    display: grid;
+    gap: 10px;
+    padding: 2px 14px 14px;
+  }
+  .w-prd-go {
+    min-height: 52px;
+    justify-content: center;
+    font-size: 1rem;
+  }
+  .w-prd-where {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+  }
+  .w-prd-chip {
+    min-height: 44px;
+    padding: 8px 14px;
+    border-radius: 99px;
+    background: var(--sheet, var(--surface));
+    font-weight: var(--fw-label);
+  }
+  .w-prd-chip[aria-pressed='true'] {
+    box-shadow: inset 0 0 0 2px var(--accent);
+  }
+  .w-prd-clear {
+    justify-self: center;
+    min-height: 44px;
+    padding: 0 14px;
+    background: none;
+    font-size: 0.86rem;
+    text-decoration: underline;
+    text-underline-offset: 3px;
+  }
+
   @media (prefers-reduced-motion: reduce) {
     .trn-ring-fg,
-    .dw-myday-fill {
+    .dw-myday-fill,
+    .w-pr-house {
       transition: none;
     }
   }

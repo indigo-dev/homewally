@@ -264,6 +264,24 @@ export const VOICE_COMMAND_GROUPS: readonly CommandGroupDef[] = [
     ],
   },
   {
+    id: 'presence',
+    module: 'myday',
+    icon: '🏠',
+    titleKey: 'dashboard.widgets.presence.title',
+    items: [
+      {
+        id: 'set',
+        labelKey: 'settings.voice.commands.presence.set.label',
+        exampleKey: 'settings.voice.commands.presence.set.example',
+      },
+      {
+        id: 'ask',
+        labelKey: 'settings.voice.commands.presence.ask.label',
+        exampleKey: 'settings.voice.commands.presence.ask.example',
+      },
+    ],
+  },
+  {
     id: 'cleaning',
     module: 'cleaning',
     icon: '🧽',

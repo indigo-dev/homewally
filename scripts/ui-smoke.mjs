@@ -347,6 +347,20 @@ async function checkFrame(cdp, sessionId, cfg, mod) {
     `);
   }
   if (mod === 'dashboard') {
+    await evaluate(`
+      if(find('.w-pr').classList.contains('is-lit')) throw new Error('Presence was guessed');
+      await click('.w-pr-head');
+      if(!find('.w-pr').classList.contains('is-lit')) throw new Error('Nobody came home');
+      if([...document.querySelectorAll('.w-pr-head')].some(b=>b.offsetWidth<44||b.offsetHeight<44)) throw new Error('Small presence target');
+      await click('.w-pr-open');
+      if(document.querySelectorAll('.w-prd-row').length<3) throw new Error('Presence dialog incomplete');
+      await click('.w-prd-row');
+      await click('.w-prd-clear');
+      if(find('.w-pr').classList.contains('is-lit')) throw new Error('Presence cannot be taken back');
+      await click('.w-prd .icon-btn');
+      await new Promise(r=>setTimeout(r,250));
+      if(document.querySelector('.w-prd')) throw new Error('Presence dialog stays open');
+    `);
     if (!cfg.mobile) {
       // 20 cells fill a portrait matrix. In landscape the last tile must be
       // reachable on a second screen without changing the saved layout.
@@ -843,6 +857,7 @@ async function main() {
           ],
           logs: [],
         },
+        presence: {},
         flatshare: {
           notes: ['Paket liegt im Flur', 'Freitag Pasta-Abend in der WG'].map((text, i) => ({
             id: 'n' + i,
@@ -853,13 +868,13 @@ async function main() {
           })),
           supplies: [{ id: 's', name: 'Spülmittel und Spülmaschinentabs', emoji: '🧴', status: 'low' }],
           rules: [],
-          presence: {},
         },
         dashboard: [
           { id: 'dose', type: 'meds', size: 'm' },
           { id: 'events', type: 'events', size: 'l' },
           { id: 'shop', type: 'shopping', size: 'm' },
-          ...(!cfg.mobile ? Array.from({ length: 6 }, (_, i) => ({ id: 'clock' + i, type: 'clock', size: 'm' })) : []),
+          { id: 'who', type: 'presence', size: 'm' },
+          ...(!cfg.mobile ? Array.from({ length: 5 }, (_, i) => ({ id: 'clock' + i, type: 'clock', size: 'm' })) : []),
         ],
         meds: {
           medications: ['Morning', 'Evening', 'Outside'].map((name, i) => ({

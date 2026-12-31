@@ -65,7 +65,7 @@ Developers can [simulate a read-only Firebase inventory check](docs/BACKENDS.md#
 ## What's inside
 
 - **Overview (dashboard):** the start page with widgets – clock, weather, events today & tomorrow, My Day, timetable, pinboard notes,
-  shopping list, birthdays, photos, holiday countdown, pollen & UV, family today, family highscores, optional Wapp
+  shopping list, birthdays, photos, holiday countdown, pollen & UV, family today, who is home (told by hand, no location tracking), family highscores, optional Wapp
   widgets (medications, waste, cycle, meal plan, training, study, timer, departures & commute, expenses, emergency prep, cleaning, reminders, pets, health, flatshare), plus Android-only **app
   shortcut tiles** and a **battery monitor** (1×1, 2×1 and 1×2 with colour-coded level, charging ETA and a 24-hour
   curve). Widgets come in several sizes; long-press (or the pencil) to move, resize, add or remove them, like on a

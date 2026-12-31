@@ -10,19 +10,16 @@ import { useMinute } from '../lib/clock';
 import { addDays, startOfDay } from '../lib/dates';
 import {
   FLATSHARE_PRESENCES,
-  PRESENCE_EMOJI,
   boardNotes,
   deleteBoardItem,
   flatshareResidents,
   flatshareShoppingItemId,
   isAnnouncement,
   seedFlatshareStarter,
-  setMemberPresence,
   upsertFlatshareNote,
   useFlatshare,
   type FlatshareAnnouncement,
   type FlatshareNote,
-  type FlatshareState,
   type FlatshareSupply,
 } from '../lib/flatshare';
 import { HOUR, announcements, boardNow, pulledSpan, restSpans } from '../lib/flatshareLevel';
@@ -32,6 +29,7 @@ import { useSessionScroll } from '../lib/hooks';
 import { playSound } from '../lib/sounds';
 import { useSourceData } from '../modules/dataSources';
 import { useMiniApps } from '../modules/miniAppsStore';
+import { PRESENCE_EMOJI, type PresenceStatus } from '../modules/presence';
 import '../modules/registerDataSources';
 import { addToShoppingSink, useHasShoppingSink } from '../modules/shoppingProviders';
 import { useStore } from '../store';
@@ -66,6 +64,7 @@ export function FlatshareModule({ onSettings, onOpenModule }: { onSettings: () =
   const hasShopping = useHasShoppingSink(true);
   const { data: cleaningBridge, feed: cleaningFeed } = useSourceData('cleaning');
   const { data: financeBridge, feed: financeFeed } = useSourceData('finance');
+  const { data: presence, feed: presenceFeed } = useSourceData('presence');
   const { state } = useFlatshare();
   const notes = useMemo(() => boardNotes(state.notes.filter((note) => !isAnnouncement(note))), [state.notes]);
   const coming = useMemo(() => announcements(state.notes, now), [state.notes, now]);
@@ -133,6 +132,7 @@ export function FlatshareModule({ onSettings, onOpenModule }: { onSettings: () =
         }
       />
       <div className="wg-mod">
+        {presenceFeed}
         {onOpenModule && cleaningFeed}
         {onOpenModule && financeFeed}
         <div className="wg-scroll" ref={scrollRef}>
@@ -185,8 +185,8 @@ export function FlatshareModule({ onSettings, onOpenModule }: { onSettings: () =
                 onEdit={(note: FlatshareAnnouncement) => setPanel({ kind: 'note', note })}
               />
             )}
-            {residents.length > 0 && (
-              <HomeHeads residents={residents} presence={state.presence} onStatus={(member) => setPanel({ kind: 'presence', member })} />
+            {presence && residents.length > 0 && (
+              <HomeHeads residents={residents} presence={presence} onStatus={(member) => setPanel({ kind: 'presence', member })} />
             )}
             <ForAll
               state={state}
@@ -224,9 +224,14 @@ export function FlatshareModule({ onSettings, onOpenModule }: { onSettings: () =
         {panel && (panel.kind === 'supplies' || panel.kind === 'rules') && (
           <BoardManager kind={panel.kind} state={state} onClose={close} onShop={shop} onDelete={remove} onDialog={setDialog} />
         )}
-        {panel?.kind === 'presence' && (
+        {presence && panel?.kind === 'presence' && (
           <Modal label={panel.member.name} onClose={close}>
-            <Presence member={panel.member} state={state} onClose={close} />
+            <Status
+              member={panel.member}
+              current={presence.entries[panel.member.id]?.status ?? null}
+              onPick={(status) => presence.set(panel.member.id, status)}
+              onClose={close}
+            />
           </Modal>
         )}
         {panel?.kind === 'note' && (
@@ -295,7 +300,17 @@ function Now({ at, memberById, now }: { at: ReturnType<typeof boardNow>; memberB
   );
 }
 
-function Presence({ member, state, onClose }: { member: Member; state: FlatshareState; onClose: () => void }) {
+function Status({
+  member,
+  current,
+  onPick,
+  onClose,
+}: {
+  member: Member;
+  current: PresenceStatus | null;
+  onPick: (status: PresenceStatus | null) => void;
+  onClose: () => void;
+}) {
   const close = useModalClose(onClose);
 
   return (
@@ -309,7 +324,7 @@ function Presence({ member, state, onClose }: { member: Member; state: Flatshare
       </header>
       <div className="wg-dialog-body">
         {[...FLATSHARE_PRESENCES, null].map((st) => {
-          const active = (state.presence[member.id] ?? null) === st;
+          const active = current === st;
           return (
             <button
               type="button"
@@ -317,13 +332,13 @@ function Presence({ member, state, onClose }: { member: Member; state: Flatshare
               className="wg-pres-btn"
               aria-pressed={active}
               onClick={() => {
-                setMemberPresence(member.id, st);
+                onPick(st);
                 haptic('tap');
                 close();
               }}
             >
               <span aria-hidden>{st ? PRESENCE_EMOJI[st] : '–'}</span>
-              {st ? t(`flatshare.presence.${st}`) : t('flatshare.noStatus')}
+              {st ? t(`presence.status.${st}`) : t('flatshare.noStatus')}
               {active && <GlyphIcon name="wappCheck" glyph="✓" />}
             </button>
           );

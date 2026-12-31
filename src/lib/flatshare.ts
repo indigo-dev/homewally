@@ -1,23 +1,16 @@
 import { getLanguage } from '../i18n';
 import { registerShoppingCatalogProvider } from '../modules/shoppingProviders';
+import type { PresenceStatus } from '../modules/presence';
 import { uid } from './id';
 import { isRecord, persisted, usePersisted } from './persisted';
 
 const KEY = 'fc.flatshare';
 
-export type FlatsharePresence = 'home' | 'uni' | 'focus' | 'away' | 'guests';
-export const FLATSHARE_PRESENCES: readonly FlatsharePresence[] = ['home', 'uni', 'focus', 'away', 'guests'];
+/** What flatmates can say about where they are (words of the data source `presence`). */
+export const FLATSHARE_PRESENCES: readonly PresenceStatus[] = ['home', 'uni', 'focus', 'away', 'guests'];
 
 export const FLATSHARE_NOTE_COLORS = ['amber', 'rose', 'sky', 'emerald', 'violet'] as const;
 export type FlatshareNoteColor = (typeof FLATSHARE_NOTE_COLORS)[number];
-
-export const PRESENCE_EMOJI: Record<FlatsharePresence, string> = {
-  home: '🏠',
-  uni: '📚',
-  focus: '🤫',
-  away: '✈️',
-  guests: '🎉',
-};
 
 export const NOTE_COLOR_HEX: Record<FlatshareNoteColor, string> = {
   amber: '#f59e0b',
@@ -79,8 +72,6 @@ export interface FlatshareState {
   rules: FlatshareRule[];
   /** Post-it notes pinned on the central WG board */
   notes: FlatshareNote[];
-  /** memberId -> current flat presence status */
-  presence: Record<string, FlatsharePresence>;
   /** noteId -> memberId -> short answer. Beside the notes, so that two people can answer at the same time. */
   replies: Record<string, Record<string, FlatshareReply>>;
 }
@@ -92,7 +83,6 @@ const DAY_MS = 86_400_000;
 export const MAX_ANNOUNCEMENT_MS = 14 * DAY_MS;
 /** Past announcements leave the board at once and the storage after this time. */
 const KEEP_PAST_MS = 7 * DAY_MS;
-const PRESENCE_SET = new Set<string>(FLATSHARE_PRESENCES);
 const NOTE_COLOR_SET = new Set<string>(FLATSHARE_NOTE_COLORS);
 
 export function defaultFlatshareState(): FlatshareState {
@@ -100,7 +90,6 @@ export function defaultFlatshareState(): FlatshareState {
     supplies: [],
     rules: [],
     notes: [],
-    presence: {},
     replies: {},
   };
 }
@@ -170,12 +159,6 @@ export function parseFlatshareState(raw: unknown): FlatshareState {
   const supplies = Array.isArray(raw.supplies) ? raw.supplies.map(sanitizeSupply).filter((x): x is FlatshareSupply => !!x) : [];
   const rules = Array.isArray(raw.rules) ? raw.rules.map(sanitizeRule).filter((x): x is FlatshareRule => !!x) : [];
   const notes = Array.isArray(raw.notes) ? raw.notes.map(sanitizeNote).filter((x): x is FlatshareNote => !!x) : [];
-  const presence: Record<string, FlatsharePresence> = {};
-  if (isRecord(raw.presence)) {
-    for (const [k, v] of Object.entries(raw.presence)) {
-      if (k && typeof v === 'string' && PRESENCE_SET.has(v)) presence[k] = v as FlatsharePresence;
-    }
-  }
   const replies: FlatshareState['replies'] = {};
   if (isRecord(raw.replies)) {
     for (const [noteId, answers] of Object.entries(raw.replies)) {
@@ -184,7 +167,7 @@ export function parseFlatshareState(raw: unknown): FlatshareState {
       if (valid.length) replies[noteId] = Object.fromEntries(valid) as Record<string, FlatshareReply>;
     }
   }
-  return { supplies, rules, notes, presence, replies };
+  return { supplies, rules, notes, replies };
 }
 
 export const flatshareStore = persisted<FlatshareState>(KEY, parseFlatshareState);
@@ -258,33 +241,8 @@ export function seedFlatshareStarter(memberIds: readonly string[], lang = getLan
   }));
 }
 
-export function setMemberPresence(memberId: string, status: FlatsharePresence | null): void {
-  if (!memberId || (status !== null && !PRESENCE_SET.has(status))) return;
-  flatshareStore.set((cur) => {
-    const presence = { ...cur.presence };
-    // Missing is a cleared status, also for older backups and family sync.
-    if (status === null) delete presence[memberId];
-    else presence[memberId] = status;
-    return { ...cur, presence };
-  });
-}
-
 export function flatshareResidents<T extends { id: string }>(members: T[], allowed?: readonly string[]) {
   return allowed ? members.filter((m) => allowed.includes(m.id)) : members;
-}
-
-export function presenceSummary<T extends { id: string }>(members: readonly T[], presence: FlatshareState['presence']) {
-  const atHome = members.filter(({ id }) => presence[id] === 'home' || presence[id] === 'guests');
-  return {
-    reported: members.filter(({ id }) => PRESENCE_SET.has(presence[id])).length,
-    atHome,
-  };
-}
-
-/** At home or not. `null` as long as nobody said so: a missing status is never read as absence. */
-export function placeOf(status: FlatsharePresence | undefined): 'in' | 'out' | null {
-  if (!status) return null;
-  return status === 'away' || status === 'uni' ? 'out' : 'in';
 }
 
 export function initialNoteAuthor(note: FlatshareNote | undefined, deviceId: string | null, residents: readonly { id: string }[]) {
@@ -436,11 +394,8 @@ export function deleteBoardItem(kind: 'notes' | 'supplies' | 'rules', id: string
 
 export function pruneFlatshareMember(memberId: string): void {
   flatshareStore.set((cur) => {
-    const presence = { ...cur.presence };
-    delete presence[memberId];
     return {
       ...cur,
-      presence,
       replies: Object.keys(cur.replies).reduce((all, noteId) => {
         const { [memberId]: _gone, ...answers } = all[noteId];
         return withAnswers(all, noteId, answers);
@@ -459,7 +414,6 @@ export function useFlatshare() {
   const state = usePersisted(flatshareStore);
   return {
     state,
-    setPresence: setMemberPresence,
     toggleSupply: toggleFlatshareSupply,
     addSupply: addFlatshareSupply,
     removeSupply: removeFlatshareSupply,

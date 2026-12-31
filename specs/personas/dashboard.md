@@ -33,6 +33,7 @@ Die Übersicht ist der gemeinsame Orientierungspunkt des Haushalts. Sie bündelt
 - **Gute Lesbarkeit zu jeder Tageszeit:** Morgens im hellen Flur ebenso angenehm erfassbar wie abends im gedimmten Raum, ohne zu blenden.
 - **Aufgeräumter Leerzustand:** Wenn heute nichts ansteht, wirkt die Übersicht entspannt und vollständig – nicht wie ein Fehler.
 - **Gemeinsam an der Wand, persönlich auf dem Handy:** Das Wand-Tablet zeigt den Haushalt. Das eigene Handy stellt die eigene Person in den Vordergrund, der gemeinsame Stand bleibt erreichbar. Beide Startseiten lassen sich unabhängig gestalten.
+- **Auf einen Blick sehen, wer da ist:** Wer möchte, sagt mit einem Tipp, dass er geht, wieder da ist oder wo er gerade steckt. An der Wand sieht man, ob jemand zuhause ist, auf dem Handy auch, wer wo ist. Es ist eine nette Spielerei, auf die sich niemand verlassen muss.
 
 ## 5. Ausdrückliche Nicht-Erwartungen
 
@@ -41,6 +42,7 @@ Die Übersicht ist der gemeinsame Orientierungspunkt des Haushalts. Sie bündelt
 - **Keine überladene Eingabe-Oberfläche:** Ausführliche Formulare, langes Tippen oder tiefe Bearbeitungen gehören in die Fachbereiche, nicht gedrängt auf die Übersicht.
 - **Keine ungefragte Tipps- oder Werbeflut:** Keine täglichen Funktions-Hinweise, Gamification-Banner oder aufdringlichen Empfehlungen an der Wohnzimmerwand.
 - **Keine Zwangsinhalte:** Ein Single-Haushalt oder eine WG braucht keine fest eingebauten Kinder- oder Familienblöcke, die sich nicht ausblenden lassen.
+- **Keine Ortung und kein Anwesenheitsbuch:** „Wer ist da“ zeigt nur, was jemand selbst gesagt hat. Kein GPS, kein Verlauf, keine Erinnerung ans Melden, und wer nichts sagt, gilt nicht als weg.
 
 ## 6. Vertrauen, Rollen & Diskretion
 

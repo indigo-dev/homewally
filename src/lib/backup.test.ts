@@ -349,6 +349,7 @@ describe('full backup export & import', () => {
     const { backup } = await loadModules();
     const { defaultCleaningState, cleaningSettingsStore, cleaningStore } = await import('./cleaning');
     const { defaultFlatshareState, flatshareStore } = await import('./flatshare');
+    const { presenceStore } = await import('./presence');
     const task = {
       id: 'cl-t1',
       title: 'Bad & WC',
@@ -400,7 +401,6 @@ describe('full backup export & import', () => {
         },
       ],
       replies: { 'wg-n2': { m2: 'join' as const } },
-      presence: { m1: 'home' as const },
     };
     cleaningStore.set(nextCleaning);
     cleaningSettingsStore.set(nextCleaningSettings);
@@ -423,11 +423,18 @@ describe('full backup export & import', () => {
     cleaningStore.restore({});
     const legacy = {
       ...backup.buildBackup(defaultConfig()),
-      data: { flatshare: { tasks: [task], logs: [], supplies: nextFlatshare.supplies, rules: [], notes: [], presence: {} } },
+      data: { flatshare: { tasks: [task], logs: [], supplies: nextFlatshare.supplies, rules: [], notes: [], presence: { m1: 'home' } } },
     };
     backup.applyBackup(backup.parseBackup(legacy), vi.fn());
     expect(cleaningStore.get().tasks).toEqual([task]);
     expect(flatshareStore.get().supplies).toEqual(nextFlatshare.supplies);
+    // … and who is at home, which the board kept as well
+    expect(presenceStore.get()).toEqual({ m1: { status: 'home' } });
+    presenceStore.set({ m2: { status: 'school', since: 5 } });
+    const own = backup.parseBackup(backup.buildBackup(defaultConfig()));
+    presenceStore.restore({});
+    backup.applyBackup(own, vi.fn());
+    expect(presenceStore.get()).toEqual({ m2: { status: 'school', since: 5 } });
   });
 
   it('round-trips long-term reminders and settings and accepts older backups without reminders', async () => {

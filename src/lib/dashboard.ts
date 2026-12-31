@@ -24,6 +24,7 @@ export type WidgetType =
   | 'events'
   | 'timetable'
   | 'myday'
+  | 'presence'
   | 'pinboard'
   | 'shopping'
   | 'birthdays'
@@ -97,6 +98,7 @@ const DEFS: Omit<WidgetDef, 'title' | 'description'>[] = [
   { type: 'wxQuality', icon: '🌿', sizes: ['s'], module: 'weather' },
   { type: 'timetable', icon: '🎒', sizes: ['s', 'm', 't', 'l', 'xl'], module: 'timetable' },
   { type: 'myday', icon: '⭕', sizes: ['s', 'm', 't', 'l'], module: 'myday' },
+  { type: 'presence', icon: '🏠', sizes: ['s', 'm', 'l'] },
   { type: 'pinboard', icon: '📌', sizes: ['s', 'm', 't', 'l'], module: 'pinboard' },
   { type: 'shopping', icon: '🛒', sizes: ['s', 'm', 't', 'l'], module: 'shopping' },
   { type: 'birthdays', icon: '🎂', sizes: ['s', 'm', 't', 'l'], module: 'birthdays' },

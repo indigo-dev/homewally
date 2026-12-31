@@ -48,7 +48,7 @@ export interface CoreModuleMeta {
 export const BUILTIN_MODULE_DEFS: readonly CoreModuleMeta[] = [
   { id: 'dashboard', icon: '🏠', core: true, widgets: ['clock'] },
   { id: 'calendar', icon: '📅', core: true, widgets: ['events', 'family', 'holidays'], settingsTab: 'calendars' },
-  { id: 'myday', icon: '⭕', core: true, widgets: ['myday'], settingsTab: 'myday' },
+  { id: 'myday', icon: '⭕', core: true, widgets: ['myday', 'presence'], settingsTab: 'myday' },
   { id: 'timetable', icon: '🎒', core: false, widgets: ['timetable'], hasSettingsPlugin: true },
   { id: 'pinboard', icon: '📌', core: false, widgets: ['pinboard'], hasSettingsPlugin: true },
   { id: 'shopping', icon: '🛒', core: false, widgets: ['shopping'], hasSettingsPlugin: true },

@@ -8,14 +8,14 @@ import {
   flatshareResidents,
   flatshareStore,
   isAnnouncement,
-  presenceSummary,
-  PRESENCE_EMOJI,
   type FlatshareAnnouncement,
   type FlatshareState,
 } from '../../lib/flatshare';
 import { HOUR, announcements, boardNow, levelAt, pathOf, restSpans, strength } from '../../lib/flatshareLevel';
 import { usePersisted } from '../../lib/persisted';
+import { useSourceData } from '../../modules/dataSources';
 import { useMiniApps } from '../../modules/miniAppsStore';
+import { PRESENCE_EMOJI, placeOf, type PresenceEntries } from '../../modules/presence';
 import { noteStyle } from '../../lib/noteStyle';
 import { useStore } from '../../store';
 import type { Member } from '../../types';
@@ -29,6 +29,7 @@ export function FlatshareWidget({ size }: WidgetProps) {
         size={size}
         state={preview.flatshare.state}
         members={preview.flatshare.members}
+        presence={preview.presence.entries}
         onOpen={() => openModule('flatshare')}
       />
     );
@@ -41,21 +42,35 @@ function FlatshareLive({ size }: { size: WidgetProps['size'] }) {
   const { members } = useStore();
   const miniApps = useMiniApps();
   const state = usePersisted(flatshareStore);
+  const { data: presence, feed } = useSourceData('presence');
 
   const residents = useMemo(() => flatshareResidents(members, miniApps.builtInMembers?.flatshare), [members, miniApps.builtInMembers]);
 
-  return <FlatshareView size={size} state={state} members={residents} onOpen={() => openModule('flatshare')} />;
+  return (
+    <>
+      {feed}
+      <FlatshareView
+        size={size}
+        state={state}
+        members={residents}
+        presence={presence?.entries ?? {}}
+        onOpen={() => openModule('flatshare')}
+      />
+    </>
+  );
 }
 
 function FlatshareView({
   size,
   state,
   members,
+  presence,
   onOpen,
 }: {
   size: WidgetProps['size'];
   state: FlatshareState;
   members: Member[];
+  presence: PresenceEntries;
   onOpen: () => void;
 }) {
   const sortedNotes = useMemo(() => boardNotes(state.notes.filter((n) => !isAnnouncement(n))), [state.notes]);
@@ -90,7 +105,8 @@ function FlatshareView({
       </p>
     </>
   );
-  const { atHome, reported } = presenceSummary(members, state.presence);
+  const reported = members.some((m) => presence[m.id]);
+  const atHome = members.filter((m) => placeOf(presence[m.id]?.status) === 'in');
   const home = atHome.length;
   const homeText = reported ? t('flatshare.homeReported', { n: home }) : t('flatshare.noStatus');
   const summary = lowSupplies.length ? (
@@ -106,8 +122,8 @@ function FlatshareView({
     members.length > 0 && (
       <div className="w-wg-pres-strip">
         {members.slice(0, limit).map((m) => {
-          const status = state.presence[m.id];
-          const label = m.name + ' · ' + (status ? t(`flatshare.presence.${status}`) : t('flatshare.noStatus'));
+          const status = presence[m.id]?.status;
+          const label = m.name + ' · ' + (status ? t(`presence.status.${status}`) : t('flatshare.noStatus'));
           return (
             <span key={m.id} role="img" className="w-wg-pres-chip" aria-label={label} title={label}>
               <Avatar member={m} size={20} ring={false} />

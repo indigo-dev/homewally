@@ -894,7 +894,6 @@ export function buildPreviewDashData(members: Member[], lang: string): DashData 
         { id: 'p-wgs2', name: isDe ? 'Spülmittel' : 'Dish soap', emoji: '🧴', status: 'ok' },
       ],
       rules: [],
-      presence: { [adultA.id]: 'home', [adultB.id]: 'uni', [kidA.id]: 'focus' },
     },
   };
 
@@ -987,6 +986,10 @@ export function buildPreviewDashData(members: Member[], lang: string): DashData 
         members: Member[];
       },
       flatshare: previewFlatshare,
+      presence: {
+        members: [adultA, adultB, kidA],
+        entries: { [adultA.id]: { status: 'home' }, [adultB.id]: { status: 'work' }, [kidA.id]: { status: 'focus' } },
+      },
       games: previewGames,
       battery: previewBattery,
       myday: {

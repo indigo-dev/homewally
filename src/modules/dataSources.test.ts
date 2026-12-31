@@ -14,6 +14,6 @@ it('gets each kind of data from the Wapp that owns it', () => {
     birthdays: 'birthdays',
     cleaning: 'cleaning',
     finance: 'finance',
-    presence: 'flatshare',
+    presence: 'myday',
   });
 });

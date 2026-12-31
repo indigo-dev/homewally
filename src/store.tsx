@@ -20,6 +20,7 @@ import { pruneFlatshareMember } from './lib/flatshare';
 import { pruneCleaningMember } from './lib/cleaning';
 import { pruneRemindersMember } from './lib/reminders';
 import { prunePetsMember } from './lib/pets';
+import { prunePresenceMember } from './lib/presence';
 import { pruneHealthMember } from './lib/health';
 import { pruneHealthConnectMember } from './native/healthConnect';
 import { pruneStudyFocusMember } from './lib/studyFocus';
@@ -86,6 +87,7 @@ const actions = {
       prunePinboardNotesMember(id);
       prunePinboardFactsMember(id);
       pruneMyDayMember(id);
+      prunePresenceMember(id);
       pruneMedsMember(id);
       pruneSchoolExtrasMember(id);
       pruneWasteMember(id);

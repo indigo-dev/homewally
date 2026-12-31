@@ -1,3 +1,4 @@
+import { FAMILY_PRESENCES, type PresenceStatus } from '../modules/presence';
 import { WASTE_DESTINATIONS, type WasteDestination } from '../lib/wasteNav';
 import { WEATHER_DETAILS, weatherDetail, type WeatherDetail } from '../lib/weatherNav';
 import { CATEGORIES, type CategoryId } from '../lib/shopping';
@@ -202,6 +203,13 @@ export interface ShowRequest {
   studyView?: 'schedule' | 'deadlines' | 'focus';
 }
 
+/** "Ich bin dann mal weg" / "Lena ist wieder da" / "Papa ist einkaufen" */
+export interface PresenceRequest {
+  status: PresenceStatus;
+  /** empty = the person speaking */
+  members: string[];
+}
+
 export type ScreensaverAction = 'start' | 'stop';
 
 export interface Command {
@@ -219,6 +227,7 @@ export interface Command {
   noteCleaning: NoteCleaningRequest[];
   checkReminders: CheckReminderRequest[];
   checkPets: CheckPetRequest[];
+  setPresence: PresenceRequest[];
   addEvents: AddEventRequest[];
   deleteEvents: DeleteEventRequest[];
   addBirthdays: AddBirthdayRequest[];
@@ -227,6 +236,8 @@ export interface Command {
   askWeather: WeatherRequest[];
   askEvents: EventsRequest[];
   askShopping: boolean;
+  /** who is at home and who is out */
+  askPresence: boolean;
   askTodos: TodosQuestion[];
   askCleaning: CleaningQuestion[];
   askReminders: ReminderQuestion[];
@@ -331,6 +342,15 @@ export const ACTION_ARGUMENTS = {
     type: 'array',
     items: { type: 'object', properties: { task: { type: 'string' }, members: NAMES }, required: ['task'] },
   },
+  setPresence: {
+    type: 'array',
+    items: {
+      type: 'object',
+      properties: { status: { type: 'string', enum: [...FAMILY_PRESENCES] }, members: NAMES },
+      required: ['status'],
+    },
+  },
+  askPresence: { type: 'boolean' },
   checkReminders: {
     type: 'array',
     items: { type: 'object', properties: { query: { type: 'string' } }, required: ['query'] },
@@ -564,6 +584,7 @@ function germanPrompt(ctx: VoiceContext): string {
     '- noteCleaning: Hausarbeit, die wieder nötig ist oder in den Putzplan soll ("es muss mal wieder gesaugt werden", "trag Fenster putzen in den Putzplan ein", "Papa soll das Bad putzen"). Nicht addTodos verwenden, außer die Pinnwand wird genannt. task möglichst wie bei den Putzplan-Aufgaben, sonst kurz. members nur, wenn genannt.',
     '- checkReminders: erledigte langfristige Reminder ("Zahnreinigung ist erledigt", "Wohnwagen Gasprüfung abhaken", "TÜV ist gemacht") – query möglichst wie bei den Remindern.',
     '- checkPets: erledigte Haustier-Pflegeaufgaben ("Kiwi Käfig gereinigt", "Bello Wurmkur als erledigt markieren") – query aus genanntem Tiernamen und Aufgabentitel ohne Datum. Niemals das Tier erraten oder einen genannten Namen ersetzen. Bei Mehrdeutigkeit nachfragen.',
+    '- setPresence: jemand sagt, dass er geht, zurück ist oder wo er gerade ist ("ich bin dann mal weg", "Lena ist wieder da", "Papa ist einkaufen"). status: home (zuhause), away (weg ohne Ziel), school, work, shopping, sport, friends. members leer bei "ich". Nur für jetzt – Pläne für später sind addEvents, Einkäufe selbst addShopping.',
     '- addEvents: neue Termine im lokalen Familienkalender ("trag Dienstag 15 Uhr Fußball für Jan ein", "jeden Montag Schwimmen").',
     '  allDay true ohne Uhrzeit (endDate bei mehrtägigen Terminen); mit Uhrzeit allDay false, startTime/endTime als HH:MM.',
     '  schoolFree true bei schulfreien Tagen (z. B. "am Freitag hat Jan schulfrei wegen Lehrerausflug", "Montag ist beweglicher Ferientag für Jan und Lena") – dabei allDay true setzen.',
@@ -577,6 +598,7 @@ function germanPrompt(ctx: VoiceContext): string {
     '- askEvents: Fragen zu Terminen ("was steht morgen an?"). Zeiträume als from/to, z. B. "diese Woche" = heute bis Sonntag.',
     '  members nur, wenn nach bestimmten Personen gefragt wird, sonst leer (= ganze Familie).',
     '- askShopping: true bei Fragen nach dem Inhalt der Einkaufsliste ("was steht auf der Einkaufsliste?", "was müssen wir kaufen?").',
+    '- askPresence: true bei der Frage, wer zuhause oder unterwegs ist ("wer ist zuhause?", "wo ist Lena?").',
     '- askTodos: Fragen nach offenen Aufgaben ("welche Aufgaben hat Lena?").',
     '- askCleaning: Fragen nach dem Putzplan ("was muss heute geputzt werden?", "wer muss putzen?", "welche Putzaufgaben hat Max?"). members nur wenn nach einer Person gefragt wird, sonst leer (= alle).',
     '- askReminders: Fragen nach langfristigen Remindern/Fristen ("wann muss das Auto zum TÜV?" → query "Auto TÜV", "was steht bald an Remindern oder Verträgen an?" → query leer).',
@@ -678,6 +700,7 @@ function englishPrompt(ctx: VoiceContext): string {
     '- noteCleaning: housework that is needed again or should go on the cleaning schedule ("the floor needs vacuuming again", "put cleaning the windows on the cleaning schedule", "Dad should clean the bathroom"). Not addTodos unless the pinboard is named. task as close as possible to the cleaning chores, otherwise short. members only if named.',
     '- checkReminders: completed long-term reminders ("dental cleaning is done", "check off caravan gas inspection", "MOT is done") – query close to the reminders list.',
     '- checkPets: completed pet care tasks ("Kiwi cage is cleaned", "mark Bello deworming as done") – query using the stated pet name and task title without dates. Never guess or replace a pet name. Ask if ambiguous.',
+    '- setPresence: somebody says they are leaving, back or where they are right now ("I\'m off", "Lena is back", "Dad is out shopping"). status: home, away (out without a place), school, work, shopping, sport, friends. members empty for "I". Only for right now – later plans are addEvents, things to buy are addShopping.',
     '- addEvents: new events in the local family calendar ("add football for Jan on Tuesday at 3pm", "swimming every Monday").',
     '  allDay true without a time (endDate for multi-day events); with a time allDay false, startTime/endTime as HH:MM.',
     '  schoolFree true for school-free days (e.g. "Jan has no school on Friday because of a teacher outing", "Monday is a school-free day for Jan and Lena") – set allDay true.',
@@ -691,6 +714,7 @@ function englishPrompt(ctx: VoiceContext): string {
     '- askEvents: questions about events ("what\'s on tomorrow?"). Periods as from/to, e.g. "this week" = today to Sunday.',
     '  members only if the question is about certain people, otherwise empty (= whole family).',
     '- askShopping: true for questions about what is on the shopping list ("what\'s on the shopping list?", "what do we need?").',
+    '- askPresence: true when asked who is at home or out ("who is home?", "where is Lena?").',
     '- askTodos: questions about open tasks ("which tasks does Lena have?").',
     '- askCleaning: questions about the cleaning schedule ("what needs cleaning today?", "who is on cleaning duty?", "which chores does Max have?"). members only when a specific person is asked about, otherwise empty (= everyone).',
     '- askReminders: questions about long-term reminders/renewals ("when is the car inspection due?" → query "car inspection", "which reminders or contracts are coming up?" → empty query).',
@@ -863,6 +887,9 @@ export function parseCommand(raw: unknown): Command {
   const noteCleaning = objs(r.noteCleaning)
     .map((c): NoteCleaningRequest => ({ task: str(c.task), members: strs(c.members) }))
     .filter((c) => c.task);
+  const setPresence = objs(r.setPresence)
+    .map((p) => ({ status: str(p.status) as PresenceStatus, members: strs(p.members) }))
+    .filter((p) => FAMILY_PRESENCES.includes(p.status));
   const checkReminders = objs(r.checkReminders)
     .map((x): CheckReminderRequest => ({ query: str(x.query) }))
     .filter((x) => x.query);
@@ -945,6 +972,7 @@ export function parseCommand(raw: unknown): Command {
     noteCleaning,
     checkReminders,
     checkPets,
+    setPresence,
     addEvents,
     deleteEvents,
     addBirthdays,
@@ -953,6 +981,7 @@ export function parseCommand(raw: unknown): Command {
     askWeather,
     askEvents,
     askShopping: r.askShopping === true,
+    askPresence: r.askPresence === true,
     askTodos: objs(r.askTodos).map((q): TodosQuestion => ({ members: strs(q.members) })),
     askCleaning: objs(r.askCleaning).map((q): CleaningQuestion => ({ members: strs(q.members) })),
     askReminders: objs(r.askReminders).map((q): ReminderQuestion => ({ query: str(q.query) || undefined, members: strs(q.members) })),
@@ -983,6 +1012,7 @@ export const isEmpty = (c: Command) =>
   !c.noteCleaning.length &&
   !c.checkReminders.length &&
   !c.checkPets.length &&
+  !c.setPresence.length &&
   !c.addEvents.length &&
   !c.deleteEvents.length &&
   !c.addBirthdays.length &&
@@ -991,6 +1021,7 @@ export const isEmpty = (c: Command) =>
   !c.askWeather.length &&
   !c.askEvents.length &&
   !c.askShopping &&
+  !c.askPresence &&
   !c.askTodos.length &&
   !c.askCleaning.length &&
   !c.askReminders.length &&
