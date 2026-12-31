@@ -1247,6 +1247,7 @@ export function expandPetEvents(
       notes: task.notes,
       calendarName: calName,
       sourceModuleId: 'pets',
+      ...(petTaskKind(task) === 'vet' ? { appointment: true } : {}),
       memberIds: memberId ? [memberId] : [],
     });
   }

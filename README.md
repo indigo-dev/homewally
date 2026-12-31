@@ -78,8 +78,9 @@ Developers can [simulate a read-only Firebase inventory check](docs/BACKENDS.md#
     where you placed the widgets. Rotate back to restore the previous arrangement. Widget sizes and the set of widgets
     on each named page are shared across orientations. If a page needs more space, swipe horizontally or use the arrows
     below the grid to see the rest. Phones and very short windows scroll vertically.
-- **Calendar:** 1–6 days (steppable right in the tab), rolling week, continuous month (scrolling week by week) and
-  year (scrolling row by row), plus agenda; swipe/scroll smoothly with snap and pinch to zoom.
+- **Calendar:** an overview that shows everybody at once – the current week is unfolded with a row per person, the rest
+  of the month stays in sight around it, and a tapped day unfolds in place. Plus hours (1–7 days, pinch to zoom), a
+  continuous year and an agenda.
   - **Subscribed calendars (ICS):** Google, Outlook.com, Microsoft 365, iCloud or any iCal link; no sign-in, nothing
     expires. Calendars are separate from people and identical events across calendars are merged into one event with
     several colours.
@@ -388,7 +389,7 @@ src/
   themes.css            the other selectable styles
   styles.css            app shell and shared components
   dashboard/            overview with its widgets
-  CalendarModule.tsx    calendar area; views/ = day/days/week, month, year, agenda
+  CalendarModule.tsx    calendar area; views/ = overview, hours, year, agenda
   modules/              Core module registry, .wapp ZIP/manifest parser & sandboxed Wapp runtime/SDK
   wapps/                HomeWally Store (Wapps & Designs catalog, previews, install/uninstall lifecycle)
   myday/ pinboard/ timetable/ shopping/ weather/ frame/ games/ apps/ voice/

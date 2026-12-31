@@ -1,12 +1,14 @@
-import { memo, useMemo } from 'react';
+import { memo, useMemo, useState } from 'react';
 import { useStore } from '../store';
 import { useMinute } from '../lib/clock';
 import { addDays, AGENDA_DAYS, dayKey, fmt, fmtTime, isSameDay, startOfDay } from '../lib/dates';
 import type { CalEvent } from '../types';
+import { isAside } from '../lib/calendarWeek';
 import { AvatarStack } from '../components/Avatar';
 import { LocalMark } from '../components/Icon';
 import { membersOf, stripe, useLongPressCreate, type ViewProps } from './common';
 import { t, useLanguage } from '../i18n';
+import './overview.css';
 
 // Re-renders when its inputs change or once per minute while open so past events dim cleanly.
 export const AgendaView = memo(function AgendaView({
@@ -25,6 +27,8 @@ export const AgendaView = memo(function AgendaView({
   const minuteNow = useMinute();
   const todayKey = dayKey(now);
   const dayPress = useLongPressCreate(onCreateEvent);
+  /** days whose things to do are written out */
+  const [written, setWritten] = useState<ReadonlySet<string>>(new Set());
 
   // One pass over the events, bucketed by day (instead of filtering all events for every day).
   const groups = useMemo(() => {
@@ -42,14 +46,19 @@ export const AgendaView = memo(function AgendaView({
       }
     }
     return Array.from({ length: days }, (_, i) => addDays(start, i))
-      .map((d) => ({ d, list: buckets.get(dayKey(d)) ?? [] }))
+      .map((d) => {
+        const all = buckets.get(dayKey(d)) ?? [];
+        return { d, list: all, main: all.filter((e) => !isAside(e)), aside: all.filter(isAside) };
+      })
       .filter((g) => singleDay || span || g.list.length > 0 || dayKey(g.d) === todayKey || !!marks.get(dayKey(g.d))?.publicNames.length);
   }, [date, events, todayKey, marks, singleDay, span]);
 
   return (
     <div className="agenda">
       {groups.length === 0 && <p className="empty">{t('calendar.noEventsRange')}</p>}
-      {groups.map(({ d, list }) => {
+      {groups.map(({ d, list, main, aside }) => {
+        const key = dayKey(d);
+        const all = singleDay || written.has(key);
         const today = isSameDay(d, now);
         const tomorrow = isSameDay(d, addDays(startOfDay(now), 1));
         const mk = marks.get(dayKey(d));
@@ -82,7 +91,7 @@ export const AgendaView = memo(function AgendaView({
             </button>
             <div className="agenda-list">
               {list.length === 0 && <p className="muted">{t('calendar.noEvents')}</p>}
-              {list.map((e) => {
+              {(all ? [...main, ...aside] : main).map((e) => {
                 const ms = membersOf(e, memberById);
                 const past = !e.allDay && e.end < minuteNow;
                 return (
@@ -115,6 +124,22 @@ export const AgendaView = memo(function AgendaView({
                   </button>
                 );
               })}
+              {!singleDay && aside.length > 0 && (
+                <button
+                  className="agenda-aside"
+                  aria-expanded={all}
+                  onClick={() =>
+                    setWritten((prev) => {
+                      const next = new Set(prev);
+                      if (!next.delete(key)) next.add(key);
+                      return next;
+                    })
+                  }
+                >
+                  <span>{t('calendar.asideCount', { n: aside.length })}</span>
+                  {!all && <small>{aside.map((e) => e.title).join(' · ')}</small>}
+                </button>
+              )}
             </div>
           </section>
         );

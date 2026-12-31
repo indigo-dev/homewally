@@ -96,7 +96,7 @@ export const DEFAULT_SETTINGS: Settings = {
   weekStartsOn: 1,
   dayStartHour: 0,
   dayEndHour: 24,
-  defaultView: 'week',
+  defaultView: 'month',
   multiDays: 3,
   refreshMinutes: 5,
   idleResetMinutes: 3,
@@ -149,7 +149,7 @@ export const UI_STYLES: { id: UiStyle; label: string; note: string }[] = STYLE_I
 
 /** Day count of the 'days' view. */
 export function clampDays(n: number): number {
-  return Math.min(6, Math.max(2, Math.round(n) || 3));
+  return Math.min(7, Math.max(2, Math.round(n) || 3));
 }
 
 export function defaultConfig(): AppConfig {
@@ -287,6 +287,8 @@ export function parseConfig(raw: unknown): AppConfig {
     if (k in s && typeof s[k] === typeof DEFAULT_SETTINGS[k]) (settings as unknown as Record<string, unknown>)[k] = s[k];
   }
   settings.holidays = { ...DEFAULT_HOLIDAYS, ...obj(s.holidays) } as HolidaySettings;
+  // the week is part of the overview now
+  if (settings.defaultView === 'week') settings.defaultView = 'month';
   settings.multiDays = clampDays(settings.multiDays);
   settings.installedStyles = normalizeInstalledStyles(s.installedStyles);
   if (!STYLE_IDS.includes(settings.style) || !settings.installedStyles.includes(settings.style)) {

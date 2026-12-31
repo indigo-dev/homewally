@@ -1082,6 +1082,7 @@ export function expandHealthEvents(
       end,
       allDay,
       sourceModuleId: 'health',
+      appointment: true,
       memberIds: [],
     });
   }

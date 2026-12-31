@@ -627,18 +627,35 @@ async function checkFrame(cdp, sessionId, cfg, mod) {
   }
   if (!cfg.mobile && mod === 'calendar') {
     await evaluate(`
+      if (!document.querySelector('.ov-row.is-open .ov-day.today')) throw new Error('Calendar should start with the current week open');
+      if (find('.ov-tape').scrollHeight <= find('.ov-tape').clientHeight) throw new Error('The month is missing around the open week');
+      const rows = Math.max(1, document.querySelectorAll('.ov-face').length);
+      if (find('.ov-day.today').querySelectorAll('.ov-lane').length !== rows && !document.querySelector('.ov-day.today .ov-together'))
+        throw new Error('Open week without a row for everybody');
+      await click('.ov-day.today .ov-date');
+      if (!document.querySelector('.ov-day.today.on') || document.querySelectorAll('.ov-day.slim').length !== 6)
+        throw new Error('Tapped day did not unfold');
+      if (find('.ov-hours').offsetHeight < 44) throw new Error('Small target to the hours');
+      await click('.ov-day.today .ov-date');
+      if (document.querySelector('.ov-day.on')) throw new Error('Day did not close again');
+      await click('.ov-kw');
+      if (document.querySelector('.ov-row.is-open')) throw new Error('Week did not close');
+      const week = find('.ov-row .month-cell.today').closest('.ov-row').querySelector('.month-wk');
+      week.click();
+      await paint();
+      if (!document.querySelector('.ov-row.is-open .ov-day.today')) throw new Error('Week did not open again');
+      await click('.ov-day.today .ov-date');
+      await click('.ov-hours');
       await click('.tg-dayhead.today');
-      const date = find('.cal-day-list .agenda-date');
-      if (date.offsetHeight < 44 || date.offsetWidth < 44) throw new Error('Small day-list date target');
-      await click('.cal-day-list > button:last-child');
-      if (!document.querySelector('.timegrid.days-7')) throw new Error('Day list lost the week view');
+      if (!document.querySelector('.ov-day.today.on')) throw new Error('Day head should lead to the open day');
     `);
   }
   if (cfg.mobile && mod === 'calendar') {
     await evaluate(`
       const tabs = [...document.querySelectorAll('.cal-views-group .vtabs-btn')];
-      if (tabs.length !== 4 || tabs.some((b) => /woche|week/i.test(b.textContent || '')))
-        throw new Error('Mobile calendar should hide Week tab');
+      if (tabs.length !== 4) throw new Error('Calendar should have four tabs');
+      if (!document.querySelector('.overview-phone .is-picked .month-cell.today')) throw new Error('Phone overview should start with this week');
+      if (find('.overview-phone .is-mini .month-cell').offsetHeight < 44) throw new Error('Small day target in the phone month');
       if (find('.agenda .agenda-date').offsetHeight < 44) throw new Error('Small agenda date target');
       if (find('.cal-toolbar').getBoundingClientRect().height > 64) throw new Error('Mobile calendar toolbar wrapped onto 2 rows');
       const todayX=find('.cal-today-btn').getBoundingClientRect().x;

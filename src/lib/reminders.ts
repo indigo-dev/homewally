@@ -1217,6 +1217,7 @@ export function expandReminderEvents(
         location: item.provider,
         calendarName: calName,
         sourceModuleId: 'reminders',
+        appointment: true,
         memberIds: memberId ? [memberId] : [],
       });
     }

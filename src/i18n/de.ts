@@ -481,6 +481,8 @@ export const de = {
   },
   calendar: {
     views: {
+      overview: 'Übersicht',
+      hours: 'Stunden',
       day: 'Tag',
       days: 'Tage',
       week: 'Woche',
@@ -499,7 +501,12 @@ export const de = {
     noEventsRange: 'Keine Termine in diesem Zeitraum.',
     noEvents: 'Keine Termine',
     moreEvents: '+{n} weitere',
-    dayList: 'Tagesliste öffnen: {date}',
+    openDay: 'Tag aufklappen: {date}',
+    openWeek: 'KW {week} aufklappen',
+    wholeMonth: 'KW {week} zuklappen, ganzer Monat',
+    aside: 'Außerdem',
+    asideCount: { one: '+ {n} Aufgabe', other: '+ {n} Aufgaben' },
+    until: 'bis {time}',
     previousPeriod: 'Vorheriger Zeitraum',
     nextPeriod: 'Nächster Zeitraum',
     parallel: '{n} parallel',

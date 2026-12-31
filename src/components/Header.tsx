@@ -17,7 +17,7 @@ const preloadSettings = () => {
   void import('../settings/SettingsPanel').catch(() => {});
 };
 
-const VIEWS: ViewMode[] = ['days', 'week', 'month', 'year', 'agenda'];
+const VIEWS: ViewMode[] = ['month', 'days', 'year', 'agenda'];
 
 export type MemberScopeMode = 'household' | 'family' | 'participants' | 'private';
 
@@ -47,6 +47,7 @@ interface Props {
   loading: boolean;
   /** day count of the 'days' view */
   multiDays: number;
+  maxDays: number;
   onMultiDays: (n: number) => void;
   onView: (v: ViewMode) => void;
   onToday: () => void;
@@ -66,6 +67,7 @@ export function Header({
   view,
   loading,
   multiDays,
+  maxDays,
   onMultiDays,
   onView,
   onToday,
@@ -98,10 +100,9 @@ export function Header({
   const stepsInMenu = phone || (narrow && isDaysActive);
   const activeDays = view === 'day' ? 1 : multiDays;
   const activeTab: ViewMode = isDaysActive ? 'days' : view;
-  const views = phone ? VIEWS.filter((v) => v !== 'week') : VIEWS;
-  const viewOptions: ViewTabOption<ViewMode>[] = views.map((v) => ({
+  const viewOptions: ViewTabOption<ViewMode>[] = VIEWS.map((v) => ({
     id: v,
-    label: v === 'days' ? t('calendar.nDays', { n: isDaysActive ? activeDays : multiDays }) : t(`calendar.views.${v}`),
+    label: t(`calendar.views.${v === 'month' ? 'overview' : v === 'days' ? 'hours' : v}`),
   }));
 
   // Reserve the longest period, never measure the currently scrolled date.
@@ -180,7 +181,7 @@ export function Header({
                       type="button"
                       className="cal-step-btn"
                       onClick={() => onMultiDays(activeDays + 1)}
-                      disabled={activeDays >= 6}
+                      disabled={activeDays >= maxDays}
                       aria-label={t('calendar.moreDays')}
                     >
                       +
@@ -208,11 +209,12 @@ export function Header({
                   >
                     −
                   </button>
+                  <span className="cal-day-stepper-val">{t('calendar.nDays', { n: activeDays })}</span>
                   <button
                     type="button"
                     className="cal-step-btn"
                     onClick={() => onMultiDays(activeDays + 1)}
-                    disabled={activeDays >= 6}
+                    disabled={activeDays >= maxDays}
                     aria-label={t('calendar.moreDays')}
                   >
                     +

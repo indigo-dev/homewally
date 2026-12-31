@@ -4,7 +4,7 @@
 
 ## 1. Thema & Versprechen
 
-Der Kalender ist das gemeinsame Zeitgedächtnis des Haushalts. Er macht sichtbar, wer wann gebunden ist, welche Termine alle betreffen und wo Engpässe bei Betreuung, Fahrzeugen oder Freizeit entstehen. Sein Versprechen: Weniger Doppelbuchungen, weniger vergessene Pflichttermine und ein Ende der endlosen „Wann war das nochmal?“-Nachrichten im Familienchat.
+Der Kalender ist das gemeinsame Zeitgedächtnis des Haushalts. Er macht sichtbar, wer wann gebunden ist, welche Termine alle betreffen und wo Engpässe bei Betreuung, Fahrzeugen oder Freizeit entstehen. Er ist zuerst zum Nachsehen da: ein Sammelbecken für alles, was aus Wapps, Abos und verknüpften Kalendern zusammenkommt. Sein Versprechen: Weniger Doppelbuchungen, weniger vergessene Pflichttermine und ein Ende der endlosen „Wann war das nochmal?“-Nachrichten im Familienchat.
 
 ## 2. Anwender & Haushaltstypen
 
@@ -28,6 +28,9 @@ Der Kalender ist das gemeinsame Zeitgedächtnis des Haushalts. Er macht sichtbar
 ## 4. Kern-Erwartungen
 
 - **Eindeutige Personenzuordnung auf einen Blick:** Sofort erkennbar, ob ein Termin eine einzelne Person, mehrere Beteiligte oder den ganzen Haushalt betrifft.
+- **Alle im Überblick:** Auf einen Blick ist zu sehen, wer an welchem Tag was hat. Wo nichts steht, ist frei; dafür braucht es keine eigene Suche. Der Monat bleibt dabei in Sicht.
+- **Wichtiges fällt auf:** Termine stehen vorn. Was sich jeden Tag wiederholt, wie Schule oder Büro, tritt zurück. Aufgaben und Routinen sind je Tag abrufbar, verdrängen aber keinen Termin.
+- **Flüssig in der Hand:** Blättern, Aufklappen und Zoomen folgen dem Finger ohne Stocken, auch auf einem älteren Wand-Tablet.
 - **Passende Zeithorizonte ohne Reibung:** Einfacher Wechsel zwischen heutigem Tagesablauf, konkreter Wochenplanung und längerfristigem Monats- oder Ferienüberblick.
 - **Sekundenschnelles Eintragen und Verschieben:** Ein gewöhnlicher Termin (Was, Wann, Wer) ist ohne Pflicht-Hürden angelegt und bei Änderungen ebenso rasch angepasst.
 - **Echter Familienalltag statt Idealwelt:** Ganztägige und mehrtägige Einträge, wiederkehrende Serien sowie saubere Einzelausnahmen (z. B. Ausfall in den Ferien) funktionieren verlässlich.
@@ -42,6 +45,8 @@ Der Kalender ist das gemeinsame Zeitgedächtnis des Haushalts. Er macht sichtbar
 - **Kein Projektmanagement-Werkzeug:** Keine Abhängigkeitsketten, Meilensteine, Gantt-Ansichten oder geschäftliche Zeiterfassung.
 - **Kein Formular-Zwang für Kleinkram:** Niemand will fünf Pflichtfelder ausfüllen müssen, nur um „Oma kommt um 15 Uhr“ festzuhalten.
 - **Kein ungefilterter Berufs-Ballast:** Interne Arbeitsmeetings dürfen die Familienübersicht nicht überfluten, wenn für den Haushalt nur „im Büro“ oder „später zurück“ zählt.
+- **Kein Verrutschen im Vorbeigehen:** Bestehende Termine lassen sich nicht durch Ziehen verschieben. Ändern ist immer ein bewusster Schritt über den Termin.
+- **Keine gemeinsame Terminsuche:** Die Familie braucht kein Werkzeug, das freie Zeiten vorschlägt oder abstimmt.
 - **Keine stillen Seriendestruktionen:** Das Ändern oder Streichen eines einzelnen Termins darf niemals unbemerkt eine gesamte Serie mitlöschen.
 
 ## 6. Vertrauen, Rollen & Diskretion
@@ -58,4 +63,5 @@ Der Kalender ist das gemeinsame Zeitgedächtnis des Haushalts. Er macht sichtbar
 3. **Ausnahme in einer Serie:** Das wöchentliche Training fällt nächste Woche aus und beginnt in zwei Wochen ausnahmsweise 30 Minuten früher. *Erfolg:* Nur die beiden betroffenen Termine ändern sich; alle übrigen Termine der Serie bleiben unverändert.
 4. **Diskreter Termin trotz Planung:** Eine Person blockt einen Nachmittag für die Vorbereitung einer Geburtstagsüberraschung für den Partner. *Erfolg:* Die Abwesenheit ist für die Alltagsplanung sichtbar, der eigentliche Inhalt bleibt jedoch verborgen.
 5. **Kurzfristige Verschiebung unterwegs:** Ein Termin verschiebt sich unterwegs um zwei Stunden und wird am Smartphone angepasst. *Erfolg:* Zu Hause am Wand-Tablet erscheint zeitnah die neue Uhrzeit, sodass niemand umsonst wartet.
-6. **Vereinskalender für alle:** Ein Elternteil bindet den Trainingskalender eines Kindes einmal für den Haushalt ein. *Erfolg:* Alle sehen die Trainings beim richtigen Kind, auch auf Handys, auf denen nichts eingerichtet wurde. Der private Arbeitskalender auf dem Handy des Elternteils bleibt dort.
+6. **Wer hat am Donnerstag was?** Jemand bleibt kurz vor dem Wand-Tablet stehen. *Erfolg:* Ohne zu tippen ist für jede Person der laufenden Woche zu sehen, was ansteht und wer frei hat. Der Zahnarzt fällt neben den Schultagen auf, Staubsaugen verdeckt keinen Termin.
+7. **Vereinskalender für alle:** Ein Elternteil bindet den Trainingskalender eines Kindes einmal für den Haushalt ein. *Erfolg:* Alle sehen die Trainings beim richtigen Kind, auch auf Handys, auf denen nichts eingerichtet wurde. Der private Arbeitskalender auf dem Handy des Elternteils bleibt dort.

@@ -477,6 +477,8 @@ export const en: Messages = {
   },
   calendar: {
     views: {
+      overview: 'Overview',
+      hours: 'Hours',
       day: 'Day',
       days: 'Days',
       week: 'Week',
@@ -495,7 +497,12 @@ export const en: Messages = {
     noEventsRange: 'No events in this period.',
     noEvents: 'No events',
     moreEvents: '+{n} more',
-    dayList: 'Open day list: {date}',
+    openDay: 'Open day: {date}',
+    openWeek: 'Open week {week}',
+    wholeMonth: 'Close week {week}, whole month',
+    aside: 'Also on this day',
+    asideCount: { one: '+ {n} task', other: '+ {n} tasks' },
+    until: 'until {time}',
     previousPeriod: 'Previous period',
     nextPeriod: 'Next period',
     parallel: '{n} concurrent',

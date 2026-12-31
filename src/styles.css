@@ -373,26 +373,6 @@
     min-width: 0;
     flex: 1 1 auto;
   }
-  .modal.cal-day-list {
-    padding: 16px;
-    width: min(100%, 520px);
-    background: var(--sheet, var(--surface));
-    display: flex;
-    flex-direction: column;
-    gap: 12px;
-  }
-  .cal-day-list .agenda {
-    height: auto;
-    min-height: min(150px, 45dvh);
-    max-height: 65dvh;
-    padding: 0;
-  }
-  .cal-day-list .agenda-day {
-    grid-template-columns: minmax(0, 1fr);
-  }
-  .cal-day-list .btn {
-    min-height: 44px;
-  }
   .event-detail .modal-actions,
   .event-editor .event-editor-actions {
     flex-wrap: wrap;
@@ -797,7 +777,8 @@
     position: relative;
     border-left: 1px solid var(--line);
     min-width: 0;
-    contain: layout style;
+    /* days out of sight cost nothing, neither while scrolling nor while zooming */
+    content-visibility: auto;
     scroll-snap-align: start;
     -webkit-touch-callout: none;
     user-select: none;
@@ -939,8 +920,8 @@
   .timegrid.tg-pinching .tg-event {
     transition: none;
   }
-  .timegrid.tg-pinching .tg-col[data-offscreen='1'] {
-    visibility: hidden;
+  .tg-col.tg-away {
+    content-visibility: hidden;
   }
   @media (prefers-reduced-motion: reduce) {
     .tg-school-tag,
@@ -986,7 +967,7 @@
   }
   .tg-now {
     position: absolute;
-    left: -5px;
+    left: 0;
     right: 0;
     height: 2px;
     background: var(--today);
@@ -1149,6 +1130,7 @@
   }
   .year-row {
     flex: none;
+    content-visibility: auto;
     display: grid;
     gap: 22px;
     padding: 8px 0;
@@ -1247,50 +1229,6 @@
   /* Seven days only; skipped off-screen days would make jumps to a day inexact */
   .week-agenda .agenda-day {
     content-visibility: visible;
-  }
-  .week-strip {
-    flex: none;
-    display: grid;
-    grid-template-columns: repeat(7, minmax(0, 1fr));
-    gap: 6px;
-    padding: 12px 14px;
-    border-bottom: 1px solid var(--line);
-  }
-  .week-strip-day {
-    min-height: 64px;
-    padding: 6px 2px;
-    border-radius: 14px;
-    display: flex;
-    flex-direction: column;
-    align-items: center;
-    justify-content: center;
-    gap: 2px;
-    color: var(--muted);
-    font-size: 0.8rem;
-    font-weight: 600;
-  }
-  .week-strip-day strong {
-    color: var(--text);
-    font-size: 1.2rem;
-    line-height: 1.1;
-    font-variant-numeric: tabular-nums;
-  }
-  .week-strip-day.today {
-    background: color-mix(in srgb, var(--accent) 14%, var(--surface-2));
-  }
-  .week-strip-day.today strong {
-    color: var(--accent-ink, var(--accent));
-  }
-  .week-strip-dots {
-    height: 6px;
-    display: flex;
-    gap: 3px;
-  }
-  .week-strip-dots i {
-    width: 6px;
-    height: 6px;
-    border-radius: 50%;
-    background: var(--muted);
   }
   .agenda-date {
     display: flex;
