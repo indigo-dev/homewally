@@ -1234,6 +1234,7 @@ describe('provider selection and local actions', () => {
       removeTodo: () => {},
       petsEnabled: true,
       petsState: {
+        supplies: [],
         pets: [{ id: 'p1', name: 'Kiwi', species: 'bird', color: '#16a34a', createdAt: 1 }],
         tasks: [
           {

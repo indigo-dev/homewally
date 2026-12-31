@@ -1,0 +1,247 @@
+import { useState, type FormEvent, type Ref } from 'react';
+import { ConfirmDialog } from '../components/ConfirmDialog';
+import { t } from '../i18n';
+import { dayKey } from '../lib/dates';
+import { uid } from '../lib/id';
+import {
+  formatPetCountdown,
+  petTaskKind,
+  setPetHistory,
+  validPetDate,
+  type PetCareLog,
+  type PetHealthEntry,
+  type PetProfile,
+} from '../lib/pets';
+import type { Member } from '../types';
+import { dateLabel, petAge, telHref } from './format';
+import { PetFace } from './PetArt';
+import { PetDocs } from './PetDocs';
+import type { PetRow } from './PetPlace';
+
+const HISTORY_SHOWN = 4;
+
+export function Phone({ label, phone }: { label: string; phone: string }) {
+  const href = telHref(phone);
+  return href ? (
+    <a className="btn" href={href}>
+      {label} · {phone}
+    </a>
+  ) : (
+    <strong>
+      {label} · {phone}
+    </strong>
+  );
+}
+
+function Health({ pet, logs, today }: { pet: PetProfile; logs: readonly PetCareLog[]; today: Date }) {
+  const [adding, setAdding] = useState(false);
+  const [title, setTitle] = useState('');
+  const [date, setDate] = useState(() => dayKey(today));
+  const [remove, setRemove] = useState<PetHealthEntry>();
+  const [all, setAll] = useState(false);
+  const list = [
+    ...(pet.history ?? []).map((x) => ({ ...x, own: x as PetHealthEntry | undefined })),
+    ...logs
+      .filter((l) => l.petId === pet.id && ['med', 'vet'].includes(petTaskKind(l)))
+      .map((l) => ({ id: l.id, date: l.date, title: l.title, own: undefined })),
+  ].sort((a, b) => b.date.localeCompare(a.date));
+  function add(e: FormEvent) {
+    e.preventDefault();
+    if (!title.trim() || !validPetDate(date)) return;
+    setPetHistory(pet.id, (cur) => [...cur, { id: uid(), date, title: title.trim().slice(0, 160) }]);
+    setTitle('');
+    setAdding(false);
+  }
+  return (
+    <section className="pet-history">
+      <h4>{t('pets.health.title')}</h4>
+      {list.length > 0 && (
+        <ul>
+          {(all ? list : list.slice(0, HISTORY_SHOWN)).map((x) => (
+            <li key={x.id}>
+              <span className="muted">{dateLabel(x.date)}</span>
+              <strong>{x.title}</strong>
+              {x.own && (
+                <button
+                  type="button"
+                  className="icon-btn"
+                  aria-label={`${t('common.delete')}: ${x.title}`}
+                  onClick={() => setRemove(x.own)}
+                >
+                  ✕
+                </button>
+              )}
+            </li>
+          ))}
+        </ul>
+      )}
+      {!all && list.length > HISTORY_SHOWN && (
+        <button type="button" className="pet-more" onClick={() => setAll(true)}>
+          {t('pets.place.more', { n: list.length - HISTORY_SHOWN })}
+        </button>
+      )}
+      {adding ? (
+        <form onSubmit={add} className="pet-history-form">
+          <input
+            autoFocus
+            aria-label={t('pets.health.what')}
+            placeholder={t('pets.health.placeholder')}
+            maxLength={160}
+            value={title}
+            onChange={(e) => setTitle(e.target.value)}
+          />
+          <input
+            type="date"
+            aria-label={t('pets.health.when')}
+            max={dayKey(today)}
+            value={date}
+            onChange={(e) => setDate(e.target.value)}
+          />
+          <button type="button" className="btn" onClick={() => setAdding(false)}>
+            {t('common.cancel')}
+          </button>
+          <button className="btn primary" disabled={!title.trim() || !validPetDate(date)}>
+            {t('common.save')}
+          </button>
+        </form>
+      ) : (
+        <button type="button" className="pet-more" onClick={() => setAdding(true)}>
+          {t('pets.health.add')}
+        </button>
+      )}
+      {remove && (
+        <ConfirmDialog
+          title={t('pets.health.delete')}
+          confirmLabel={t('common.delete')}
+          onClose={() => setRemove(undefined)}
+          onConfirm={() => {
+            setPetHistory(pet.id, (cur) => cur.filter((x) => x.id !== remove.id));
+            setRemove(undefined);
+          }}
+        >
+          <p>
+            {dateLabel(remove.date)} · {remove.title}
+          </p>
+        </ConfirmDialog>
+      )}
+    </section>
+  );
+}
+
+function Facts({ pet: p }: { pet: PetProfile }) {
+  const facts = [
+    [t('pets.sitterNotes'), p.sitterNotes],
+    [t('pets.livingLabel'), p.livingMode && t(`pets.livingModes.${p.livingMode}`)],
+    [t('pets.weights'), p.weightHistory?.map((x) => (x.date ? dateLabel(x.date) : t('pets.undated')) + ' · ' + x.weight).join(' / ')],
+    [t('pets.birthDateLabel'), p.birthDate && dateLabel(p.birthDate)],
+    [t('pets.tankLitersLabel'), p.tankLiters],
+    [t('pets.climateLabel'), p.habitatClimate],
+    [t('pets.uvLampLabel'), p.uvLampType],
+    [t('pets.foodNotesLabel'), p.foodNotes],
+    [t('calendar.local.notesLabel'), p.notes],
+  ].filter(([, value]) => value);
+  return facts.length ? (
+    <details>
+      <summary>{t('pets.moreDetails')}</summary>
+      <dl className="pet-facts">
+        {facts.map(([key, value]) => (
+          <div key={key} className="pet-fact">
+            <dt>{key}</dt>
+            <dd>{value}</dd>
+          </div>
+        ))}
+      </dl>
+    </details>
+  ) : null;
+}
+
+interface PetRecordProps {
+  pet: PetProfile;
+  rows: readonly PetRow[];
+  logs: readonly PetCareLog[];
+  today: Date;
+  memberById: ReadonlyMap<string, Member>;
+  focusRef?: Ref<HTMLElement>;
+  onEdit: () => void;
+  onTask: (id: string) => void;
+  onAddTask: () => void;
+}
+
+/** The papers of a pet: what the vet asks for comes first and can be read out. */
+export function PetRecord({ pet: p, rows, logs, today, memberById, focusRef, onEdit, onTask, onAddTask }: PetRecordProps) {
+  const weighed = p.weightHistory?.at(-1)?.date;
+  const vaccine = logs.filter((l) => l.petId === p.id && /impfung|vaccin/i.test(l.title)).sort((a, b) => b.date.localeCompare(a.date))[0];
+  const key = [
+    [t('pets.chipLabel'), p.chipNumber],
+    [p.species === 'horse' ? t('pets.equineIdLabel') : t('pets.ringLabel'), p.ringNumber],
+    [t('pets.weightLabel'), p.weight && p.weight + (weighed ? ` · ${dateLabel(weighed)}` : '')],
+    [
+      t('pets.lastVaccine'),
+      p.lastVaccine
+        ? dateLabel(p.lastVaccine)
+        : vaccine && `${t('pets.loggedTask', { title: vaccine.title })} · ${dateLabel(vaccine.date)}`,
+    ],
+    [t('pets.insuranceLabel'), [p.insuranceProvider, p.insurancePolicy].filter(Boolean).join(' · ')],
+  ].filter(([, value]) => value);
+  const age = p.birthDate ? petAge(p.birthDate, today) : '';
+  return (
+    <section className="pet-dossier" tabIndex={-1} ref={focusRef} aria-label={p.name}>
+      <div className="pet-dossier-head">
+        <span className="pet-face">
+          <PetFace species={p.species} coat={p.coat} size={76} />
+        </span>
+        <div className="pet-dossier-title">
+          <h3>{p.name}</h3>
+          <span className="muted">{[p.breed || t(`pets.species.${p.species}`), age].filter(Boolean).join(' · ')}</span>
+        </div>
+        <button type="button" className="icon-btn" aria-label={`${t('common.edit')}: ${p.name}`} onClick={onEdit}>
+          ✎
+        </button>
+      </div>
+      {p.allergies && (
+        <p className="pet-allergy">
+          <strong>{t('pets.allergies')}</strong> {p.allergies}
+        </p>
+      )}
+      {key.length > 0 && (
+        <dl className="pet-key">
+          {key.map(([label, value]) => (
+            <div key={label}>
+              <dt>{label}</dt>
+              <dd>{value}</dd>
+            </div>
+          ))}
+        </dl>
+      )}
+      {(p.vetName || p.vetPhone || p.emergencyPhone) && (
+        <div className="pet-vet">
+          {p.vetPhone ? (
+            <Phone label={p.vetName || t('pets.vetPhoneLabel')} phone={p.vetPhone} />
+          ) : (
+            p.vetName && <strong>{p.vetName}</strong>
+          )}
+          {p.emergencyPhone && <Phone label={t('pets.emergencyPhone')} phone={p.emergencyPhone} />}
+        </div>
+      )}
+      <PetDocs pet={p} />
+      <Health pet={p} logs={logs} today={today} />
+      <section>
+        <h4>{t('pets.health.tasks')}</h4>
+        {rows.map(({ task, days, ownerId }) => (
+          <button type="button" key={task.id} className="pet-profile-task" onClick={() => onTask(task.id)}>
+            <strong>{task.title}</strong>
+            <span className="small muted">
+              {ownerId && `${memberById.get(ownerId)?.name ?? t('pets.household')} · `}
+              {t(`pets.intervals.${task.interval}`)} · {formatPetCountdown(days)}
+              {task.time && `, ${task.time}`} ›
+            </span>
+          </button>
+        ))}
+        <button type="button" className="pet-more" onClick={onAddTask}>
+          {t('pets.addTaskBtn')}
+        </button>
+      </section>
+      <Facts pet={p} />
+    </section>
+  );
+}

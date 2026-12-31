@@ -33,7 +33,7 @@ const TODAY = new Date(2026, 10, 23); // 2026-11-23
 
 beforeEach(() => {
   vi.stubGlobal('localStorage', fakeStorage());
-  petsStore.restore({ pets: [], tasks: [], logs: [] });
+  petsStore.restore({ pets: [], tasks: [], logs: [], supplies: [] });
   petsSettingsStore.restore({ showInCalendar: true });
 });
 
@@ -44,7 +44,7 @@ describe('Pets Wapp library (src/lib/pets.ts)', () => {
   it('does not partially create a pet when a selected suggestion is incomplete', () => {
     for (const bad of [{ dueDate: '' }, { dueDate: '2026-02-29' }, { title: ' ' }]) {
       expect(() => createPetWithTasks(cat, [food, { ...food, ...bad }])).toThrow();
-      expect(petsStore.get()).toEqual({ pets: [], tasks: [], logs: [] });
+      expect(petsStore.get()).toEqual({ pets: [], tasks: [], logs: [], supplies: [] });
     }
     createPetWithTasks(cat, []);
     expect(petsStore.get().pets).toHaveLength(1);
@@ -166,7 +166,7 @@ describe('Pets Wapp library (src/lib/pets.ts)', () => {
     const range = { start: new Date(2026, 10, 1), end: new Date(2027, 0, 15) };
     const events = expandPetEvents(demo, { showInCalendar: true }, range);
     expect(events.length).toBeGreaterThan(0);
-    expect(events.every((e) => e.allDay && e.key.startsWith('pets:'))).toBe(true);
+    expect(events.every((e) => e.key.startsWith('pets:') && e.allDay === !e.title.includes('Tierarzt'))).toBe(true);
     expect(expandPetEvents(demo, { showInCalendar: false }, range)).toEqual([]);
   });
 

@@ -18,7 +18,8 @@ import {
   type CleaningTask,
 } from './cleaning';
 import { REMINDER_KIND_COLORS, remindersStore } from './reminders';
-import { buildDemoPets, petsStore } from './pets';
+import { deletePetDocsDatabase } from './petDocs';
+import { buildDemoPets, petsStore, trimPetLogs } from './pets';
 import { buildDemoHealth, healthStore } from './health';
 import { flatshareStore } from './flatshare';
 import { presenceStore } from './presence';
@@ -1243,14 +1244,15 @@ export function loadDemo(today = new Date()): { members: Member[]; photos: Promi
     }));
   }
 
-  // Demo pets (dog, budgie, cat with species-specific care tasks)
+  // Demo pets (a dog and two budgies)
   if (!petsStore.get().pets.some((x) => isDemoId(x.id))) {
     const petMemberIds = [parent1, parent2, kid1].filter((m): m is Member => Boolean(m)).map((m) => m.id);
     const demoPets = buildDemoPets(petMemberIds, isDe ? 'de' : 'en', todayStart);
     petsStore.set((cur) => ({
       pets: [...cur.pets, ...demoPets.pets],
       tasks: [...cur.tasks, ...demoPets.tasks],
-      logs: [...demoPets.logs, ...cur.logs].slice(0, 150),
+      logs: trimPetLogs([...demoPets.logs, ...cur.logs]),
+      supplies: [...cur.supplies, ...demoPets.supplies],
     }));
   }
 
@@ -1740,6 +1742,7 @@ export async function removeDemo(): Promise<void> {
       .filter((t) => !isDemoId(t.id) && !isDemoId(t.petId))
       .map((t) => (t.memberId && isDemoId(t.memberId) ? { ...t, memberId: undefined } : t)),
     logs: cur.logs.filter((l) => !isDemoId(l.id)),
+    supplies: cur.supplies.filter((x) => !isDemoId(x.id) && !isDemoId(x.petId)),
   }));
   healthStore.set((cur) => {
     const profiles: typeof cur.profiles = {};
@@ -1823,5 +1826,10 @@ export async function resetApp(): Promise<void> {
     if (storage.keys().includes('fc.family.pilot.binding')) throw Error('Family reset pending');
   }
   storage.keys().filter(isAppKey).forEach(storage.remove);
-  await Promise.all([deletePhotoDatabase().catch(() => {}), deleteMiniAppsDatabase().catch(() => {}), dropUnboundJournals()]);
+  await Promise.all([
+    deletePhotoDatabase().catch(() => {}),
+    deletePetDocsDatabase().catch(() => {}),
+    deleteMiniAppsDatabase().catch(() => {}),
+    dropUnboundJournals(),
+  ]);
 }

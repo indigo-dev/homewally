@@ -41,8 +41,6 @@ import { requestTraining } from '../lib/trainingNav';
 import { requestStudy } from '../lib/studyNav';
 import { SCHOOL_LOOKAHEAD } from '../lib/schoolDay';
 import { requestReminder } from '../lib/reminderNav';
-import { requestPetTask } from '../lib/petNav';
-import { petCareRows, petsStore, scopedPets } from '../lib/pets';
 import { remindersStore, reminderRows, scopedReminders } from '../lib/reminders';
 import { hasNoParticipants, useMiniApps } from '../modules/miniAppsStore';
 import { WIDGET_OWNER_MODULE, isAnyModuleEnabled, toMiniAppModuleId } from '../modules/registry';
@@ -818,7 +816,6 @@ export function Dashboard({ reloadKey, editing, onEditing, openModule, startFram
     if (mod === 'timetable' && deviceMemberId && members.some((m) => m.id === deviceMemberId && m.timetable)) {
       requestTimetable([deviceMemberId], 'overview');
     }
-    if (mod === 'pets') requestPetTask(petCareRows(scopedPets(petsStore.get(), miniApps.builtInMembers?.pets), new Date())[0]?.task.id);
     if (mod === 'reminders')
       requestReminder(reminderRows(scopedReminders(remindersStore.get(), miniApps.builtInMembers?.reminders), new Date())[0]?.item.id);
     if (mod === 'meals') {

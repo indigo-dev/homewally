@@ -475,6 +475,7 @@ describe('Live multi-domain sync bridge (all 6 extended family domains)', () => 
         { id: 'pt-1', petId: 'pet-1', title: 'Wurmkur', dueDate: '2027-01-10', interval: '3m', leadDays: 7, active: true, createdAt: 100 },
       ],
       logs: [],
+      supplies: [],
     });
     healthStore.set({
       profiles: { 'm-anna': { memberId: 'm-anna', bloodType: 'A+' } },

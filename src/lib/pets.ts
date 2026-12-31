@@ -56,8 +56,43 @@ export interface PetProfile {
   foodNotes?: string;
   /** General notes */
   notes?: string;
+  /** natural fur or plumage of the drawn animal */
+  coat?: PetCoat;
+  /** walks are recorded for this pet, as often as they happen */
+  walks?: boolean;
+  /** surgeries, illnesses and visits from before or outside the care tasks */
+  history?: PetHealthEntry[];
   /** Optional primary responsible family member */
   memberId?: string;
+  createdAt: number;
+}
+
+export const PET_COATS = ['sand', 'brown', 'black', 'grey', 'white', 'ginger', 'green', 'blue', 'yellow'] as const;
+export type PetCoat = (typeof PET_COATS)[number];
+export interface PetHealthEntry {
+  id: string;
+  /** YYYY-MM-DD */
+  date: string;
+  title: string;
+}
+
+export const PET_TASK_KINDS = ['feed', 'water', 'clean', 'med', 'vet', 'other'] as const;
+export type PetTaskKind = (typeof PET_TASK_KINDS)[number];
+
+/** Something a pet uses up. The amount is an estimate that anyone may correct. */
+export interface PetSupply {
+  id: string;
+  petId: string;
+  name: string;
+  /** `bulk` in grams, `count` in pieces */
+  kind: 'bulk' | 'count';
+  amount: number;
+  /** content of a new pack */
+  pack: number;
+  /** grams that one feeding takes; only for `bulk` */
+  portion?: number;
+  /** entry on the shopping list */
+  listId?: string;
   createdAt: number;
 }
 
@@ -75,6 +110,10 @@ export interface PetCareTask {
   leadDays: number;
   memberId?: string;
   notes?: string;
+  /** only when the title does not tell */
+  kind?: PetTaskKind;
+  /** HH:MM of an appointment */
+  time?: string;
   active: boolean;
   createdAt: number;
 }
@@ -82,6 +121,10 @@ export interface PetCareTask {
 export type PetSlot = 'morning' | 'evening';
 export const PET_SLOTS: readonly PetSlot[] = ['morning', 'evening'];
 export interface PetCareLog {
+  /** A walk belongs to the pet and not to a task: it happens several times a day. */
+  walk?: true;
+  /** what this feeding took from the supply, given back by undo */
+  used?: { supplyId: string; amount: number };
   slot?: PetSlot;
   confirmedActor?: boolean;
   previousLogId?: string;
@@ -106,6 +149,7 @@ export interface PetsState {
   pets: PetProfile[];
   tasks: PetCareTask[];
   logs: PetCareLog[];
+  supplies: PetSupply[];
 }
 
 export const PET_VIEWS = ['care', 'profiles'] as const;
@@ -140,10 +184,21 @@ export const PET_SPECIES_COLOR: Record<PetSpecies, string> = {
 
 export const PET_COLORS = ['#d97706', '#8b5cf6', '#0ea5e9', '#16a34a', '#ec4899', '#06b6d4', '#e11d48', '#4f46e5'] as const;
 
+const FEED_TWICE: PetCarePreset = {
+  id: 'feed',
+  de: 'Füttern',
+  en: 'Feeding',
+  interval: 'twiceDaily',
+  leadDays: 0,
+  selectedByDefault: true,
+};
+const FEED: PetCarePreset = { ...FEED_TWICE, interval: 'daily' };
+const WATER: PetCarePreset = { id: 'drink', de: 'Trinkwasser auffüllen', en: 'Fresh drinking water', interval: 'daily', leadDays: 0 };
+
 export const PET_SPECIES_PRESETS: Record<PetSpecies, readonly PetCarePreset[]> = {
   dog: [
-    { id: 'feed', de: 'Füttern (morgens & abends)', en: 'Feeding (morning & evening)', interval: 'twiceDaily', leadDays: 0 },
-    { id: 'walk', de: 'Gassi', en: 'Walk', interval: 'daily', leadDays: 0 },
+    FEED_TWICE,
+    WATER,
     { id: 'deworm', de: 'Wurmkur', en: 'Deworming', interval: '3m', leadDays: 7, selectedByDefault: true },
     {
       id: 'vaccine',
@@ -158,7 +213,8 @@ export const PET_SPECIES_PRESETS: Record<PetSpecies, readonly PetCarePreset[]> =
     { id: 'vet', de: 'Jährlicher Tierarzt-Check', en: 'Annual vet checkup', interval: '1y', leadDays: 30 },
   ],
   cat: [
-    { id: 'feed', de: 'Füttern (morgens & abends)', en: 'Feeding (morning & evening)', interval: 'twiceDaily', leadDays: 0 },
+    FEED_TWICE,
+    WATER,
     { id: 'litter', de: 'Katzenklo komplett reinigen', en: 'Deep-clean litter box', interval: '2w', leadDays: 2, selectedByDefault: true },
     { id: 'deworm', de: 'Wurmkur', en: 'Deworming', interval: '3m', leadDays: 7, selectedByDefault: true },
     { id: 'vaccine', de: 'Impfung (Katzenschnupfen/-seuche)', en: 'Vaccinations', interval: '1y', leadDays: 30, selectedByDefault: true },
@@ -166,6 +222,8 @@ export const PET_SPECIES_PRESETS: Record<PetSpecies, readonly PetCarePreset[]> =
     { id: 'vet', de: 'Tierarzt-Vorsorge & Zähne', en: 'Vet & dental checkup', interval: '1y', leadDays: 30 },
   ],
   bird: [
+    FEED,
+    { ...WATER, selectedByDefault: true },
     {
       id: 'cage',
       de: 'Käfig / Voliere gründlich reinigen',
@@ -187,6 +245,8 @@ export const PET_SPECIES_PRESETS: Record<PetSpecies, readonly PetCarePreset[]> =
     { id: 'vet', de: 'Vogelkundiger Tierarzt-Check', en: 'Avian vet checkup', interval: '1y', leadDays: 30 },
   ],
   small: [
+    FEED,
+    { ...WATER, selectedByDefault: true },
     {
       id: 'enclosure',
       de: 'Gehege / Käfig komplett misten',
@@ -200,6 +260,7 @@ export const PET_SPECIES_PRESETS: Record<PetSpecies, readonly PetCarePreset[]> =
     { id: 'vaccine', de: 'RHD / Myxomatose-Impfung', en: 'RHD / Myxomatosis vaccine', interval: '1y', leadDays: 30 },
   ],
   fish: [
+    FEED,
     {
       id: 'water',
       de: 'Teilwasserwechsel (30 %)',
@@ -220,6 +281,8 @@ export const PET_SPECIES_PRESETS: Record<PetSpecies, readonly PetCarePreset[]> =
     { id: 'plants', de: 'Pflanzen kürzen & düngen', en: 'Trim & fertilize plants', interval: '1m', leadDays: 4 },
   ],
   reptile: [
+    FEED,
+    WATER,
     { id: 'uv', de: 'UV-Lampe wechseln', en: 'Replace UV lamp', interval: '6m', leadDays: 14, selectedByDefault: true },
     {
       id: 'substrate',
@@ -240,6 +303,7 @@ export const PET_SPECIES_PRESETS: Record<PetSpecies, readonly PetCarePreset[]> =
     { id: 'vet', de: 'Kotprobe & Reptilien-Check', en: 'Fecal test & reptile vet check', interval: '1y', leadDays: 30 },
   ],
   horse: [
+    FEED,
     { id: 'farrier', de: 'Hufschmied', en: 'Farrier / hoof care', interval: '6w', leadDays: 7, selectedByDefault: true },
     { id: 'deworm', de: 'Wurmkur / Kotprobe', en: 'Deworming / fecal test', interval: '3m', leadDays: 7, selectedByDefault: true },
     {
@@ -253,6 +317,7 @@ export const PET_SPECIES_PRESETS: Record<PetSpecies, readonly PetCarePreset[]> =
     { id: 'dentist', de: 'Pferdezahnarzt', en: 'Equine dentist', interval: '1y', leadDays: 30 },
   ],
   custom: [
+    FEED,
     { id: 'clean', de: 'Pflege & Reinigung', en: 'Care & cleaning', interval: 'weekly', leadDays: 1, selectedByDefault: true },
     { id: 'check', de: 'Gesundheits-Check', en: 'Health check', interval: '6m', leadDays: 14, selectedByDefault: true },
   ],
@@ -276,6 +341,7 @@ export function speciesFields(species: PetSpecies) {
 const DATA_KEY = 'fc.pets';
 const SETTINGS_KEY = 'fc.pets.settings';
 const YMD_RE = /^\d{4}-\d{2}-\d{2}$/;
+const TIME_RE = /^([01]\d|2[0-3]):[0-5]\d$/;
 const COLOR_RE = /^#[0-9a-fA-F]{6}$/;
 
 export function parsePetYmd(ymd: string): Date {
@@ -289,7 +355,7 @@ export function validPetDate(value: string) {
 
 export function scopedPets(state: PetsState, allowed?: readonly string[]): PetsState {
   if (!allowed) return state;
-  if (!allowed.length) return { pets: [], tasks: [], logs: [] };
+  if (!allowed.length) return { pets: [], tasks: [], logs: [], supplies: [] };
   const visible = (x: { memberId?: string }) => !x.memberId || allowed.includes(x.memberId);
   const pets = state.pets.filter(visible);
   const ids = new Set(pets.map((p) => p.id));
@@ -300,10 +366,10 @@ export function scopedPets(state: PetsState, allowed?: readonly string[]): PetsS
   const logs = state.logs.flatMap((x): PetCareLog[] => {
     if (!ids.has(x.petId) || hidden.has(x.taskId)) return [];
     if (visible(x)) return [x];
-    if (!sharedTasks.has(x.taskId)) return [];
+    if (!sharedTasks.has(x.taskId) && !x.walk) return [];
     return [{ ...x, memberId: undefined, confirmedActor: false, prevDueDate: undefined, previousLogId: undefined }];
   });
-  return { pets, tasks, logs };
+  return { pets, tasks, logs, supplies: state.supplies.filter((x) => ids.has(x.petId)) };
 }
 
 export function petCareRows(state: PetsState, today: Date) {
@@ -424,8 +490,43 @@ function parsePet(raw: unknown): PetProfile | null {
     ...(cleanStr(raw.uvLampType, 80) ? { uvLampType: cleanStr(raw.uvLampType, 80) } : {}),
     ...(cleanStr(raw.foodNotes, 240) ? { foodNotes: cleanStr(raw.foodNotes, 240) } : {}),
     ...(cleanStr(raw.notes, 400) ? { notes: cleanStr(raw.notes, 400) } : {}),
+    ...(PET_COATS.includes(raw.coat as PetCoat) ? { coat: raw.coat as PetCoat } : {}),
+    ...(raw.walks === true ? { walks: true } : {}),
+    ...(Array.isArray(raw.history)
+      ? {
+          history: raw.history.flatMap((v) => {
+            const title = isRecord(v) && cleanStr(v.title, 160);
+            return title && typeof v.id === 'string' && v.id && typeof v.date === 'string' && validPetDate(v.date)
+              ? [{ id: v.id, date: v.date, title }]
+              : [];
+          }),
+        }
+      : {}),
     ...(cleanStr(raw.memberId, 96) ? { memberId: cleanStr(raw.memberId, 96) } : {}),
     createdAt: typeof raw.createdAt === 'number' && Number.isFinite(raw.createdAt) ? raw.createdAt : Date.now(),
+  };
+}
+
+const quantity = (v: unknown): number | undefined =>
+  typeof v === 'number' && Number.isFinite(v) && v >= 0 ? Math.min(1_000_000, Math.round(v)) : undefined;
+
+function parseSupply(raw: unknown): PetSupply | null {
+  if (!isRecord(raw) || typeof raw.id !== 'string' || !raw.id || typeof raw.petId !== 'string') return null;
+  const name = cleanStr(raw.name, 80);
+  const amount = quantity(raw.amount);
+  if (!name || amount === undefined) return null;
+  const kind = raw.kind === 'count' ? 'count' : 'bulk';
+  const portion = kind === 'bulk' ? quantity(raw.portion) : undefined;
+  return {
+    id: raw.id,
+    petId: raw.petId,
+    name,
+    kind,
+    amount,
+    pack: quantity(raw.pack) || amount || 1,
+    ...(portion ? { portion } : {}),
+    ...(cleanStr(raw.listId, 96) ? { listId: cleanStr(raw.listId, 96) } : {}),
+    createdAt: typeof raw.createdAt === 'number' && Number.isFinite(raw.createdAt) ? raw.createdAt : 0,
   };
 }
 
@@ -449,6 +550,8 @@ function parseTask(raw: unknown): PetCareTask | null {
     leadDays,
     ...(cleanStr(raw.memberId, 96) ? { memberId: cleanStr(raw.memberId, 96) } : {}),
     ...(cleanStr(raw.notes, 300) ? { notes: cleanStr(raw.notes, 300) } : {}),
+    ...(PET_TASK_KINDS.includes(raw.kind as PetTaskKind) ? { kind: raw.kind as PetTaskKind } : {}),
+    ...(typeof raw.time === 'string' && TIME_RE.test(raw.time) ? { time: raw.time } : {}),
     active: raw.active !== false,
     createdAt: typeof raw.createdAt === 'number' && Number.isFinite(raw.createdAt) ? raw.createdAt : Date.now(),
   };
@@ -463,6 +566,10 @@ function parseLog(raw: unknown): PetCareLog | null {
   return {
     id: raw.id,
     ...(raw.slot === 'morning' || raw.slot === 'evening' ? { slot: raw.slot } : {}),
+    ...(raw.walk === true ? { walk: true as const } : {}),
+    ...(isRecord(raw.used) && typeof raw.used.supplyId === 'string' && quantity(raw.used.amount)
+      ? { used: { supplyId: raw.used.supplyId, amount: quantity(raw.used.amount)! } }
+      : {}),
     ...(raw.confirmedActor === true ? { confirmedActor: true } : {}),
     ...(raw.sitter === true ? { sitter: true, sitterName: cleanStr(raw.sitterName, 48) } : {}),
     ...(cleanStr(raw.previousLogId) ? { previousLogId: cleanStr(raw.previousLogId) } : {}),
@@ -480,16 +587,25 @@ function parseLog(raw: unknown): PetCareLog | null {
   };
 }
 
+const MAX_LOGS = 300;
+/** Several walks and meals a day fill the history quickly. The last time of every task stays, however long ago. */
+export function trimPetLogs(logs: PetCareLog[], max = MAX_LOGS): PetCareLog[] {
+  if (logs.length <= max) return logs;
+  const sorted = [...logs].sort((a, b) => b.completedAt - a.completedAt || b.id.localeCompare(a.id));
+  const seen = new Set<string>();
+  const latest = new Set(sorted.filter((l) => !seen.has(l.taskId) && seen.add(l.taskId)));
+  let room = max - latest.size;
+  return sorted.filter((l) => latest.has(l) || room-- > 0);
+}
+
 export function parsePetsState(raw: unknown): PetsState {
   const r = isRecord(raw) ? raw : {};
   const pets = Array.isArray(r.pets) ? r.pets.map(parsePet).filter((x): x is PetProfile => x !== null) : [];
   const petIds = new Set(pets.map((p) => p.id));
   const tasks = Array.isArray(r.tasks) ? r.tasks.map(parseTask).filter((x): x is PetCareTask => x !== null && petIds.has(x.petId)) : [];
-  const logs = Array.isArray(r.logs)
-    ? r.logs
-        .map(parseLog)
-        .filter((x): x is PetCareLog => x !== null)
-        .slice(0, 150)
+  const logs = Array.isArray(r.logs) ? trimPetLogs(r.logs.map(parseLog).filter((x): x is PetCareLog => x !== null)) : [];
+  const supplies = Array.isArray(r.supplies)
+    ? r.supplies.map(parseSupply).filter((x): x is PetSupply => x !== null && petIds.has(x.petId))
     : [];
   // Two offline devices may each have recorded one slot and left the same day due.
   // Never advance an edited routine, erase a conflict or guess a slot for old data.
@@ -503,7 +619,7 @@ export function parsePetsState(raw: unknown): PetsState {
     task.dueDate = dayKey(addDays(parsePetYmd(task.dueDate), 1));
     task.active = !task.endDate || task.dueDate <= task.endDate;
   }
-  return { pets, tasks, logs };
+  return { pets, tasks, logs, supplies };
 }
 
 export function parsePetsSettings(raw: unknown): PetsSettings {
@@ -530,6 +646,7 @@ export function upsertPet(draft: Omit<PetProfile, 'id' | 'createdAt'> & { id?: s
     createdAt: draft.createdAt ?? Date.now(),
   };
   petsStore.set((cur) => {
+    if (before?.history && !draft.history) saved.history = before.history;
     if (before?.weightHistory?.length) saved.weightHistory = before.weightHistory;
     else if (before?.weight) saved.weightHistory = [{ date: '', weight: before.weight }];
     if (saved.weight && saved.weight !== before?.weight)
@@ -548,7 +665,74 @@ export function removePet(petId: string): void {
     ...cur,
     pets: cur.pets.filter((p) => p.id !== petId),
     tasks: cur.tasks.filter((task) => task.petId !== petId),
+    supplies: cur.supplies.filter((x) => x.petId !== petId),
   }));
+}
+
+export function setPetHistory(petId: string, change: (cur: readonly PetHealthEntry[]) => PetHealthEntry[]): void {
+  petsStore.set((cur) => ({ ...cur, pets: cur.pets.map((p) => (p.id === petId ? { ...p, history: change(p.history ?? []) } : p)) }));
+}
+
+/* ------------------------------------------------------------------ Supplies */
+
+export function upsertPetSupply(draft: Omit<PetSupply, 'id' | 'createdAt'> & { id?: string; createdAt?: number }): PetSupply | null {
+  const saved = parseSupply({ ...draft, id: draft.id ?? uid(), createdAt: draft.createdAt ?? Date.now() });
+  if (!saved || !petsStore.get().pets.some((p) => p.id === saved.petId)) return null;
+  petsStore.set((cur) => ({
+    ...cur,
+    supplies: cur.supplies.some((x) => x.id === saved.id)
+      ? cur.supplies.map((x) => (x.id === saved.id ? saved : x))
+      : [...cur.supplies, saved],
+  }));
+  return saved;
+}
+export function removePetSupply(id: string): void {
+  petsStore.set((cur) => ({ ...cur, supplies: cur.supplies.filter((x) => x.id !== id) }));
+}
+/** Changes the stock relative to what is there now. Returns false when nothing is left to take. */
+export function changePetSupply(id: string, by: number): boolean {
+  const supply = petsStore.get().supplies.find((x) => x.id === id);
+  if (!supply || supply.amount + by < 0) return false;
+  petsStore.set((cur) => ({ ...cur, supplies: takeSupply(cur.supplies, id, -by) }));
+  return true;
+}
+const takeSupply = (supplies: PetSupply[], id: string, amount: number) =>
+  supplies.map((x) => (x.id === id ? { ...x, amount: Math.max(0, x.amount - amount) } : x));
+
+/** The pack that a feeding of this pet is taken from. */
+export const petFoodSupply = (supplies: readonly PetSupply[], petId: string) =>
+  supplies.find((x) => x.petId === petId && x.kind === 'bulk' && !!x.portion);
+
+/* ------------------------------------------------------------------ Walks */
+
+const walkTaskId = (petId: string) => `walk:${petId}`;
+const SAME_WALK_MS = 5 * 60_000;
+
+/** Records one more walk. Two people or two taps right after each other mean the same one. */
+export function logPetWalk(petId: string, title: string, memberId?: string, sitterName?: string, now = new Date()): PetCareLog | null {
+  const cur = petsStore.get();
+  const allowed = miniAppsStore.get().builtInMembers?.pets;
+  const pet = scopedPets(cur, allowed).pets.find((p) => p.id === petId);
+  const sitter = cleanStr(sitterName, 48);
+  if (!pet || (!memberId && !sitter) || (memberId && allowed && !allowed.includes(memberId))) return null;
+  const at = now.getTime();
+  if (cur.logs.some((l) => l.walk && l.petId === petId && Math.abs(at - l.completedAt) < SAME_WALK_MS)) return null;
+  const log: PetCareLog = {
+    walk: true,
+    id: uid(),
+    taskId: walkTaskId(petId),
+    petId,
+    petName: pet.name,
+    species: pet.species,
+    color: pet.color,
+    title,
+    date: dayKey(now),
+    completedAt: at,
+    confirmedActor: true,
+    ...(memberId ? { memberId } : { sitter: true, sitterName: sitter }),
+  };
+  petsStore.set((state) => ({ ...state, logs: trimPetLogs([log, ...state.logs]) }));
+  return log;
 }
 
 export function upsertPetCareTask(draft: Omit<PetCareTask, 'id' | 'createdAt'> & { id?: string; createdAt?: number }): PetCareTask {
@@ -612,6 +796,16 @@ export function removePetCareTask(taskId: string): void {
   }));
 }
 
+const KIND_WORDS: [PetTaskKind, RegExp][] = [
+  ['feed', /f(ü|ue)tter|futter|\bfeed/i],
+  ['water', /trinkwasser|trinken|drinking|^(frisches )?wasser( auffüllen| geben)?$|^(fresh )?water$/i],
+  ['med', /impf|vaccin|wurmkur|deworm|tablette|medik|medic|\bpill|zecken|floh|flea|\btick|vitamin/i],
+  ['vet', /tierarzt|zahnarzt|\bvet\b|dentist|operation|\bop\b|surgery|kastration|neuter/i],
+  ['clean', /reinig|misten|putz|katzenklo|streu|desinfi|wasserwechsel|clean|litter|saniti|water change/i],
+];
+export const petTitleKind = (title: string): PetTaskKind => KIND_WORDS.find(([, words]) => words.test(title))?.[0] ?? 'other';
+export const petTaskKind = (task: Pick<PetCareTask, 'title' | 'kind'>): PetTaskKind => task.kind ?? petTitleKind(task.title);
+
 export function petTaskDailyLimit(interval: PetCareInterval): number {
   return interval === 'twiceDaily' ? 2 : 1;
 }
@@ -656,8 +850,11 @@ export function completePetCareTask(
   if (!pet) return null;
   const remainingAfterThis = petTaskDailyLimit(task.interval) - (doneTodayCount + 1);
   const nextDue = remainingAfterThis > 0 ? todayStr : nextPetDueDate(task.interval, today);
+  const food = petTaskKind(task) === 'feed' ? petFoodSupply(cur.supplies, pet.id) : undefined;
+  const used = food && Math.min(food.portion!, food.amount);
   const log: PetCareLog = {
     ...(slot ? { slot } : {}),
+    ...(food && used ? { used: { supplyId: food.id, amount: used } } : {}),
     ...(sitter ? { sitter: true, sitterName: sitter } : {}),
     confirmedActor: !!memberId || !!sitter,
     previousLogId: task.undoLogId,
@@ -681,12 +878,14 @@ export function completePetCareTask(
         ? { ...x, undoLogId: log.id, dueDate: nextDue ?? x.dueDate, active: !!nextDue && (!task.endDate || nextDue <= task.endDate) }
         : x,
     ),
-    logs: [log, ...state.logs].slice(0, 150),
+    logs: trimPetLogs([log, ...state.logs]),
+    supplies: food && used ? takeSupply(state.supplies, food.id, used) : state.supplies,
   }));
   return log;
 }
 
 export function canUndoPetCare(state: PetsState, log: PetCareLog) {
+  if (log.walk) return state.pets.some((p) => p.id === log.petId);
   return (
     !!log.prevDueDate &&
     validPetDate(log.prevDueDate) &&
@@ -715,6 +914,7 @@ export function undoPetCareLog(logId: string): boolean {
         : task,
     ),
     logs: cur.logs.filter((l) => l.id !== logId),
+    supplies: entry.used ? takeSupply(cur.supplies, entry.used.supplyId, -entry.used.amount) : cur.supplies,
   });
   return true;
 }
@@ -844,21 +1044,83 @@ export function seedPetsStarter(memberIds: readonly string[], lang: 'de' | 'en',
 
 export function buildDemoPets(memberIds: readonly string[], lang: 'de' | 'en', today = new Date()): PetsState {
   const base = startOfDay(today);
+  const de = lang === 'de';
   const m0 = memberIds[0];
   const m1 = memberIds[1] ?? m0;
-  const dogId = demoId();
-  const birdId = demoId();
-  const catId = demoId();
-  const birdTask1Id = demoId();
   const now = Date.now();
+  const color = PET_SPECIES_COLOR;
+  const dog = { petId: demoId(), petName: 'Balu', species: 'dog' as const, color: color.dog };
+  const birds = { petId: demoId(), petName: 'Kiwi & Koko', species: 'bird' as const, color: color.bird };
+  const task = (
+    petId: string,
+    title: string,
+    inDays: number,
+    interval: PetCareInterval,
+    leadDays: number,
+    extra?: Partial<PetCareTask>,
+  ) => ({
+    id: demoId(),
+    petId,
+    title,
+    dueDate: dayKey(addDays(base, inDays)),
+    interval,
+    leadDays,
+    active: true,
+    createdAt: now - 5000,
+    ...extra,
+  });
+  const feed = task(dog.petId, de ? 'Füttern' : 'Feed', 0, 'twiceDaily', 0);
+  const seed = task(birds.petId, de ? 'Futter auffüllen' : 'Refill seed feed', 0, 'daily', 0);
+  const water = task(birds.petId, de ? 'Trinkwasser auffüllen' : 'Fresh drinking water', 0, 'daily', 0);
+  const cage = task(birds.petId, de ? 'Käfig reinigen' : 'Clean cage', 2, '2w', 1);
+  // hours of the current day that are still ahead have not happened yet
+  const log = (
+    pet: typeof dog | typeof birds,
+    title: string,
+    taskId: string,
+    day: number,
+    time: string,
+    memberId?: string,
+    extra?: Partial<PetCareLog>,
+  ) => {
+    const at = addDays(base, day);
+    at.setHours(Number(time.slice(0, 2)), Number(time.slice(3)));
+    const entry: PetCareLog = {
+      ...pet,
+      id: demoId(),
+      taskId,
+      title,
+      date: dayKey(at),
+      completedAt: at.getTime(),
+      confirmedActor: !!memberId,
+      memberId,
+      ...extra,
+    };
+    return at.getTime() <= now ? [entry] : [];
+  };
+  const walk = (day: number, time: string, memberId?: string) =>
+    log(dog, de ? 'Gassi' : 'Walk', `walk:${dog.petId}`, day, time, memberId, { walk: true });
+  const logs = [
+    ...walk(0, '12:40', m1),
+    ...log(dog, feed.title, feed.id, 0, '07:10', m0, { slot: 'morning', prevDueDate: feed.dueDate, prevActive: true }),
+    ...walk(0, '06:45', m0),
+    ...log(birds, seed.title, seed.id, -1, '08:20', m1),
+    ...log(birds, water.title, water.id, -1, '08:21', m1),
+    ...log(dog, feed.title, feed.id, -1, '18:35', m1, { slot: 'evening' }),
+    ...log(birds, cage.title, cage.id, -12, '17:05', m1),
+  ].sort((a, b) => b.completedAt - a.completedAt);
+  const fed = logs.find((l) => l.taskId === feed.id && l.date === feed.dueDate);
+  if (fed) feed.undoLogId = fed.id;
   return {
     pets: [
       {
-        id: dogId,
-        name: 'Balu',
-        species: 'dog',
-        color: PET_SPECIES_COLOR.dog,
-        breed: lang === 'de' ? 'Labrador' : 'Labrador',
+        id: dog.petId,
+        name: dog.petName,
+        species: dog.species,
+        color: dog.color,
+        coat: 'sand',
+        walks: true,
+        breed: 'Labrador',
         birthDate: `${base.getFullYear() - 4}-05-12`,
         chipNumber: '276098104219876',
         weight: '29 kg',
@@ -866,121 +1128,67 @@ export function buildDemoPets(memberIds: readonly string[], lang: 'de' | 'en', t
           { date: dayKey(addDays(base, -35)), weight: '28 kg' },
           { date: dayKey(base), weight: '29 kg' },
         ],
-        allergies: lang === 'de' ? 'Kein Huhn' : 'No chicken',
-        foodNotes: lang === 'de' ? '120 g je Portion' : '120 g per portion',
+        history: [
+          {
+            id: demoId(),
+            date: dayKey(addDays(base, -410)),
+            title: de ? 'Zahnstein entfernt, Vollnarkose' : 'Teeth cleaned under anaesthetic',
+          },
+        ],
+        allergies: de ? 'Kein Huhn' : 'No chicken',
+        foodNotes: de ? '120 g je Portion' : '120 g per portion',
         lastVaccine: dayKey(addDays(base, -240)),
-        sitterNotes: lang === 'de' ? 'Die Leine hängt im Flur.' : 'The leash is in the hall.',
-        vetName: lang === 'de' ? 'Kleintierpraxis Sonnenhof' : 'Sun Valley Vet Clinic',
+        sitterNotes: de ? 'Die Leine hängt im Flur.' : 'The leash is in the hall.',
+        vetName: de ? 'Kleintierpraxis Sonnenhof' : 'Sun Valley Vet Clinic',
         vetPhone: '030 555 2410',
         insuranceProvider: 'Barmenia',
         insurancePolicy: 'HT-402918',
-        memberId: m0,
         createdAt: now - 3000,
       },
       {
-        id: birdId,
-        name: 'Koko',
-        species: 'bird',
-        color: PET_SPECIES_COLOR.bird,
-        breed: lang === 'de' ? 'Wellensittich' : 'Budgie',
+        id: birds.petId,
+        name: birds.petName,
+        species: birds.species,
+        color: birds.color,
+        coat: 'green',
+        breed: de ? 'Wellensittiche' : 'Budgies',
         ringNumber: 'AZ-23-419',
-        memberId: m1,
         createdAt: now - 2000,
-      },
-      {
-        id: catId,
-        name: 'Mila',
-        species: 'cat',
-        color: PET_SPECIES_COLOR.cat,
-        breed: lang === 'de' ? 'Europäisch Kurzhaar' : 'European Shorthair',
-        chipNumber: '276098104299112',
-        livingMode: 'indoor',
-        weight: '4,2 kg',
-        vetName: lang === 'de' ? 'Kleintierpraxis Sonnenhof' : 'Sun Valley Vet Clinic',
-        memberId: m0,
-        createdAt: now - 1000,
       },
     ],
     tasks: [
-      {
-        id: demoId(),
-        petId: dogId,
-        title: lang === 'de' ? 'Füttern' : 'Feed',
-        dueDate: dayKey(base),
-        interval: 'twiceDaily',
-        leadDays: 0,
-        active: true,
-        createdAt: now - 4000,
-      },
-      {
-        id: birdTask1Id,
-        petId: birdId,
-        title: lang === 'de' ? 'Käfig gründlich reinigen' : 'Deep-clean cage',
-        dueDate: dayKey(base),
-        interval: 'weekly',
-        leadDays: 1,
-        memberId: m1,
-        active: true,
-        createdAt: now - 3000,
-      },
-      {
-        id: demoId(),
-        petId: dogId,
-        title: lang === 'de' ? 'Wurmkur' : 'Deworming',
-        dueDate: dayKey(addDays(base, 3)),
-        interval: '3m',
-        leadDays: 7,
-        memberId: m0,
-        active: true,
-        createdAt: now - 2000,
-      },
-      {
-        id: demoId(),
-        petId: birdId,
-        title: lang === 'de' ? 'Krallen schneiden' : 'Trim claws',
-        dueDate: dayKey(addDays(base, 9)),
-        interval: '6w',
-        leadDays: 5,
-        memberId: m1,
-        active: true,
-        createdAt: now - 1500,
-      },
-      {
-        id: demoId(),
-        petId: dogId,
-        title: lang === 'de' ? 'Impfung & Tollwut-Check' : 'Vaccination & rabies check',
-        dueDate: dayKey(addPetMonths(base, 4)),
-        interval: '1y',
-        leadDays: 30,
-        memberId: m0,
-        active: true,
-        createdAt: now - 1000,
-      },
-      {
-        id: demoId(),
-        petId: catId,
-        title: lang === 'de' ? 'Katzenklo komplett reinigen' : 'Deep-clean litter box',
-        dueDate: dayKey(addDays(base, 5)),
-        interval: '2w',
-        leadDays: 2,
-        memberId: m0,
-        active: true,
-        createdAt: now - 500,
-      },
+      feed,
+      seed,
+      water,
+      cage,
+      task(dog.petId, de ? 'Wurmkur' : 'Deworming', 3, '3m', 7, { memberId: m0 }),
+      task(dog.petId, de ? 'Tierarzt: Impfung' : 'Vet: vaccination', 15, 'once', 7, { memberId: m0, time: '10:30' }),
+      task(birds.petId, de ? 'Krallen prüfen' : 'Check claws', 9, '6w', 5),
     ],
-    logs: [
+    logs,
+    supplies: [
       {
         id: demoId(),
-        taskId: birdTask1Id,
-        petId: birdId,
-        petName: 'Koko',
-        species: 'bird',
-        color: PET_SPECIES_COLOR.bird,
-        title: lang === 'de' ? 'Käfig gründlich reinigen' : 'Deep-clean cage',
-        date: dayKey(addDays(base, -7)),
-        completedAt: now - 7 * 86_400_000,
-        memberId: m1,
+        petId: dog.petId,
+        name: de ? 'Trockenfutter' : 'Dry food',
+        kind: 'bulk',
+        amount: 4800,
+        pack: 12000,
+        portion: 120,
+        createdAt: 1,
       },
+      {
+        id: demoId(),
+        petId: birds.petId,
+        name: de ? 'Körnerfutter' : 'Seed mix',
+        kind: 'bulk',
+        amount: 420,
+        pack: 1000,
+        portion: 15,
+        createdAt: 2,
+      },
+      { id: demoId(), petId: birds.petId, name: de ? 'Hirsestangen' : 'Millet sprays', kind: 'count', amount: 3, pack: 5, createdAt: 3 },
+      { id: demoId(), petId: birds.petId, name: 'Cracker', kind: 'count', amount: 1, pack: 2, createdAt: 4 },
     ],
   };
 }
@@ -998,6 +1206,10 @@ export function usePets() {
     removeTask: removePetCareTask,
     completeTask: completePetCareTask,
     undoLog: undoPetCareLog,
+    logWalk: logPetWalk,
+    upsertSupply: upsertPetSupply,
+    removeSupply: removePetSupply,
+    changeSupply: changePetSupply,
     updateSettings: updatePetsSettings,
   };
 }
@@ -1022,6 +1234,7 @@ export function expandPetEvents(
     const pet = petById.get(task.petId);
     if (!pet) continue;
     const start = parsePetYmd(task.dueDate);
+    if (task.time) start.setHours(Number(task.time.slice(0, 2)), Number(task.time.slice(3)));
     const memberId = task.memberId ?? pet.memberId;
     const label = `${pet.name}: ${task.title}`;
     out.push({
@@ -1029,8 +1242,8 @@ export function expandPetEvents(
       petTaskId: task.id,
       title: `🐾 ${label}`,
       start,
-      end: addDays(start, 1),
-      allDay: true,
+      end: task.time ? new Date(start.getTime() + 60 * 60_000) : addDays(start, 1),
+      allDay: !task.time,
       notes: task.notes,
       calendarName: calName,
       sourceModuleId: 'pets',

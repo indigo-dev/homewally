@@ -15,6 +15,10 @@ import {
   nextPetDueDate,
   speciesFields,
   validPetDate,
+  petTitleKind,
+  PET_TASK_KINDS,
+  type PetCoat,
+  type PetTaskKind,
   type PetCareInterval,
   type PetCareTask,
   type PetLivingMode,
@@ -23,6 +27,7 @@ import {
 } from '../lib/pets';
 import { playSound } from '../lib/sounds';
 import type { Member } from '../types';
+import { COATS, coatOf, PetFace } from './PetArt';
 import { PetIcon } from './PetIcon';
 
 interface PresetRow {
@@ -40,7 +45,10 @@ function defaultPresetsFor(species: PetSpecies, lang: 'de' | 'en', today: Date):
     id: p.id,
     selected: Boolean(p.selectedByDefault),
     title: lang === 'de' ? p.de : p.en,
-    dueDate: nextPetDueDate(p.interval, addDays(base, idx)) ?? dayKey(addDays(base, 7)),
+    dueDate:
+      p.interval === 'daily' || p.interval === 'twiceDaily'
+        ? dayKey(base)
+        : (nextPetDueDate(p.interval, addDays(base, idx)) ?? dayKey(addDays(base, 7))),
     interval: p.interval,
     leadDays: p.leadDays,
   }));
@@ -64,6 +72,38 @@ function HealthInputs({ value, onChange }: { value: HealthFields; onChange: (v: 
     </>
   );
 }
+function CoatPicker({ species, value, onChange }: { species: PetSpecies; value?: PetCoat; onChange: (coat: PetCoat) => void }) {
+  const chosen = coatOf(species, value);
+  return (
+    <div className="event-field">
+      <span>{t('pets.coatLabel')}</span>
+      <div className="pet-coats" role="radiogroup" aria-label={t('pets.coatLabel')}>
+        {COATS[species].map((coat) => (
+          <button
+            key={coat}
+            type="button"
+            role="radio"
+            aria-checked={coat === chosen}
+            aria-label={t(`pets.coats.${coat}`)}
+            className={coat === chosen ? 'on' : ''}
+            onClick={() => onChange(coat)}
+          >
+            <PetFace species={species} coat={coat} size={48} />
+          </button>
+        ))}
+      </div>
+    </div>
+  );
+}
+const WalksSwitch = ({ value, onChange }: { value: boolean; onChange: (on: boolean) => void }) => (
+  <div className="pet-switch-row">
+    <span>
+      {t('pets.walksLabel')}
+      <span className="muted small">{t('pets.walksHint')}</span>
+    </span>
+    <Switch checked={value} onChange={onChange} label={t('pets.walksLabel')} />
+  </div>
+);
 export function PetWizard({
   members,
   today,
@@ -98,6 +138,8 @@ export function PetWizard({
   const [foodNotes, setFoodNotes] = useState('');
   const [memberId, setMemberId] = useState('');
   const [health, setHealth] = useState<HealthFields>({});
+  const [coat, setCoat] = useState<PetCoat>();
+  const [walks, setWalks] = useState(false);
   const [showMore, setShowMore] = useState(false);
   const [presets, setPresets] = useState<PresetRow[]>(() => defaultPresetsFor('dog', lang, today));
 
@@ -146,6 +188,8 @@ export function PetWizard({
       ...(fields.climate && habitatClimate.trim() ? { habitatClimate: habitatClimate.trim() } : {}),
       ...(fields.uvLamp && uvLampType.trim() ? { uvLampType: uvLampType.trim() } : {}),
       ...(foodNotes.trim() ? { foodNotes: foodNotes.trim() } : {}),
+      ...(coat ? { coat: coatOf(species, coat) } : {}),
+      ...(species === 'dog' && walks ? { walks } : {}),
       ...(memberId ? { memberId } : {}),
     };
     const taskDrafts = presets
@@ -225,6 +269,9 @@ export function PetWizard({
                   />
                 </label>
               </div>
+
+              <CoatPicker species={species} value={coat} onChange={setCoat} />
+              {species === 'dog' && <WalksSwitch value={walks} onChange={setWalks} />}
 
               {/* Primary species-specific highlights directly visible */}
               {(fields.chip || fields.ring || fields.tank || fields.uvLamp) && (
@@ -474,6 +521,8 @@ export function PetProfileEditor({
   const [foodNotes, setFoodNotes] = useState(pet.foodNotes ?? '');
   const [notes, setNotes] = useState(pet.notes ?? '');
   const [memberId, setMemberId] = useState(pet.memberId ?? '');
+  const [coat, setCoat] = useState(pet.coat);
+  const [walks, setWalks] = useState(pet.walks ?? false);
   const [confirmDelete, setConfirmDelete] = useState(false);
 
   const fields = speciesFields(species);
@@ -503,6 +552,8 @@ export function PetProfileEditor({
       ...(fields.uvLamp && uvLampType.trim() ? { uvLampType: uvLampType.trim() } : {}),
       ...(foodNotes.trim() ? { foodNotes: foodNotes.trim() } : {}),
       ...(notes.trim() ? { notes: notes.trim() } : {}),
+      ...(coat ? { coat: coatOf(species, coat) } : {}),
+      ...(walks ? { walks } : {}),
       ...(memberId ? { memberId } : {}),
     });
     playSound('eventSaved');
@@ -561,6 +612,9 @@ export function PetProfileEditor({
                   ))}
                 </div>
               </div>
+
+              <CoatPicker species={species} value={coat} onChange={setCoat} />
+              {(species === 'dog' || walks) && <WalksSwitch value={walks} onChange={setWalks} />}
 
               <div className="field-row">
                 <label className="event-field">
@@ -735,6 +789,9 @@ export function PetCareTaskEditor({
   const [leadDays, setLeadDays] = useState(initial.leadDays);
   const [memberId, setMemberId] = useState(initial.memberId ?? '');
   const [notes, setNotes] = useState(initial.notes ?? '');
+  const [time, setTime] = useState(initial.time ?? '');
+  const [picked, setPicked] = useState<PetTaskKind | undefined>(initial.kind);
+  const kind = picked ?? petTitleKind(title);
 
   const pet = pets.find((p) => p.id === petId);
   const inherited = members.find((m) => m.id === pet?.memberId);
@@ -759,6 +816,8 @@ export function PetCareTaskEditor({
       dueDate,
       interval,
       leadDays,
+      ...(kind !== petTitleKind(title) ? { kind } : {}),
+      ...(time && interval !== 'twiceDaily' ? { time } : {}),
       ...(memberId ? { memberId } : {}),
       ...(notes.trim() ? { notes: notes.trim() } : {}),
       active: true,
@@ -836,11 +895,35 @@ export function PetCareTaskEditor({
             />
           </label>
 
+          <div className="event-field">
+            <span>{t('pets.kindLabel')}</span>
+            <div className="chip-row" role="radiogroup" aria-label={t('pets.kindLabel')}>
+              {PET_TASK_KINDS.map((k) => (
+                <button
+                  key={k}
+                  type="button"
+                  role="radio"
+                  aria-checked={kind === k}
+                  className={`chip small ${kind === k ? 'on tinted' : 'off'}`}
+                  onClick={() => setPicked(k)}
+                >
+                  {t(k === 'other' ? 'pets.kinds.misc' : `pets.kinds.${k}`)}
+                </button>
+              ))}
+            </div>
+          </div>
+
           <div className="field-row">
             <label className="event-field">
               <span>{t('pets.dueDateLabel')}</span>
               <input type="date" value={dueDate} onChange={(e) => setDueDate(e.target.value)} required />
             </label>
+            {interval !== 'twiceDaily' && (
+              <label className="event-field">
+                <span>{t('pets.timeLabel')}</span>
+                <input type="time" value={time} onChange={(e) => setTime(e.target.value)} />
+              </label>
+            )}
             <label className="event-field">
               <span>{t('pets.intervalLabel')}</span>
               <select value={interval} onChange={(e) => setInterval(e.target.value as PetCareInterval)}>
