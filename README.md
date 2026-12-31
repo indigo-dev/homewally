@@ -146,7 +146,7 @@ Developers can [simulate a read-only Firebase inventory check](docs/BACKENDS.md#
     horizontally scrolling bin calendar (Settings → Waste Calendar), ICS import & live subscriptions, calendar sync and evening-before reminders.
   - **Cycle:** 100% local cycle tracking with 4-phase SVG wheel and a discreet wall-tablet mode.
   - **Meal Plan:** weekly planner with a 24-recipe starter repository, recipe URL import, recipe forking/variants and automatic Shopping pantry sync.
-  - **Training:** workout plans, 12-week consistency heatmap and Android Health Connect workout import.
+  - **Training:** for exercise, stretching and physio. A ball bounces from one workout to the next; press it down to tick one off. Fixed days or “twice a week”, optional reminders and Android Health Connect import.
   - **Study:** semester timetable, ECTS progress ring, exam countdowns and Pomodoro focus timer.
   - **Expenses:** track allowances (weekly/monthly plans with payout timeline), earnable household chores with bonus
     payouts, and shared euro expenses per group — including live **Splid** group sync (native on Android, via the

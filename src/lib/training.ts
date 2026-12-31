@@ -3,7 +3,7 @@ import { t } from '../i18n';
 import { registerCalendarProvider } from '../modules/calendarProviders';
 import { miniAppsStore } from '../modules/miniAppsStore';
 import type { CalEvent, DateRange, Member } from '../types';
-import { addDays, dayKey, startOfDay, startOfWeek } from './dates';
+import { addDays, dayKey, minutes, parseYmd, startOfDay, startOfWeek } from './dates';
 import { uid } from './id';
 import { isRecord, persisted, usePersisted } from './persisted';
 
@@ -25,8 +25,14 @@ export interface WorkoutPlanItem {
   id: string;
   title: string;
   category: WorkoutCategory;
-  /** 0 = Sun .. 6 = Sat */
+  /** 0 = Sun .. 6 = Sat. The first day when there are several, so older versions still find one. */
   weekday: number;
+  /** All fixed days when there is more than one, Monday first */
+  weekdays?: number[];
+  /** "Twice a week, any day": replaces the fixed days */
+  perWeek?: number;
+  /** HH:MM, a nudge on the day (Android notification) */
+  remindAt?: string;
   durationMin: number;
   active: boolean;
   memberId?: string;
@@ -66,6 +72,8 @@ export interface TrainingSettings {
 
 const YMD_RE = /^\d{4}-\d{2}-\d{2}$/;
 const CAT_SET = new Set<string>(WORKOUT_CATEGORIES);
+const HM_RE = /^([01]\d|2[0-3]):[0-5]\d$/;
+const mondayFirst = (a: number, b: number) => ((a + 6) % 7) - ((b + 6) % 7);
 const FEEL_SET = new Set<string>(WORKOUT_FEELINGS);
 
 export function defaultTrainingState(): TrainingState {
@@ -96,7 +104,10 @@ function sanitizePlanItem(v: unknown): WorkoutPlanItem | null {
   if (!title) return null;
   const category: WorkoutCategory =
     typeof v.category === 'string' && CAT_SET.has(v.category) ? (v.category as WorkoutCategory) : 'strength';
-  const weekday = typeof v.weekday === 'number' && Number.isInteger(v.weekday) && v.weekday >= 0 && v.weekday <= 6 ? v.weekday : 1;
+  const isDay = (d: unknown): d is number => typeof d === 'number' && Number.isInteger(d) && d >= 0 && d <= 6;
+  const weekdays = Array.isArray(v.weekdays) ? [...new Set(v.weekdays.filter(isDay))].sort(mondayFirst) : [];
+  const weekday = weekdays[0] ?? (isDay(v.weekday) ? v.weekday : 1);
+  const perWeek = typeof v.perWeek === 'number' && Number.isInteger(v.perWeek) && v.perWeek >= 1 && v.perWeek <= 7 ? v.perWeek : undefined;
   const durationMin =
     typeof v.durationMin === 'number' && Number.isFinite(v.durationMin) ? Math.max(5, Math.min(300, Math.round(v.durationMin))) : 45;
   return {
@@ -104,6 +115,9 @@ function sanitizePlanItem(v: unknown): WorkoutPlanItem | null {
     title,
     category,
     weekday,
+    ...(weekdays.length > 1 ? { weekdays } : {}),
+    ...(perWeek ? { perWeek } : {}),
+    ...(typeof v.remindAt === 'string' && HM_RE.test(v.remindAt) ? { remindAt: v.remindAt } : {}),
     durationMin,
     active: typeof v.active === 'boolean' ? v.active : true,
     memberId: typeof v.memberId === 'string' && v.memberId ? v.memberId : undefined,
@@ -182,32 +196,23 @@ export function newPlanItem(weekday = 1, memberId?: string): WorkoutPlanItem {
   };
 }
 
-export type StarterTemplateId = 'fullbody' | 'runStrength' | 'mobilityMix';
+/** One tap to begin: small, realistic amounts, any day of the week. */
+export const STARTERS = {
+  back: { category: 'mobility', perWeek: 3, durationMin: 10 },
+  physio: { category: 'mobility', perWeek: 5, durationMin: 10 },
+  walk: { category: 'cardio', perWeek: 3, durationMin: 30 },
+  gymnastics: { category: 'mobility', perWeek: 2, durationMin: 20 },
+  run: { category: 'cardio', perWeek: 2, durationMin: 30 },
+  strength: { category: 'strength', perWeek: 2, durationMin: 30 },
+} as const satisfies Record<string, { category: WorkoutCategory; perWeek: number; durationMin: number }>;
+export type StarterId = keyof typeof STARTERS;
+export const STARTER_IDS = Object.keys(STARTERS) as StarterId[];
 
-export function buildStarterPlan(template: StarterTemplateId, memberId?: string): WorkoutPlanItem[] {
-  if (template === 'fullbody') {
-    return [
-      { id: uid(), title: t('training.templates.fullbodyA'), category: 'strength', weekday: 1, durationMin: 45, active: true, memberId },
-      { id: uid(), title: t('training.templates.fullbodyB'), category: 'strength', weekday: 3, durationMin: 45, active: true, memberId },
-      { id: uid(), title: t('training.templates.fullbodyC'), category: 'strength', weekday: 5, durationMin: 45, active: true, memberId },
-    ];
-  }
-  if (template === 'runStrength') {
-    return [
-      { id: uid(), title: t('training.templates.easyRun'), category: 'cardio', weekday: 2, durationMin: 35, active: true, memberId },
-      { id: uid(), title: t('training.templates.coreStrength'), category: 'strength', weekday: 4, durationMin: 40, active: true, memberId },
-      { id: uid(), title: t('training.templates.longRun'), category: 'cardio', weekday: 6, durationMin: 55, active: true, memberId },
-      { id: uid(), title: t('training.templates.stretch'), category: 'mobility', weekday: 0, durationMin: 20, active: true, memberId },
-    ];
-  }
-  return [
-    { id: uid(), title: t('training.templates.morningMob'), category: 'mobility', weekday: 1, durationMin: 20, active: true, memberId },
-    { id: uid(), title: t('training.templates.hiitQuick'), category: 'hiit', weekday: 3, durationMin: 25, active: true, memberId },
-    { id: uid(), title: t('training.templates.stretch'), category: 'mobility', weekday: 5, durationMin: 25, active: true, memberId },
-  ];
+export function buildStarter(id: StarterId, memberId?: string): WorkoutPlanItem {
+  return { ...newPlanItem(1, memberId), title: t(`training.starters.${id}`), ...STARTERS[id] };
 }
 
-/* ----------------------------------------------------- Analytics & Trends */
+/* ----------------------------------------------------- When is it due? */
 
 export function filterTrainingState(state: TrainingState, memberIds?: Set<string>): TrainingState {
   if (!memberIds || memberIds.size === 0) return state;
@@ -248,218 +253,77 @@ export function lastMatchingWorkoutLog(logs: WorkoutLog[], item: WorkoutPlanItem
   return best;
 }
 
+export const planDays = (item: WorkoutPlanItem): number[] => item.weekdays ?? [item.weekday];
+/** Planned for exactly this day. "Any day" items never are. */
+export const isFixedOn = (item: WorkoutPlanItem, date: Date) => !item.perWeek && planDays(item).includes(date.getDay());
+
+/**
+ * The next day this item is due, today at the earliest. A missed fixed day is not caught up on. "Any day" items keep a
+ * steady distance to the last time and then simply wait: they are due today until they are done.
+ */
+export function nextDueDate(item: WorkoutPlanItem, logs: WorkoutLog[], today: Date): Date {
+  const start = startOfDay(today);
+  const todayKey = dayKey(start);
+  const doneToday = Boolean(plannedLog(logs, item, todayKey));
+  if (!item.perWeek) {
+    for (let offset = doneToday ? 1 : 0; offset <= 7; offset++) {
+      const date = addDays(start, offset);
+      if (isFixedOn(item, date)) return date;
+    }
+    return addDays(start, 7);
+  }
+  const days = new Set(logs.filter((l) => l.planId === item.id && l.memberId === item.memberId && l.date <= todayKey).map((l) => l.date));
+  if (!days.size) return start;
+  const monday = startOfWeek(start, 1);
+  const mondayKey = dayKey(monday);
+  const thisWeek = [...days].filter((d) => d >= mondayKey).length;
+  const last = [...days].reduce((a, b) => (a > b ? a : b));
+  let due = addDays(parseYmd(last), Math.floor(7 / item.perWeek));
+  const nextMonday = addDays(monday, 7);
+  if (thisWeek >= item.perWeek && due < nextMonday) due = nextMonday;
+  if (due > start) return due;
+  return doneToday ? addDays(start, 1) : start;
+}
+
 export function trainingFocus(state: TrainingState, today: Date, settings?: TrainingSettings) {
+  const start = startOfDay(today);
+  const todayKey = dayKey(start);
   const active = state.plan.filter((p) => !isPlanItemPaused(p, settings));
-  const planned = active.filter((p) => p.weekday === today.getDay());
-  const open = planned.filter((p) => !plannedLog(state.logs, p, dayKey(today)));
-  for (let offset = 1; offset <= 7; offset++) {
-    const date = addDays(today, offset);
-    const item = active.find((p) => p.weekday === date.getDay());
-    if (item) return { planned, open, next: { item, date } };
+  const due = new Map(active.map((p) => [p.id, nextDueDate(p, state.logs, start)]));
+  const open = active.filter((p) => dayKey(due.get(p.id)!) === todayKey);
+  const planned = active.filter((p) => open.includes(p) || plannedLog(state.logs, p, todayKey));
+  let next: { item: WorkoutPlanItem; date: Date } | undefined;
+  for (const item of active) {
+    const date = due.get(item.id)!;
+    if (date > start && (!next || date < next.date)) next = { item, date };
   }
-  return { planned, open };
+  return { planned, open, next };
 }
 
-export function trainingWeek(state: TrainingState, today: Date, settings?: TrainingSettings) {
-  const start = startOfWeek(today, 1);
-  const todayKey = dayKey(today);
-  return Array.from({ length: 7 }, (_, i) => {
-    const date = addDays(start, i);
-    const ymd = dayKey(date);
-    const planned = state.plan.filter((p) => !isPlanItemPaused(p, settings) && p.weekday === date.getDay());
-    const logs = state.logs.filter((l) => l.date === ymd);
-    const adHoc = logs.filter((l) => !planned.some((p) => p.id === l.planId && p.memberId === l.memberId));
-    const done = ymd > todayKey ? 0 : planned.filter((p) => plannedLog(logs, p, ymd)).length;
-    const progress = planned.length ? `${done}/${planned.length}` : adHoc.length ? '✓' : '–';
-    return { date, ymd, isToday: ymd === todayKey, planned, adHoc, done, progress };
-  });
-}
+/** plan item → day on which the nudge was answered with "not today" (this device only) */
+export const trainingNudgesStore = persisted<Record<string, string>>('fc.training.nudges', (raw) =>
+  isRecord(raw)
+    ? Object.fromEntries(Object.entries(raw).filter((e): e is [string, string] => typeof e[1] === 'string' && YMD_RE.test(e[1])))
+    : {},
+);
 
-export interface TrainingRollingDay {
-  date: Date;
-  ymd: string;
-  offset: number;
-  isToday: boolean;
-  isFuture: boolean;
-  planned: WorkoutPlanItem[];
-  adHoc: WorkoutLog[];
-  done: number;
-  totalMinutes: number;
-}
+/** A nudge stays for three hours. After that the evening is over and the ball simply waits. */
+const NUDGE_MINUTES = 180;
 
-/** Builds a centered rolling day window around `today` (default 7 days back .. 7 days ahead) for the floating day carousel. */
-export function trainingRollingDays(
+export function dueTrainingNudges(
   state: TrainingState,
-  today: Date,
-  pastDays = 7,
-  futureDays = 7,
-  settings?: TrainingSettings,
-): TrainingRollingDay[] {
-  const todayStart = startOfDay(today);
-  const todayKey = dayKey(todayStart);
-  const total = pastDays + 1 + futureDays;
-  return Array.from({ length: total }, (_, i) => {
-    const offset = i - pastDays;
-    const date = addDays(todayStart, offset);
-    const ymd = dayKey(date);
-    const isFuture = ymd > todayKey;
-    const planned = state.plan.filter((p) => !isPlanItemPaused(p, settings) && p.weekday === date.getDay());
-    const logs = state.logs.filter((l) => l.date === ymd);
-    const adHoc = isFuture ? [] : logs.filter((l) => !planned.some((p) => p.id === l.planId && p.memberId === l.memberId));
-    const done = isFuture ? 0 : planned.filter((p) => plannedLog(logs, p, ymd)).length;
-    const totalMinutes = planned.reduce((sum, p) => sum + p.durationMin, 0) + adHoc.reduce((sum, l) => sum + l.durationMin, 0);
-    return {
-      date,
-      ymd,
-      offset,
-      isToday: ymd === todayKey,
-      isFuture,
-      planned,
-      adHoc,
-      done,
-      totalMinutes,
-    };
+  settings: TrainingSettings,
+  answered: Record<string, string>,
+  now: Date,
+): WorkoutPlanItem[] {
+  if (!state.plan.some((p) => p.remindAt)) return [];
+  const clock = now.getHours() * 60 + now.getMinutes();
+  const todayKey = dayKey(now);
+  return trainingFocus(state, now, settings).open.filter((p) => {
+    if (!p.remindAt || answered[p.id] === todayKey) return false;
+    const since = clock - minutes(p.remindAt);
+    return since >= 0 && since < NUDGE_MINUTES;
   });
-}
-
-export interface WeeklyCategorySummary {
-  category: WorkoutCategory;
-  doneMinutes: number;
-  totalMinutes: number;
-  doneCount: number;
-  totalCount: number;
-}
-
-export interface ConsistencySummary12w {
-  sessions: number;
-  minutes: number;
-  activeDays: number;
-  avgDaysPerWeek: number;
-}
-
-export interface TrainingStats {
-  weekDays: ReturnType<typeof trainingWeek>;
-  /** Planned workouts this week (Mon–Sun) */
-  weekPlanned: number;
-  /** Completed planned workouts this week */
-  weekDone: number;
-  /** Total workouts logged this week (planned + ad-hoc) */
-  weekTotalLogged: number;
-  weekMinutes: number;
-  /** Total planned + ad-hoc minutes for this calendar week (Mon–Sun) */
-  weekPlannedMinutes: number;
-  activeDays: number;
-  /** Consecutive weeks with at least 1 logged workout (or current streak) */
-  weekStreak: number;
-  /** Weekly category breakdown (done vs. total planned + ad-hoc for this calendar week) */
-  weekByCategory: WeeklyCategorySummary[];
-  /** Summary metrics for the 12-week consistency heatmap */
-  consistency12w: ConsistencySummary12w;
-  /** Total training minutes over the last 28 days */
-  minutes28d: number;
-  /** Minutes per category over the last 28 days */
-  byCategory: { category: WorkoutCategory; minutes: number; count: number }[];
-}
-
-export function computeTrainingStats(state: TrainingState, today: Date, settings?: TrainingSettings): TrainingStats {
-  const todayStart = startOfDay(today);
-  const weekStart = startOfWeek(todayStart, 1);
-  const todayKey = dayKey(todayStart);
-
-  const weekDays = trainingWeek(state, today, settings);
-  const weekPlanned = weekDays.reduce((sum, d) => sum + d.planned.length, 0);
-  const weekDone = weekDays.reduce((sum, d) => sum + d.done, 0);
-  const weekLogs = state.logs.filter((l) => l.date <= todayKey && l.date >= weekDays[0].ymd);
-  const weekTotalLogged = weekLogs.length;
-  const start28 = addDays(todayStart, -27);
-  const start28Key = dayKey(start28);
-
-  // Week streak (consecutive calendar weeks with >= 1 logged workout)
-  let weekStreak = 0;
-  for (let w = 0; w < 52; w++) {
-    const ws = addDays(weekStart, -w * 7);
-    const we = addDays(ws, 7);
-    const wsKey = dayKey(ws);
-    const weKey = dayKey(we);
-    const hasLog = state.logs.some((l) => l.date >= wsKey && l.date < weKey && l.date <= todayKey);
-    if (hasLog) weekStreak += 1;
-    else if (w > 0) break; // current week may still be in progress
-  }
-
-  // Weekly category breakdown (completed vs. planned + ad-hoc within Mon–Sun of this week)
-  const weekCatMap = new Map<WorkoutCategory, WeeklyCategorySummary>();
-  const ensureWeekCat = (category: WorkoutCategory): WeeklyCategorySummary => {
-    let entry = weekCatMap.get(category);
-    if (!entry) {
-      entry = { category, doneMinutes: 0, totalMinutes: 0, doneCount: 0, totalCount: 0 };
-      weekCatMap.set(category, entry);
-    }
-    return entry;
-  };
-  let weekPlannedMinutes = 0;
-  for (const day of weekDays) {
-    for (const item of day.planned) {
-      const log = day.ymd <= todayKey ? plannedLog(state.logs, item, day.ymd) : undefined;
-      const entry = ensureWeekCat(item.category);
-      const plannedDur = log ? Math.max(item.durationMin, log.durationMin) : item.durationMin;
-      entry.totalMinutes += plannedDur;
-      entry.totalCount += 1;
-      weekPlannedMinutes += plannedDur;
-      if (log) {
-        entry.doneMinutes += log.durationMin;
-        entry.doneCount += 1;
-      }
-    }
-    if (day.ymd <= todayKey) {
-      for (const log of day.adHoc) {
-        const entry = ensureWeekCat(log.category);
-        entry.doneMinutes += log.durationMin;
-        entry.totalMinutes += log.durationMin;
-        entry.doneCount += 1;
-        entry.totalCount += 1;
-        weekPlannedMinutes += log.durationMin;
-      }
-    }
-  }
-  const weekByCategory = [...weekCatMap.values()].sort((a, b) => b.totalMinutes - a.totalMinutes || b.doneMinutes - a.doneMinutes);
-
-  // 12-week consistency summary (matches the 12-week heatmap window)
-  const start12wKey = dayKey(addDays(weekStart, -11 * 7));
-  const logs12w = state.logs.filter((l) => l.date >= start12wKey && l.date <= todayKey);
-  const activeDays12w = new Set(logs12w.map((l) => l.date)).size;
-  const consistency12w: ConsistencySummary12w = {
-    sessions: logs12w.length,
-    minutes: logs12w.reduce((sum, l) => sum + l.durationMin, 0),
-    activeDays: activeDays12w,
-    avgDaysPerWeek: Math.round((activeDays12w / 12) * 10) / 10,
-  };
-
-  // 28-day minutes & category breakdown
-  const logs28 = state.logs.filter((l) => l.date >= start28Key && l.date <= todayKey);
-  const minutes28d = logs28.reduce((sum, l) => sum + l.durationMin, 0);
-  const catMap = new Map<WorkoutCategory, { minutes: number; count: number }>();
-  for (const l of logs28) {
-    const cur = catMap.get(l.category) ?? { minutes: 0, count: 0 };
-    cur.minutes += l.durationMin;
-    cur.count += 1;
-    catMap.set(l.category, cur);
-  }
-  const byCategory = [...catMap.entries()].map(([category, v]) => ({ category, ...v })).sort((a, b) => b.minutes - a.minutes);
-
-  return {
-    weekDays,
-    weekPlanned,
-    weekDone,
-    weekTotalLogged,
-    weekMinutes: weekLogs.reduce((total, l) => total + l.durationMin, 0),
-    weekPlannedMinutes,
-    activeDays: new Set(weekLogs.map((l) => l.date)).size,
-    weekStreak,
-    weekByCategory,
-    consistency12w,
-    minutes28d,
-    byCategory,
-  };
 }
 
 export interface HealthConnectWorkoutInput {
@@ -479,6 +343,7 @@ export interface HealthConnectSyncPayload {
 /**
  * Idempotently merges Android Health Connect workouts into `TrainingState`.
  * Deduplicates by `externalId` (or `date|title|durationMin`) so repeated syncs never create duplicates.
+ * A workout that fits a planned item (person, day, kind) counts for it.
  */
 export function mergeHealthConnectData(
   state: TrainingState,
@@ -491,6 +356,7 @@ export function mergeHealthConnectData(
   );
 
   const addedLogs: WorkoutLog[] = [];
+  let logs = state.logs;
   for (const w of payload.workouts ?? []) {
     if (!YMD_RE.test(w.date) || !w.title.trim()) continue;
     const extId = w.externalId?.trim() || undefined;
@@ -501,9 +367,27 @@ export function mergeHealthConnectData(
     if ((extId && existingExternalIds.has(extId)) || existingSignatures.has(sig)) continue;
     if (extId) existingExternalIds.add(extId);
     existingSignatures.add(sig);
+    // Already ticked off by hand: the measured values join that entry instead of counting the same workout twice.
+    const byHand = logs.find((l) => l.date === w.date && l.memberId === memberId && l.category === cat && !l.source && !l.externalId);
+    if (byHand && extId) {
+      const joined: WorkoutLog = {
+        ...byHand,
+        durationMin: dur,
+        ...(byHand.distanceKm === undefined && distanceKm !== undefined ? { distanceKm } : {}),
+        source: 'health_connect',
+        externalId: extId,
+      };
+      logs = logs.map((l) => (l === byHand ? joined : l));
+      continue;
+    }
+    const day = parseYmd(w.date);
+    const known = [...logs, ...addedLogs];
+    const fits = state.plan.filter((p) => p.active && p.memberId === memberId && p.category === cat && !plannedLog(known, p, w.date));
+    const planId = (fits.find((p) => isFixedOn(p, day)) ?? fits.find((p) => p.perWeek))?.id;
     addedLogs.push({
       id: uid(),
       date: w.date,
+      ...(planId ? { planId } : {}),
       title: w.title.trim(),
       category: cat,
       durationMin: dur,
@@ -516,10 +400,7 @@ export function mergeHealthConnectData(
   }
 
   return {
-    next: {
-      ...state,
-      logs: [...state.logs, ...addedLogs],
-    },
+    next: addedLogs.length || logs !== state.logs ? { ...state, logs: [...logs, ...addedLogs] } : state,
     workoutsAdded: addedLogs.length,
   };
 }
@@ -570,7 +451,7 @@ export function completePlannedWorkout(item: WorkoutPlanItem, ymd: string, extra
       category: live.category,
       durationMin,
       ...(distanceKm !== undefined ? { distanceKm } : {}),
-      feeling: extra?.feeling && FEEL_SET.has(extra.feeling) ? extra.feeling : 'good',
+      feeling: extra?.feeling && FEEL_SET.has(extra.feeling) ? extra.feeling : undefined,
       memberId: live.memberId,
       ...(notes ? { notes } : {}),
       loggedAt: Date.now(),
@@ -603,50 +484,6 @@ export function useTraining() {
     trainingStore.set((cur) => ({ ...cur, plan: cur.plan.filter((p) => p.id !== id) }));
   }, []);
 
-  const togglePlanActive = useCallback((id: string) => {
-    trainingStore.set((cur) => ({
-      ...cur,
-      plan: cur.plan.map((p) => (p.id === id ? { ...p, active: !p.active } : p)),
-    }));
-  }, []);
-
-  const applyTemplate = useCallback((template: StarterTemplateId, memberId?: string) => {
-    trainingStore.set((cur) => ({
-      ...cur,
-      plan: [...cur.plan, ...buildStarterPlan(template, memberId)],
-    }));
-  }, []);
-
-  const completeWorkout = useCallback((item: WorkoutPlanItem, ymd: string, extra?: WorkoutLogDetails) => {
-    let saved: WorkoutLog | undefined;
-    trainingStore.set((cur) => {
-      const visible = participantTraining(cur, miniAppsStore.get().builtInMembers?.training);
-      if (!visible.plan.includes(item) || !item.active || ymd > dayKey(new Date()) || plannedLog(cur.logs, item, ymd)) return cur;
-      const distanceKm = sanitizeDistanceKm(extra?.distanceKm);
-      const notes = extra?.notes?.trim() ? extra.notes.trim().slice(0, 240) : undefined;
-      const durationMin =
-        typeof extra?.durationMin === 'number' && Number.isFinite(extra.durationMin)
-          ? Math.max(5, Math.min(360, Math.round(extra.durationMin)))
-          : item.durationMin;
-      const log: WorkoutLog = {
-        id: uid(),
-        date: ymd,
-        planId: item.id,
-        title: item.title,
-        category: item.category,
-        durationMin,
-        ...(distanceKm !== undefined ? { distanceKm } : {}),
-        feeling: extra?.feeling && FEEL_SET.has(extra.feeling) ? extra.feeling : 'good',
-        memberId: item.memberId,
-        ...(notes ? { notes } : {}),
-        loggedAt: Date.now(),
-      };
-      saved = log;
-      return { ...cur, logs: [...cur.logs, log] };
-    });
-    return saved;
-  }, []);
-
   const addQuickLog = useCallback((log: Omit<WorkoutLog, 'id' | 'loggedAt'>): WorkoutLog | undefined => {
     const clean = sanitizeLog({ ...log, id: uid(), loggedAt: Date.now() });
     if (!clean) return undefined;
@@ -657,8 +494,9 @@ export function useTraining() {
     return clean;
   }, []);
 
-  const removeLog = useCallback((id: string) => {
-    trainingStore.set((cur) => ({ ...cur, logs: cur.logs.filter((l) => l.id !== id) }));
+  const updateLog = useCallback((log: WorkoutLog) => {
+    const clean = sanitizeLog(log);
+    if (clean) trainingStore.set((cur) => ({ ...cur, logs: cur.logs.map((l) => (l.id === clean.id ? clean : l)) }));
   }, []);
 
   const updateSettings = useCallback((patch: Partial<TrainingSettings>) => {
@@ -680,11 +518,8 @@ export function useTraining() {
     settings,
     upsertPlanItem,
     removePlanItem,
-    togglePlanActive,
-    applyTemplate,
-    completeWorkout,
     addQuickLog,
-    removeLog,
+    updateLog,
     updateSettings,
     setPlanPaused,
   };
@@ -701,10 +536,9 @@ export function expandTrainingEvents(state: TrainingState, settings: TrainingSet
   const out: CalEvent[] = [];
 
   for (let d = new Date(start); d < end; d = addDays(d, 1)) {
-    const wd = d.getDay();
     const ymd = dayKey(d);
     for (const item of active) {
-      if (item.weekday !== wd) continue;
+      if (!isFixedOn(item, d)) continue;
       out.push({
         key: `training:${item.id}:${ymd}`,
         title: `${CATEGORY_META[item.category].icon} ${item.title} (${item.durationMin}m)`,

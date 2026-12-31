@@ -3,7 +3,7 @@
  * without coupling My Day UI directly to individual Wapp stores.
  */
 import '../lib/myday';
-import { addDays, dayKey, startOfDay } from '../lib/dates';
+import { addDays, dayKey, parseYmd, startOfDay } from '../lib/dates';
 import { playSound } from '../lib/sounds';
 import { miniAppsStore } from './miniAppsStore';
 import { registerDayTaskProvider, type DayTaskItem, type DayTimeBucket } from './dayProviders';
@@ -17,7 +17,17 @@ import {
   type MedSlot,
   type ScheduledDose,
 } from '../lib/meds';
-import { completePlannedWorkout, participantTraining, plannedLog, removeWorkoutLog, trainingStore } from '../lib/training';
+import {
+  completePlannedWorkout,
+  isFixedOn,
+  isPlanItemPaused,
+  nextDueDate,
+  participantTraining,
+  plannedLog,
+  removeWorkoutLog,
+  trainingSettingsStore,
+  trainingStore,
+} from '../lib/training';
 import { canUndoCleaning, cleaningAssignee, cleaningStore, completeCleaningTask, isOnPlan, undoCleaningLog } from '../lib/cleaning';
 import { canUndoPetCare, petSlots, petTaskKind, petsStore, scopedPets, undoPetCareLog } from '../lib/pets';
 import { completeReminderItem, remindersStore, scopedReminders, undoReminderLog } from '../lib/reminders';
@@ -227,16 +237,33 @@ registerDayTaskProvider({
 
 /* ----------------------------------------------------- 3. Training */
 
+let trainingDay: [unknown, unknown] = [undefined, undefined];
+/** a new reference only when plan, entries or the pause changed */
+function trainingDaySnapshot() {
+  const now: [unknown, unknown] = [trainingStore.get(), trainingSettingsStore.get()];
+  if (now.some((v, i) => v !== trainingDay[i])) trainingDay = now;
+  return trainingDay;
+}
+
 registerDayTaskProvider({
   source: 'training',
   moduleId: 'training',
-  subscribe: (fn) => trainingStore.subscribe(fn),
-  getSnapshot: () => trainingStore.get(),
+  subscribe: (fn) => {
+    const stops = [trainingStore.subscribe(fn), trainingSettingsStore.subscribe(fn)];
+    return () => stops.forEach((stop) => stop());
+  },
+  getSnapshot: trainingDaySnapshot,
   collect: ({ date, ymd, todayYmd }) => {
     const allowed = miniAppsStore.get().builtInMembers?.training;
     const state = participantTraining(trainingStore.get(), allowed);
-    const wd = date.getDay();
-    const planned = state.plan.filter((p) => p.active && p.weekday === wd);
+    const settings = trainingSettingsStore.get();
+    const today = parseYmd(todayYmd);
+    // "Any day" items show up on the day they are next due, and stay visible once done.
+    const planned = state.plan.filter(
+      (p) =>
+        !isPlanItemPaused(p, settings) &&
+        (isFixedOn(p, date) || plannedLog(state.logs, p, ymd) || (p.perWeek && dayKey(nextDueDate(p, state.logs, today)) === ymd)),
+    );
     const out: DayTaskItem[] = [];
 
     for (const item of planned) {

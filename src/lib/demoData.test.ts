@@ -123,7 +123,7 @@ describe('demo family', () => {
     const { members } = s.loadDemo(TODAY);
     const cfg = s.config.configStore.get();
     const events = s.demo.demoEvents(cfg.members, WEEK);
-    expect(s.training.get().plan.find((item) => item.weekday === TODAY.getDay())?.notes).toContain('Kniebeugen');
+    expect(s.training.get().plan.find((item) => item.weekday === TODAY.getDay())?.notes).toContain('Matte');
     expect(s.study.get().deadlines.find((d) => d.title === 'Übungsblatt 6')?.memberId).toBe(members[2].id);
     expect(s.schoolExtras.get().grades).toEqual(expect.arrayContaining([expect.objectContaining({ kind: 'test', term: '2026-1' })]));
     expect(cfg.members[2].timetable?.subjectRooms?.ma).toBe('204');

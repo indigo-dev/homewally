@@ -28,6 +28,7 @@ import { EventReminders } from './components/EventReminders';
 import { ReminderSnoozeProvider } from './components/ReminderSnooze';
 import type { GameNavigation } from './games/GamesModule';
 import { LifeReminderBanner } from './reminders/LifeReminderBanner';
+import { TrainingNudge } from './training/TrainingNudge';
 import { TimerAlertBanner } from './timer/TimerAlertBanner';
 import { useBatteryMonitor } from './lib/battery';
 import { isQuietTime, soundSettings, useSoundSettings } from './lib/sounds';
@@ -37,6 +38,7 @@ import { wasteStore, wasteSettingsStore } from './lib/waste';
 import { startWasteIcsRefresh } from './lib/wasteIcsRefresh';
 import { medsStore } from './lib/meds';
 import { birthdays as birthdaysStore } from './lib/birthdays';
+import { trainingSettingsStore, trainingStore } from './lib/training';
 import { clearAndroidLocalNotifications, syncAndroidLocalNotifications } from './native/notifications';
 import { useOnboardingOpen, useOnboardingRequest } from './lib/onboarding';
 import { computeWakeServiceConfig, shouldKeepScreenAwake, usePowerSettings } from './lib/power';
@@ -674,6 +676,8 @@ export function App() {
       miniAppsStore.subscribe(schedule),
       birthdaysStore.subscribe(schedule),
       timerStore.subscribe(schedule),
+      trainingStore.subscribe(schedule),
+      trainingSettingsStore.subscribe(schedule),
     ];
     return () => {
       window.clearTimeout(timer);
@@ -1162,6 +1166,15 @@ export function App() {
               }}
             />
             {module !== 'reminders' && <LifeReminderBanner onOpenReminders={() => goModule('reminders')} />}
+            {module !== 'training' && (
+              <TrainingNudge
+                onOpen={() => {
+                  setFrame(null);
+                  setSettingsOpen(false);
+                  goModule('training');
+                }}
+              />
+            )}
             {module !== 'timer' && (
               <TimerAlertBanner
                 onOpenTimer={() => {

@@ -215,6 +215,16 @@ export function SoundsTab() {
                     label={t('titles.birthdays')}
                   />
                 </Row>
+                <Row label={t('titles.training')}>
+                  <Switch
+                    checked={localNotif.training}
+                    onChange={(training) => {
+                      updateLocalNotif({ training });
+                      void syncNativeNotifs(true);
+                    }}
+                    label={t('titles.training')}
+                  />
+                </Row>
               </>
             )}
           </div>

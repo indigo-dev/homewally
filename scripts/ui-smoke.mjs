@@ -755,6 +755,7 @@ async function main() {
       'reminders',
       'weather',
       'cycle',
+      'training',
     ];
 
     for (const cfg of matrix) {
@@ -864,6 +865,7 @@ async function main() {
             reminders: true,
             weather: true,
             cycle: true,
+            training: true,
           },
           builtInMembers: { meds: ['m0', 'm2'], flatshare: ['m0', 'm1', 'm2'] },
         },
@@ -890,6 +892,28 @@ async function main() {
             },
           ],
           logs: [],
+        },
+        training: {
+          plan: ['m0', 'm2'].map((memberId, i) => ({
+            id: 'plan' + i,
+            title: 'Rückenübungen aus der Physiotherapie',
+            category: 'mobility',
+            weekday: 1,
+            perWeek: 3,
+            durationMin: 10,
+            active: true,
+            memberId,
+          })),
+          logs: [2, 5, 7, 30].map((ago) => ({
+            id: 'log' + ago,
+            planId: 'plan0',
+            title: 'Rückenübungen aus der Physiotherapie',
+            date: dayFromNow(-ago),
+            category: 'mobility',
+            durationMin: 10,
+            memberId: 'm0',
+            loggedAt: 1,
+          })),
         },
         presence: {},
         'reminders.settings': { nudgesEnabled: false },
