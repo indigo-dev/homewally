@@ -7,20 +7,27 @@ import {
   REMINDER_INTERVALS,
   REMINDER_KIND_COLORS,
   REMINDER_LEAD_OPTIONS,
+  REMINDER_NOTICES,
   WIZARD_REMINDER_KINDS,
   addCalendarMonths,
+  defaultReminderTask,
+  isContractKind,
+  noticeDeadline,
   suggestPresetDueDate,
   validReminderDate,
   type ReminderEntity,
   type ReminderEntityKind,
   type ReminderInterval,
   type ReminderItem,
+  type ReminderNotice,
+  type ReminderTask,
 } from '../lib/reminders';
 import { dayKey, startOfDay } from '../lib/dates';
 import { haptic } from '../lib/haptics';
 import { playSound } from '../lib/sounds';
 import type { Member } from '../types';
 import { ReminderIcon } from './ReminderIcon';
+import { dateLabel } from './wording';
 
 interface DraftRow {
   key: string;
@@ -29,6 +36,9 @@ interface DraftRow {
   dueDate: string;
   interval: ReminderInterval;
   leadDays: number;
+  task?: ReminderTask;
+  /** contracts: `dueDate` is the end of the term, the deadline lies this much earlier */
+  notice?: ReminderNotice;
 }
 
 export function ReminderWizard({
@@ -52,6 +62,9 @@ export function ReminderWizard({
   const [kind, setKind] = useState<ReminderEntityKind>('car');
   const [name, setName] = useState('');
   const [memberId, setMemberId] = useState<string>('');
+  /** Many insurances ask for three months, most other contracts for one. The date can be changed right here. */
+  const noticeFor = (k: ReminderEntityKind): ReminderNotice | undefined =>
+    isContractKind(k) ? (k === 'insurance' ? '3m' : '1m') : undefined;
   const [rows, setRows] = useState<DraftRow[]>([]);
 
   const buildRows = (nextKind: ReminderEntityKind): DraftRow[] => {
@@ -65,6 +78,7 @@ export function ReminderWizard({
           dueDate: dayKey(addCalendarMonths(startOfDay(today), 6)),
           interval: '1y',
           leadDays: 30,
+          task: defaultReminderTask(nextKind),
         },
       ];
     }
@@ -75,6 +89,8 @@ export function ReminderWizard({
       dueDate: suggestPresetDueDate(p, today),
       interval: p.interval,
       leadDays: p.leadDays,
+      task: p.task,
+      notice: noticeFor(nextKind),
     }));
   };
 
@@ -101,6 +117,8 @@ export function ReminderWizard({
         dueDate: dayKey(addCalendarMonths(startOfDay(today), 12)),
         interval: '1y',
         leadDays: 30,
+        task: defaultReminderTask(kind),
+        notice: noticeFor(kind),
       },
     ]);
   };
@@ -125,7 +143,9 @@ export function ReminderWizard({
       { kind, name: name.trim(), color: REMINDER_KIND_COLORS[kind], memberId: memberId || undefined },
       checkedItems.map((r) => ({
         title: r.title.trim(),
-        dueDate: r.dueDate,
+        dueDate: r.notice ? noticeDeadline(r.dueDate, r.notice) : r.dueDate,
+        ...(r.notice ? { termEnd: r.dueDate, notice: r.notice } : {}),
+        task: r.task,
         interval: r.interval,
         leadDays: r.leadDays,
         active: true,
@@ -276,7 +296,7 @@ export function ReminderWizard({
                   {r.checked && (
                     <div className="rm-preset-controls">
                       <label className="rm-inline-field">
-                        <span className="muted small">{t('reminders.nextDueShort')}</span>
+                        <span className="muted small">{t(r.notice ? 'reminders.termEndLabel' : 'reminders.nextDueShort')}</span>
                         <input type="date" value={r.dueDate} onChange={(e) => updateRow(r.key, { dueDate: e.target.value })} />
                       </label>
                       <label className="rm-inline-field">
@@ -289,6 +309,18 @@ export function ReminderWizard({
                           ))}
                         </select>
                       </label>
+                      {r.notice && (
+                        <label className="rm-inline-field">
+                          <span className="muted small">{t('reminders.noticeLabel')}</span>
+                          <select value={r.notice} onChange={(e) => updateRow(r.key, { notice: e.target.value as ReminderNotice })}>
+                            {REMINDER_NOTICES.map((n) => (
+                              <option key={n} value={n}>
+                                {t(`reminders.notices.${n}`)}
+                              </option>
+                            ))}
+                          </select>
+                        </label>
+                      )}
                       <label className="rm-inline-field">
                         <span className="muted small">{t('reminders.leadLabel')}</span>
                         <select value={r.leadDays} onChange={(e) => updateRow(r.key, { leadDays: Number(e.target.value) })}>
@@ -299,6 +331,11 @@ export function ReminderWizard({
                           ))}
                         </select>
                       </label>
+                      {r.notice && validReminderDate(r.dueDate) && (
+                        <strong className="rm-computed">
+                          {t('reminders.noticeBy', { date: dateLabel(noticeDeadline(r.dueDate, r.notice)) })}
+                        </strong>
+                      )}
                     </div>
                   )}
                 </div>

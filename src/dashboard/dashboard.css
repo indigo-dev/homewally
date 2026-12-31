@@ -4483,6 +4483,72 @@
     max-height: 2.3em;
     overflow-wrap: anywhere;
   }
+  .w-rm-calm {
+    flex: 1;
+    display: grid;
+    align-content: center;
+    font-weight: var(--fw-strong);
+    overflow-wrap: anywhere;
+  }
+  .w-rm-bed {
+    --blanket: color-mix(in srgb, var(--accent) 13%, var(--sheet, var(--surface)));
+    flex: none;
+    margin-top: auto;
+    display: flex;
+    overflow: hidden;
+    border-radius: var(--radius);
+  }
+  .w-rm-bed button {
+    flex: 1 1 0;
+    min-width: 0;
+    height: 80px;
+    display: flex;
+    flex-direction: column;
+    padding: 0;
+    border: 0;
+    background: transparent;
+    color: var(--text);
+    cursor: pointer;
+  }
+  .w-rm-pit {
+    position: relative;
+    flex: none;
+    height: 52px;
+    overflow: hidden;
+  }
+  .w-rm-pit::after {
+    content: '';
+    position: absolute;
+    left: 50%;
+    bottom: -30px;
+    width: 84px;
+    height: 50px;
+    margin-left: -42px;
+    border-radius: 50%;
+    background: var(--blanket);
+  }
+  .w-rm-pit > span {
+    position: absolute;
+    left: 50%;
+    top: 3px;
+    width: 40px;
+    height: 40px;
+    margin-left: -20px;
+    border-radius: 12px;
+    display: grid;
+    place-items: center;
+    background: var(--tile-mono-bg);
+    border: 1px solid var(--tile-mono-border);
+    color: var(--accent-ink, var(--accent));
+    transform: translateY(calc(var(--deep) * 22px));
+  }
+  .w-rm-when {
+    flex: 1;
+    padding-top: 2px;
+    background: var(--blanket);
+    font-size: 0.75rem;
+    white-space: nowrap;
+  }
   .w-finance .w-deadline-list {
     margin-block: 0 6px;
   }

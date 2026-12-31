@@ -6,7 +6,9 @@ import { medsStore, slotTimeOf, visibleMedications, type Medication } from './me
 import { miniAppsStore } from '../modules/miniAppsStore';
 import { isRecord, persisted, storage, usePersisted } from './persisted';
 import {
+  daysUntilDue,
   formatReminderCountdown,
+  reminderWakeDate,
   remindersSettingsStore,
   remindersStore,
   scopedReminders,
@@ -126,17 +128,16 @@ export function planUpcomingLocalNotifications(
       if (!r.active || !r.dueDate) continue;
       const due = parseYmd(r.dueDate);
       const deferKey = r.deferUntil;
-      if (r.leadDays > 0) {
-        const leadDate = addDays(due, -r.leadDays);
-        const leadKey = dayKey(leadDate);
-        if (!deferKey || leadKey >= deferKey) {
-          push(
-            `rem-lead:${r.id}:${leadKey}`,
-            `🔔 ${r.title}`,
-            formatReminderCountdown(r.leadDays),
-            new Date(leadDate.getFullYear(), leadDate.getMonth(), leadDate.getDate(), hour, 0),
-          );
-        }
+      // One notice when it wakes up: at the start of the lead time, on a chosen day or on the day of an arranged appointment.
+      const wakeKey = reminderWakeDate(r);
+      if (wakeKey !== r.dueDate) {
+        const wake = parseYmd(wakeKey);
+        push(
+          `rem-lead:${r.id}:${wakeKey}`,
+          `🔔 ${r.title}`,
+          r.appointment === wakeKey ? t('reminders.appointmentToday') : formatReminderCountdown(daysUntilDue(r.dueDate, wake)),
+          new Date(wake.getFullYear(), wake.getMonth(), wake.getDate(), hour, 0),
+        );
       }
       if (!deferKey || r.dueDate >= deferKey) {
         push(

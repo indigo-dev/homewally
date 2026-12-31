@@ -21,6 +21,7 @@ import { isQuietTime, playSound, useSoundSettings } from '../lib/sounds';
 import { isBuiltInMiniAppEnabled, useMiniApps } from '../modules/miniAppsStore';
 import { useStore } from '../store';
 import { ReminderIcon } from './ReminderIcon';
+import { reminderAsk } from './wording';
 import { requestReminder } from '../lib/reminderNav';
 import { fmt, fmtTime } from '../lib/dates';
 
@@ -73,6 +74,7 @@ export function LifeReminderBanner({ onOpenReminders }: { onOpenReminders: () =>
   const next = nextReminderNudge(item, now, settings.nudgeHour);
   const entity = entityById.get(item.entityId);
   const days = daysUntilDue(item.dueDate, now);
+  const ask = reminderAsk(item, now);
   const ownerId = item.memberId ?? entity?.memberId;
   const owner = ownerId ? memberById.get(ownerId) : undefined;
 
@@ -94,6 +96,7 @@ export function LifeReminderBanner({ onOpenReminders }: { onOpenReminders: () =>
           <div className="reminder-lead">
             {entity ? `${entity.name} · ` : ''}
             {formatReminderCountdown(days)}
+            {ask && ask !== item.title && ` · ${ask}`}
             {due.length > 1 && ` · +${due.length - 1}`}
           </div>
           <div className="reminder-title">{item.title}</div>

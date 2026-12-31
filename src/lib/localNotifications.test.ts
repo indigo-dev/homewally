@@ -225,7 +225,8 @@ describe('native Android local notification planner', () => {
     expect(leadNotif).toBeDefined();
     expect(new Date(leadNotif!.triggerAtMs).getDate()).toBe(12);
     expect(new Date(leadNotif!.triggerAtMs).getHours()).toBe(11);
-    expect(items.some((i) => i.title.includes('Vertagt'))).toBe(false);
+    // Postponed past its deadline: silent until the chosen day, then it speaks up again.
+    expect(items.filter((i) => i.title.includes('Vertagt')).map((i) => new Date(i.triggerAtMs).getDate())).toEqual([15]);
   });
 
   it('schedules birthday heads-up reminders based on configured leadDays', () => {

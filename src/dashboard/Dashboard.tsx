@@ -817,7 +817,9 @@ export function Dashboard({ reloadKey, editing, onEditing, openModule, startFram
       requestTimetable([deviceMemberId], 'overview');
     }
     if (mod === 'reminders')
-      requestReminder(reminderRows(scopedReminders(remindersStore.get(), miniApps.builtInMembers?.reminders), new Date())[0]?.item.id);
+      requestReminder(
+        reminderRows(scopedReminders(remindersStore.get(), miniApps.builtInMembers?.reminders), new Date()).find((r) => r.awake)?.item.id,
+      );
     if (mod === 'meals') {
       const now = new Date();
       const first = upcomingMeals(mealsStore.get(), mealsSettingsStore.get(), now)[0];
