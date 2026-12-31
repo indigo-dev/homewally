@@ -1,60 +1,16 @@
 /**
- * Pure, deterministic hidden-object collage puzzle engine ("Kleine Dinge / Little Things").
- * Packs colorful illustrated items inside iconic silhouettes (Heart, Cat, Rocket, Butterfly, Tree, Whale, Owl, House, Crown, Star)
- * with progressive density, multi-item search lists, combo scoring, hints, and endless "Forever" stage progression.
+ * Rules of the search game ("Kleine Dinge / Little things"): a picture full of small things lying on top of each
+ * other. A round is three pictures, and each is searched in its own way: with the eyes, with a light, with the hands.
  */
 
-export const THINGS_W = 160;
-export const THINGS_H = 112;
+/** Every picture has the same area; its shape follows the screen, so that nothing is left empty. */
+const AREA = 160 * 112;
+export const thingsWorld = (aspect: number) => {
+  const a = Math.max(0.5, Math.min(2.8, Number.isFinite(aspect) && aspect > 0 ? aspect : 10 / 7));
+  return { w: Math.sqrt(AREA * a), h: Math.sqrt(AREA / a) };
+};
 
-export type SilhouetteId = 'heart' | 'cat' | 'rocket' | 'butterfly' | 'tree' | 'whale' | 'owl' | 'house' | 'crown' | 'star';
-
-export const SILHOUETTE_ORDER: readonly SilhouetteId[] = [
-  'heart',
-  'cat',
-  'rocket',
-  'butterfly',
-  'tree',
-  'whale',
-  'owl',
-  'house',
-  'crown',
-  'star',
-];
-
-export type ThingKind =
-  | 'apple'
-  | 'banana'
-  | 'strawberry'
-  | 'carrot'
-  | 'cupcake'
-  | 'donut'
-  | 'icecream'
-  | 'duck'
-  | 'fish'
-  | 'ladybug'
-  | 'butterfly'
-  | 'leaf'
-  | 'flower'
-  | 'mushroom'
-  | 'sun'
-  | 'moon'
-  | 'key'
-  | 'crown'
-  | 'boat'
-  | 'car'
-  | 'rocket'
-  | 'balloon'
-  | 'umbrella'
-  | 'star'
-  | 'heart'
-  | 'cup'
-  | 'clock'
-  | 'button'
-  | 'pencil'
-  | 'anchor';
-
-export const THING_KINDS: readonly ThingKind[] = [
+export const THING_KINDS = [
   'apple',
   'banana',
   'strawberry',
@@ -85,8 +41,26 @@ export const THING_KINDS: readonly ThingKind[] = [
   'button',
   'pencil',
   'anchor',
-];
+  'sock',
+  'cactus',
+  'ghost',
+  'cheese',
+  'die',
+  'bell',
+  'snail',
+  'gift',
+  'bulb',
+  'cherry',
+] as const;
+export type ThingKind = (typeof THING_KINDS)[number];
+/** colour variants of every thing, 0 is the usual one */
+export const THING_VARIANTS = 3;
 
+/** `pile`: just look. `dark`: only what the light touches can be seen. `dig`: half of it lies underneath. */
+export type ThingsMode = 'pile' | 'dark' | 'dig';
+export const THINGS_MODES: readonly ThingsMode[] = ['pile', 'dark', 'dig'];
+
+/** The order of the items is the order they lie in: later ones cover earlier ones. */
 export interface CollageItem {
   id: number;
   kind: ThingKind;
@@ -96,37 +70,24 @@ export interface CollageItem {
   r: number;
   /** Rotation in radians */
   rot: number;
-  /** Optional color variant index (0..2) */
   variant: number;
   found: boolean;
 }
 
 export interface SearchTarget {
   kind: ThingKind;
+  variant: number;
   total: number;
   found: number;
 }
 
-export interface ThingsStageSpec {
-  stage: number;
-  silhouette: SilhouetteId;
-  /** Target number of packed objects in the silhouette */
-  itemCount: number;
-  /** Distinct target groups to find in this stage */
-  targetGroups: number;
-  /** Maximum multiplicity per target group (1 on Stage 1, up to 3 on later stages) */
-  maxPerGroup: number;
-  minR: number;
-  maxR: number;
-}
-
 export interface ThingsGame {
   stage: number;
-  silhouette: SilhouetteId;
+  mode: ThingsMode;
+  w: number;
+  h: number;
   items: CollageItem[];
   targets: SearchTarget[];
-  /** Number of visible target rows at a time (remaining slide in as you find them) */
-  visibleSlots: number;
   score: number;
   combo: number;
   bestCombo: number;
@@ -136,163 +97,65 @@ export interface ThingsGame {
   hintsUsed: number;
   hintItemId: number | null;
   stageComplete: boolean;
-  /** place in the order of shapes the round began with, so that not every round opens with the heart */
-  first: number;
 }
 
 /** A round is three pictures: the same length for everybody, so results can be compared. */
-export const THINGS_PICTURES = 3;
-export const THINGS_SHAPES = 10;
+export const THINGS_PICTURES = THINGS_MODES.length;
 export const MISS_COST = 30;
 export const THINGS_HINT_COST = 80;
+/** things asked for at a time; the next ones slide in */
+const VISIBLE_SLOTS = 4;
 /** Up to this much extra for a find at once, melting away over this many seconds. */
 const QUICK_BONUS = 100;
-const QUICK_SECONDS = 10;
+const QUICK_SECONDS = 15;
 export const quickBonus = (seconds: number) => Math.round((QUICK_BONUS * Math.max(0, 1 - seconds / QUICK_SECONDS)) / 5) * 5;
 
 export type ThingsTapResult =
   | { kind: 'miss'; game: ThingsGame; x: number; y: number }
-  | {
-      kind: 'found';
-      game: ThingsGame;
-      item: CollageItem;
-      points: number;
-      stageComplete: boolean;
-      stageBonus: number;
-    };
+  | { kind: 'found'; game: ThingsGame; item: CollageItem; points: number; stageComplete: boolean; stageBonus: number };
 
-/** Every picture is a little denser than the one before. */
-export function thingsStageSpec(stage: number, first = 0): ThingsStageSpec {
-  const s = Math.max(1, Math.floor(stage));
-  const silhouette = SILHOUETTE_ORDER[(first + s - 1) % SILHOUETTE_ORDER.length];
-  return {
-    stage: s,
-    silhouette,
-    itemCount: Math.min(115, 42 + (s - 1) * 10),
-    targetGroups: Math.min(10, 5 + Math.floor((s - 1) * 0.85)),
-    maxPerGroup: s === 1 ? 1 : s <= 3 ? 2 : 3,
-    minR: Math.max(3.1, 4.3 - (s - 1) * 0.16),
-    maxR: Math.max(5.4, 7.6 - (s - 1) * 0.25),
-  };
+interface ThingsSpec {
+  /** distance between neighbours: smaller means fuller */
+  spacing: number;
+  minR: number;
+  maxR: number;
+  groups: number;
+  /** how often the first thing has to be found */
+  first: number;
 }
+const SPECS: Record<ThingsMode, ThingsSpec> = {
+  pile: { spacing: 8.3, minR: 4.3, maxR: 6.6, groups: 6, first: 3 },
+  dark: { spacing: 9, minR: 4.6, maxR: 6.6, groups: 6, first: 1 },
+  dig: { spacing: 7.3, minR: 4.6, maxR: 7, groups: 5, first: 3 },
+};
 
-function pointInPolygon(px: number, py: number, pts: readonly [number, number][]): boolean {
-  let inside = false;
-  for (let i = 0, j = pts.length - 1; i < pts.length; j = i++) {
-    const [xi, yi] = pts[i];
-    const [xj, yj] = pts[j];
-    const intersect = yi > py !== yj > py && px < ((xj - xi) * (py - yi)) / (yj - yi + 1e-9) + xi;
-    if (intersect) inside = !inside;
+/** how much of a thing has to show for it to count as seen */
+export const SEEN = 0.28;
+const CLEAR = 0.62;
+const BODY = 0.78;
+
+/** Share of a thing (0..1) that no other one covers. */
+export function visibleShare(items: readonly CollageItem[], index: number): number {
+  const it = items[index];
+  const above: CollageItem[] = [];
+  for (let i = index + 1; i < items.length; i++) {
+    const o = items[i];
+    if (!o.found && Math.hypot(o.x - it.x, o.y - it.y) < (o.r + it.r) * BODY) above.push(o);
   }
-  return inside;
-}
-
-const STAR_POLY: [number, number][] = Array.from({ length: 10 }, (_, i) => {
-  const r = i % 2 === 0 ? 0.96 : 0.42;
-  const a = (i * Math.PI) / 5 - Math.PI / 2;
-  return [Math.cos(a) * r, Math.sin(a) * r];
-});
-
-const CROWN_POLY: [number, number][] = [
-  [-0.86, 0.72],
-  [-0.95, -0.52],
-  [-0.44, 0.08],
-  [0, -0.82],
-  [0.44, 0.08],
-  [0.95, -0.52],
-  [0.86, 0.72],
-];
-
-const HOUSE_POLY: [number, number][] = [
-  [-0.95, -0.04],
-  [0, -0.92],
-  [0.95, -0.04],
-  [0.72, -0.04],
-  [0.72, 0.84],
-  [-0.72, 0.84],
-  [-0.72, -0.04],
-];
-
-const CAT_LEFT_EAR: [number, number][] = [
-  [-0.68, -0.18],
-  [-0.74, -0.92],
-  [-0.18, -0.54],
-];
-
-const CAT_RIGHT_EAR: [number, number][] = [
-  [0.68, -0.18],
-  [0.74, -0.92],
-  [0.18, -0.54],
-];
-
-/**
- * Tests whether normalized coordinates `(nx, ny)` in `[-1..1] × [-1..1]` lie inside the silhouette.
- * Used both for tight object packing and for rendering the subtle silhouette backdrop.
- */
-export function insideSilhouette(shape: SilhouetteId, nx: number, ny: number): boolean {
-  switch (shape) {
-    case 'heart': {
-      const x = nx * 1.18;
-      const y = -ny * 1.18 + 0.14;
-      const a = x * x + y * y - 1;
-      return a * a * a - x * x * y * y * y <= 0;
-    }
-    case 'star':
-      return pointInPolygon(nx, ny, STAR_POLY);
-    case 'crown':
-      return pointInPolygon(nx, ny, CROWN_POLY);
-    case 'house':
-      return pointInPolygon(nx, ny, HOUSE_POLY);
-    case 'cat': {
-      // Round cat face + two pointed ears
-      const face = (nx / 0.78) ** 2 + ((ny - 0.1) / 0.72) ** 2 <= 1;
-      return face || pointInPolygon(nx, ny, CAT_LEFT_EAR) || pointInPolygon(nx, ny, CAT_RIGHT_EAR);
-    }
-    case 'rocket': {
-      // Fuselage + nose cone + left/right fins
-      const body = (nx / 0.42) ** 2 + ((ny + 0.02) / 0.88) ** 2 <= 1 && ny <= 0.62;
-      const leftFin = ny >= 0.12 && ny <= 0.78 && nx <= -0.22 && nx >= -0.85 && ny >= -nx * 0.9 - 0.05;
-      const rightFin = ny >= 0.12 && ny <= 0.78 && nx >= 0.22 && nx <= 0.85 && ny >= nx * 0.9 - 0.05;
-      return body || leftFin || rightFin;
-    }
-    case 'butterfly': {
-      const ax = Math.abs(nx);
-      const upper = ((ax - 0.48) / 0.5) ** 2 + ((ny + 0.3) / 0.48) ** 2 <= 1;
-      const lower = ((ax - 0.36) / 0.4) ** 2 + ((ny - 0.34) / 0.42) ** 2 <= 1;
-      const body = (nx / 0.14) ** 2 + (ny / 0.72) ** 2 <= 1;
-      return upper || lower || body;
-    }
-    case 'tree': {
-      const top = (nx / 0.54) ** 2 + ((ny + 0.44) / 0.44) ** 2 <= 1;
-      const left = ((nx + 0.38) / 0.46) ** 2 + ((ny + 0.05) / 0.42) ** 2 <= 1;
-      const right = ((nx - 0.38) / 0.46) ** 2 + ((ny + 0.05) / 0.42) ** 2 <= 1;
-      const trunk = Math.abs(nx) <= 0.2 && ny >= 0.18 && ny <= 0.88;
-      return top || left || right || trunk;
-    }
-    case 'whale': {
-      // Plump body + swept tail fin on the right
-      const body = ((nx + 0.16) / 0.76) ** 2 + ((ny - 0.08) / 0.56) ** 2 <= 1;
-      const tailStem = nx >= 0.35 && nx <= 0.82 && Math.abs(ny - (0.12 - (nx - 0.35) * 0.55)) <= 0.18;
-      const tailTop = ((nx - 0.76) / 0.24) ** 2 + ((ny + 0.38) / 0.28) ** 2 <= 1;
-      const tailBot = ((nx - 0.82) / 0.2) ** 2 + ((ny + 0.04) / 0.22) ** 2 <= 1;
-      return body || tailStem || tailTop || tailBot;
-    }
-    case 'owl': {
-      const body = (nx / 0.68) ** 2 + ((ny - 0.14) / 0.72) ** 2 <= 1;
-      const head = (nx / 0.58) ** 2 + ((ny + 0.38) / 0.42) ** 2 <= 1;
-      const tuftL = ((nx + 0.42) / 0.22) ** 2 + ((ny + 0.72) / 0.22) ** 2 <= 1;
-      const tuftR = ((nx - 0.42) / 0.22) ** 2 + ((ny + 0.72) / 0.22) ** 2 <= 1;
-      return body || head || tuftL || tuftR;
+  if (!above.length) return 1;
+  let free = 0;
+  let all = 0;
+  for (const ring of [0, 0.4, 0.75]) {
+    const n = ring === 0 ? 1 : ring === 0.4 ? 6 : 10;
+    for (let k = 0; k < n; k++) {
+      const a = (k / n) * Math.PI * 2;
+      const x = it.x + Math.cos(a) * it.r * ring;
+      const y = it.y + Math.sin(a) * it.r * ring;
+      all++;
+      if (above.every((o) => Math.hypot(o.x - x, o.y - y) > o.r * BODY)) free++;
     }
   }
-}
-
-/** Converts world playfield coordinates into normalized silhouette space `[-1..1]`. */
-export function worldToSilhouette(x: number, y: number): [number, number] {
-  const cx = THINGS_W / 2;
-  const cy = THINGS_H / 2;
-  const half = Math.min(THINGS_W * 0.45, THINGS_H * 0.45);
-  return [(x - cx) / half, (y - cy) / half];
+  return free / all;
 }
 
 function shuffle<T>(arr: readonly T[], rand: () => number): T[] {
@@ -304,255 +167,218 @@ function shuffle<T>(arr: readonly T[], rand: () => number): T[] {
   return out;
 }
 
-/**
- * Generates a tightly packed, non-overlapping collage strictly inside the stage's silhouette.
- * Guarantees every requested search target is placed cleanly and never hidden underneath another object.
- */
-export function generateCollage(spec: ThingsStageSpec, rand = Math.random): { items: CollageItem[]; targets: SearchTarget[] } {
-  const cx = THINGS_W / 2;
-  const cy = THINGS_H / 2;
-  const half = Math.min(THINGS_W * 0.46, THINGS_H * 0.47);
+/** Fills the whole picture and hides the things to look for: never two close together, never one of them twice too many. */
+function fillPicture(mode: ThingsMode, w: number, h: number, rand: () => number): { items: CollageItem[]; targets: SearchTarget[] } {
+  const spec = SPECS[mode];
+  const kinds = shuffle(THING_KINDS, rand);
+  const wanted = kinds.slice(0, spec.groups);
+  const fillers = kinds.slice(spec.groups);
 
-  // 1. Pack non-overlapping circles inside the silhouette (largest anchor items first, then cozy smaller fillers)
-  const slots: { x: number; y: number; r: number }[] = [];
-  const tryPlace = (r: number, attempts: number, strictEdge = true): boolean => {
-    for (let a = 0; a < attempts; a++) {
-      const nx = (rand() * 2 - 1) * 0.96;
-      const ny = (rand() * 2 - 1) * 0.96;
-      if (!insideSilhouette(spec.silhouette, nx, ny)) continue;
+  // a loose grid covers everything evenly without looking like one
+  const cols = Math.round(w / spec.spacing);
+  const rows = Math.round(h / spec.spacing);
+  const spots: { x: number; y: number }[] = [];
+  for (let row = 0; row < rows; row++)
+    for (let col = 0; col < cols; col++)
+      spots.push({
+        x: ((col + 0.5 + (row % 2 ? 0.25 : -0.25) + (rand() - 0.5) * 0.7) / cols) * w,
+        y: ((row + 0.5 + (rand() - 0.5) * 0.7) / rows) * h,
+      });
 
-      const x = cx + nx * half;
-      const y = cy + ny * half;
-
-      if (strictEdge) {
-        const edgeR = (r * 0.42) / half;
-        if (
-          !insideSilhouette(spec.silhouette, nx - edgeR, ny) ||
-          !insideSilhouette(spec.silhouette, nx + edgeR, ny) ||
-          !insideSilhouette(spec.silhouette, nx, ny - edgeR) ||
-          !insideSilhouette(spec.silhouette, nx, ny + edgeR)
-        ) {
-          continue;
-        }
-      }
-
-      let collides = false;
-      for (const s of slots) {
-        const minDist = s.r + r + 0.4;
-        if ((s.x - x) ** 2 + (s.y - y) ** 2 < minDist * minDist) {
-          collides = true;
-          break;
-        }
-      }
-      if (!collides) {
-        slots.push({ x, y, r });
-        return true;
-      }
-    }
-    return false;
-  };
-
-  for (let i = 0; i < spec.itemCount; i++) {
-    const t = i / Math.max(1, spec.itemCount - 1);
-    const targetR = spec.maxR - t * (spec.maxR - spec.minR);
-    if (!tryPlace(targetR, 65, true)) {
-      if (!tryPlace(Math.max(spec.minR * 0.88, targetR * 0.78), 55, true)) {
-        tryPlace(spec.minR * 0.82, 45, false);
-      }
-    }
+  const items: CollageItem[] = [];
+  for (const spot of shuffle(spots, rand)) {
+    // the same thing should not lie next to itself
+    let kind = fillers[Math.floor(rand() * fillers.length)];
+    for (let i = 0; i < 5 && items.some((o) => o.kind === kind && Math.hypot(o.x - spot.x, o.y - spot.y) < 24); i++)
+      kind = fillers[Math.floor(rand() * fillers.length)];
+    items.push({
+      id: items.length + 1,
+      kind,
+      ...spot,
+      r: spec.minR + rand() * (spec.maxR - spec.minR),
+      rot: (rand() - 0.5) * 1.5,
+      variant: rand() < 0.55 ? 0 : 1 + Math.floor(rand() * (THING_VARIANTS - 1)),
+      found: false,
+    });
   }
 
-  // Fallback guarantee on narrow silhouettes (e.g. Rocket or Star points): tuck extra small treasures into open gaps
-  let guard = 0;
-  while (slots.length < 24 && guard < 40) {
-    guard++;
-    tryPlace(spec.minR * 0.78, 120, false);
-  }
-
-  // 2. Pick distinct target kinds and their exact counts
-  const kindsPool = shuffle(THING_KINDS, rand);
-  const groupCount = Math.min(spec.targetGroups, Math.max(3, Math.floor(slots.length / 3)), kindsPool.length - 4);
-  const targetKinds = kindsPool.slice(0, groupCount);
-  const fillerKinds = kindsPool.slice(groupCount);
-
-  const targets: SearchTarget[] = targetKinds.map((kind, idx) => {
-    const count = spec.maxPerGroup > 1 && idx < Math.ceil(groupCount * 0.5) ? 1 + Math.floor(rand() * spec.maxPerGroup) : 1;
-    return { kind, total: count, found: 0 };
-  });
-
-  // Cap total targets if needed so fillers always outnumber targets comfortably
-  let totalTargetCount = targets.reduce((sum, tg) => sum + tg.total, 0);
-  while (totalTargetCount > Math.floor(slots.length * 0.45)) {
-    const multi = targets.find((tg) => tg.total > 1);
-    if (!multi) break;
-    multi.total -= 1;
-    totalTargetCount -= 1;
-  }
-
-  // 3. Assign kinds to shuffled slots (targets distributed evenly across the silhouette)
-  const shuffledSlots = shuffle(slots, rand);
-  const assignedKinds: ThingKind[] = [];
-  for (const tg of targets) {
-    for (let k = 0; k < tg.total; k++) assignedKinds.push(tg.kind);
-  }
-  let fi = 0;
-  while (assignedKinds.length < shuffledSlots.length) {
-    assignedKinds.push(fillerKinds[fi % fillerKinds.length]);
-    fi++;
-  }
-
-  const items: CollageItem[] = shuffledSlots.map((slot, idx) => ({
-    id: idx + 1,
-    kind: assignedKinds[idx],
-    x: slot.x,
-    y: slot.y,
-    r: slot.r,
-    rot: (rand() - 0.5) * 0.95,
-    variant: idx % 3,
-    found: false,
+  const targets: SearchTarget[] = wanted.map((kind, i) => ({
+    kind,
+    variant: rand() < 0.5 ? 0 : 1 + Math.floor(rand() * (THING_VARIANTS - 1)),
+    total: i === 0 ? spec.first : 1,
+    found: 0,
   }));
+  const chosen: CollageItem[] = [];
+  const edge = spec.maxR;
+  for (const tg of targets)
+    for (let n = 0; n < tg.total; n++) {
+      const free = items.filter((it) => !chosen.includes(it) && it.x > edge && it.x < w - edge && it.y > edge && it.y < h - edge);
+      const apart = (it: CollageItem) => Math.min(Infinity, ...chosen.map((c) => Math.hypot(c.x - it.x, c.y - it.y)));
+      // far enough from the others, else simply the one that is farthest away
+      const far = free.filter((it) => apart(it) > 24);
+      const item = far.length ? far[Math.floor(rand() * far.length)] : free.reduce((a, b) => (apart(b) > apart(a) ? b : a));
+      item.kind = tg.kind;
+      item.variant = tg.variant;
+      chosen.push(item);
+    }
 
+  // looking is only fair if there is something to see; in the third picture every second one lies underneath
+  chosen.forEach((item, i) => {
+    items.splice(items.indexOf(item), 1);
+    if (mode === 'dig' && i % 2 === 0) {
+      items.unshift(item);
+      const cover = items
+        .filter((o) => o !== item && !chosen.includes(o))
+        .sort((a, b) => Math.hypot(a.x - item.x, a.y - item.y) - Math.hypot(b.x - item.x, b.y - item.y));
+      // one thing right on top, so that it is really hidden
+      if (visibleShare(items, 0) >= SEEN) {
+        cover[0].x = item.x + (rand() - 0.5) * 1.5;
+        cover[0].y = item.y + (rand() - 0.5) * 1.5;
+        cover[0].r = Math.max(cover[0].r, item.r * 1.1);
+      }
+      return;
+    }
+    let at = Math.floor(rand() * items.length);
+    items.splice(at, 0, item);
+    while (visibleShare(items, at) < CLEAR) {
+      items.splice(at, 1);
+      at = Math.min(items.length, at + 12);
+      items.splice(at, 0, item);
+    }
+  });
   return { items, targets };
 }
 
-export function newThingsGame(stage = 1, rand = Math.random, first = 0): ThingsGame {
-  const spec = thingsStageSpec(stage, first);
-  const { items, targets } = generateCollage(spec, rand);
-  const stageGoal = targets.reduce((sum, tg) => sum + tg.total, 0);
+function openPicture(stage: number, w: number, h: number, rand: () => number) {
+  const mode = THINGS_MODES[(stage - 1) % THINGS_MODES.length];
+  const { items, targets } = fillPicture(mode, w, h, rand);
   return {
-    stage: spec.stage,
-    silhouette: spec.silhouette,
+    stage,
+    mode,
     items,
     targets,
-    visibleSlots: 4,
-    score: 0,
-    combo: 0,
-    bestCombo: 0,
-    totalFound: 0,
     stageFound: 0,
-    stageGoal,
-    hintsUsed: 0,
+    stageGoal: targets.reduce((sum, tg) => sum + tg.total, 0),
     hintItemId: null,
     stageComplete: false,
-    first,
   };
 }
 
-/** Advances seamlessly to the next silhouette while preserving cumulative score & combo. */
+export function newThingsGame(aspect = 10 / 7, rand = Math.random, stage = 1): ThingsGame {
+  const { w, h } = thingsWorld(aspect);
+  return { w, h, score: 0, combo: 0, bestCombo: 0, totalFound: 0, hintsUsed: 0, ...openPicture(stage, w, h, rand) };
+}
+
+/** The next picture of the round; score and combo go on. */
 export function advanceThingsStage(prev: ThingsGame, rand = Math.random): ThingsGame {
-  const nextStage = prev.stage + 1;
-  const spec = thingsStageSpec(nextStage, prev.first);
-  const { items, targets } = generateCollage(spec, rand);
-  const stageGoal = targets.reduce((sum, tg) => sum + tg.total, 0);
-  return {
-    ...prev,
-    stage: spec.stage,
-    silhouette: spec.silhouette,
-    items,
-    targets,
-    stageFound: 0,
-    stageGoal,
-    hintItemId: null,
-    stageComplete: false,
-  };
+  return { ...prev, ...openPicture(prev.stage + 1, prev.w, prev.h, rand) };
 }
 
-/** Returns the active target entries currently displayed in the search bar (first N incomplete targets). */
+/** What is being looked for right now. */
 export function visibleTargets(g: ThingsGame): SearchTarget[] {
-  return g.targets.filter((tg) => tg.found < tg.total).slice(0, g.visibleSlots);
-}
-
-/** Finds the closest unfound item under world coordinates `(x, y)` with a friendly touch radius. */
-export function findThingAt(g: ThingsGame, x: number, y: number): CollageItem | null {
-  let best: CollageItem | null = null;
-  let bestDist = Infinity;
-  for (const item of g.items) {
-    if (item.found) continue;
-    const hitR = Math.max(item.r * 1.18, 5.2);
-    const d = Math.hypot(item.x - x, item.y - y);
-    if (d <= hitR && d < bestDist) {
-      bestDist = d;
-      best = item;
-    }
-  }
-  return best;
+  return g.targets.filter((tg) => tg.found < tg.total).slice(0, VISIBLE_SLOTS);
 }
 
 /** A tap at world coordinates, `seconds` after the last find (or the start of the picture). */
 export function tapThing(prev: ThingsGame, x: number, y: number, seconds = Infinity): ThingsTapResult {
   if (prev.stageComplete) return { kind: 'miss', game: prev, x, y };
-
-  const activeKinds = new Set(visibleTargets(prev).map((tg) => tg.kind));
-
-  // Prefer an exact/close active target if two objects sit near the tap point
+  const active = new Set(visibleTargets(prev).map((tg) => tg.kind));
   let chosen: CollageItem | null = null;
-  let bestTargetDist = Infinity;
-  for (const item of prev.items) {
-    if (item.found || !activeKinds.has(item.kind)) continue;
-    const hitR = Math.max(item.r * 1.24, 5.8);
+  let best = Infinity;
+  prev.items.forEach((item, i) => {
+    if (item.found || !active.has(item.kind)) return;
     const d = Math.hypot(item.x - x, item.y - y);
-    if (d <= hitR && d < bestTargetDist) {
-      bestTargetDist = d;
+    if (d < best && d <= Math.max(item.r * 1.15, 5.6) && visibleShare(prev.items, i) >= SEEN) {
+      best = d;
       chosen = item;
     }
-  }
+  });
+  const hit = chosen as CollageItem | null;
+  if (!hit) return { kind: 'miss', game: { ...prev, combo: 0, score: Math.max(0, prev.score - MISS_COST) }, x, y };
 
-  if (!chosen) {
-    return {
-      kind: 'miss',
-      game: { ...prev, combo: 0, score: Math.max(0, prev.score - MISS_COST) },
-      x,
-      y,
-    };
-  }
-
-  const nextCombo = prev.combo + 1;
-  const bestCombo = Math.max(prev.bestCombo, nextCombo);
-  const points = 100 + Math.min(8, nextCombo - 1) * 25 + quickBonus(seconds);
-
-  const items = prev.items.map((it) => (it.id === chosen.id ? { ...it, found: true } : it));
-  const targets = prev.targets.map((tg) => (tg.kind === chosen.kind ? { ...tg, found: tg.found + 1 } : tg));
+  const combo = prev.combo + 1;
+  const points = 100 + Math.min(8, combo - 1) * 25 + quickBonus(seconds);
   const stageFound = prev.stageFound + 1;
   const stageComplete = stageFound >= prev.stageGoal;
   const stageBonus = stageComplete ? 250 * prev.stage : 0;
-
   return {
     kind: 'found',
-    item: chosen,
+    item: hit,
     points,
     stageComplete,
     stageBonus,
     game: {
       ...prev,
-      items,
-      targets,
+      items: prev.items.map((it) => (it.id === hit.id ? { ...it, found: true } : it)),
+      targets: prev.targets.map((tg) => (tg.kind === hit.kind ? { ...tg, found: tg.found + 1 } : tg)),
       score: prev.score + points + stageBonus,
-      combo: nextCombo,
-      bestCombo,
+      combo,
+      bestCombo: Math.max(prev.bestCombo, combo),
       totalFound: prev.totalFound + 1,
       stageFound,
-      hintItemId: prev.hintItemId === chosen.id ? null : prev.hintItemId,
+      hintItemId: prev.hintItemId === hit.id ? null : prev.hintItemId,
       stageComplete,
     },
   };
 }
 
-/** Highlights one currently sought, unfound item to help the player without frustration. */
+/** Shows one of the things looked for. */
 export function requestHint(prev: ThingsGame): { game: ThingsGame; item: CollageItem | null } {
-  if (prev.stageComplete) return { game: prev, item: null };
-  const active = visibleTargets(prev);
-  if (active.length === 0) return { game: prev, item: null };
-  const targetKind = active[0].kind;
-  const candidate = prev.items.find((it) => !it.found && it.kind === targetKind) ?? null;
-  if (!candidate) return { game: prev, item: null };
+  const wanted = prev.stageComplete ? undefined : visibleTargets(prev)[0];
+  const item = wanted && prev.items.find((it) => !it.found && it.kind === wanted.kind);
+  if (!item) return { game: prev, item: null };
   return {
-    item: candidate,
+    item,
     game: {
       ...prev,
       combo: 0,
       score: Math.max(0, prev.score - THINGS_HINT_COST),
       hintsUsed: prev.hintsUsed + 1,
-      hintItemId: candidate.id,
+      hintItemId: item.id,
     },
   };
+}
+
+/** size of the hand that rummages */
+export const HAND = 13;
+
+/** The same with a tap: everything around the spot is nudged outwards. */
+export function nudge(prev: ThingsGame, x: number, y: number): ThingsGame {
+  let g = prev;
+  for (let i = 0; i < 12; i++) {
+    const a = (i / 6) * Math.PI * 2;
+    g = rummage(g, x, y, Math.cos(a) * 1.4, Math.sin(a) * 1.4);
+  }
+  return g;
+}
+
+/**
+ * A finger moves by (dx, dy) and shoves aside what lies there. What is on top gives way at once, what is
+ * underneath hardly moves – so digging uncovers it. Nothing leaves the picture.
+ */
+export function rummage(prev: ThingsGame, x: number, y: number, dx: number, dy: number): ThingsGame {
+  if (prev.mode !== 'dig' || prev.stageComplete) return prev;
+  const step = Math.min(6, Math.hypot(dx, dy));
+  if (step < 0.01) return prev;
+  const n = prev.items.length;
+  const items = prev.items.map((it, i) => {
+    if (it.found) return it;
+    const ox = it.x - x;
+    const oy = it.y - y;
+    const d = Math.hypot(ox, oy);
+    if (d >= HAND) return it;
+    const depth = i / n;
+    const push = step * 0.95 * Math.sqrt(1 - d / HAND) * (0.04 + 0.96 * depth * depth);
+    // away from the finger, and a little along with it
+    const len = Math.hypot(dx, dy);
+    const nx = (d > 0.01 ? ox / d : -dy / len) + (dx / len) * 0.45;
+    const ny = (d > 0.01 ? oy / d : dx / len) + (dy / len) * 0.45;
+    return {
+      ...it,
+      x: Math.max(it.r * 0.6, Math.min(prev.w - it.r * 0.6, it.x + nx * push)),
+      y: Math.max(it.r * 0.6, Math.min(prev.h - it.r * 0.6, it.y + ny * push)),
+      rot: it.rot + ((ox * dy - oy * dx) / (HAND * len)) * push * 0.05,
+    };
+  });
+  return { ...prev, items };
 }

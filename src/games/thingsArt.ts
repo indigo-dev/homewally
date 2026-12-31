@@ -1,4 +1,4 @@
-import { THINGS_H, THINGS_W, insideSilhouette, type SilhouetteId, type ThingKind } from './logic/things';
+import type { ThingKind } from './logic/things';
 
 export interface ThingPalette {
   stroke: string;
@@ -789,35 +789,327 @@ export function drawThing(ctx: CanvasRenderingContext2D, kind: ThingKind, r: num
       ctx.stroke();
       break;
     }
+
+    case 'sock': {
+      ctx.fillStyle = '#f97316';
+      ctx.beginPath();
+      ctx.moveTo(-3.4, -7.6);
+      ctx.lineTo(3.2, -7.6);
+      ctx.lineTo(3.2, 0.6);
+      ctx.quadraticCurveTo(7.8, 2.2, 7.6, 5);
+      ctx.quadraticCurveTo(7.2, 7.6, 3.6, 7.6);
+      ctx.lineTo(-0.8, 7.4);
+      ctx.quadraticCurveTo(-3.8, 6.8, -3.4, 2.6);
+      ctx.closePath();
+      ctx.fill();
+      ctx.stroke();
+      ctx.strokeStyle = 'rgba(255,255,255,0.85)';
+      ctx.lineWidth = 1.5;
+      ctx.beginPath();
+      ctx.moveTo(-2.6, -4.6);
+      ctx.lineTo(2.5, -4.6);
+      ctx.moveTo(-2.6, -1.6);
+      ctx.lineTo(2.5, -1.6);
+      ctx.stroke();
+      break;
+    }
+
+    case 'cactus': {
+      ctx.fillStyle = '#22c55e';
+      ctx.beginPath();
+      ctx.roundRect(-7, -3.4, 3, 5.4, 1.5);
+      ctx.roundRect(4, -5.2, 3, 6, 1.5);
+      ctx.rect(-5, 0, 10, 2.2);
+      ctx.fill();
+      ctx.stroke();
+      ctx.beginPath();
+      ctx.roundRect(-2.6, -8.4, 5.2, 13, 2.6);
+      ctx.fill();
+      ctx.stroke();
+      ctx.fillStyle = '#c2410c';
+      ctx.beginPath();
+      ctx.moveTo(-4.4, 3.4);
+      ctx.lineTo(4.4, 3.4);
+      ctx.lineTo(3.2, 8.4);
+      ctx.lineTo(-3.2, 8.4);
+      ctx.closePath();
+      ctx.fill();
+      ctx.stroke();
+      ctx.strokeStyle = 'rgba(255,255,255,0.8)';
+      ctx.lineWidth = 0.8;
+      ctx.beginPath();
+      for (const y of [-5.6, -2.8, 0]) {
+        ctx.moveTo(-0.9, y);
+        ctx.lineTo(-0.9, y + 1);
+        ctx.moveTo(1, y + 1.2);
+        ctx.lineTo(1, y + 2.2);
+      }
+      ctx.stroke();
+      break;
+    }
+
+    case 'ghost': {
+      ctx.fillStyle = '#ede9fe';
+      ctx.beginPath();
+      ctx.moveTo(-6, 7.4);
+      ctx.lineTo(-6, -1.6);
+      ctx.arc(0, -1.6, 6, Math.PI, 0);
+      ctx.lineTo(6, 7.4);
+      ctx.quadraticCurveTo(4.5, 4.6, 3, 7.2);
+      ctx.quadraticCurveTo(1.5, 4.6, 0, 7.2);
+      ctx.quadraticCurveTo(-1.5, 4.6, -3, 7.2);
+      ctx.quadraticCurveTo(-4.5, 4.6, -6, 7.4);
+      ctx.fill();
+      ctx.stroke();
+      ctx.fillStyle = pal.stroke;
+      ctx.beginPath();
+      ctx.arc(-2.1, -1.8, 1.05, 0, Math.PI * 2);
+      ctx.arc(2.1, -1.8, 1.05, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.beginPath();
+      ctx.ellipse(0, 1.3, 1, 1.4, 0, 0, Math.PI * 2);
+      ctx.fill();
+      break;
+    }
+
+    case 'cheese': {
+      ctx.fillStyle = '#fde047';
+      ctx.beginPath();
+      ctx.moveTo(-8, 1);
+      ctx.lineTo(3.6, -6);
+      ctx.quadraticCurveTo(7.6, -4, 8, 1);
+      ctx.closePath();
+      ctx.fill();
+      ctx.stroke();
+      ctx.fillStyle = '#facc15';
+      ctx.beginPath();
+      ctx.rect(-8, 1, 16, 5.8);
+      ctx.fill();
+      ctx.stroke();
+      ctx.fillStyle = '#ca8a04';
+      for (const [cx, cy, cr] of [
+        [-4.4, 4, 1.3],
+        [0.8, 3.2, 1],
+        [4.8, 4.6, 1.4],
+        [2.6, -2.4, 1.1],
+      ]) {
+        ctx.beginPath();
+        ctx.arc(cx, cy, cr, 0, Math.PI * 2);
+        ctx.fill();
+      }
+      break;
+    }
+
+    case 'die': {
+      ctx.fillStyle = '#ef4444';
+      ctx.beginPath();
+      ctx.roundRect(-6.4, -6.4, 12.8, 12.8, 2.8);
+      ctx.fill();
+      ctx.stroke();
+      ctx.fillStyle = '#ffffff';
+      for (const [dx, dy] of [
+        [-3.2, -3.2],
+        [3.2, -3.2],
+        [0, 0],
+        [-3.2, 3.2],
+        [3.2, 3.2],
+      ]) {
+        ctx.beginPath();
+        ctx.arc(dx, dy, 1.25, 0, Math.PI * 2);
+        ctx.fill();
+      }
+      break;
+    }
+
+    case 'bell': {
+      ctx.fillStyle = '#ca8a04';
+      ctx.beginPath();
+      ctx.arc(0, 6.2, 1.9, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.stroke();
+      ctx.fillStyle = '#fbbf24';
+      ctx.beginPath();
+      ctx.moveTo(-7.4, 5);
+      ctx.quadraticCurveTo(-4.8, 2.6, -4.8, -1.6);
+      ctx.bezierCurveTo(-4.8, -9, 4.8, -9, 4.8, -1.6);
+      ctx.quadraticCurveTo(4.8, 2.6, 7.4, 5);
+      ctx.closePath();
+      ctx.fill();
+      ctx.stroke();
+      ctx.beginPath();
+      ctx.arc(0, -8, 1.2, 0, Math.PI * 2);
+      ctx.stroke();
+      ctx.fillStyle = 'rgba(255,255,255,0.5)';
+      ctx.beginPath();
+      ctx.ellipse(-2.2, -2.4, 0.9, 2.6, 0.15, 0, Math.PI * 2);
+      ctx.fill();
+      break;
+    }
+
+    case 'snail': {
+      ctx.fillStyle = '#fcd9a8';
+      ctx.beginPath();
+      ctx.moveTo(-8.6, 6.4);
+      ctx.lineTo(6.2, 6.4);
+      ctx.quadraticCurveTo(8.8, 6, 8.2, 2);
+      ctx.lineTo(8, -2);
+      ctx.lineTo(5, -2);
+      ctx.quadraticCurveTo(5.4, 3, 2, 3.6);
+      ctx.closePath();
+      ctx.fill();
+      ctx.stroke();
+      ctx.beginPath();
+      ctx.moveTo(5.8, -2);
+      ctx.lineTo(4.9, -5.4);
+      ctx.moveTo(7.6, -2);
+      ctx.lineTo(8.4, -5.2);
+      ctx.stroke();
+      ctx.fillStyle = '#a855f7';
+      ctx.beginPath();
+      ctx.arc(-1.4, 0, 5.4, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.stroke();
+      ctx.beginPath();
+      ctx.arc(-1.4, 0.2, 3, 0.4, Math.PI * 1.75);
+      ctx.stroke();
+      ctx.beginPath();
+      ctx.arc(-1.2, 0.2, 1, 0, Math.PI * 1.4);
+      ctx.stroke();
+      break;
+    }
+
+    case 'gift': {
+      ctx.fillStyle = '#38bdf8';
+      ctx.beginPath();
+      ctx.rect(-6.2, -1.6, 12.4, 9);
+      ctx.fill();
+      ctx.stroke();
+      ctx.beginPath();
+      ctx.roundRect(-7.4, -4.6, 14.8, 3.6, 0.8);
+      ctx.fill();
+      ctx.stroke();
+      ctx.fillStyle = '#f43f5e';
+      ctx.beginPath();
+      ctx.rect(-1.4, -4.6, 2.8, 12);
+      ctx.fill();
+      ctx.stroke();
+      ctx.beginPath();
+      ctx.ellipse(-2.7, -6.4, 2.8, 1.5, 0.5, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.stroke();
+      ctx.beginPath();
+      ctx.ellipse(2.7, -6.4, 2.8, 1.5, -0.5, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.stroke();
+      break;
+    }
+
+    case 'bulb': {
+      ctx.fillStyle = '#fef08a';
+      ctx.beginPath();
+      ctx.moveTo(-2.6, 3.4);
+      ctx.quadraticCurveTo(-2.8, 1.4, -4.6, -0.4);
+      ctx.arc(0, -3, 5.4, Math.PI * 0.84, Math.PI * 0.16);
+      ctx.quadraticCurveTo(2.8, 1.4, 2.6, 3.4);
+      ctx.closePath();
+      ctx.fill();
+      ctx.stroke();
+      ctx.strokeStyle = '#d97706';
+      ctx.lineWidth = 0.9;
+      ctx.beginPath();
+      ctx.moveTo(-1.6, 3);
+      ctx.lineTo(-2, -2.4);
+      ctx.lineTo(0, -0.8);
+      ctx.lineTo(2, -2.4);
+      ctx.lineTo(1.6, 3);
+      ctx.stroke();
+      ctx.strokeStyle = pal.stroke;
+      ctx.fillStyle = '#94a3b8';
+      ctx.beginPath();
+      ctx.roundRect(-2.7, 3.4, 5.4, 4.6, 1.2);
+      ctx.fill();
+      ctx.stroke();
+      ctx.beginPath();
+      ctx.moveTo(-2.6, 5.6);
+      ctx.lineTo(2.6, 5.2);
+      ctx.stroke();
+      break;
+    }
+
+    case 'cherry': {
+      ctx.strokeStyle = '#15803d';
+      ctx.lineWidth = 1.3;
+      ctx.beginPath();
+      ctx.moveTo(-3.6, 2);
+      ctx.quadraticCurveTo(-2.4, -4, 2.2, -7.4);
+      ctx.quadraticCurveTo(3.4, -2.6, 3.8, 3);
+      ctx.stroke();
+      ctx.strokeStyle = pal.stroke;
+      ctx.lineWidth = 1.05;
+      ctx.fillStyle = '#4ade80';
+      ctx.beginPath();
+      ctx.ellipse(5, -6.6, 3, 1.5, 0.3, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.stroke();
+      ctx.fillStyle = '#dc2626';
+      ctx.beginPath();
+      ctx.arc(-3.8, 4.2, 3.7, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.stroke();
+      ctx.beginPath();
+      ctx.arc(3.9, 5, 3.7, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.stroke();
+      ctx.fillStyle = 'rgba(255,255,255,0.6)';
+      ctx.beginPath();
+      ctx.arc(-5, 3, 0.9, 0, Math.PI * 2);
+      ctx.arc(2.7, 3.8, 0.9, 0, Math.PI * 2);
+      ctx.fill();
+      break;
+    }
   }
 
   ctx.restore();
 }
 
-/**
- * Renders a soft silhouette backdrop shadow on the canvas so the player immediately sees the
- * iconic big picture formed by the tiny packed objects.
- */
-export function drawSilhouetteBackdrop(ctx: CanvasRenderingContext2D, shape: SilhouetteId, fill: string) {
-  const cx = THINGS_W / 2;
-  const cy = THINGS_H / 2;
-  const half = Math.min(THINGS_W * 0.46, THINGS_H * 0.47);
-  const step = 2.6;
-  ctx.save();
-  ctx.fillStyle = fill;
-  for (let y = cy - half; y <= cy + half; y += step) {
-    const ny = (y - cy) / half;
-    let startX: number | null = null;
-    for (let x = cx - half; x <= cx + half + step; x += step) {
-      const nx = (x - cx) / half;
-      const inside = x <= cx + half && insideSilhouette(shape, nx, ny);
-      if (inside && startX === null) {
-        startX = x;
-      } else if (!inside && startX !== null) {
-        ctx.fillRect(startX, y - step * 0.55, x - startX, step * 1.15);
-        startX = null;
-      }
-    }
+const SHIFT = [0, 130, 245];
+
+/** Turns the colours of a drawn thing round the colour wheel; outlines, white and grey stay as they are. */
+function shiftHue(ctx: CanvasRenderingContext2D, size: number, degrees: number) {
+  const img = ctx.getImageData(0, 0, size, size);
+  const d = img.data;
+  const a = (degrees * Math.PI) / 180;
+  const c = Math.cos(a);
+  const k = (1 - c) / 3;
+  const q = Math.sqrt(1 / 3) * Math.sin(a);
+  for (let i = 0; i < d.length; i += 4) {
+    if (!d[i + 3]) continue;
+    const [r, g, b] = [d[i], d[i + 1], d[i + 2]];
+    d[i] = r * (c + k) + g * (k - q) + b * (k + q);
+    d[i + 1] = r * (k + q) + g * (c + k) + b * (k - q);
+    d[i + 2] = r * (k - q) + g * (k + q) + b * (c + k);
   }
-  ctx.restore();
+  ctx.putImageData(img, 0, 0);
+}
+
+/** A thing as a finished little picture, `size` pixels wide; it fills 20/24 of it, the rest is room for its shadow. */
+export function thingSprite(kind: ThingKind, variant: number, size: number, pal: ThingPalette): HTMLCanvasElement {
+  const draw = document.createElement('canvas');
+  draw.width = draw.height = size;
+  const ctx = draw.getContext('2d', { willReadFrequently: true });
+  if (!ctx) return draw;
+  ctx.translate(size / 2, size / 2);
+  drawThing(ctx, kind, size / 2.4, pal);
+  ctx.setTransform(1, 0, 0, 1, 0, 0);
+  if (SHIFT[variant]) shiftHue(ctx, size, SHIFT[variant]);
+  const out = document.createElement('canvas');
+  out.width = out.height = size;
+  const o = out.getContext('2d');
+  if (!o) return draw;
+  o.shadowColor = pal.shadow;
+  o.shadowBlur = size * 0.045;
+  o.shadowOffsetY = size * 0.025;
+  o.drawImage(draw, 0, 0);
+  draw.width = draw.height = 0;
+  return out;
 }

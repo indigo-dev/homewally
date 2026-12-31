@@ -397,10 +397,8 @@
   }
   .waste-check + .waste-more {
     width: 46px;
-    font-size: 0.85rem;
-    padding: 0 12px;
     min-width: 46px;
-    letter-spacing: 1px;
+    padding: 0;
   }
   .waste-controls {
     flex: none;

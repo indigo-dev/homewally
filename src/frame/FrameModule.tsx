@@ -21,6 +21,7 @@ import { playSound } from '../lib/sounds';
 import { standbySky } from '../lib/standbySky';
 import { capabilities } from '../native/platform';
 import { pickAndroidPhotos } from '../native/photoFolder';
+import { MoreDots } from '../components/Icon';
 import { t } from '../i18n';
 import { Clock } from './Clocks';
 import { FilmStrip, PhotoThumb } from './FilmStrip';
@@ -155,7 +156,7 @@ export function FrameModule({ onStart }: { onStart: (startId?: string) => void }
                   aria-label={t('frame.photoOptionsTitle')}
                   onClick={() => setMenuPhotoId(shown)}
                 >
-                  ⋯
+                  <MoreDots />
                 </button>
               )}
             </FrameStage>

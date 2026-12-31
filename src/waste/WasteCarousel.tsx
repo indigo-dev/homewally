@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useRef, useState, type PointerEvent } from 'react';
 import { Avatar } from '../components/Avatar';
+import { MoreDots } from '../components/Icon';
 import { t } from '../i18n';
 import { fmt } from '../lib/dates';
 import { haptic } from '../lib/haptics';
@@ -178,7 +179,7 @@ function DayBins({ day, today, current, assign, toggle, shift }: Actions & { day
                 aria-label={t('waste.shift') + ' · ' + bin.name}
                 title={t('waste.shift')}
               >
-                {canToggle ? '•••' : t('waste.shift')}
+                {canToggle ? <MoreDots /> : t('waste.shift')}
               </button>
             </div>
           </div>

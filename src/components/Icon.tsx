@@ -372,6 +372,15 @@ export function GlyphIcon({ glyph, name }: { glyph: string; name: IconName }) {
   );
 }
 
+/** Three dots for "more": always drawn, because the text character sits off centre in most fonts. */
+export function MoreDots() {
+  return (
+    <svg className="more-dots" viewBox="0 0 24 24" aria-hidden>
+      {PATHS.wappMore}
+    </svg>
+  );
+}
+
 /** Minimal inline house mark shown on events from the local family calendar. */
 export function LocalMark({ title }: { title?: string }) {
   return (

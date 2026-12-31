@@ -47,7 +47,7 @@ import { remindersStore, reminderRows, scopedReminders } from '../lib/reminders'
 import { hasNoParticipants, useMiniApps } from '../modules/miniAppsStore';
 import { WIDGET_OWNER_MODULE, isAnyModuleEnabled, toMiniAppModuleId } from '../modules/registry';
 import { PageTabs, type PageTabsHandle } from './PageTabs';
-import { GlyphIcon } from '../components/Icon';
+import { MoreDots } from '../components/Icon';
 import { PageEditor } from './PageEditor';
 import { usePersisted } from '../lib/persisted';
 import { setActivePlace, useWeatherSettings } from '../lib/weather';
@@ -1170,7 +1170,7 @@ export function Dashboard({ reloadKey, editing, onEditing, openModule, startFram
               aria-haspopup="dialog"
               onClick={() => setManagePages(true)}
             >
-              <GlyphIcon name="wappMore" glyph="•••" />
+              <MoreDots />
             </button>
             <button className="btn" onClick={() => setGallery(true)}>
               {t('dashboard.addWidget')}

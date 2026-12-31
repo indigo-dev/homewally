@@ -296,6 +296,15 @@
     display: inline-grid;
     place-items: center;
   }
+  .more-dots {
+    display: block;
+    width: 22px;
+    height: 22px;
+    margin: auto;
+    fill: none;
+    stroke: currentColor;
+    stroke-linecap: round;
+  }
   .icon-btn.spin {
     animation: spin 1s linear infinite;
   }

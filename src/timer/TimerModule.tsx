@@ -1,6 +1,7 @@
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { ConfirmDialog } from '../components/ConfirmDialog';
 import { ModuleHeader } from '../components/Header';
+import { MoreDots } from '../components/Icon';
 import { OverlayToast } from '../components/OverlayToast';
 import { ViewTabs } from '../components/ViewTabs';
 import { t, useLanguage } from '../i18n';
@@ -292,7 +293,7 @@ export function TimerModule({ onSettings }: { onSettings: () => void }) {
                       aria-label={t('timer.ownEditNamed', { label: q.label })}
                       onClick={() => setEditing(q.favorite!)}
                     >
-                      ⋯
+                      <MoreDots />
                     </button>
                   </div>
                 ) : (

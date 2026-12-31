@@ -1,6 +1,6 @@
 import { useId, useLayoutEffect, useRef, useState, type ReactNode } from 'react';
 import { t } from '../i18n';
-import { GlyphIcon } from './Icon';
+import { MoreDots } from './Icon';
 import { menuInset } from './frameLayout';
 
 /** Keep the original action buttons mounted, including their handlers and confirmation flows. */
@@ -86,7 +86,7 @@ export function ToolbarExtras({ children, forceMenu = false }: { children: React
           aria-controls={id}
           onClick={() => setOpen(!open)}
         >
-          <GlyphIcon name="wappMore" glyph="…" />
+          <MoreDots />
         </button>
       )}
       <div

@@ -6,7 +6,16 @@ import { SKY_STEPS, newHopperGame, skyAt, stepHopper, yOfHeight } from './logic/
 import { LEVELS, laySolvable, neighbours, open, openAround, unsolved, waveFrom, type Field } from './logic/mines';
 import { COURSES, millBlades, newGolfMatch, pullAt, pullPuttShot, stepMinigolf, type GolfMatch } from './logic/minigolf';
 import { newDuel, rallyHeat, step, type Duel } from './logic/paddle';
-import { buildMission, hasLaneBall, hasWaitingBall, launchPlunger, newPinballGame, pullPlunger, stepPinball } from './logic/pinball';
+import {
+  buildMission,
+  hasLaneBall,
+  hasWaitingBall,
+  launchPlunger,
+  newPinballGame,
+  pullPlunger,
+  stepPinball,
+  type PinballGame,
+} from './logic/pinball';
 import { BALL_R, CUE_SPOT, aimPath, rollSpot, type PoolBall } from './logic/pool';
 import { driftWind } from './logic/rockets';
 import { MISS_COST, newThingsGame, quickBonus, tapThing, visibleTargets } from './logic/things';
@@ -308,9 +317,9 @@ describe('finding and pairing', () => {
   it('pays quick finds and charges wild tapping, never below zero', () => {
     expect(quickBonus(0)).toBeGreaterThan(quickBonus(3));
     expect(quickBonus(999)).toBe(0);
-    const g = newThingsGame(1, seeded(3));
-    expect(tapThing(g, 1, 1).game.score).toBe(0);
-    expect(tapThing({ ...g, score: 100 }, 1, 1).game.score).toBe(100 - MISS_COST);
+    const g = newThingsGame(1.4, seeded(3));
+    expect(tapThing(g, -9, -9).game.score).toBe(0);
+    expect(tapThing({ ...g, score: 100 }, -9, -9).game.score).toBe(100 - MISS_COST);
     const item = g.items.find((it) => it.kind === visibleTargets(g)[0].kind)!;
     expect(tapThing(g, item.x, item.y, 0).game.score).toBeGreaterThan(tapThing(g, item.x, item.y).game.score);
   });
@@ -323,5 +332,33 @@ describe('finding and pairing', () => {
     const freed = freedBy(before, a, b);
     expect(freed.length).toBeGreaterThan(0);
     for (const i of LAYOUT.keys()) if (after.has(i)) expect(freed.includes(i)).toBe(isFree(i, after) && !isFree(i, before));
+  });
+});
+
+describe('pinball lanes', () => {
+  it('leaves no passage above the flippers where a ball gets stuck', () => {
+    const stuck: string[] = [];
+    for (let i = 0; i < 160; i++) {
+      const rand = seeded(1000 + i * 17);
+      const left = i % 2 === 0;
+      const x = left ? 4.5 + rand() * 40 : 46 + rand() * 40;
+      let g: PinballGame = {
+        ...newPinballGame(),
+        ballSaver: 0,
+        balls: [{ id: 1, x, y: (i % 4 < 2 ? 92 : 50) + rand() * 6, vx: (rand() - 0.5) * 80, vy: rand() * 60, inLane: false, trail: [] }],
+      };
+      let mark = { x: 0, y: 0, t: 0 };
+      for (let t = 0; t < 12; t += 0.016) {
+        g = stepPinball(g, 0.016, { left: false, right: false }, rand).game;
+        const b = g.balls[0];
+        if (!b || b.inLane) break;
+        if (Math.hypot(b.x - mark.x, b.y - mark.y) > 1.2) mark = { x: b.x, y: b.y, t };
+        else if (t - mark.t > 1.2) {
+          stuck.push(`${b.x.toFixed(1)}/${b.y.toFixed(1)}`);
+          break;
+        }
+      }
+    }
+    expect(stuck).toEqual([]);
   });
 });
