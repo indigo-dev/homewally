@@ -1,13 +1,26 @@
 import { useRound } from './round';
+import { useLiveScore } from './live';
 import { RoundButton } from './RoundButton';
 import { useCallback, useEffect, useRef, useState, type PointerEvent as RPointerEvent } from 'react';
 import { t } from '../i18n';
 import { useSize } from '../lib/hooks';
 import { playSound } from '../lib/sounds';
 import { haptic } from '../lib/haptics';
-import { HERO_R, HOPPER_H, HOPPER_W, PLAT_H, newHopperGame, stepHopper, type HopperEvent, type HopperGame } from './logic/hopper';
+import {
+  HERO_R,
+  HOPPER_H,
+  HOPPER_W,
+  PLAT_H,
+  newHopperGame,
+  skyAt,
+  stepHopper,
+  yOfHeight,
+  type HopperEvent,
+  type HopperGame,
+} from './logic/hopper';
 import { HOPPER_THEMES, submitResult, updateGamesThemes, useGamesThemes, useRecords, type HopperTheme } from './store';
 import { GameStart, GameThemePicker, Result } from './shared';
+import { drawFlag, useFlags } from './flags';
 import { canvasScale, releaseCanvas } from './canvas';
 
 const HOPPER_THEME_SWATCHES: Record<HopperTheme, [string, string]> = {
@@ -36,6 +49,130 @@ interface HopperVisual {
   cloud: string;
   notebook?: boolean;
   starsBg?: boolean;
+}
+
+/** the four skies above the first one, each [top, bottom] */
+const HIGH_SKIES: Record<HopperTheme, [string, string][]> = {
+  meadow: [
+    ['#2f80d8', '#bfe3fb'],
+    ['#4a3a8f', '#f6a77c'],
+    ['#101a44', '#43458c'],
+    ['#04060f', '#141b3d'],
+  ],
+  notebook: [
+    ['#e8f1fb', '#fdf8d8'],
+    ['#f3dccd', '#e6e4f4'],
+    ['#33415f', '#5b6b8c'],
+    ['#171c2b', '#28324a'],
+  ],
+  space: [
+    ['#0a1233', '#2a1f63'],
+    ['#1a0b38', '#4b1f6b'],
+    ['#07202e', '#14535c'],
+    ['#020308', '#0d1024'],
+  ],
+  candy: [
+    ['#c4b5fd', '#fbcfe8'],
+    ['#8b5cf6', '#fda4af'],
+    ['#4c1d95', '#a5469a'],
+    ['#1e0b3a', '#4a1d63'],
+  ],
+};
+/** from this sky on it is dark: stars come out, the clouds stay below */
+const DARK_FROM = 3;
+
+const mixHex = (a: string, b: string, t: number) => {
+  const at = (c: string, i: number) => parseInt(c.slice(i, i + 2), 16);
+  return `rgb(${[1, 3, 5].map((i) => Math.round(at(a, i) + (at(b, i) - at(a, i)) * t)).join(' ')})`;
+};
+
+/** What drifts by at a certain height: [height, across, picture]. The sock has been missing for years. */
+const SIGHTS: [number, number, 'balloon' | 'kite' | 'moon' | 'satellite' | 'sock' | 'planet'][] = [
+  [260, 22, 'kite'],
+  [620, 74, 'balloon'],
+  [1050, 26, 'balloon'],
+  [1650, 72, 'moon'],
+  [2150, 24, 'satellite'],
+  [2650, 70, 'sock'],
+  [3300, 28, 'planet'],
+];
+
+function drawSight(ctx: CanvasRenderingContext2D, kind: (typeof SIGHTS)[number][2], time: number) {
+  const fill = (color: string, path: () => void) => {
+    ctx.fillStyle = color;
+    ctx.beginPath();
+    path();
+    ctx.fill();
+  };
+  if (kind === 'kite') {
+    ctx.rotate(0.35 + Math.sin(time * 1.3) * 0.12);
+    fill('#f97316', () => {
+      ctx.moveTo(0, -8);
+      ctx.lineTo(5.5, 0);
+      ctx.lineTo(0, 9);
+      ctx.lineTo(-5.5, 0);
+    });
+    fill('#fde047', () => {
+      ctx.moveTo(0, -8);
+      ctx.lineTo(5.5, 0);
+      ctx.lineTo(0, 0);
+    });
+    ctx.strokeStyle = 'rgba(15, 23, 42, 0.45)';
+    ctx.lineWidth = 0.4;
+    ctx.beginPath();
+    ctx.moveTo(0, 9);
+    ctx.quadraticCurveTo(4 + Math.sin(time * 3) * 2, 15, -1, 22);
+    ctx.stroke();
+  } else if (kind === 'balloon') {
+    ctx.translate(0, Math.sin(time * 0.8) * 1.5);
+    fill('#f43f5e', () => ctx.arc(0, 0, 9, 0, Math.PI * 2));
+    fill('#fff1d6', () => ctx.ellipse(0, 0, 4, 9, 0, 0, Math.PI * 2));
+    fill('#f43f5e', () => ctx.ellipse(0, 0, 1.4, 9, 0, 0, Math.PI * 2));
+    ctx.strokeStyle = 'rgba(80, 50, 30, 0.7)';
+    ctx.lineWidth = 0.4;
+    ctx.beginPath();
+    ctx.moveTo(-5, 7.5);
+    ctx.lineTo(-2, 13);
+    ctx.moveTo(5, 7.5);
+    ctx.lineTo(2, 13);
+    ctx.stroke();
+    fill('#a16207', () => ctx.roundRect(-2.6, 13, 5.2, 3.6, 0.8));
+  } else if (kind === 'moon') {
+    fill('#f3ecd2', () => ctx.arc(0, 0, 12, 0, Math.PI * 2));
+    fill('#ddd3b0', () => {
+      ctx.arc(-4, -3, 2.6, 0, Math.PI * 2);
+      ctx.moveTo(7.2, 4);
+      ctx.arc(4, 4, 3.2, 0, Math.PI * 2);
+      ctx.moveTo(6.5, -5);
+      ctx.arc(5, -5, 1.5, 0, Math.PI * 2);
+    });
+  } else if (kind === 'satellite') {
+    ctx.rotate(-0.4 + Math.sin(time * 0.6) * 0.1);
+    fill('#60a5fa', () => {
+      ctx.rect(-12, -2.4, 8, 4.8);
+      ctx.rect(4, -2.4, 8, 4.8);
+    });
+    fill('#e2e8f0', () => ctx.roundRect(-3.4, -3.4, 6.8, 6.8, 1.2));
+    fill(Math.sin(time * 4) > 0.4 ? '#f87171' : '#7f1d1d', () => ctx.arc(0, -4.6, 0.9, 0, Math.PI * 2));
+  } else if (kind === 'sock') {
+    ctx.rotate(time * 0.35);
+    fill('#34d399', () => {
+      ctx.roundRect(-3, -9, 6.4, 12, 1.4);
+      ctx.roundRect(-3, -1, 12, 6.4, 3.2);
+    });
+    fill('#f8fafc', () => {
+      ctx.rect(-3, -6, 6.4, 1.5);
+      ctx.rect(-3, -3, 6.4, 1.5);
+    });
+  } else {
+    fill('#fb923c', () => ctx.arc(0, 0, 9, 0, Math.PI * 2));
+    fill('#fdba74', () => ctx.ellipse(0, -2.4, 8.4, 1.5, 0, 0, Math.PI * 2));
+    ctx.strokeStyle = '#fef3c7';
+    ctx.lineWidth = 1.3;
+    ctx.beginPath();
+    ctx.ellipse(0, 1, 15, 3.6, -0.2, -0.35, Math.PI + 0.35);
+    ctx.stroke();
+  }
 }
 
 const HOPPER_VISUALS: Record<HopperTheme, HopperVisual> = {
@@ -167,7 +304,7 @@ function drawStar(ctx: CanvasRenderingContext2D, cx: number, cy: number, r: numb
   ctx.restore();
 }
 
-/** Doodle-Jump-style vertical climber with 4 visual themes, progressive stages, springs & jetpack boosts. */
+/** An endless climb from the meadow into space: 4 themes, rising stages, springs, a rocket pack, the others' flags. */
 export function SkyHopper({ player }: { player: string }) {
   const [started, setStarted] = useState(false);
   const gameRef = useRef<HopperGame>(newHopperGame());
@@ -202,16 +339,26 @@ export function SkyHopper({ player }: { player: string }) {
     time: 0,
   });
 
-  const themeRef = useRef<{ vis: HopperVisual; font: string }>({
+  const flags = useFlags('hopper', player);
+  const flagsRef = useRef(flags);
+  useEffect(() => {
+    flagsRef.current = flags;
+  }, [flags]);
+  /** where each flag stands right now (extra points pull it closer, smoothly) */
+  const flagYRef = useRef(new Map<string, number>());
+
+  const themeRef = useRef<{ vis: HopperVisual; skies: [string, string][]; font: string }>({
+    skies: HIGH_SKIES[themes.hopper],
     vis: HOPPER_VISUALS[themes.hopper],
     font: 'system-ui, sans-serif',
   });
 
   const paused = useRound(started, hud.over);
+  useLiveScore(started ? 'hopper' : null, hud.score);
   useEffect(() => {
     const el = wrapRef.current;
     const font = el ? getComputedStyle(el).fontFamily || 'system-ui, sans-serif' : 'system-ui, sans-serif';
-    themeRef.current = { vis: HOPPER_VISUALS[themes.hopper], font };
+    themeRef.current = { vis: HOPPER_VISUALS[themes.hopper], skies: HIGH_SKIES[themes.hopper], font };
   }, [themes.hopper, wrapRef]);
 
   useEffect(() => {
@@ -333,7 +480,7 @@ export function SkyHopper({ player }: { player: string }) {
 
     const { s, ox, oy } = geometry();
     const g = gameRef.current;
-    const { vis, font } = themeRef.current;
+    const { vis, skies, font } = themeRef.current;
     const fx = fxRef.current;
 
     ctx.save();
@@ -350,8 +497,14 @@ export function SkyHopper({ player }: { player: string }) {
 
     // Sky gradient
     const skyGrad = ctx.createLinearGradient(0, 0, 0, HOPPER_H);
-    skyGrad.addColorStop(0, vis.skyTop);
-    skyGrad.addColorStop(1, vis.skyBot);
+    // the sky follows the height of the picture, not every hop of the hero
+    const height = Math.max(0, -g.camY * 1.4);
+    const sky = skyAt(height);
+    const lower = sky.from ? skies[sky.from - 1] : ([vis.skyTop, vis.skyBot] as const);
+    const upper = skies[Math.min(sky.from, skies.length - 1)];
+    skyGrad.addColorStop(0, mixHex(lower[0], upper[0], sky.t));
+    skyGrad.addColorStop(1, mixHex(lower[1], upper[1], sky.t));
+    const dark = vis.starsBg ? 1 : Math.max(0, Math.min(1, sky.from + sky.t - DARK_FROM + 1));
     ctx.fillStyle = skyGrad;
     ctx.fillRect(0, 0, HOPPER_W, HOPPER_H);
 
@@ -380,37 +533,56 @@ export function SkyHopper({ player }: { player: string }) {
       ctx.moveTo(13, 0);
       ctx.lineTo(13, HOPPER_H);
       ctx.stroke();
-    } else if (vis.starsBg) {
+    }
+    if (dark > 0) {
       for (let i = 0; i < 28; i++) {
         const sx = ((i * 37 + 11) % 94) + 3;
         const sy = (((i * 53 - g.camY * (0.18 + (i % 3) * 0.08)) % HOPPER_H) + HOPPER_H) % HOPPER_H;
         const tw = 0.45 + 0.55 * Math.sin(fx.time * 2.5 + i);
-        ctx.fillStyle = vis.cloud;
-        ctx.globalAlpha = 0.3 + tw * 0.65;
+        ctx.fillStyle = '#ffffff';
+        ctx.globalAlpha = (0.3 + tw * 0.65) * dark;
         ctx.beginPath();
         ctx.arc(sx, sy, i % 4 === 0 ? 0.95 : 0.55, 0, Math.PI * 2);
         ctx.fill();
       }
       ctx.globalAlpha = 1;
-    } else {
-      // Soft parallax clouds
+    }
+    if (!vis.notebook && dark < 1) {
+      // Soft parallax clouds, left behind on the way up
       ctx.fillStyle = vis.cloud;
+      ctx.globalAlpha = 1 - dark;
       for (let i = 0; i < 6; i++) {
         const cx = ((i * 29 + 14) % 90) + 5;
         const cy = ((((i * 31 - g.camY * 0.22) % (HOPPER_H + 24)) + (HOPPER_H + 24)) % (HOPPER_H + 24)) - 12;
         ctx.beginPath();
-        ctx.arc(cx, cy, 7.5, 0, Math.PI * 2);
-        ctx.arc(cx + 6.5, cy - 1.5, 6, 0, Math.PI * 2);
-        ctx.arc(cx - 6, cy + 0.5, 5.2, 0, Math.PI * 2);
+        for (const [dx, dy, r] of [
+          [0, 0, 7.5],
+          [6.5, -1.5, 6],
+          [-6, 0.5, 5.2],
+        ]) {
+          ctx.moveTo(cx + dx + r, cy + dy);
+          ctx.arc(cx + dx, cy + dy, r, 0, Math.PI * 2);
+        }
         ctx.fill();
       }
+      ctx.globalAlpha = 1;
+    }
+    // Things that drift by far away: they pass slower than the platforms
+    for (const [at, across, kind] of SIGHTS) {
+      const y = HOPPER_H * 0.4 - (at - height) * 0.3;
+      if (y < -30 || y > HOPPER_H + 30) continue;
+      ctx.save();
+      ctx.translate(across, y);
+      ctx.globalAlpha = 0.85;
+      drawSight(ctx, kind, fx.time);
+      ctx.restore();
     }
 
     // Subtle stage watermark
     ctx.save();
     ctx.textAlign = 'center';
     ctx.textBaseline = 'middle';
-    ctx.fillStyle = vis.starsBg ? 'rgba(255,255,255,0.06)' : 'rgba(15,23,42,0.06)';
+    ctx.fillStyle = dark > 0.5 ? 'rgba(255,255,255,0.06)' : 'rgba(15,23,42,0.06)';
     ctx.font = `800 18px ${font}`;
     ctx.fillText(`S${g.stage}`, HOPPER_W / 2, HOPPER_H * 0.5);
     ctx.restore();
@@ -418,6 +590,28 @@ export function SkyHopper({ player }: { player: string }) {
     // World-space entities (offset by camY)
     ctx.save();
     ctx.translate(0, -g.camY);
+
+    // How far the others got: a line across the sky with a little flag
+    for (const flag of flagsRef.current) {
+      const won = g.score > flag.score;
+      const wanted = yOfHeight(flag.score - g.bonusScore);
+      const known = flagYRef.current.get(flag.id);
+      // once overtaken it stays where it was
+      const y = known === undefined ? wanted : won ? known : known + (wanted - known) * 0.12;
+      flagYRef.current.set(flag.id, y);
+      if (y < g.camY - 4 || y > g.camY + HOPPER_H + 16) continue;
+      ctx.save();
+      ctx.globalAlpha = won ? 0.35 : 0.8;
+      ctx.strokeStyle = flag.color;
+      ctx.lineWidth = 0.7;
+      ctx.setLineDash([2.4, 2]);
+      ctx.beginPath();
+      ctx.moveTo(2, y);
+      ctx.lineTo(HOPPER_W - 2, y);
+      ctx.stroke();
+      ctx.restore();
+      drawFlag(ctx, flag, { x: 4, y }, { time: fx.time, font, size: 4, won });
+    }
 
     for (const p of g.platforms) {
       if (p.broken) continue;
@@ -816,6 +1010,7 @@ export function SkyHopper({ player }: { player: string }) {
   const restart = (keepStarted: boolean) => {
     inputRef.current = { left: false, right: false, btnLeft: false, btnRight: false, targetX: null };
     fxRef.current = { particles: [], rings: [], pops: [], time: 0 };
+    flagYRef.current.clear();
     gameRef.current = newHopperGame();
     setStarted(keepStarted);
     syncHud(gameRef.current, false);
@@ -831,7 +1026,7 @@ export function SkyHopper({ player }: { player: string }) {
           <span className="game-stat big">{t('games.bricks.level', { n: hud.stage })}</span>
           <span className="game-stat">{t('games.gems.score', { n: hud.score })}</span>
           <span className="game-stat">★ {hud.stars}</span>
-          {hud.jetpack && <span className="game-power p-pierce">🚀 BOOST</span>}
+          {hud.jetpack && <span className="game-power p-pierce">🚀</span>}
           <span className="game-spacer" />
           {best !== undefined && <span className="game-stat muted">{t('games.bestScore', { n: best })}</span>}
           <RoundButton />
@@ -891,7 +1086,7 @@ export function SkyHopper({ player }: { player: string }) {
                 ...(best !== undefined ? [{ label: t('games.stats.best'), value: String(best) }] : []),
               ]}
               record={hud.record}
-              onAgain={() => restart(true)}
+              onAgain={() => restart(false)}
             />
           )}
         </div>

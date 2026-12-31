@@ -1,12 +1,30 @@
-import { useEffect, useMemo, type ReactNode } from 'react';
-import { t } from '../i18n';
+import { useContext, useEffect, useLayoutEffect, useMemo, useRef, type ReactNode } from 'react';
+import { locale, t } from '../i18n';
 import { useStore } from '../store';
 import { playSound } from '../lib/sounds';
 import { haptic } from '../lib/haptics';
 import { Avatar } from '../components/Avatar';
+import { OptionGroup } from '../components/OptionGroup';
 import { GameArt } from './GameArt';
-import { buildLeaderboard, formatRecordValue } from './leaderboard';
+import { buildLeaderboard, formatRecordValue, type Scope } from './leaderboard';
+import { useRoundGoal } from './Rail';
+import { RoundContext, useDuelNames, type Side } from './round';
 import { GUEST, setPlayer, useGamesThemes, useRecords, type GameId } from './store';
+
+/** This month or for ever: one switch for the start page and the records. */
+export function ScopeToggle({ value, onChange }: { value: Scope; onChange: (scope: Scope) => void }) {
+  return (
+    <OptionGroup<Scope>
+      label={t('games.rail.period')}
+      value={value}
+      onChange={onChange}
+      options={[
+        { value: 'month', label: new Date().toLocaleDateString(locale(), { month: 'short' }) },
+        { value: 'ever', label: t('games.rail.ever') },
+      ]}
+    />
+  );
+}
 
 /** Pre-game cover, settings & local highscore overlay shown before starting a round. */
 export function GameStart({
@@ -29,6 +47,17 @@ export function GameStart({
   children?: ReactNode;
 }) {
   const controls = settings ?? children;
+  const round = useContext(RoundContext);
+  const duel = recordKey === null;
+  // chosen on the start page or "again": the round begins without this page
+  const start = useRef(onStart);
+  useLayoutEffect(() => {
+    start.current = onStart;
+  });
+  const takeAuto = round?.takeAuto;
+  useLayoutEffect(() => {
+    if (takeAuto?.()) start.current();
+  }, [takeAuto]);
   const records = useRecords();
   const themes = useGamesThemes();
   const activeTheme = themes[gameId];
@@ -60,7 +89,8 @@ export function GameStart({
         </div>
         <div className="game-start-body">
           <div className="game-start-player">
-            <PlayerPicker player={player} />
+            <PlayerPicker label={t('games.whoPlays')} player={player} onPick={setPlayer} />
+            {duel && round && <PlayerPicker label={t('games.duel.against')} player={round.rival} onPick={round.setRival} />}
           </div>
           {controls && <div className="game-start-settings">{controls}</div>}
           <section className="game-start-panel game-start-area-scores" aria-label={t('games.start.records')}>
@@ -162,7 +192,13 @@ export interface ResultStat {
   highlight?: boolean;
 }
 
-/** End of a round: won or not, structured round stats, a new record, reward audio, back to start / next stage. */
+/** A finger still tapping from the game must not press a button of the result that just appeared. */
+const SETTLE_MS = 450;
+
+/**
+ * End of a round: won or not, round stats, a new record, what is still missing to the next one – and then
+ * straight on: next stage, the next person at the table, or the same again.
+ */
 export function Result({
   won,
   title,
@@ -170,27 +206,54 @@ export function Result({
   stats,
   icon,
   record,
+  interim = false,
+  duel,
   onAgain,
-  againLabel,
   nextLabel,
   onNext,
 }: {
   won: boolean;
-  title: string;
+  title?: string;
   text: string;
   stats?: ResultStat[];
   icon?: string;
   record?: boolean;
+  /** only a stage of a longer round: no next person, no verdict yet */
+  interim?: boolean;
+  /** a duel names its winner and keeps count */
+  duel?: Side | 'draw';
   onAgain: () => void;
-  againLabel?: string;
   nextLabel?: string;
   onNext?: () => void;
 }) {
+  const round = useContext(RoundContext);
+  const names = useDuelNames();
+  const goal = useRoundGoal();
+  const shownAt = useRef(0);
+  const counted = useRef(false);
+  const countWin = round?.countWin;
   useEffect(() => {
     playSound(won ? (record ? 'gameRecord' : 'gameWin') : 'gameLose');
   }, [won, record, title]);
+  useEffect(() => {
+    shownAt.current = performance.now();
+    if (counted.current || !duel || duel === 'draw') return;
+    counted.current = true;
+    countWin?.(duel);
+  }, [duel, countWin]);
 
+  const calm = (act: () => void) => () => {
+    if (performance.now() - shownAt.current >= SETTLE_MS) act();
+  };
+  const heading = title ?? (duel === 'draw' ? t('games.pool.draw') : t('games.duel.wins', { name: names[duel === 'right' ? 1 : 0] }));
   const badgeIcon = icon ?? (record ? '🏆' : won ? '🎉' : '🙈');
+  const next = !duel && !interim ? round?.next : undefined;
+  const again = (player?: string) => {
+    playSound('gameStart');
+    haptic('hit');
+    if (round) round.again(onAgain, player);
+    else onAgain();
+  };
 
   return (
     <div className={`game-result ${won ? 'won' : 'lost'}${record ? ' record' : ''}`} role="status">
@@ -198,7 +261,7 @@ export function Result({
         <div className="game-result-icon" aria-hidden>
           {badgeIcon}
         </div>
-        <h3>{title}</h3>
+        <h3>{heading}</h3>
         <p>{text}</p>
         {stats && stats.length > 0 && (
           <dl className="game-result-stats">
@@ -211,14 +274,28 @@ export function Result({
           </dl>
         )}
         {record && <p className="game-record">★ {t('games.newBest')}</p>}
+        {duel && round && (
+          <p className="game-tally">
+            {names[0]} <b>{round.tally[0]}</b> : <b>{round.tally[1]}</b> {names[1]}
+          </p>
+        )}
+        {!duel && !interim && goal && <p className="game-result-goal">{goal}</p>}
         <div className="game-result-actions">
           {nextLabel && onNext && (
-            <button className="btn primary" onClick={onNext}>
+            <button className="btn primary" onClick={calm(onNext)}>
               {nextLabel}
             </button>
           )}
-          <button className={`btn ${nextLabel && onNext ? '' : 'primary'}`} onClick={onAgain}>
-            {againLabel ?? t('games.start.backToStart')}
+          {next && (
+            <button className={`btn ${nextLabel && onNext ? '' : 'primary'}`} onClick={calm(() => again(next.id))}>
+              {t('games.duel.turn', { name: next.name })}
+            </button>
+          )}
+          <button className={`btn ${next || (nextLabel && onNext) ? '' : 'primary'}`} onClick={calm(() => again())}>
+            {t(duel ? 'games.duel.rematch' : 'games.again')}
+          </button>
+          <button className="btn" onClick={calm(onAgain)}>
+            {t('games.adjust')}
           </button>
         </div>
       </div>
@@ -227,16 +304,16 @@ export function Result({
 }
 
 /** Who plays? Records are kept per family member (or as guest). */
-export function PlayerPicker({ player }: { player: string }) {
+export function PlayerPicker({ label, player, onPick }: { label: string; player: string; onPick: (id: string) => void }) {
   const { members } = useStore();
   const pick = (id: string) => {
     playSound('gameSelect', { pitch: 1.05 });
     haptic('tap');
-    setPlayer(id);
+    onPick(id);
   };
   return (
-    <div className="game-players" role="radiogroup" aria-label={t('games.whoPlays')}>
-      <span className="game-players-label">{t('games.whoPlays')}</span>
+    <div className="game-players" role="radiogroup" aria-label={label}>
+      <span className="game-players-label">{label}</span>
       <div className="game-players-list">
         {members.map((m) => (
           <button

@@ -1344,8 +1344,9 @@ async function main() {
             throw new Error('Missing ' + selector);
           };
           await click('.module-btn[data-module="games"]');
-          await click('.game-card-mines');
-          await click('.game-start-btn');
+          // the reel turns to the game first, then the big button starts it
+          await click('.game-card-mines:not([aria-current="true"])');
+          await click('.corner:has(.game-card-mines[aria-current="true"]) .game-start-btn');
           await click('.mines-cell');
           const now = Date.now;
           try {

@@ -27,6 +27,8 @@ Kurze, fröhliche Spielmomente mitten im Alltag – allein zur Überbrückung od
 - **Vielfalt für alle Altersstufen:** Unterschiedliche, zeitlose Spielprinzipien (z. B. Gedächtnis, Logik, Reaktion, Wort oder Geschick) und faire Schwierigkeitsstufen, damit sowohl jüngere Kinder als auch Erwachsene Spaß und Erfolgserlebnisse haben.
 - **Motivierende, faire Rekorde:** Klar ablesbare Familien-Bestenlisten sowie persönliche Bestleistungen; frische Vergleichszeiträume oder zurücksetzbare Runden verhindern, dass ein unerreichbarer Alt-Rekord dauerhaft demotiviert.
 - **Echte Gemeinschaft:** Einfaches Weitergeben („Nächster ist dran“) oder direkte Mehrspieler-Runden am selben Gerät, wo es zum Spiel passt.
+- **Ein eigener Moment pro Spiel:** Jedes Spiel hat eine Stelle, auf die man sich auch beim hundertsten Mal freut. Sie entsteht aus dem eigenen Können, nicht aus Zufallsbelohnungen.
+- **Können entscheidet:** Wer aufmerksam spielt, muss nicht raten. Ziele stehen vor der Runde fest und bleiben sichtbar.
 - **Alltagstauglich und rücksichtsvoll:** Jede Runde lässt sich bei Unterbrechungen sofort pausieren oder verlassen; Spielgeräusche sind mühelos stummzuschalten.
 - **Offline-tauglich und reaktionsschnell:** Funktioniert zuverlässig ohne Ladebildschirme, externe Konten oder ständige Internetverbindung.
 
@@ -44,7 +46,10 @@ Kurze, fröhliche Spielmomente mitten im Alltag – allein zur Überbrückung od
 
 ## 7. Prüfszenarien
 1. **Spontane Drei-Minuten-Runde:** Ein Kind wählt sich als Spieler aus und startet ein Spiel – **Erfolg:** Es versteht die Regeln sofort ohne Erklärung und sieht am Rundenende eindeutig, ob ein neuer persönlicher oder Familienrekord erreicht wurde.
-2. **Schneller Spielerwechsel am Tablet:** Direkt danach übernimmt ein Elternteil für die Revanche – **Erfolg:** Der Wechsel auf die andere Person gelingt mit einem kurzen Schritt, und der neue Score landet zuverlässig beim Elternteil.
+   - Schon vor dem Start ist klar, wer vorn liegt und wie viel bis zur nächsten Person fehlt.
+2. **Schneller Spielerwechsel am Tablet:** Direkt danach übernimmt ein Elternteil für die Revanche – **Erfolg:** Der Wechsel auf die andere Person gelingt mit einem kurzen Schritt, und der neue Score landet zuverlässig beim Elternteil. Bei Duellen stehen die Namen der beiden da, nicht nur „links“ und „rechts“.
 3. **Alltags-Unterbrechung:** Mitten im Spiel klingelt es an der Tür oder das Essen steht auf dem Tisch – **Erfolg:** Die Runde lässt sich sofort pausieren oder sauber abbrechen, ohne weiterlaufende Geräusche oder Datenchaos.
 4. **Gast spielt mit:** Eine Besucherin ohne Vorerfahrung probiert ein Spiel aus – **Erfolg:** Sie kann ohne Konto-Einrichtung mitspielen, ohne die bestehenden Rekorde der Kinder zu verfälschen.
-5. **Leises Spielen am Abend:** Spätabends spielt jemand im Wohnzimmer eine Runde, während andere schon schlafen – **Erfolg:** Alle Töne lassen sich sofort abschalten, und das Spiel bleibt ohne Ton vollständig spielbar.
+5. **Neuer Monat, neue Chance:** Ein Elternteil hat vor langer Zeit einen Rekord gesetzt, den niemand mehr erreicht – **Erfolg:** Am Monatsersten beginnt ein frischer Vergleich, in dem alle wieder vorn liegen können. Der alte Rekord bleibt trotzdem erhalten und sichtbar.
+6. **Neue Regeln, alte Rekorde:** Ein Spiel bekommt neue Regeln – **Erfolg:** Alle starten in einer frischen Liste. Die alten Rekorde bleiben sichtbar und sind als „nach früheren Regeln“ gekennzeichnet.
+7. **Leises Spielen am Abend:** Spätabends spielt jemand im Wohnzimmer eine Runde, während andere schon schlafen – **Erfolg:** Alle Töne lassen sich sofort abschalten, und das Spiel bleibt ohne Ton vollständig spielbar.

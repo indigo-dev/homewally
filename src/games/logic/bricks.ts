@@ -1,4 +1,4 @@
-/* Brick Breaker (Arkanoid style): horizontal paddle bounces balls into brick patterns with falling power-ups. */
+/* Brick breaker: a horizontal paddle bounces balls into brick patterns with falling power-ups. */
 
 export const BRICK_FIELD_W = 160;
 export const BRICK_FIELD_H = 100;
@@ -62,12 +62,36 @@ export interface BrickStepEvent {
   y?: number;
   color?: string;
   kind?: PowerUpKind;
+  /** the brick that broke, and the way the ball came: its pieces fly on, its neighbours are shoved */
+  brick?: Brick;
+  vx?: number;
+  vy?: number;
 }
 
 const PALETTE = ['#f43f5e', '#fb923c', '#f59e0b', '#10b981', '#0ea5e9', '#8b5cf6'];
 const clamp = (v: number, lo: number, hi: number) => Math.min(hi, Math.max(lo, v));
 
 let nextDropId = 1;
+
+/** Bricks lying directly beside, above or below. */
+export function touching(bricks: readonly Brick[], of: Brick): Brick[] {
+  const near = 2.2;
+  return bricks.filter((b) => {
+    if (b.id === of.id || b.hp <= 0) return false;
+    const gapX = Math.max(b.x - (of.x + of.w), of.x - (b.x + b.w));
+    const gapY = Math.max(b.y - (of.y + of.h), of.y - (b.y + b.h));
+    return (gapX < 0 && gapY < near) || (gapY < 0 && gapX < near);
+  });
+}
+
+/** Is a ball about to hit the very last brick? (then time may hold its breath) */
+export function closingIn(g: BrickGame): boolean {
+  const last = g.bricks[0];
+  if (!g.launched || g.bricks.length !== 1 || (last.hp > 1 && g.pierceTimer <= 0)) return false;
+  const cx = last.x + last.w / 2;
+  const cy = last.y + last.h / 2;
+  return g.balls.some((b) => Math.hypot(cx - b.x, cy - b.y) < 19 && (cx - b.x) * b.vx + (cy - b.y) * b.vy > 0);
+}
 
 /**
  * Builds progressive brick patterns: Level 1–3 start briskly with fewer bricks so players
@@ -285,6 +309,7 @@ export function stepBricks(g: BrickGame, dt: number, rnd = Math.random): { game:
       const dx = b.x - nearX;
       const dy = b.y - nearY;
       if (dx * dx + dy * dy <= BALL_R * BALL_R) {
+        const { vx, vy } = b;
         if (!piercing) {
           const overlapX = Math.min(b.x + BALL_R - br.x, br.x + br.w - (b.x - BALL_R));
           const overlapY = Math.min(b.y + BALL_R - br.y, br.y + br.h - (b.y - BALL_R));
@@ -294,7 +319,13 @@ export function stepBricks(g: BrickGame, dt: number, rnd = Math.random): { game:
         br.hp = piercing ? 0 : br.hp - 1;
         if (br.hp <= 0) {
           score += br.maxHp * 10;
-          events.push({ type: 'brickBreak', x: br.x + br.w / 2, y: br.y + br.h / 2, color: br.color });
+          events.push({ type: 'brickBreak', x: br.x + br.w / 2, y: br.y + br.h / 2, color: br.color, brick: br, vx, vy });
+          // the blow goes on into the neighbours: thick ones get a crack
+          for (const nb of touching(bricks, br))
+            if (nb.hp > 1) {
+              nb.hp--;
+              events.push({ type: 'brickHit', x: nb.x + nb.w / 2, y: nb.y + nb.h / 2, color: nb.color });
+            }
           if (br.powerUp) {
             nextDrops.push({
               id: nextDropId++,

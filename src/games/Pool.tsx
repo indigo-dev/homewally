@@ -1,4 +1,5 @@
-import { useRound } from './round';
+import { useDuelNames, useRound, type Side } from './round';
+import { useLiveScore } from './live';
 import { RoundButton } from './RoundButton';
 import { AimControls } from './AimControls';
 import { useEffect, useRef, useState, type PointerEvent as RPointerEvent } from 'react';
@@ -15,9 +16,11 @@ import {
   POOL_H,
   POOL_W,
   RAIL,
+  aimPath,
   newPoolMatch,
   poolRemaining,
   pullCueShot,
+  rollSpot,
   stepPool,
   type PoolMatch,
   type PoolRackSize,
@@ -57,12 +60,45 @@ const POOL_VISUALS: Record<PoolTheme, PoolVisual & { neon?: boolean }> = {
   slate: { rail: '#1e293b', felt: '#0f766e', cue: '#cbd5e1', pocket: '#020617' },
 };
 
+/** a ball on its way down into the pocket at (px, py) */
+interface Drop {
+  id: number;
+  color: string;
+  x: number;
+  y: number;
+  vx: number;
+  vy: number;
+  px: number;
+  py: number;
+  side: 0 | 1;
+  age: number;
+}
+interface TrayBall {
+  color: string;
+  side: 0 | 1;
+  x: number;
+  to: number;
+}
+const DROP_S = 0.34;
+const TRAY_GAP = 4.1;
+
+/** lying in the rack the numbers look in all directions, as if somebody had put the balls there by hand */
+const restingSpots = (m: PoolMatch) =>
+  new Map(m.balls.map((b) => [b.id, { x: b.x, y: b.y, p: rollSpot([0, 0, 1], Math.cos(b.id * 2.4) * 1.5, Math.sin(b.id * 2.4) * 1.5) }]));
+
 /** Pocket billiards with direct slingshot cue pull on the cue ball (solo few-strokes challenge or duo turn-based). */
 export function Pool({ player, initialBoard }: { player: string; initialBoard?: string }) {
   const [started, setStarted] = useState(false);
-  const [mode, setMode] = useState<Mode>('solo');
+  const [mode, setMode] = useState<Mode>(initialBoard === 'duo' ? 'duo' : 'solo');
   const [rackSize, setRackSize] = useState<PoolRackSize>(initialBoard === 'pool:full' ? 15 : initialBoard === 'pool' ? 10 : 6);
-  const [over, setOver] = useState<{ won: boolean; title: string; text: string; record: boolean; stats?: ResultStat[] } | null>(null);
+  const [over, setOver] = useState<{
+    won: boolean;
+    title?: string;
+    duel?: Side | 'draw';
+    text: string;
+    record: boolean;
+    stats?: ResultStat[];
+  } | null>(null);
   const [hud, setHud] = useState(() => ({
     strokes: 0,
     scores: [0, 0] as [number, number],
@@ -74,7 +110,11 @@ export function Pool({ player, initialBoard }: { player: string; initialBoard?: 
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const matchRef = useRef<PoolMatch>(newPoolMatch(rackSize));
   const dragRef = useRef<{ pointerId: number; x: number; y: number; rect: DOMRect } | null>(null);
+  const aimRef = useRef<{ x: number; y: number } | null>(null);
   const ringsRef = useRef<Ring[]>([]);
+  const spotsRef = useRef<ReturnType<typeof restingSpots>>(new Map());
+  const dropsRef = useRef<Drop[]>([]);
+  const trayRef = useRef<TrayBall[]>([]);
   const themes = useGamesThemes();
   const themeRef = useRef<PoolVisual & { font: string; neon?: boolean }>({
     ...POOL_VISUALS[themes.pool],
@@ -86,6 +126,8 @@ export function Pool({ player, initialBoard }: { player: string; initialBoard?: 
   const best = records[recordKey]?.[player];
 
   const paused = useRound(started, !!over);
+  const names = useDuelNames();
+  useLiveScore(started && mode === 'solo' ? recordKey : null, hud.strokes);
   useEffect(() => {
     const c = canvasRef.current;
     const css = c ? getComputedStyle(c) : null;
@@ -129,10 +171,12 @@ export function Pool({ player, initialBoard }: { player: string; initialBoard?: 
       c.height = ch;
     }
 
+    if (!spotsRef.current.size) spotsRef.current = restingSpots(matchRef.current);
     const th = themeRef.current;
     const { s, ox, oy } = geometry();
     const m = matchRef.current;
-    const drag = dragRef.current;
+    const aim = aimRef.current;
+    const drag = dragRef.current ?? (aim ? { x: m.balls[0].x + aim.x, y: m.balls[0].y + aim.y } : null);
 
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
     ctx.clearRect(0, 0, size.width, size.height);
@@ -196,6 +240,36 @@ export function Pool({ player, initialBoard }: { player: string; initialBoard?: 
       ctx.stroke();
     }
 
+    // A potted ball rolls on over the edge and sinks; the pocket hides what is already below
+    for (const d of dropsRef.current) {
+      const p = Math.min(1, d.age / DROP_S);
+      const x = d.x + (d.px - d.x) * p + d.vx * d.age * (1 - p) * 0.35;
+      const y = d.y + (d.py - d.y) * p + d.vy * d.age * (1 - p) * 0.35;
+      ctx.save();
+      ctx.beginPath();
+      ctx.arc(d.px, d.py, POCKET_R + BALL_R * (1 - p), 0, Math.PI * 2);
+      ctx.clip();
+      ctx.fillStyle = d.color;
+      ctx.beginPath();
+      ctx.arc(x, y, BALL_R * (1 - p * 0.45), 0, Math.PI * 2);
+      ctx.fill();
+      ctx.fillStyle = `rgba(0, 0, 0, ${0.75 * p * p})`;
+      ctx.fill();
+      ctx.restore();
+    }
+
+    // Under the cushion they roll one after the other into the tray
+    for (const b of trayRef.current) {
+      ctx.fillStyle = b.color;
+      ctx.beginPath();
+      ctx.arc(b.x, POOL_H - RAIL / 2, 1.85, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.fillStyle = 'rgba(255,255,255,0.5)';
+      ctx.beginPath();
+      ctx.arc(b.x - 0.55, POOL_H - RAIL / 2 - 0.6, 0.5, 0, Math.PI * 2);
+      ctx.fill();
+    }
+
     // Visual impact & pocket rings
     for (const r of ringsRef.current) {
       const p = r.age / r.dur;
@@ -250,15 +324,30 @@ export function Pool({ player, initialBoard }: { player: string; initialBoard?: 
       ctx.fill();
 
       if (b.id > 0) {
+        // the number sits on the ball and rolls with it; there is one on the back as well
+        const [px, py, pz] = spotsRef.current.get(b.id)?.p ?? [0, 0, 1];
+        const front = pz < 0 ? -1 : 1;
+        const sx = b.x + px * front * BALL_R * 0.86;
+        const sy = b.y + py * front * BALL_R * 0.86;
+        ctx.save();
+        ctx.beginPath();
+        ctx.arc(b.x, b.y, BALL_R, 0, Math.PI * 2);
+        ctx.clip();
+        ctx.translate(sx, sy);
+        ctx.rotate(Math.atan2(py, px));
+        ctx.scale(Math.max(0.12, Math.abs(pz)), 1);
         ctx.fillStyle = '#fff';
         ctx.beginPath();
-        ctx.arc(b.x, b.y, BALL_R * 0.45, 0, Math.PI * 2);
+        ctx.arc(0, 0, BALL_R * 0.48, 0, Math.PI * 2);
         ctx.fill();
-        ctx.fillStyle = '#0f172a';
-        ctx.font = `800 1.9px ${th.font}`;
-        ctx.textAlign = 'center';
-        ctx.textBaseline = 'middle';
-        ctx.fillText(String(b.id), b.x, b.y + 0.12);
+        ctx.restore();
+        if (Math.abs(pz) > 0.55) {
+          ctx.fillStyle = '#0f172a';
+          ctx.font = `800 1.9px ${th.font}`;
+          ctx.textAlign = 'center';
+          ctx.textBaseline = 'middle';
+          ctx.fillText(String(b.id), sx, sy + 0.12);
+        }
       }
     }
 
@@ -290,17 +379,40 @@ export function Pool({ player, initialBoard }: { player: string; initialBoard?: 
         ctx.stroke();
 
         if (shot.valid) {
-          const dirLen = Math.hypot(shot.vx, shot.vy) || 1;
-          const nx = shot.vx / dirLen;
-          const ny = shot.vy / dirLen;
+          const path = aimPath(m.balls, shot.vx, shot.vy);
+          const end = path.cue[path.cue.length - 1];
           ctx.strokeStyle = 'rgba(255,255,255,0.68)';
           ctx.lineWidth = 0.65;
           ctx.setLineDash([1.8, 1.8]);
           ctx.beginPath();
-          ctx.moveTo(cue.x, cue.y);
-          ctx.lineTo(cue.x + nx * 46, cue.y + ny * 46);
+          path.cue.forEach((p, i) => (i ? ctx.lineTo(p.x, p.y) : ctx.moveTo(p.x, p.y)));
           ctx.stroke();
           ctx.setLineDash([]);
+          const struck = path.target && m.balls.find((b) => b.id === path.target!.id);
+          if (path.target && struck && path.after) {
+            // where the cue ball touches, where it goes on, and the way of the struck ball in its own colour
+            ctx.lineWidth = 0.5;
+            ctx.beginPath();
+            ctx.arc(end.x, end.y, BALL_R, 0, Math.PI * 2);
+            ctx.moveTo(end.x, end.y);
+            ctx.lineTo(path.after.x, path.after.y);
+            ctx.stroke();
+            for (const [style, width] of [
+              ['rgba(255,255,255,0.85)', 1.5],
+              [struck.color, 0.95],
+            ] as const) {
+              ctx.strokeStyle = style;
+              ctx.lineWidth = width;
+              ctx.beginPath();
+              ctx.moveTo(struck.x, struck.y);
+              ctx.lineTo(path.target.to.x, path.target.to.y);
+              ctx.stroke();
+            }
+            ctx.beginPath();
+            ctx.arc(path.target.to.x, path.target.to.y, 1.1, 0, Math.PI * 2);
+            ctx.fillStyle = struck.color;
+            ctx.fill();
+          }
 
           ctx.fillStyle = 'rgba(15,23,42,0.78)';
           ctx.beginPath();
@@ -335,15 +447,42 @@ export function Pool({ player, initialBoard }: { player: string; initialBoard?: 
       if (document.visibilityState === 'visible') {
         for (const r of ringsRef.current) r.age += dt;
         ringsRef.current = ringsRef.current.filter((r) => r.age < r.dur);
+        for (const d of dropsRef.current) d.age += dt;
+        for (const d of dropsRef.current)
+          if (d.age >= DROP_S && d.id) {
+            const side = d.side;
+            const slot = trayRef.current.filter((b) => b.side === side).length;
+            trayRef.current.push({ color: d.color, side, x: POOL_W / 2, to: side ? POOL_W - 11 - slot * TRAY_GAP : 11 + slot * TRAY_GAP });
+          }
+        dropsRef.current = dropsRef.current.filter((d) => d.age < DROP_S);
+        for (const b of trayRef.current) b.x += Math.max(-90 * dt, Math.min(90 * dt, b.to - b.x));
 
         if (matchRef.current.moving) {
+          const side = mode === 'duo' && matchRef.current.turn === 'right' ? 1 : 0;
           const res = stepPool(matchRef.current, dt);
           matchRef.current = res.match;
+          for (const b of res.match.balls) {
+            const seen = spotsRef.current.get(b.id);
+            // a ball put back after a foul did not roll there
+            const far = !seen || Math.hypot(b.x - seen.x, b.y - seen.y) > 12;
+            const p: [number, number, number] = far ? [0, 0, 1] : rollSpot(seen.p, b.x - seen.x, b.y - seen.y);
+            spotsRef.current.set(b.id, { x: b.x, y: b.y, p });
+          }
           const remaining = poolRemaining(res.match.balls);
           const rackCleared = remaining === 0 && !res.match.moving;
           let foul = false;
           const played = new Set<string>();
           for (const ev of res.events) {
+            if ((ev.type === 'pot' || ev.type === 'foul') && ev.from && ev.x !== undefined && ev.y !== undefined)
+              dropsRef.current.push({
+                ...ev.from,
+                id: ev.ballId ?? 0,
+                color: ev.color ?? '#fff',
+                px: ev.x,
+                py: ev.y,
+                side,
+                age: reduced ? DROP_S : 0,
+              });
             if (ev.type === 'ballHit') {
               if (!reduced && ev.x !== undefined && ev.y !== undefined) {
                 ringsRef.current.push({ x: ev.x, y: ev.y, color: '#fff', age: 0, dur: 0.18 });
@@ -365,6 +504,7 @@ export function Pool({ player, initialBoard }: { player: string; initialBoard?: 
               }
               if (!rackCleared && !played.has('pot')) {
                 played.add('pot');
+                playSound('gameWall', { pitch: 0.6 });
                 playSound('gameMatch');
                 haptic('match');
               }
@@ -400,7 +540,7 @@ export function Pool({ player, initialBoard }: { player: string; initialBoard?: 
               haptic('combo');
               setOver({
                 won: true,
-                title: s0 === s1 ? t('games.pool.draw') : s0 > s1 ? t('games.paddle.leftWins') : t('games.paddle.rightWins'),
+                duel: s0 === s1 ? 'draw' : s0 > s1 ? 'left' : 'right',
                 text: `${s0} : ${s1}`,
                 record: false,
                 stats: [
@@ -470,7 +610,10 @@ export function Pool({ player, initialBoard }: { player: string; initialBoard?: 
   const restart = (nextMode = mode, nextRack = rackSize, keepStarted = true) => {
     dragRef.current = null;
     ringsRef.current = [];
+    dropsRef.current = [];
+    trayRef.current = [];
     matchRef.current = newPoolMatch(nextRack);
+    spotsRef.current = restingSpots(matchRef.current);
     setMode(nextMode);
     setRackSize(nextRack);
     setOver(null);
@@ -493,7 +636,7 @@ export function Pool({ player, initialBoard }: { player: string; initialBoard?: 
           ) : (
             <>
               <span className={`game-turn ${hud.turn}`}>
-                {hud.turn === 'left' ? t('games.rockets.turnLeft') : t('games.rockets.turnRight')}
+                {hud.turn === 'left' ? t('games.duel.turn', { name: names[0] }) : t('games.duel.turn', { name: names[1] })}
               </span>
               <span className="game-stat">
                 {hud.scores[0]} : {hud.scores[1]}
@@ -506,6 +649,9 @@ export function Pool({ player, initialBoard }: { player: string; initialBoard?: 
           {!over && (
             <AimControls
               maxPull={MAX_PULL}
+              onAim={(pull) => {
+                aimRef.current = pull;
+              }}
               onShoot={(dx, dy) => {
                 const cue = matchRef.current.balls[0];
                 shoot(cue.x + dx, cue.y + dy);
@@ -576,6 +722,7 @@ export function Pool({ player, initialBoard }: { player: string; initialBoard?: 
           <Result
             won={over.won}
             title={over.title}
+            duel={over.duel}
             text={over.text}
             stats={over.stats}
             record={over.record}

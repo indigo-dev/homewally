@@ -1,4 +1,5 @@
 import { useRound, useGameClock } from './round';
+import { useLiveScore } from './live';
 import { RoundButton } from './RoundButton';
 import { useEffect, useId, useRef, useState, type CSSProperties, type PointerEvent as RPointerEvent, type ReactNode } from 'react';
 import { t } from '../i18n';
@@ -10,12 +11,14 @@ import {
   findMatchRuns,
   findMatches,
   findMove,
-  gemLevelTarget,
+  gemGoal,
   kindsOf,
   newBoard,
   resolveGemStep,
   swapped,
+  towardsGoal,
   type Gem,
+  type GemGoal,
   type GemRayFx,
   type GemSpecial,
   type MatchRun,
@@ -24,6 +27,10 @@ import { GEM_THEMES, submitResult, updateGamesThemes, useGamesThemes, useRecords
 import { playSound } from '../lib/sounds';
 import { haptic } from '../lib/haptics';
 import { GameStart, GameThemePicker, Result } from './shared';
+
+const BOARD = 'gems2';
+/** from this share of a field on, letting go swaps the two gems */
+const SWAP_AT = 0.35;
 
 const GEM_THEME_SWATCHES: Record<GemTheme, [string, string]> = {
   jewels: ['#f43f5e', '#0ea5e9'],
@@ -206,6 +213,20 @@ interface ClearFx {
   cy: number;
 }
 
+/** Picture and number of what the level still asks for. */
+function GoalChip({ goal, theme }: { goal: GemGoal; theme: GemTheme }) {
+  return (
+    <>
+      <span className={`gem-goal-pic is-${goal.kind}`} aria-hidden>
+        {goal.kind === 'collect' && <GemShape kind={goal.gem} theme={theme} />}
+        {goal.kind === 'blast' && <GemShape kind={1} theme={theme} special="row" />}
+      </span>
+      <b key={goal.left}>{goal.left || '✓'}</b>
+    </>
+  );
+}
+const goalText = (goal: GemGoal) => t(`games.gems.goal.${goal.kind}`, { n: goal.left });
+
 /** Gem row: swap neighbours, match 3+ or trigger 4/5/L/T power-up gems (line blast, wild laser, multicolor orb). */
 export function Gems({ player }: { player: string }) {
   const [started, setStarted] = useState(false);
@@ -225,24 +246,46 @@ export function Gems({ player }: { player: string }) {
     clearedLevel: number;
     nextLevel: number;
     score: number;
-    target: number;
     bonus: number;
     record: boolean;
   } | null>(null);
-  const [end, setEnd] = useState<{ record: boolean; score: number; target: number; level: number } | null>(null);
+  const [end, setEnd] = useState<{ record: boolean; score: number; level: number; goal: GemGoal } | null>(null);
   const busy = useRef(false);
   const alive = useRef(true);
   const runIdRef = useRef(0);
-  const swipe = useRef<{ i: number; x: number; y: number; cell: number; done: boolean } | null>(null);
+  const [goal, setGoal] = useState<GemGoal>(() => gemGoal(1));
+  /** the gem under the finger, and the neighbour it is pushed against (`at` in fields, −1 to 1) */
+  const swipe = useRef<{
+    i: number;
+    x: number;
+    y: number;
+    cell: number;
+    self: HTMLElement;
+    other: HTMLElement | null;
+    target: number;
+    at: number;
+  } | null>(null);
   /** a swipe already swapped – the click that follows it must not select */
   const swiped = useRef(false);
   const themes = useGamesThemes();
   const palette = THEME_PALETTES[themes.gems];
-  const best = useRecords().gems?.[player];
+  const best = useRecords()[BOARD]?.[player];
 
   const paused = useRound(started, !!end || !!stageClear);
+  useLiveScore(started ? BOARD : null, score);
   const [zoom, setZoom] = useState(false);
   const { sleep } = useGameClock(paused);
+  /** lets both gems go; the styles then glide them to where they belong */
+  const letGo = () => {
+    const s = swipe.current;
+    swipe.current = null;
+    for (const el of [s?.self, s?.other]) {
+      el?.classList.remove('held', 'pushed');
+      el?.style.removeProperty('--dx');
+      el?.style.removeProperty('--dy');
+    }
+    return s;
+  };
   useEffect(() => {
     alive.current = true;
     const runs = runIdRef;
@@ -255,7 +298,7 @@ export function Gems({ player }: { player: string }) {
   // after a quiet while: show a possible move
   useEffect(() => {
     if (paused) {
-      swipe.current = null;
+      letGo();
       swiped.current = false;
       return;
     }
@@ -270,10 +313,12 @@ export function Gems({ player }: { player: string }) {
     movesLeft: number,
     total: number,
     curLevel: number,
+    curGoal: GemGoal,
     swapOpts?: { pivots?: number[]; directOrb?: { orbIdx: number; targetKind: number; pairIdx?: number } },
   ) => {
     const cancelled = () => !alive.current || runIdRef.current !== myRun;
     let current = b;
+    let open = curGoal;
     let chain = 1;
     let firstPass = true;
     for (;;) {
@@ -301,6 +346,8 @@ export function Gems({ player }: { player: string }) {
       setCombo(chain);
       setDrops(new Map());
       setPopping(m);
+      open = towardsGoal(open, kinds, m, resolved.rays.length);
+      setGoal(open);
       setFx({
         id: fxSeq.current++,
         runs,
@@ -360,20 +407,20 @@ export function Gems({ player }: { player: string }) {
       if (cancelled()) return;
       setDrops(new Map());
     }
-    const target = gemLevelTarget(curLevel);
-    if (total >= target) {
+    if (open.left <= 0) {
       const bonus = movesLeft * 25;
       const nextTotal = total + bonus;
       const nextLevel = curLevel + 1;
-      const rec = submitResult('gems', player, nextTotal, false);
+      const rec = submitResult(BOARD, player, nextTotal, false);
       setScore(nextTotal);
       setLevel(nextLevel);
+      setGoal(gemGoal(nextLevel));
       setMoves(GEM_MOVES_PER_LEVEL);
       haptic('combo');
-      setStageClear({ clearedLevel: curLevel, nextLevel, score: nextTotal, target, bonus, record: rec });
+      setStageClear({ clearedLevel: curLevel, nextLevel, score: nextTotal, bonus, record: rec });
     } else if (movesLeft <= 0) {
       haptic('error');
-      setEnd({ record: submitResult('gems', player, total, false), score: total, target, level: curLevel });
+      setEnd({ record: submitResult(BOARD, player, total, false), score: total, level: curLevel, goal: open });
     }
     busy.current = false;
   };
@@ -408,7 +455,7 @@ export function Gems({ player }: { player: string }) {
     }
     const left = moves - 1;
     setMoves(left);
-    await resolve(myRun, sw, left, score, level, { pivots: [a, b], directOrb: orbSwap });
+    await resolve(myRun, sw, left, score, level, goal, { pivots: [a, b], directOrb: orbSwap });
   };
 
   const tap = (i: number) => {
@@ -431,39 +478,48 @@ export function Gems({ player }: { player: string }) {
     }
   };
 
-  const onDown = (i: number) => (e: RPointerEvent) => {
-    if (zoom) return;
-    const boardEl = (e.currentTarget as HTMLElement).parentElement;
+  const onDown = (i: number) => (e: RPointerEvent<HTMLElement>) => {
+    letGo();
+    swiped.current = false;
+    if (zoom || busy.current || !started || end || stageClear || e.button !== 0) return;
+    const boardEl = e.currentTarget.parentElement;
     const cell = (boardEl ? boardEl.getBoundingClientRect().width : 320) / SIZE;
-    swipe.current = { i, x: e.clientX, y: e.clientY, cell, done: false };
+    swipe.current = { i, x: e.clientX, y: e.clientY, cell, self: e.currentTarget, other: null, target: -1, at: 0 };
   };
+  /** the gem follows the finger along one axis, its neighbour makes room the other way */
   const onMove = (e: RPointerEvent<HTMLDivElement>) => {
     const s = swipe.current;
-    if (!s || s.done) return;
-    const dx = e.clientX - s.x;
-    const dy = e.clientY - s.y;
-    if (Math.max(Math.abs(dx), Math.abs(dy)) < s.cell * 0.35) return;
-    s.done = true;
+    if (!s) return;
+    const dx = (e.clientX - s.x) / s.cell;
+    const dy = (e.clientY - s.y) / s.cell;
+    if (!swiped.current && Math.max(Math.abs(dx), Math.abs(dy)) < 0.1) return;
     swiped.current = true;
-    const x = s.i % SIZE;
-    const y = Math.floor(s.i / SIZE);
-    const target =
-      Math.abs(dx) > Math.abs(dy)
-        ? dx > 0
-          ? x < SIZE - 1
-            ? s.i + 1
-            : -1
-          : x > 0
-            ? s.i - 1
-            : -1
-        : dy > 0
-          ? y < SIZE - 1
-            ? s.i + SIZE
-            : -1
-          : y > 0
-            ? s.i - SIZE
-            : -1;
-    if (target >= 0) void trySwap(s.i, target);
+    const flat = Math.abs(dx) > Math.abs(dy);
+    const way = flat ? dx : dy;
+    const at = Math.max(-1, Math.min(1, way));
+    const line = flat ? s.i % SIZE : Math.floor(s.i / SIZE);
+    const next = line + Math.sign(at);
+    const target = next < 0 || next >= SIZE ? -1 : s.i + Math.sign(at) * (flat ? 1 : SIZE);
+    if (target !== s.target) {
+      s.other?.classList.remove('pushed');
+      s.other?.style.removeProperty('--dx');
+      s.other?.style.removeProperty('--dy');
+      s.other = target < 0 ? null : (e.currentTarget.querySelectorAll<HTMLElement>('.gem')[target] ?? null);
+      s.other?.classList.add('pushed');
+      s.target = target;
+    }
+    // at the edge there is nobody to swap with: it gives a little and holds
+    s.at = target < 0 ? at * 0.12 : at;
+    s.self.classList.add('held');
+    s.self.style.setProperty('--dx', String(flat ? s.at : 0));
+    s.self.style.setProperty('--dy', String(flat ? 0 : s.at));
+    s.other?.style.setProperty('--dx', String(flat ? -s.at : 0));
+    s.other?.style.setProperty('--dy', String(flat ? 0 : -s.at));
+    if (target >= 0 && Math.abs(way) >= 0.95) onUp();
+  };
+  const onUp = () => {
+    const s = letGo();
+    if (s && s.target >= 0 && Math.abs(s.at) >= SWAP_AT) void trySwap(s.i, s.target);
   };
 
   const resetState = () => {
@@ -472,6 +528,7 @@ export function Gems({ player }: { player: string }) {
     setBoard(newBoard());
     setLevel(1);
     setScore(0);
+    setGoal(gemGoal(1));
     setMoves(GEM_MOVES_PER_LEVEL);
     setCombo(0);
     setHint(null);
@@ -491,15 +548,14 @@ export function Gems({ player }: { player: string }) {
     setStarted(false);
   };
 
-  const target = gemLevelTarget(level);
-
   return (
     <div className={`game gems ${started ? 'is-playing' : 'is-start'}`} data-board-theme={themes.gems}>
       {started && (
         <div className="game-bar">
           <span className="game-stat big">{t('games.gems.score', { n: score })}</span>
-          <span className="game-stat muted">
-            {t('games.bricks.level', { n: level })} · {t('games.gems.target', { n: target })}
+          <span className="game-stat muted">{t('games.bricks.level', { n: level })}</span>
+          <span className="game-stat gem-goal" role="img" aria-label={goalText(goal)}>
+            <GoalChip goal={goal} theme={themes.gems} />
           </span>
           <span className={`game-stat ${moves <= 4 ? 'warn' : ''}`}>{t('games.gems.moves', { n: moves })}</span>
           {combo > 1 && <span className="game-combo">×{combo}</span>}
@@ -515,11 +571,22 @@ export function Gems({ player }: { player: string }) {
         <div
           className={`gems-board ${fx && fx.chain > 1 ? 'combo-flash' : ''}`}
           onPointerMove={onMove}
-          onPointerUp={() => (swipe.current = null)}
-          onPointerCancel={() => (swipe.current = null)}
+          onPointerUp={onUp}
+          onPointerLeave={onUp}
+          onPointerCancel={letGo}
           role="grid"
           aria-label={t('games.gems.name')}
         >
+          {started &&
+            goal.kind === 'marks' &&
+            goal.cells.map((c) => (
+              <span
+                key={`mark-${c}`}
+                className="gem-mark"
+                style={{ '--x': c % SIZE, '--y': Math.floor(c / SIZE) } as CSSProperties}
+                aria-hidden
+              />
+            ))}
           {board.map((g, i) => {
             const drop = drops.get(g.id) ?? 0;
             const style = {
@@ -617,11 +684,17 @@ export function Gems({ player }: { player: string }) {
             </div>
           )}
         </div>
+        {started && !end && !stageClear && (
+          <div key={level} className="gem-goal-intro" role="status">
+            <GoalChip goal={goal} theme={themes.gems} />
+            <span>{goalText(goal)}</span>
+          </div>
+        )}
         {!started && (
           <GameStart
             gameId="gems"
             player={player}
-            recordKey="gems"
+            recordKey={BOARD}
             hint={t('games.gems.hint')}
             onStart={() => setStarted(true)}
             theme={
@@ -636,15 +709,11 @@ export function Gems({ player }: { player: string }) {
         {stageClear && !end && started && (
           <Result
             won
+            interim
             title={t('games.levelCleared', { n: stageClear.clearedLevel })}
-            text={
-              stageClear.bonus > 0
-                ? t('games.gems.bonusMoves', { n: stageClear.bonus })
-                : t('games.gems.targetHit', { n: stageClear.target })
-            }
+            text={stageClear.bonus > 0 ? t('games.gems.bonusMoves', { n: stageClear.bonus }) : t('games.gems.goalDone')}
             stats={[
               { label: t('games.stats.score'), value: String(stageClear.score), highlight: true },
-              { label: t('games.stats.target'), value: String(stageClear.target) },
               ...(stageClear.bonus > 0 ? [{ label: t('games.stats.bonus'), value: `+${stageClear.bonus}` }] : []),
               ...(best !== undefined ? [{ label: t('games.stats.best'), value: String(best) }] : []),
             ]}
@@ -662,11 +731,10 @@ export function Gems({ player }: { player: string }) {
           <Result
             won={false}
             title={t('games.gems.over')}
-            text={t('games.gems.missedTarget', { target: end.target })}
+            text={t('games.gems.missedGoal', { goal: goalText(end.goal) })}
             stats={[
               { label: t('games.stats.level'), value: String(end.level) },
               { label: t('games.stats.score'), value: String(end.score), highlight: true },
-              { label: t('games.stats.target'), value: String(end.target) },
               ...(best !== undefined ? [{ label: t('games.stats.best'), value: String(best) }] : []),
             ]}
             record={end.record}

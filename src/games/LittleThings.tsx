@@ -1,11 +1,18 @@
-import { useRound } from './round';
+import { useGameClock, useRound } from './round';
+import { useLiveScore } from './live';
 import { RoundButton } from './RoundButton';
-import { memo, useCallback, useEffect, useRef, useState, type PointerEvent as RPointerEvent } from 'react';
+import { memo, useCallback, useEffect, useRef, useState, type CSSProperties, type PointerEvent as RPointerEvent } from 'react';
 import { t } from '../i18n';
 import { useSize } from '../lib/hooks';
 import { playSound } from '../lib/sounds';
 import { haptic } from '../lib/haptics';
 import {
+  MISS_COST,
+  THINGS_HINT_COST,
+  THINGS_PICTURES,
+  THINGS_SHAPES,
+  quickBonus,
+  type CollageItem,
   THINGS_H,
   THINGS_W,
   advanceThingsStage,
@@ -135,7 +142,21 @@ const ThingBadge = memo(function ThingBadge({ kind, palette }: { kind: ThingKind
   return <canvas ref={ref} className="things-badge-canvas" style={{ width: 30, height: 30 }} aria-hidden />;
 });
 
-/** Cozy Little-Things-Forever-style silhouette hidden-object puzzle with 4 visual themes, zoom/pan & endless progression. */
+/** a found thing on its way up into the search bar, in pixels of the game box */
+interface Flight {
+  id: number;
+  kind: ThingKind;
+  x: number;
+  y: number;
+  dx: number;
+  dy: number;
+  scale: number;
+}
+const BOARD = 'things2';
+const FLIGHT_MS = 520;
+const randomFirst = () => Math.floor(Math.random() * THINGS_SHAPES);
+
+/** Find the little things in three big pictures; quick finds bring more, wild tapping costs. */
 export function LittleThings({ player }: { player: string }) {
   const [started, setStarted] = useState(false);
   const gameRef = useRef<ThingsGame>(newThingsGame(1));
@@ -169,7 +190,7 @@ export function LittleThings({ player }: { player: string }) {
 
   const themes = useGamesThemes();
   const records = useRecords();
-  const best = records.things?.[player];
+  const best = records[BOARD]?.[player];
 
   const [wrapRef, size] = useSize<HTMLDivElement>();
   const canvasRef = useRef<HTMLCanvasElement>(null);
@@ -197,7 +218,20 @@ export function LittleThings({ player }: { player: string }) {
     font: 'system-ui, sans-serif',
   });
 
+  const [flights, setFlights] = useState<Flight[]>([]);
+  const flightSeq = useRef(0);
+  const boxRef = useRef<HTMLDivElement>(null);
+  const timers = useRef(new Set<number>());
+  useEffect(() => {
+    const all = timers.current;
+    return () => all.forEach((id) => window.clearTimeout(id));
+  }, []);
+
+  const last = hud.stage >= THINGS_PICTURES;
   const paused = useRound(started, hud.stageComplete);
+  const { now: nowMs } = useGameClock(paused);
+  const foundAt = useRef(0);
+  useLiveScore(started ? BOARD : null, hud.score);
   useEffect(() => {
     const el = wrapRef.current;
     const font = el ? getComputedStyle(el).fontFamily || 'system-ui, sans-serif' : 'system-ui, sans-serif';
@@ -211,8 +245,9 @@ export function LittleThings({ player }: { player: string }) {
     };
   }, []);
 
-  const syncHud = useCallback((g: ThingsGame, record = false, zoomed = camRef.current.targetZoom > 1.05) => {
-    setHud({
+  /** `flying`: the bar still shows what is on its way up, and the picture is not over until it lands */
+  const syncHud = useCallback((g: ThingsGame, record = false, zoomed = camRef.current.targetZoom > 1.05, flying = false) => {
+    setHud((cur) => ({
       stage: g.stage,
       silhouette: g.silhouette,
       score: g.score,
@@ -221,11 +256,11 @@ export function LittleThings({ player }: { player: string }) {
       stageFound: g.stageFound,
       stageGoal: g.stageGoal,
       totalFound: g.totalFound,
-      stageComplete: g.stageComplete,
+      stageComplete: g.stageComplete && !flying,
       record,
-      targets: visibleTargets(g),
+      targets: flying ? cur.targets : visibleTargets(g),
       zoomed,
-    });
+    }));
   }, []);
 
   const baseScale = useCallback(() => {
@@ -486,7 +521,8 @@ export function LittleThings({ player }: { player: string }) {
     cam.targetCy = next.cy;
   };
   const triggerHint = () => {
-    if (!started || gameRef.current.stageComplete) return;
+    // a hint that is still glowing need not be bought again
+    if (!started || gameRef.current.stageComplete || gameRef.current.hintItemId !== null) return;
     const res = requestHint(gameRef.current);
     gameRef.current = res.game;
     if (res.item) {
@@ -498,8 +534,24 @@ export function LittleThings({ player }: { player: string }) {
         camRef.current.targetCy = clamped.cy;
       }
       fxRef.current.rings.push({ x: res.item.x, y: res.item.y, color: '#f59e0b', age: 0, dur: 0.6, maxR: 12 });
+      fxRef.current.pops.push({ x: res.item.x, y: res.item.y - 8, text: `−${THINGS_HINT_COST}`, color: '#fda4af', age: 0, dur: 0.9 });
       syncHud(res.game, hud.record);
     }
+  };
+
+  /** The thing leaves the picture and lands on its card in the search bar. */
+  const fly = (item: CollageItem) => {
+    const box = boxRef.current?.getBoundingClientRect();
+    const stage = wrapRef.current?.getBoundingClientRect();
+    const chip = boxRef.current?.querySelector(`[data-kind="${item.kind}"]`)?.getBoundingClientRect();
+    if (!box || !stage || !chip) return;
+    const cam = camRef.current;
+    const s = baseScale() * cam.zoom;
+    const x = stage.left + size.width / 2 + (item.x - cam.cx) * s - box.left;
+    const y = stage.top + size.height / 2 + (item.y - cam.cy) * s - box.top;
+    const id = ++flightSeq.current;
+    const flight = { id, kind: item.kind, x, y, dx: chip.left - box.left + 23 - x, dy: chip.top - box.top + chip.height / 2 - y };
+    setFlights((f) => [...f, { ...flight, scale: Math.max(1, (item.r * s) / 13.2) }]);
   };
 
   const onStageDown = (e: RPointerEvent<HTMLDivElement>) => {
@@ -533,12 +585,15 @@ export function LittleThings({ player }: { player: string }) {
     if (d.moved || !started || gameRef.current.stageComplete) return;
 
     const pt = screenToWorld(e.clientX, e.clientY);
-    const res = tapThing(gameRef.current, pt.x, pt.y);
+    const res = tapThing(gameRef.current, pt.x, pt.y, (nowMs() - foundAt.current) / 1000);
     gameRef.current = res.game;
     const fx = fxRef.current;
 
     if (res.kind === 'found') {
-      playSound(res.stageComplete ? 'gameWin' : 'gameMatch', { pitch: 1.05 + Math.min(0.4, res.game.combo * 0.05) });
+      const quick = quickBonus((nowMs() - foundAt.current) / 1000) >= 50;
+      foundAt.current = nowMs();
+      fly(res.item);
+      playSound('gameMatch', { pitch: 1.05 + Math.min(0.4, res.game.combo * 0.05) });
       haptic('match');
       const colors = ['#facc15', '#22c55e', '#38bdf8', '#f472b6'];
       for (let i = 0; i < 12; i++) {
@@ -559,7 +614,7 @@ export function LittleThings({ player }: { player: string }) {
       fx.pops.push({
         x: res.item.x,
         y: res.item.y - res.item.r * 0.6,
-        text: res.game.combo >= 3 ? `+${res.points} · ${res.game.combo}×` : `+${res.points}`,
+        text: `${quick ? '⚡' : ''}+${res.points}${res.game.combo >= 3 ? ` · ${res.game.combo}×` : ''}`,
         color: '#fde047',
         age: 0,
         dur: 0.78,
@@ -567,23 +622,32 @@ export function LittleThings({ player }: { player: string }) {
 
       let isRecord = false;
       if (res.stageComplete) {
-        isRecord = submitResult('things', player, res.game.score, false);
+        if (res.game.stage >= THINGS_PICTURES) isRecord = submitResult(BOARD, player, res.game.score, false);
         camRef.current.targetZoom = 1;
         camRef.current.targetCx = THINGS_W / 2;
         camRef.current.targetCy = THINGS_H / 2;
       }
-      syncHud(res.game, isRecord);
+      syncHud(res.game, isRecord, undefined, true);
+      const id = window.setTimeout(() => {
+        timers.current.delete(id);
+        setFlights((f) => f.slice(1));
+        playSound('gameHit', { pitch: 1.25 });
+        syncHud(gameRef.current, isRecord);
+      }, FLIGHT_MS);
+      timers.current.add(id);
     } else {
       playSound('gameError', { pitch: 0.92 });
       haptic('tap');
       fx.rings.push({ x: pt.x, y: pt.y, color: '#f43f5e', age: 0, dur: 0.3, maxR: 5.5 });
-      syncHud(res.game, hud.record);
+      fx.pops.push({ x: pt.x, y: pt.y - 3, text: `−${MISS_COST}`, color: '#fda4af', age: 0, dur: 0.6 });
+      syncHud(res.game, hud.record, undefined, flights.length > 0);
     }
   };
 
   const nextPicture = () => {
     const next = advanceThingsStage(gameRef.current);
     gameRef.current = next;
+    foundAt.current = nowMs();
     fxRef.current = { sparks: [], rings: [], pops: [], time: 0 };
     camRef.current = { zoom: 1, targetZoom: 1, cx: THINGS_W / 2, cy: THINGS_H / 2, targetCx: THINGS_W / 2, targetCy: THINGS_H / 2 };
     playSound('gameStart');
@@ -592,7 +656,7 @@ export function LittleThings({ player }: { player: string }) {
   };
 
   const restart = (keepStarted: boolean) => {
-    const fresh = newThingsGame(1);
+    const fresh = newThingsGame(1, Math.random, randomFirst());
     gameRef.current = fresh;
     fxRef.current = { sparks: [], rings: [], pops: [], time: 0 };
     camRef.current = { zoom: 1, targetZoom: 1, cx: THINGS_W / 2, cy: THINGS_H / 2, targetCx: THINGS_W / 2, targetCy: THINGS_H / 2 };
@@ -605,12 +669,12 @@ export function LittleThings({ player }: { player: string }) {
   const activeVis = THINGS_VISUALS[themes.things];
 
   return (
-    <div className={`game things ${started ? 'is-playing' : 'is-start'}`}>
+    <div ref={boxRef} className={`game things ${started ? 'is-playing' : 'is-start'}`}>
       {started && (
         <>
           <div className="game-bar">
             <span className="game-stat big">
-              {t('games.bricks.level', { n: hud.stage })} · {t(`games.things.shapes.${hud.silhouette}`)}
+              {t('games.things.picture', { n: hud.stage, total: THINGS_PICTURES })} · {t(`games.things.shapes.${hud.silhouette}`)}
             </span>
             <span className="game-stat">{t('games.gems.score', { n: hud.score })}</span>
             <span className="game-stat muted">
@@ -638,7 +702,7 @@ export function LittleThings({ player }: { player: string }) {
               </>
             )}
             <button type="button" className="btn small" onClick={triggerHint} disabled={hud.stageComplete}>
-              💡 {t('games.things.hintBtn')}
+              💡 {t('games.things.hintBtn')} <small className="tile-cost">−{THINGS_HINT_COST}</small>
             </button>
             <RoundButton />
           </div>
@@ -647,14 +711,30 @@ export function LittleThings({ player }: { player: string }) {
             {hud.targets.map((tg) => {
               const left = tg.total - tg.found;
               return (
-                <div key={tg.kind} className="things-target-chip" role="listitem">
+                <div key={tg.kind} className="things-target-chip" role="listitem" data-kind={tg.kind}>
                   <ThingBadge kind={tg.kind} palette={activeVis.palette} />
                   <span className="things-target-name">{t(`games.things.items.${tg.kind}`)}</span>
-                  {left > 1 && <span className="things-target-count">×{left}</span>}
+                  {left > 1 && (
+                    <span key={left} className="things-target-count">
+                      ×{left}
+                    </span>
+                  )}
                 </div>
               );
             })}
           </div>
+          {flights.map((f) => (
+            <span
+              key={f.id}
+              className="things-flight"
+              aria-hidden
+              style={{ left: f.x, top: f.y, '--dx': `${f.dx}px`, '--dy': `${f.dy}px`, '--s': f.scale } as CSSProperties}
+            >
+              <span>
+                <ThingBadge kind={f.kind} palette={activeVis.palette} />
+              </span>
+            </span>
+          ))}
         </>
       )}
 
@@ -679,11 +759,12 @@ export function LittleThings({ player }: { player: string }) {
           <GameStart
             gameId="things"
             player={player}
-            recordKey="things"
+            recordKey={BOARD}
             hint={t('games.things.hint')}
             onStart={() => {
-              const fresh = newThingsGame(1);
+              const fresh = newThingsGame(1, Math.random, randomFirst());
               gameRef.current = fresh;
+              foundAt.current = nowMs();
               syncHud(fresh, false, false);
               setStarted(true);
             }}
@@ -704,18 +785,19 @@ export function LittleThings({ player }: { player: string }) {
         {hud.stageComplete && started && (
           <Result
             won
-            icon="✨"
-            title={t('games.things.stageClear', { shape: t(`games.things.shapes.${hud.silhouette}`) })}
-            text={hud.record ? t('games.newBest') : t('games.things.stageBonus', { n: 250 * hud.stage })}
+            interim={!last}
+            icon={last ? undefined : '✨'}
+            title={last ? t('games.things.roundDone') : t('games.things.stageClear', { shape: t(`games.things.shapes.${hud.silhouette}`) })}
+            text={t('games.things.stageBonus', { n: 250 * hud.stage })}
             stats={[
-              { label: t('games.stats.level'), value: String(hud.stage) },
+              { label: t('games.things.pictures'), value: `${hud.stage}/${THINGS_PICTURES}` },
               { label: t('games.stats.score'), value: String(hud.score), highlight: true },
               { label: t('games.things.foundTotal'), value: String(hud.totalFound) },
               ...(best !== undefined ? [{ label: t('games.stats.best'), value: String(best) }] : []),
             ]}
             record={hud.record}
-            nextLabel={`${t('games.things.nextPicture')} →`}
-            onNext={nextPicture}
+            nextLabel={last ? undefined : `${t('games.things.nextPicture')} →`}
+            onNext={last ? undefined : nextPicture}
             onAgain={() => restart(false)}
           />
         )}

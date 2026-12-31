@@ -206,16 +206,57 @@ export const gamesRecordsStore = persisted<Records>(
 const recordsStore = gamesRecordsStore;
 export const useRecords = () => usePersisted(recordsStore);
 
-/**
- * Saves a result if it beats the player's record. `lowerIsBetter`: times (minefield, tile pairs);
- * otherwise points / wins. Returns true for a new record.
+/*
+ * This month's records live beside the lasting ones, under "<board>@2026-12". Backup, sync, removing a
+ * person and resetting therefore cover them without extra rules, and older versions simply skip the keys.
  */
-export function submitResult(key: string, player: string, value: number, lowerIsBetter: boolean): boolean {
+export const monthKey = (now = new Date()) => dayKey(now).slice(0, 7);
+
+/** The records of one month, under their plain board keys. */
+export function monthRecords(records: Records, month = monthKey()): Records {
+  const suffix = `@${month}`;
+  return Object.fromEntries(
+    Object.entries(records)
+      .filter(([key]) => key.endsWith(suffix))
+      .map(([key, byPlayer]) => [key.slice(0, -suffix.length), byPlayer]),
+  );
+}
+
+/** Drops months that are over: nobody can see them any more. */
+const withoutOldMonths = (records: Records, month: string): Records =>
+  Object.fromEntries(Object.entries(records).filter(([key]) => !key.includes('@') || key.slice(key.indexOf('@') + 1) >= month));
+
+/**
+ * Saves a result where it beats the player's best, for ever and for this month. `lowerIsBetter`: times and
+ * strokes; otherwise points. Returns true for a new lasting record.
+ */
+export function submitResult(key: string, player: string, value: number, lowerIsBetter: boolean, now = new Date()): boolean {
   if (player === GUEST) return false;
-  const best = recordsStore.get()[key]?.[player];
-  const better = best === undefined || (lowerIsBetter ? value < best : value > best);
-  if (better) recordsStore.set((r) => ({ ...r, [key]: { ...r[key], [player]: value } }));
-  return better;
+  const month = monthKey(now);
+  const beats = (k: string) => {
+    const best = recordsStore.get()[k]?.[player];
+    return best === undefined || (lowerIsBetter ? value < best : value > best);
+  };
+  const keys = [key, `${key}@${month}`].filter(beats);
+  if (keys.length)
+    recordsStore.set((r) => {
+      const next = withoutOldMonths(r, month);
+      for (const k of keys) next[k] = { ...next[k], [player]: value };
+      return next;
+    });
+  return keys.includes(key);
+}
+
+/** One more win against the tablet, counted for ever and for this month. */
+export function submitWin(key: string, player: string, now = new Date()): boolean {
+  if (player === GUEST) return false;
+  const month = monthKey(now);
+  recordsStore.set((r) => {
+    const next = withoutOldMonths(r, month);
+    for (const k of [key, `${key}@${month}`]) next[k] = { ...next[k], [player]: (next[k]?.[player] ?? 0) + 1 };
+    return next;
+  });
+  return true;
 }
 
 /** Removes a deleted family member's scores from stored game records. */

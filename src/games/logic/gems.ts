@@ -4,13 +4,36 @@ export const SIZE = 8;
 export const KINDS = 6;
 export const GEM_MOVES_PER_LEVEL = 12;
 
-/** Cumulative target score needed to advance past `level` (snappy Level 1 for fast highscores). */
-export function gemLevelTarget(level: number): number {
-  let target = 0;
-  for (let i = 1; i <= level; i++) {
-    target += 250 + (i - 1) * 140;
+/**
+ * What a level asks for: a number of gems of one kind, marked places to clear, or power gems to set off.
+ * All of them have to be done within the moves of the level.
+ */
+export type GemGoal =
+  { kind: 'collect'; gem: number; left: number } | { kind: 'marks'; cells: number[]; left: number } | { kind: 'blast'; left: number };
+
+export function gemGoal(level: number, rnd = Math.random): GemGoal {
+  const round = Math.floor((level - 1) / 3);
+  const kind = (level - 1) % 3;
+  if (kind === 0) return { kind: 'collect', gem: Math.floor(rnd() * KINDS), left: 5 + round * 3 };
+  if (kind === 2) return { kind: 'blast', left: 1 + Math.floor(round / 2) };
+  // marks lie in the middle rows first; the corners are for those who get further
+  const rim = Math.max(0, 2 - Math.floor(round / 2));
+  const free: number[] = [];
+  for (let y = rim; y < SIZE - rim; y++) for (let x = rim; x < SIZE - rim; x++) free.push(y * SIZE + x);
+  const cells: number[] = [];
+  for (let n = Math.min(free.length, 3 + round); n > 0; n--) cells.push(...free.splice(Math.floor(rnd() * free.length), 1));
+  return { kind: 'marks', cells, left: cells.length };
+}
+
+/** What is left of the goal after one step of the cascade. */
+export function towardsGoal(goal: GemGoal, kinds: readonly number[], cleared: ReadonlySet<number>, blasts: number): GemGoal {
+  if (goal.kind === 'blast') return { ...goal, left: Math.max(0, goal.left - blasts) };
+  if (goal.kind === 'marks') {
+    const cells = goal.cells.filter((c) => !cleared.has(c));
+    return { ...goal, cells, left: cells.length };
   }
-  return target;
+  const got = [...cleared].filter((c) => kinds[c] === goal.gem).length;
+  return { ...goal, left: Math.max(0, goal.left - got) };
 }
 
 /** Special power-up types spawned by 4+/L/T matches or cascading orbs. */

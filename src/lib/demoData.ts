@@ -32,7 +32,7 @@ import { studyStore } from './study';
 import { timerStore } from '../timer/store';
 import { departuresStore } from './departures';
 import { buildStudyPlan, schoolExtrasStore, schoolTermForDate } from './schoolExtras';
-import { gamesRecordsStore } from '../games/store';
+import { gamesRecordsStore, monthKey } from '../games/store';
 import { removePlace, weatherSettings, type Place } from './weather';
 import { addDemoPhotos, deletePhotoDatabase, removeDemoPhotos, usePhotos } from './frame';
 import { demoId, isDemoId } from './id';
@@ -806,11 +806,25 @@ export function loadDemo(today = new Date()): { members: Member[]; photos: Promi
 
   // Demo games records (keyed by demo member IDs so removeDemo cleans them cleanly)
   if (kid1 && kid2 && parent1) {
+    const parent = parent2 ?? parent1;
+    const month = `@${monthKey(today)}`;
+    const scores: Record<string, Record<string, number>> = {
+      gems2: { [kid1.id]: 1420, [kid2.id]: 1180, [parent1.id]: 940 },
+      'mines:easy': { [parent1.id]: 34, [kid1.id]: 48 },
+      'tiles2:easy': { [kid2.id]: 29, [kid1.id]: 35, [parent.id]: 41 },
+      'minigolf2:3': { [parent.id]: 9, [parent1.id]: 11, [kid2.id]: 14 },
+      paddle: { [kid2.id]: 7, [parent1.id]: 5 },
+      flappy2: { [parent.id]: 31, [kid1.id]: 24, [kid2.id]: 19 },
+      // this month: fewer rounds so far, and other people in front
+      [`gems2${month}`]: { [kid2.id]: 1180, [kid1.id]: 1060, [parent1.id]: 940 },
+      [`tiles2:easy${month}`]: { [kid1.id]: 35, [parent.id]: 41 },
+      [`minigolf2:3${month}`]: { [parent.id]: 9, [parent1.id]: 11, [kid2.id]: 14 },
+      [`paddle${month}`]: { [parent1.id]: 3, [kid2.id]: 2 },
+      [`flappy2${month}`]: { [kid1.id]: 24, [kid2.id]: 19 },
+    };
     gamesRecordsStore.set((cur) => ({
       ...cur,
-      gems: { ...(cur.gems ?? {}), [kid1.id]: 1420, [kid2.id]: 1180, [parent1.id]: 940 },
-      'mines:easy': { ...(cur['mines:easy'] ?? {}), [parent1.id]: 34, [kid1.id]: 48 },
-      'tiles:easy': { ...(cur['tiles:easy'] ?? {}), [kid2.id]: 29, [kid1.id]: 35 },
+      ...Object.fromEntries(Object.entries(scores).map(([key, board]) => [key, { ...cur[key], ...board }])),
     }));
   }
 

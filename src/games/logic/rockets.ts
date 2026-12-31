@@ -1,4 +1,4 @@
-/* Rocket Duel: two players stand on opposite sides of hills and fire rockets via Angry-Birds-style slingshot pull. */
+/* Rocket Duel: two players stand on opposite sides of hills and fire rockets by pulling back and letting go. */
 
 export const ROCKET_W = 160;
 export const ROCKET_H = 100;
@@ -91,6 +91,11 @@ export function randomWind(rnd = Math.random, maxWind = 11): number {
   return Math.round((rnd() * 2 - 1) * maxWind * 10) / 10;
 }
 
+/** The wind turns slowly, so what the last shot taught still helps with the next one. */
+export function driftWind(wind: number, rnd = Math.random, maxWind = 11): number {
+  return Math.round(clamp(wind + (rnd() * 2 - 1) * maxWind * 0.35, -maxWind, maxWind) * 10) / 10;
+}
+
 export function newRocketMatch(rnd = Math.random, stage?: number): RocketMatch {
   const freshAmmo = (): [Record<AmmoType, number>, Record<AmmoType, number>] => [{ ...DEFAULT_AMMO }, { ...DEFAULT_AMMO }];
   if (stage !== undefined) {
@@ -135,7 +140,7 @@ export function playerPos(terrain: readonly number[], side: Turn): { x: number; 
   return { x, y: groundYAt(terrain, x) - 4.2 };
 }
 
-/** Converts an Angry-Birds slingshot drag `(pullX, pullY)` relative to anchor into launch velocity, power & angle. */
+/** Converts a pull away from the launcher `(pullX, pullY)` relative to anchor into launch velocity, power & angle. */
 export function pullToVelocity(
   anchorX: number,
   anchorY: number,
@@ -276,7 +281,8 @@ export function stepRocket(
       terrain,
       hp,
       turn: nextTurn,
-      wind: randomWind(rnd, maxWind),
+      // the same wind for both, then it turns a little
+      wind: owner === 'left' ? match.wind : driftWind(match.wind, rnd, maxWind),
       rocket: null,
       bomblets: undefined,
     },

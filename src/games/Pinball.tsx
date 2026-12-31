@@ -1,4 +1,5 @@
 import { useRound } from './round';
+import { useLiveScore } from './live';
 import { RoundButton } from './RoundButton';
 import { useCallback, useEffect, useRef, useState, type PointerEvent as RPointerEvent } from 'react';
 import { t } from '../i18n';
@@ -20,11 +21,14 @@ import {
   PLUNGER_X,
   SPINNER_POS,
   TABLE_WALLS,
+  hasLaneBall,
   hasWaitingBall,
   launchPlunger,
   newPinballGame,
   nudgeTable,
+  pullPlunger,
   stepPinball,
+  type MissionKind,
   type PinballEvent,
   type PinballGame,
 } from './logic/pinball';
@@ -118,6 +122,9 @@ const PINBALL_VISUALS: Record<PinballTheme, PinballVisual> = {
   },
 };
 
+/** how far (in table units) the plunger can be drawn back */
+const PULL_WAY = 26;
+
 interface Spark {
   x: number;
   y: number;
@@ -166,6 +173,9 @@ export function Pinball({ player }: { player: string }) {
     record: false,
     maxCombo: 0,
     targetsCleared: 0,
+    mission: 'bumper' as MissionKind,
+    missionCount: 0,
+    missionGoal: 1,
   }));
 
   const [wrapRef, size] = useSize<HTMLDivElement>();
@@ -188,6 +198,11 @@ export function Pinball({ player }: { player: string }) {
     touchLeftIds: new Set<number>(),
     touchRightIds: new Set<number>(),
     touchLaneId: null as number | null,
+    /** where the finger took hold of the plunger, and whether it has pulled at all */
+    laneY: 0,
+    lanePulled: false,
+    /** how far, 0..1; the spring takes it up as soon as the ball rests */
+    lanePull: 0,
   });
 
   const themes = useGamesThemes();
@@ -199,6 +214,7 @@ export function Pinball({ player }: { player: string }) {
   const best = records.pinball?.[player];
 
   const paused = useRound(started, hud.over);
+  useLiveScore(started ? 'pinball' : null, hud.score);
   useEffect(() => {
     const el = canvasRef.current;
     return () => releaseCanvas(el);
@@ -229,6 +245,9 @@ export function Pinball({ player }: { player: string }) {
       record,
       maxCombo: g.maxCombo,
       targetsCleared: g.targetsCleared,
+      mission: g.mission.kind,
+      missionCount: g.mission.count,
+      missionGoal: g.mission.goal,
     };
     setHud((prev) =>
       prev.level === next.level &&
@@ -244,7 +263,10 @@ export function Pinball({ player }: { player: string }) {
       prev.over === next.over &&
       prev.record === next.record &&
       prev.maxCombo === next.maxCombo &&
-      prev.targetsCleared === next.targetsCleared
+      prev.targetsCleared === next.targetsCleared &&
+      prev.mission === next.mission &&
+      prev.missionCount === next.missionCount &&
+      prev.missionGoal === next.missionGoal
         ? prev
         : next,
     );
@@ -334,6 +356,13 @@ export function Pinball({ player }: { player: string }) {
           spawnPop(ev.x + 6, ev.y, `+${ev.points}`, vis.guide);
           playSound('gameOrb', { pitch: 1.2 });
           haptic('tap');
+          break;
+        case 'mission':
+          spawnSparks(45.5, 96, '#facc15', 22);
+          spawnRing(45.5, 96, '#facc15', 26);
+          fxRef.current.banner = { text: t('games.pinball.missionDone', { n: ev.bonus }), color: '#facc15', age: 0 };
+          playSound('gameCombo', { pitch: 1.1 });
+          haptic('combo');
           break;
         case 'stageClear':
           spawnSparks(45.5, 52, '#facc15', 24);
@@ -455,6 +484,39 @@ export function Pinball({ player }: { player: string }) {
     }
     ctx.restore();
 
+    // The task of this table: lamps on the deck, and a slow glow around whatever has to be hit
+    const { mission } = g;
+    const open = mission.count < mission.goal;
+    const lampGap = Math.min(4.4, 44 / mission.goal);
+    for (let i = 0; i < mission.goal; i++) {
+      ctx.beginPath();
+      ctx.arc(45.5 + (i - (mission.goal - 1) / 2) * lampGap, 88.5, 1.25, 0, Math.PI * 2);
+      ctx.fillStyle = i < mission.count ? '#facc15' : 'rgba(255,255,255,0.16)';
+      ctx.fill();
+    }
+    if (open) {
+      const marks: [number, number, number][] =
+        mission.kind === 'bumper'
+          ? g.bumpers.map((b) => [b.x, b.y, b.r + 2.2])
+          : mission.kind === 'spinner'
+            ? [[SPINNER_POS.x, SPINNER_POS.y, SPINNER_POS.r + 2]]
+            : mission.kind === 'rollover'
+              ? g.rollovers.map((r) => [r.x, r.y, r.r + 1.6])
+              : [
+                  [21, 112, 9],
+                  [70, 112, 9],
+                ];
+      ctx.strokeStyle = '#facc15';
+      ctx.lineWidth = 0.8;
+      ctx.globalAlpha = 0.4 + Math.sin(g.time * 4) * 0.25;
+      for (const [x, y, r] of marks) {
+        ctx.beginPath();
+        ctx.arc(x, y, r, 0, Math.PI * 2);
+        ctx.stroke();
+      }
+      ctx.globalAlpha = 1;
+    }
+
     // Shooter lane shaded background
     ctx.fillStyle = 'rgba(0,0,0,0.22)';
     ctx.fillRect(LANE_WALL_X + 0.3, 35, PINBALL_W - LANE_WALL_X - 2, 117);
@@ -467,7 +529,7 @@ export function Pinball({ player }: { player: string }) {
     ctx.beginPath();
     const coils = 5;
     for (let i = 0; i <= coils; i++) {
-      const cy = headY + 1 + ((152 - (headY + 1)) * i) / coils;
+      const cy = headY + 1 + ((159 - (headY + 1)) * i) / coils;
       const cx = PLUNGER_X + (i % 2 === 0 ? -1.8 : 1.8);
       if (i === 0) ctx.moveTo(PLUNGER_X, headY + 1);
       else ctx.lineTo(cx, cy);
@@ -652,7 +714,9 @@ export function Pinball({ player }: { player: string }) {
     }
 
     // Balls + glowing chrome trails
-    for (const b of g.balls) {
+    for (const ball of g.balls) {
+      // a waiting ball sits on the plunger and goes back with it
+      const b = ball.inLane && Math.abs(ball.vy) < 4 && ball.y > 125 ? { ...ball, y: ball.y + g.plungerCharge * 10 } : ball;
       for (let i = b.trail.length - 1; i >= 0; i--) {
         const pt = b.trail[i];
         const alpha = ((b.trail.length - i) / (b.trail.length + 1)) * 0.38;
@@ -742,8 +806,9 @@ export function Pinball({ player }: { player: string }) {
       const inp = inputRef.current;
       const left = inp.keyLeft || inp.btnLeft || inp.touchLeftIds.size > 0;
       const right = inp.keyRight || inp.btnRight || inp.touchRightIds.size > 0;
-      const charging = inp.keyLaunch || inp.btnLaunch || inp.touchLaneId !== null;
+      const charging = inp.keyLaunch || inp.btnLaunch;
 
+      if (inp.touchLaneId !== null && inp.lanePulled) gameRef.current = pullPlunger(gameRef.current, inp.lanePull);
       const prev = gameRef.current;
       const { game: next, events } = stepPinball(prev, dt, { left, right, charging });
       gameRef.current = next;
@@ -844,8 +909,14 @@ export function Pinball({ player }: { player: string }) {
     const tableX = (relX - ox) / Math.max(1, s);
     e.currentTarget.setPointerCapture(e.pointerId);
 
-    if (hasWaitingBall(gameRef.current) && tableX >= LANE_WALL_X - 6) {
+    // also while the ball still rolls back: a finger on the chute never means the right flipper
+    if (hasLaneBall(gameRef.current) && tableX >= LANE_WALL_X - 18 && inputRef.current.touchLaneId === null) {
       inputRef.current.touchLaneId = e.pointerId;
+      inputRef.current.laneY = e.clientY;
+      inputRef.current.lanePulled = false;
+      inputRef.current.lanePull = 0;
+      playSound('gameSelect');
+      haptic('tap');
       return;
     }
     if (relX < rect.width / 2) {
@@ -855,13 +926,31 @@ export function Pinball({ player }: { player: string }) {
     }
   };
 
+  /** The spring goes back with the finger and creaks a little on the way. */
+  const onStageMove = (e: RPointerEvent<HTMLDivElement>) => {
+    const inp = inputRef.current;
+    if (inp.touchLaneId !== e.pointerId) return;
+    const pull = (e.clientY - inp.laneY) / Math.max(1, geometry().s) / PULL_WAY;
+    if (pull > 0.06) inp.lanePulled = true;
+    if (!inp.lanePulled) return;
+    inp.lanePull = pull;
+    const before = gameRef.current.plungerCharge;
+    gameRef.current = pullPlunger(gameRef.current, pull);
+    if (Math.floor(before * 5) < Math.floor(gameRef.current.plungerCharge * 5)) {
+      playSound('gameWall', { pitch: 0.8 + pull * 0.4 });
+      haptic('tap');
+    }
+  };
+
   const onStageUp = (e: RPointerEvent<HTMLDivElement>) => {
     const inp = inputRef.current;
     inp.touchLeftIds.delete(e.pointerId);
     inp.touchRightIds.delete(e.pointerId);
     if (inp.touchLaneId === e.pointerId) {
       inp.touchLaneId = null;
-      if (e.type !== 'pointercancel') firePlunger();
+      const { plungerCharge } = gameRef.current;
+      if (e.type === 'pointercancel' || (inp.lanePulled && plungerCharge < 0.08)) gameRef.current = pullPlunger(gameRef.current, 0);
+      else firePlunger(inp.lanePulled ? plungerCharge : undefined);
     }
   };
 
@@ -900,6 +989,10 @@ export function Pinball({ player }: { player: string }) {
           <span className="game-power p-wide">
             🎯 {hud.targetsTotal - hud.targetsLeft}/{hud.targetsTotal}
           </span>
+          <span className={`game-power ${hud.missionCount >= hud.missionGoal ? 'p-shield' : 'p-multi'}`}>
+            {hud.missionCount >= hud.missionGoal ? '✓' : '⭐'} {t(`games.pinball.mission.${hud.mission}`)} {hud.missionCount}/
+            {hud.missionGoal}
+          </span>
           {hud.multiplier > 1 && <span className="game-power p-pierce">{hud.multiplier}×</span>}
           {hud.multiball && <span className="game-power p-shield">✦ MULTIBALL</span>}
           {hud.ballSaver && !hud.multiball && <span className="game-power p-shield">🛡</span>}
@@ -914,6 +1007,7 @@ export function Pinball({ player }: { player: string }) {
           className="game-stage paddle-stage pinball-stage"
           ref={wrapRef}
           onPointerDown={onStageDown}
+          onPointerMove={onStageMove}
           onPointerUp={onStageUp}
           onPointerCancel={onStageUp}
         >

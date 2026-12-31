@@ -1,5 +1,5 @@
 /**
- * Pure, deterministic Flappy-Bird-style arcade flight engine ("Flatterflug / Flappy Wing").
+ * Pure, deterministic flight engine of "Flatterflug": a butterfly between hedges.
  * Coordinate space: 160 × 100 (16:10 widescreen flight).
  * Includes progressive stages (Stage 1: wide welcoming gaps -> Stage 2+: faster flight -> Stage 3+: oscillating gates),
  * forgiving hitbox, and collectible bonus stars!
@@ -10,9 +10,11 @@ export const FLAPPY_H = 100;
 export const GROUND_Y = 90;
 export const BIRD_X = 44;
 export const BIRD_R = 4.2;
-/** Slightly forgiving collision radius so grazing a pipe edge feels fair and exciting */
+/** Slightly forgiving collision radius so brushing the leaves feels fair and exciting */
 export const BIRD_HIT_R = 3.35;
 export const PIPE_W = 14.5;
+/** Closer to the leaves than this counts as daring and gives an extra point. */
+export const CLOSE_CALL = 2.6;
 
 const GRAVITY = 152;
 const FLAP_VY = -55;
@@ -25,6 +27,9 @@ export interface FlappyPipe {
   baseGapY: number;
   gapH: number;
   passed: boolean;
+  /** closest the butterfly came to its leaves, and whether that has been judged */
+  nearest: number;
+  judged: boolean;
   /** Gentle vertical oscillation on Stage 3+ */
   oscAmp: number;
   oscSpeed: number;
@@ -37,6 +42,7 @@ export interface FlappyPipe {
 export type FlappyEvent =
   | { kind: 'flap' }
   | { kind: 'pass'; score: number; x: number; y: number }
+  | { kind: 'close'; x: number; y: number; top: boolean }
   | { kind: 'star'; x: number; y: number }
   | { kind: 'stageUp'; stage: number }
   | { kind: 'crash'; x: number; y: number };
@@ -46,6 +52,8 @@ export interface FlappyGame {
   vy: number;
   launched: boolean;
   score: number;
+  /** hedges passed: these alone make it faster, extra points do not */
+  gates: number;
   stars: number;
   stage: number;
   time: number;
@@ -65,11 +73,11 @@ export interface FlappyStageSpec {
 }
 
 /** Progressive stage curve: Stage 1 is brisk & inviting (5 gates to reach Stage 2), ramping smoothly afterward. */
-export function flappyStageForScore(score: number): number {
-  if (score < 5) return 1;
-  if (score < 12) return 2;
-  if (score < 21) return 3;
-  return 4 + Math.floor((score - 21) / 10);
+export function flappyStageForGates(gates: number): number {
+  if (gates < 5) return 1;
+  if (gates < 12) return 2;
+  if (gates < 21) return 3;
+  return 4 + Math.floor((gates - 21) / 10);
 }
 
 export function flappyStageSpec(stage: number): FlappyStageSpec {
@@ -96,6 +104,8 @@ function makePipe(id: number, x: number, stage: number, rand: () => number): Fla
     baseGapY: clampedBase,
     gapH: spec.gapH,
     passed: false,
+    nearest: Infinity,
+    judged: false,
     oscAmp,
     oscSpeed: 1.4 + rand() * 0.7,
     oscPhase: rand() * Math.PI * 2,
@@ -110,6 +120,7 @@ export function newFlappyGame(): FlappyGame {
     vy: 0,
     launched: false,
     score: 0,
+    gates: 0,
     stars: 0,
     stage: 1,
     time: 0,
@@ -216,8 +227,9 @@ export function stepFlappy(prev: FlappyGame, dtRaw: number, rand = Math.random):
     if (!p.passed && p.x + PIPE_W / 2 < BIRD_X) {
       p.passed = true;
       g.score += 1;
+      g.gates += 1;
       events.push({ kind: 'pass', score: g.score, x: BIRD_X, y: g.y });
-      const nextStage = flappyStageForScore(g.score);
+      const nextStage = flappyStageForGates(g.gates);
       if (nextStage > g.stage) {
         g.stage = nextStage;
         events.push({ kind: 'stageUp', stage: nextStage });
@@ -233,6 +245,21 @@ export function stepFlappy(prev: FlappyGame, dtRaw: number, rand = Math.random):
       circleIntersectsRect(BIRD_X, g.y, BIRD_HIT_R, p.x, botY, PIPE_W, botH)
     ) {
       crashed = true;
+    }
+
+    // how close it was, told once the hedge is behind the butterfly
+    if (p.x < BIRD_X + BIRD_HIT_R && p.x + PIPE_W > BIRD_X - BIRD_HIT_R) {
+      const above = g.y - topH - BIRD_HIT_R;
+      const below = botY - g.y - BIRD_HIT_R;
+      const near = Math.min(above, below);
+      if (near < Math.abs(p.nearest)) p.nearest = above < below ? -near : near;
+    } else if (!p.judged && p.x + PIPE_W <= BIRD_X - BIRD_HIT_R) {
+      p.judged = true;
+      if (Math.abs(p.nearest) < CLOSE_CALL) {
+        g.score += 1;
+        const top = p.nearest < 0;
+        events.push({ kind: 'close', x: p.x + PIPE_W / 2, y: top ? topH : botY, top });
+      }
     }
   }
 

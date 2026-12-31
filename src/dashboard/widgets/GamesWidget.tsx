@@ -1,7 +1,7 @@
 import { useMemo } from 'react';
 import { useStore } from '../../store';
 import { useRecords } from '../../games/store';
-import { buildLeaderboard, formatRecordValue, type BoardStanding, type PlayerRanking } from '../../games/leaderboard';
+import { currentLeaderboard, formatRecordValue, type BoardStanding, type PlayerRanking } from '../../games/leaderboard';
 import { Avatar } from '../../components/Avatar';
 import { Empty, Head, useDash, type WidgetProps } from './shared';
 import { t } from '../../i18n';
@@ -20,17 +20,20 @@ function PlayerBadge({ player, size = 26 }: { player: Pick<PlayerRanking, 'membe
   );
 }
 
-/** Family highscores widget across all games in the games corner (s 1×1, m 2×1, t 1×2, l 2×2). */
+/**
+ * Who is ahead this month? The head names the month; without a round this month the lasting records step in.
+ * Family highscores across all games in the games corner (s 1×1, m 2×1, t 1×2, l 2×2).
+ */
 export function GamesWidget({ size }: WidgetProps) {
   const { members: liveMembers } = useStore();
   const liveRecords = useRecords();
   const { openModule, preview } = useDash();
   const members = preview?.games.members ?? liveMembers;
   const records = preview?.games.records ?? liveRecords;
-  const lb = useMemo(() => buildLeaderboard(records, members), [records, members]);
+  const lb = useMemo(() => currentLeaderboard(records, members), [records, members]);
 
   const title = t('dashboard.widgets.games.title');
-  const meta = lb.boards.length > 0 ? t('dashboard.highscores.boardsCount', { n: lb.boards.length }) : undefined;
+  const meta = lb.month ?? undefined;
 
   if (lb.boards.length === 0) {
     return (

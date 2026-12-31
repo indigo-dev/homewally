@@ -1,11 +1,23 @@
 import { useRound, useGameClock } from './round';
+import { useLiveScore } from './live';
 import { RoundButton } from './RoundButton';
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useEffect, useMemo, useRef, useState, type CSSProperties } from 'react';
 import { OptionGroup } from '../components/OptionGroup';
 import { t } from '../i18n';
 import { useSize } from '../lib/hooks';
 import { Sym } from '../components/Sym';
-import { TILE_LEVELS, findPair, isFree, newDeal, reshuffle, shouldIgnoreTileClick, type TileLevel } from './logic/tiles';
+import {
+  HINT_COST,
+  SHUFFLE_COST,
+  TILE_LEVELS,
+  findPair,
+  freedBy,
+  isFree,
+  newDeal,
+  reshuffle,
+  shouldIgnoreTileClick,
+  type TileLevel,
+} from './logic/tiles';
 import { TILE_THEMES, clockTime, submitResult, updateGamesThemes, useGamesThemes, useRecords, type TileTheme } from './store';
 import { playSound } from '../lib/sounds';
 import { haptic } from '../lib/haptics';
@@ -23,10 +35,14 @@ const PICTURES = ['🍎', '🍐', '🍋', '🍇', '🍓', '🍊', '🥕', '🌽'
 
 const TALL = 1.25; // a tile is 25 % taller than wide
 
-interface TileBurst {
+/** two tiles on their way to each other: they meet half way and clack together */
+interface TileMeet {
   id: number;
   positions: [number, number];
+  kind: number;
 }
+const MEET_MS = 460;
+const CLACK_MS = 210;
 
 /** Tile pairs: take away two equal free tiles. Record = best time per board size. */
 export function TilePairs({ player, initialBoard }: { player: string; initialBoard?: string }) {
@@ -36,8 +52,10 @@ export function TilePairs({ player, initialBoard }: { player: string; initialBoa
   const [history, setHistory] = useState<[number, number, number][]>([]);
   const [selected, setSelected] = useState<number | null>(null);
   const [mismatch, setMismatch] = useState<Set<number>>(new Set());
-  const [bursts, setBursts] = useState<TileBurst[]>([]);
+  const [bursts, setBursts] = useState<TileMeet[]>([]);
   const [hint, setHint] = useState<[number, number] | null>(null);
+  const [freed, setFreed] = useState<Set<number>>(new Set());
+  const [cost, setCost] = useState<{ id: number; seconds: number } | null>(null);
   const [started, setStarted] = useState(0);
   const [now, setNow] = useState(0);
   const [end, setEnd] = useState<{ seconds: number; record: boolean } | null>(null);
@@ -51,8 +69,10 @@ export function TilePairs({ player, initialBoard }: { player: string; initialBoa
   const best = records[level.recordKey]?.[player];
 
   const paused = useRound(startedGame, !!end);
+  const seconds = Math.max(0, Math.floor(((end ? started + end.seconds * 1000 : now) - started) / 1000));
+  useLiveScore(startedGame ? level.recordKey : null, seconds);
   const [zoom, setZoom] = useState(false);
-  const { now: nowMs } = useGameClock(paused);
+  const { now: nowMs, sleep } = useGameClock(paused);
   useEffect(() => {
     if (paused) {
       return;
@@ -97,11 +117,27 @@ export function TilePairs({ player, initialBoard }: { player: string; initialBoa
     setMismatch(new Set());
     setBursts([]);
     setHint(null);
+    setFreed(new Set());
+    setCost(null);
     const ts = nowMs();
     setStarted(ts);
     setNow(ts);
     setEnd(null);
     setStartedGame(keepStarted);
+  };
+
+  /** help costs time: the clock simply started earlier */
+  const pay = (seconds: number) => {
+    setStarted((s) => s - seconds * 1000);
+    setCost((c) => ({ id: (c?.id ?? 0) + 1, seconds }));
+  };
+  const shuffle = () => {
+    playSound('gameSelect');
+    haptic('tap');
+    pay(SHUFFLE_COST);
+    setTiles((cur) => reshuffle(cur, Math.random, level.layout));
+    setSelected(null);
+    setHint(null);
   };
 
   const tap = (i: number) => {
@@ -138,22 +174,27 @@ export function TilePairs({ player, initialBoard }: { player: string; initialBoa
     next.delete(a);
     next.delete(i);
     const id = burstSeq.current++;
-    setBursts((cur) => [...cur, { id, positions: [a, i] }]);
+    setBursts((cur) => [...cur, { id, positions: [a, i], kind }]);
     const timer = window.setTimeout(() => {
       burstTimers.current.delete(timer);
       setBursts((cur) => cur.filter((b) => b.id !== id));
-    }, 280);
+    }, MEET_MS);
     burstTimers.current.add(timer);
+    const clack = window.setTimeout(() => {
+      burstTimers.current.delete(clack);
+      playSound('gameHit', { pitch: 1 + Math.min(0.4, history.length * 0.02) });
+      haptic(next.size ? 'match' : 'combo');
+    }, CLACK_MS);
+    burstTimers.current.add(clack);
+    setFreed(new Set(freedBy(taken, a, i, level.layout)));
     setTiles(next);
     setHistory((h) => [...h, [a, i, kind]]);
     setSelected(null);
     if (next.size === 0) {
-      haptic('combo');
       const s = Math.max(1, Math.round((nowMs() - started) / 1000));
-      setEnd({ seconds: s, record: submitResult(level.recordKey, player, s, true) });
-    } else {
-      playSound('gameMatch');
-      haptic('match');
+      // the last pair may clack before the result covers it
+      const record = submitResult(level.recordKey, player, s, true);
+      void sleep(MEET_MS).then(() => setEnd({ seconds: s, record }));
     }
   };
 
@@ -182,30 +223,31 @@ export function TilePairs({ player, initialBoard }: { player: string; initialBoa
             onClick={() => {
               playSound('gameSelect');
               haptic('tap');
-              setHint(findPair(tiles, level.layout));
+              const pair = findPair(tiles, level.layout);
+              // asking again while the pair still shows costs nothing
+              if (pair && !hint) pay(HINT_COST);
+              setHint(pair);
             }}
-            disabled={!!end}
+            disabled={!!end || !tiles.size}
           >
-            💡 {t('games.tiles.hint')}
+            💡 {t('games.tiles.hint')} <small className="tile-cost">{t('games.tiles.cost', { n: HINT_COST })}</small>
           </button>
           <button className="btn" onClick={undo} disabled={!history.length || !!end}>
             ↶ {t('games.tiles.undo')}
           </button>
-          <button
-            className="btn"
-            onClick={() => {
-              playSound('gameSelect');
-              haptic('tap');
-              setTiles((cur) => reshuffle(cur, Math.random, level.layout));
-              setSelected(null);
-            }}
-            disabled={!!end}
-          >
-            🔀 {t('games.tiles.shuffle')}
+          <button className="btn" onClick={shuffle} disabled={!!end || !tiles.size}>
+            🔀 {t('games.tiles.shuffle')} <small className="tile-cost">{t('games.tiles.cost', { n: SHUFFLE_COST })}</small>
           </button>
           <span className="game-spacer" />
           <span className="game-stat">{t('games.tiles.left', { n: tiles.size })}</span>
-          <span className="game-stat">⏱ {clockTime(Math.floor(((end ? started + end.seconds * 1000 : now) - started) / 1000))}</span>
+          <span className="game-stat tile-clock">
+            ⏱ {clockTime(seconds)}
+            {cost && (
+              <i key={cost.id} aria-hidden>
+                +{cost.seconds}
+              </i>
+            )}
+          </span>
           {best !== undefined && <span className="game-stat muted">{t('games.bestTime', { time: clockTime(best) })}</span>}
           <button className={zoom ? 'btn primary' : 'btn'} aria-pressed={zoom} onClick={() => setZoom(!zoom)}>
             {t(zoom ? 'games.fit' : 'games.zoom')}
@@ -223,7 +265,7 @@ export function TilePairs({ player, initialBoard }: { player: string; initialBoa
                 key={i}
                 className={`tile ${isFreeTile ? 'free' : 'blocked'} ${selected === i ? 'on' : ''} ${
                   mismatch.has(i) ? 'mismatch' : ''
-                } ${hint?.includes(i) ? 'hint' : ''}`}
+                } ${hint?.includes(i) ? 'hint' : ''} ${freed.has(i) ? 'freed' : ''}`}
                 style={{
                   left: s.x * u + s.z * depth,
                   top: s.y * TALL * u - s.z * depth + depth * 2,
@@ -250,37 +292,43 @@ export function TilePairs({ player, initialBoard }: { player: string; initialBoa
               </button>
             );
           })}
-          {bursts.flatMap((b) =>
-            b.positions.map((pos) => {
+          {bursts.flatMap((b) => {
+            const place = (pos: number) => {
               const s = level.layout[pos];
-              return (
+              return { x: s.x * u + s.z * depth, y: s.y * TALL * u - s.z * depth + depth * 2 };
+            };
+            const [p, q] = b.positions.map(place).sort((m, n) => m.x - n.x);
+            const mid = { x: (p.x + q.x) / 2, y: (p.y + q.y) / 2 };
+            const box = { width: 2 * u, height: 2 * TALL * u };
+            return [
+              ...[p, q].map((from, side) => (
                 <span
-                  key={`${b.id}-${pos}`}
-                  className="tile-burst"
+                  key={`${b.id}-${side}`}
+                  className="tile free tile-meet"
                   aria-hidden
-                  style={{
-                    left: s.x * u + s.z * depth,
-                    top: s.y * TALL * u - s.z * depth + depth * 2,
-                    width: 2 * u,
-                    height: 2 * TALL * u,
-                    zIndex: s.z * 100 + s.y * 4 + 90,
-                  }}
-                />
-              );
-            }),
-          )}
+                  style={
+                    {
+                      ...box,
+                      left: from.x,
+                      top: from.y,
+                      fontSize: u * 1.25,
+                      // edge to edge in the middle
+                      '--dx': `${mid.x + (side ? 1 : -1) * u - from.x}px`,
+                      '--dy': `${mid.y - from.y}px`,
+                    } as CSSProperties
+                  }
+                >
+                  <Sym emoji={PICTURES[b.kind]} />
+                </span>
+              )),
+              <span key={`${b.id}-clack`} className="tile-burst" aria-hidden style={{ ...box, left: mid.x, top: mid.y }} />,
+            ];
+          })}
         </div>
         {stuck && !end && (
           <div className="game-banner">
             <span>{t('games.tiles.stuck')}</span>
-            <button
-              className="btn primary"
-              onClick={() => {
-                playSound('gameSelect');
-                haptic('tap');
-                setTiles((cur) => reshuffle(cur, Math.random, level.layout));
-              }}
-            >
+            <button className="btn primary" onClick={shuffle}>
               🔀 {t('games.tiles.shuffle')}
             </button>
           </div>

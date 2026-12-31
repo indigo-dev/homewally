@@ -37,6 +37,10 @@ export interface TileLevel {
   layout: Slot[];
 }
 
+/** Help is welcome but not free, or the fastest finger on it would hold the record. */
+export const HINT_COST = 10;
+export const SHUFFLE_COST = 15;
+
 const EASY_LAYOUT: Slot[] = [...layer(0, range(0, 6), range(0, 3)), ...layer(1, range(3, 3), range(1, 2))];
 
 const MEDIUM_LAYOUT: Slot[] = [
@@ -46,9 +50,9 @@ const MEDIUM_LAYOUT: Slot[] = [
 ];
 
 export const TILE_LEVELS: readonly TileLevel[] = [
-  { id: 'easy', cols: 12, rows: 6, kinds: 6, recordKey: 'tiles:easy', layout: EASY_LAYOUT },
-  { id: 'medium', cols: 16, rows: 8, kinds: 12, recordKey: 'tiles:medium', layout: MEDIUM_LAYOUT },
-  { id: 'hard', cols: 20, rows: 8, kinds: KINDS, recordKey: 'tiles', layout: LAYOUT },
+  { id: 'easy', cols: 12, rows: 6, kinds: 6, recordKey: 'tiles2:easy', layout: EASY_LAYOUT },
+  { id: 'medium', cols: 16, rows: 8, kinds: 12, recordKey: 'tiles2:medium', layout: MEDIUM_LAYOUT },
+  { id: 'hard', cols: 20, rows: 8, kinds: KINDS, recordKey: 'tiles2:hard', layout: LAYOUT },
 ];
 
 const overlaps = (a: Slot, b: Slot) => Math.abs(a.x - b.x) < 2 && Math.abs(a.y - b.y) < 2;
@@ -68,6 +72,14 @@ export function isFree(i: number, taken: Set<number>, layout = LAYOUT): boolean 
     }
   }
   return !left || !right;
+}
+
+/** Places that became free by taking `a` and `b` away. */
+export function freedBy(before: Set<number>, a: number, b: number, layout = LAYOUT): number[] {
+  const after = new Set(before);
+  after.delete(a);
+  after.delete(b);
+  return [...after].filter((i) => isFree(i, after, layout) && !isFree(i, before, layout));
 }
 
 /**

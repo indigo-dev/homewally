@@ -1,4 +1,5 @@
 import { useRound } from './round';
+import { useLiveScore } from './live';
 import { RoundButton } from './RoundButton';
 import { useEffect, useRef, useState, type PointerEvent as RPointerEvent } from 'react';
 import { t } from '../i18n';
@@ -11,10 +12,13 @@ import {
   BRICK_FIELD_W,
   PADDLE_H,
   PADDLE_Y,
+  closingIn,
   dragBrickPaddle,
   launchBall,
   newBrickGame,
   stepBricks,
+  touching,
+  type Brick,
   type BrickGame,
   type PowerUpKind,
 } from './logic/bricks';
@@ -45,6 +49,77 @@ interface Ring {
   color: string;
   age: number;
   dur: number;
+}
+
+/** a piece of a broken brick */
+interface Shard {
+  x: number;
+  y: number;
+  vx: number;
+  vy: number;
+  angle: number;
+  turn: number;
+  /** corners around its middle */
+  shape: [number, number][];
+  color: string;
+  age: number;
+  dur: number;
+}
+/** how far a shoved brick is away from its place, on a spring */
+interface Shove {
+  x: number;
+  y: number;
+  vx: number;
+  vy: number;
+}
+interface Fx {
+  sparks: Spark[];
+  rings: Ring[];
+  shards: Shard[];
+  shoves: Map<number, Shove>;
+  paddleGlow: number;
+  /** 1 = normal time; the last brick slows it down */
+  pace: number;
+  /** after the last brick: the field as it was, until its pieces have fallen */
+  finale: { left: number; show: BrickGame; done: () => void } | null;
+}
+const freshFx = (): Fx => ({ sparks: [], rings: [], shards: [], shoves: new Map(), paddleGlow: 0, pace: 1, finale: null });
+const SLOW = 0.28;
+const FINALE_S = 1.15;
+
+/** Breaks a brick into triangles that fly on in the direction of the blow. */
+function shatter(brick: Brick, vx: number, vy: number, color: string, slow: boolean): Shard[] {
+  const { x, y, w, h } = brick;
+  const cx = x + w * (0.35 + Math.random() * 0.3);
+  const cy = y + h * (0.35 + Math.random() * 0.3);
+  const rim: [number, number][] = [
+    [x, y],
+    [x + w * 0.36, y],
+    [x + w * 0.7, y],
+    [x + w, y],
+    [x + w, y + h],
+    [x + w * 0.62, y + h],
+    [x + w * 0.3, y + h],
+    [x, y + h],
+  ];
+  const speed = Math.hypot(vx, vy) || 1;
+  return rim.map((a, i) => {
+    const b = rim[(i + 1) % rim.length];
+    const mx = (a[0] + b[0] + cx) / 3;
+    const my = (a[1] + b[1] + cy) / 3;
+    return {
+      x: mx,
+      y: my,
+      vx: (mx - cx) * 3.2 + (vx / speed) * 13 + (Math.random() - 0.5) * 10,
+      vy: (my - cy) * 3.2 + (vy / speed) * 13 - 6 * Math.random(),
+      angle: 0,
+      turn: (Math.random() - 0.5) * 12,
+      shape: [a, b, [cx, cy]].map(([px, py]) => [px - mx, py - my] as [number, number]),
+      color,
+      age: 0,
+      dur: slow ? 1.4 : 0.75,
+    };
+  });
 }
 
 const POWERUP_META: Record<PowerUpKind, { color: string; badge: string }> = {
@@ -105,7 +180,7 @@ const brickColorFor = (raw: string, palette: string[]) => {
   return idx >= 0 ? palette[idx] : raw;
 };
 
-/** Brick Breaker (Arkanoid style): steer the bottom paddle, clear brick patterns, catch power-ups. */
+/** Brick breaker: steer the bottom paddle, clear brick patterns, catch power-ups. */
 export function BrickBreaker({ player }: { player: string }) {
   const [started, setStarted] = useState(false);
   const gameRef = useRef<BrickGame>(newBrickGame());
@@ -129,11 +204,7 @@ export function BrickBreaker({ player }: { player: string }) {
   } | null>(null);
   const [wrapRef, size] = useSize<HTMLDivElement>();
   const canvasRef = useRef<HTMLCanvasElement>(null);
-  const fxRef = useRef<{ sparks: Spark[]; rings: Ring[]; paddleGlow: number }>({
-    sparks: [],
-    rings: [],
-    paddleGlow: 0,
-  });
+  const fxRef = useRef<Fx>(freshFx());
   const dragRef = useRef<{ pointerId: number; lastClientX: number; moved: boolean } | null>(null);
   const themes = useGamesThemes();
   const themeRef = useRef<BrickVisual & { font: string }>({
@@ -203,8 +274,8 @@ export function BrickBreaker({ player }: { player: string }) {
 
     const th = themeRef.current;
     const { s, ox, oy } = geometry();
-    const g = gameRef.current;
     const fx = fxRef.current;
+    const g = fx.finale?.show ?? gameRef.current;
 
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
     ctx.clearRect(0, 0, size.width, size.height);
@@ -238,7 +309,9 @@ export function BrickBreaker({ player }: { player: string }) {
     }
 
     // Bricks (refined modern finish: zero per-brick gradient or save/restore allocations for 60-120fps WebView stability)
-    for (const br of g.bricks) {
+    for (const brick of g.bricks) {
+      const shove = fx.shoves.get(brick.id);
+      const br = shove ? { ...brick, x: brick.x + shove.x, y: brick.y + shove.y } : brick;
       const col = brickColorFor(br.color, th.bricks);
       if (isNeon) {
         // Subtle outer neon glow
@@ -356,6 +429,23 @@ export function BrickBreaker({ player }: { player: string }) {
       }
     }
 
+    // Pieces of broken bricks
+    ctx.save();
+    ctx.beginPath();
+    ctx.rect(0, 0, BRICK_FIELD_W, BRICK_FIELD_H);
+    ctx.clip();
+    for (const sh of fx.shards) {
+      ctx.globalAlpha = Math.min(1, (1 - sh.age / sh.dur) * 2.2);
+      ctx.fillStyle = sh.color;
+      const cos = Math.cos(sh.angle);
+      const sin = Math.sin(sh.angle);
+      ctx.beginPath();
+      for (const [px, py] of sh.shape) ctx.lineTo(sh.x + px * cos - py * sin, sh.y + px * sin + py * cos);
+      ctx.closePath();
+      ctx.fill();
+    }
+    ctx.restore();
+
     // Rings & sparks
     for (const r of fx.rings) {
       const p = r.age / r.dur;
@@ -437,6 +527,7 @@ export function BrickBreaker({ player }: { player: string }) {
 
   // Main 60fps simulation loop
   const paused = useRound(started, hud.over || !!stageClear);
+  useLiveScore(started ? 'bricks' : null, hud.score);
   useEffect(() => {
     if (paused) {
       dragRef.current = null;
@@ -463,10 +554,28 @@ export function BrickBreaker({ player }: { player: string }) {
     };
 
     const tick = (time: number) => {
-      const dt = Math.min(0.035, (time - last) / 1000);
+      const real = Math.min(0.035, (time - last) / 1000);
       last = time;
       if (document.visibilityState === 'visible') {
         const fx = fxRef.current;
+        const wanted = !reduced && (fx.finale || closingIn(gameRef.current)) ? SLOW : 1;
+        fx.pace += (wanted - fx.pace) * Math.min(1, real * 14);
+        const dt = real * fx.pace;
+        for (const sh of fx.shards) {
+          sh.age += dt;
+          sh.vy += 120 * dt;
+          sh.x += sh.vx * dt;
+          sh.y += sh.vy * dt;
+          sh.angle += sh.turn * dt;
+        }
+        fx.shards = fx.shards.filter((sh) => sh.age < sh.dur && sh.y < BRICK_FIELD_H + 8);
+        for (const [id, sv] of fx.shoves) {
+          sv.vx += (-260 * sv.x - 15 * sv.vx) * dt;
+          sv.vy += (-260 * sv.y - 15 * sv.vy) * dt;
+          sv.x += sv.vx * dt;
+          sv.y += sv.vy * dt;
+          if (Math.abs(sv.x) + Math.abs(sv.y) < 0.02 && Math.abs(sv.vx) + Math.abs(sv.vy) < 0.4) fx.shoves.delete(id);
+        }
         fx.paddleGlow = Math.max(0, fx.paddleGlow - dt * 4.5);
         for (const sp of fx.sparks) {
           sp.age += dt;
@@ -477,13 +586,32 @@ export function BrickBreaker({ player }: { player: string }) {
         for (const r of fx.rings) r.age += dt;
         fx.rings = fx.rings.filter((r) => r.age < r.dur);
 
-        const res = stepBricks(gameRef.current, dt);
+        if (fx.finale) {
+          const { finale } = fx;
+          finale.left -= real;
+          for (const b of finale.show.balls) {
+            b.x += b.vx * dt;
+            b.y += b.vy * dt;
+            if (b.x < BALL_R || b.x > BRICK_FIELD_W - BALL_R) b.vx = b.x < BALL_R ? Math.abs(b.vx) : -Math.abs(b.vx);
+            if (b.y < BALL_R) b.vy = Math.abs(b.vy);
+          }
+          if (finale.left <= 0) {
+            fx.finale = null;
+            finale.done();
+          }
+          draw();
+          raf = requestAnimationFrame(tick);
+          return;
+        }
+
+        const before = gameRef.current;
+        const res = stepBricks(before, dt);
         gameRef.current = res.game;
 
         let gameOver = false;
         let record = false;
         let cleared: { level: number; nextLevel: number; score: number; lives: number; record: boolean } | null = null;
-        const roundEnding = res.events.some((e) => e.type === 'levelClear' || e.type === 'gameOver');
+        const roundEnding = res.events.some((e) => e.type === 'gameOver');
         const played = new Set<string>();
         for (const ev of res.events) {
           if (ev.type === 'paddle') {
@@ -517,7 +645,19 @@ export function BrickBreaker({ player }: { player: string }) {
             }
           } else if (ev.type === 'brickBreak') {
             if (ev.x !== undefined && ev.y !== undefined) {
-              addSparks(ev.x, ev.y, brickColorFor(ev.color ?? '#fff', themeRef.current.bricks));
+              const color = brickColorFor(ev.color ?? '#fff', themeRef.current.bricks);
+              addSparks(ev.x, ev.y, color, 4);
+              if (!reduced && ev.brick) {
+                const { brick, vx = 0, vy = 0 } = ev;
+                fx.shards.push(...shatter(brick, vx, vy, color, res.game.level !== before.level));
+                if (fx.shards.length > 110) fx.shards.splice(0, fx.shards.length - 110);
+                for (const nb of touching(before.bricks, brick)) {
+                  const dx = nb.x + nb.w / 2 - ev.x;
+                  const dy = nb.y + nb.h / 2 - ev.y;
+                  const len = Math.hypot(dx, dy) || 1;
+                  fx.shoves.set(nb.id, { x: 0, y: 0, vx: (dx / len) * 26, vy: (dy / len) * 26 });
+                }
+              }
             }
             if (!roundEnding && !played.has('brickBreak')) {
               played.add('brickBreak');
@@ -555,8 +695,19 @@ export function BrickBreaker({ player }: { player: string }) {
             gameOver = true;
           }
         }
-        syncHud(res.game, gameOver, record);
-        if (cleared) setStageClear(cleared);
+        const next = cleared;
+        const goOn = () => {
+          syncHud(res.game, gameOver, record);
+          if (next) setStageClear(next);
+        };
+        if (!next || reduced) goOn();
+        else {
+          // the old level stays in sight until its last pieces have fallen
+          syncHud({ ...before, score: res.game.score });
+          fx.shoves.clear();
+          const show = { ...before, bricks: [], drops: [], balls: before.balls.map((b) => ({ ...b })) };
+          fx.finale = { left: FINALE_S, show, done: goOn };
+        }
       }
       draw();
       raf = requestAnimationFrame(tick);
@@ -570,7 +721,7 @@ export function BrickBreaker({ player }: { player: string }) {
 
   const launch = () => {
     const g = gameRef.current;
-    if (!started || g.launched || g.lives <= 0 || stageClear || hud.over) return;
+    if (!started || g.launched || g.lives <= 0 || stageClear || hud.over || fxRef.current.finale) return;
     gameRef.current = { ...g, launched: true, balls: [launchBall(g.paddleX, g.level)] };
     playSound('gameSelect', { pitch: 1.15 });
     haptic('tap');
@@ -607,7 +758,7 @@ export function BrickBreaker({ player }: { player: string }) {
 
   const restart = (keepStarted = true) => {
     dragRef.current = null;
-    fxRef.current = { sparks: [], rings: [], paddleGlow: 0 };
+    fxRef.current = freshFx();
     gameRef.current = newBrickGame();
     setStageClear(null);
     setStarted(keepStarted);
@@ -690,6 +841,7 @@ export function BrickBreaker({ player }: { player: string }) {
         {stageClear && !hud.over && started && (
           <Result
             won
+            interim
             title={t('games.levelCleared', { n: stageClear.level })}
             text={t('games.gems.score', { n: stageClear.score })}
             stats={[

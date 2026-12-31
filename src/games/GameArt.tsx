@@ -156,21 +156,44 @@ export function GameArt({ id }: { id: GameId }) {
         <circle cx="98" cy="18" r="8" className="a-fl-sun" />
         <circle cx="24" cy="19" r="6" className="a-fl-cloud" />
         <circle cx="31" cy="18" r="4.8" className="a-fl-cloud" />
-        {/* Pipes */}
-        <rect x="66" y="2" width="15" height="23" className="a-fl-pipe" />
-        <rect x="63.5" y="21" width="20" height="5.5" rx="2" className="a-fl-pipe" />
-        <rect x="66" y="51" width="15" height="20" className="a-fl-pipe" />
-        <rect x="63.5" y="49" width="20" height="5.5" rx="2" className="a-fl-pipe" />
-        {/* Ground */}
-        <rect x="2" y="68" width="116" height="10" rx="3" className="a-fl-ground" />
-        {/* Golden star in gap */}
-        <circle cx="73.5" cy="38" r="3.5" className="a-fl-star" />
-        {/* Bird */}
-        <ellipse cx="38" cy="38" rx="9" ry="7.2" className="a-fl-bird" />
-        <ellipse cx="35" cy="39.5" rx="4.5" ry="2.8" className="a-fl-wing" />
-        <polygon points="46,36.5 52,38.5 46,41" className="a-fl-beak" />
-        <circle cx="42" cy="35.8" r="2.1" fill="#fff" />
-        <circle cx="42.6" cy="35.8" r="1.05" fill="#0f172a" />
+        {/* Blooming hedges */}
+        <path d="M66,2V23a4,4 0 0 0 5.6,1.6 a4,4 0 0 0 6,0.2 a4,4 0 0 0 5.4,-1.4V2Z" className="a-fl-hedge" />
+        <circle cx="66.5" cy="7" r="3.6" className="a-fl-hedge" />
+        <circle cx="82.5" cy="9" r="3.6" className="a-fl-hedge" />
+        <circle cx="66.5" cy="13" r="3.6" className="a-fl-hedge" />
+        <circle cx="82.5" cy="15" r="3.6" className="a-fl-hedge" />
+        <circle cx="66.5" cy="19" r="3.6" className="a-fl-hedge" />
+        <circle cx="82.5" cy="21" r="3.6" className="a-fl-hedge" />
+        <path d="M66,72V54a4,4 0 0 1 5.6,-1.6 a4,4 0 0 1 6,0.2 a4,4 0 0 1 5.4,1.4V72Z" className="a-fl-hedge" />
+        <circle cx="66.5" cy="56" r="3.6" className="a-fl-hedge" />
+        <circle cx="82.5" cy="58" r="3.6" className="a-fl-hedge" />
+        <circle cx="66.5" cy="62" r="3.6" className="a-fl-hedge" />
+        <circle cx="82.5" cy="64" r="3.6" className="a-fl-hedge" />
+        <circle cx="66.5" cy="67" r="3.6" className="a-fl-hedge" />
+        <circle cx="82.5" cy="69" r="3.6" className="a-fl-hedge" />
+        <circle cx="71" cy="10" r="1.7" className="a-fl-leaf" />
+        <circle cx="78" cy="16" r="1.7" className="a-fl-leaf" />
+        <circle cx="77" cy="61" r="1.7" className="a-fl-leaf" />
+        <circle cx="70" cy="65" r="1.7" className="a-fl-leaf" />
+        <circle cx="69" cy="23" r="2.4" className="a-fl-bloom" />
+        <circle cx="79" cy="24" r="2.8" className="a-fl-bloom" />
+        <circle cx="70" cy="54" r="2.8" className="a-fl-bloom" />
+        <circle cx="80" cy="55" r="2.3" className="a-fl-bloom" />
+        {/* Meadow */}
+        <path
+          d="M2,69 q7,-4 14,0 t14,0 t14,0 t14,0 t14,0 t14,0 t14,0 t18,0 V70 a8,8 0 0 1 -8,8 H10 a8,8 0 0 1 -8,-8 Z"
+          className="a-fl-meadow"
+        />
+        <circle cx="75" cy="39" r="3.2" className="a-fl-star" />
+        {/* Butterfly */}
+        <g transform="rotate(-10 40 42)">
+          <path d="M41,42 C31,38 24,38 26,32 C29,26 37,33 42,41 Z" className="a-fl-wing far" />
+          <path d="M42,42 C31,33 30,19 38,18 C47,17 53,31 45,42 Z" className="a-fl-wing" />
+          <circle cx="39.5" cy="26" r="2.6" className="a-fl-spot" />
+          <circle cx="45" cy="31" r="1.7" className="a-fl-spot" />
+          <ellipse cx="41" cy="42.5" rx="10" ry="2.5" className="a-fl-body" />
+          <path d="M50,41 q3,-7 7,-7 M50,41 q5,-4 9,-3" className="a-fl-feeler" fill="none" />
+        </g>
       </svg>
     );
   if (id === 'things')
