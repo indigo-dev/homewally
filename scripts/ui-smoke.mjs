@@ -310,6 +310,43 @@ async function checkFrame(cdp, sessionId, cfg, mod) {
       if(scroll.scrollWidth>scroll.clientWidth+1) throw new Error('Cleaning view wider than its viewport');
     `);
   }
+  if (mod === 'prepping') {
+    await evaluate(`
+      const wait=async test=>{for(let i=0;i<120&&!test();i++) await paint();if(!test()) throw new Error('Prepping timeout: '+test)};
+      const say=()=>find('.prep-answer h2').textContent;
+      const store=()=>JSON.parse(localStorage.getItem('fc.prepping'));
+      if(!say().startsWith('5 Tage')) throw new Error('Wrong days: '+say());
+      const small=[...document.querySelectorAll('.prep-mod button,.prep-mod input')].filter(b=>b.offsetWidth<44||b.offsetHeight<44);
+      if(small.length) throw new Error('Small prepping touch target: '+small[0].className);
+      const fits=()=>{const s=find('.prep-scroll');if(s.scrollWidth>s.clientWidth+1) throw new Error('Prepping wider than the viewport')};
+      fits();
+      const before=localStorage.getItem('fc.prepping');
+      const slider=find('.prep-slider input');
+      Object.getOwnPropertyDescriptor(HTMLInputElement.prototype,'value').set.call(slider,'8');
+      slider.dispatchEvent(new Event('input',{bubbles:true}));
+      await wait(()=>say().startsWith('Nach 8 Tagen'));
+      if(document.querySelector('.prep-room[data-area=water]').classList.contains('lit')) throw new Error('Water is still there after 8 days');
+      if(localStorage.getItem('fc.prepping')!==before) throw new Error('Looking ahead changed data');
+      await click('.prep-slider-marks button');
+      await wait(()=>say().startsWith('5 Tage'));
+      await click('.prep-lane[data-area=water]');
+      await wait(()=>document.querySelector('.prep-area-modal .prep-row'));
+      const plus=document.querySelectorAll('.prep-area-modal .prep-stepper button')[1];
+      plus.click();
+      await wait(()=>store().items[0].quantity===26);
+      await click('.prep-area-modal .event-editor-head .icon-btn');
+      await wait(()=>!document.querySelector('.prep-area-modal'));
+      document.querySelectorAll('.prep-mod [role=tab]')[1].click();
+      await wait(()=>document.querySelector('.prep-emergency'));
+      fits();
+      const numbers=find('.prep-numbers').getBoundingClientRect();
+      if(numbers.bottom>innerHeight) throw new Error('Emergency numbers need scrolling');
+      await click('.prep-events [data-event=blackout]');
+      if(!find('.prep-guide').textContent.includes('Flur EG')) throw new Error('The guide does not say where the fuse box is');
+      document.querySelectorAll('.prep-mod [role=tab]')[0].click();
+      await wait(()=>document.querySelector('.prep-stock'));
+    `);
+  }
   if (mod === 'reminders') {
     await evaluate(`
       const item=()=>JSON.parse(localStorage.getItem('fc.reminders')).items.find(i=>i.id==='gas');
@@ -753,6 +790,7 @@ async function main() {
       'flatshare',
       'cleaning',
       'reminders',
+      'prepping',
       'weather',
       'cycle',
     ];
@@ -861,6 +899,7 @@ async function main() {
             waste: true,
             flatshare: true,
             cleaning: true,
+            prepping: true,
             reminders: true,
             weather: true,
             cycle: true,
@@ -904,6 +943,15 @@ async function main() {
           ].map((item) => ({ ...item, interval: '2y', leadDays: 60, active: true, createdAt: 1 })),
           logs: [],
         },
+        prepping: {
+          items: [
+            { slotId: 'chk-water-store', category: 'water', name: 'Wasser', quantity: 20, target: 40, unit: 'L', location: 'cellar' },
+            { slotId: 'chk-food-cold', category: 'food', name: 'Dosen', quantity: 9, target: 10, unit: '×', location: 'pantry' },
+            { slotId: 'chk-food-staples', category: 'food', name: 'Nudeln', quantity: 9, target: 10, unit: '×', location: 'pantry' },
+          ].map((item) => ({ ...item, id: item.slotId, createdAt: 1 })),
+          plan: { fuseBox: 'Flur EG' },
+        },
+        'prepping.settings': { householdOverride: 2 },
         flatshare: {
           notes: ['Paket liegt im Flur', 'Freitag Pasta-Abend in der WG'].map((text, i) => ({
             id: 'n' + i,

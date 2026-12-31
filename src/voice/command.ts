@@ -178,6 +178,8 @@ export interface TimetableQuestion {
   members: string[];
 }
 
+const PREP_VIEWS = ['days', 'places', 'blackout', 'drill'] as const;
+
 export interface ShowRequest {
   module: ModuleId;
   /** person filter; empty = leave it as it is */
@@ -196,7 +198,7 @@ export interface ShowRequest {
   dashboardPage?: string;
   dashboardScreen?: 'previous' | 'next';
   financeTab?: 'allowance' | 'chores' | 'expenses';
-  prepView?: 'blackout' | 'inventory';
+  prepView?: (typeof PREP_VIEWS)[number];
   schoolView?: 'overview' | 'subjects' | 'tasks' | 'pack' | 'supplies' | 'timetable';
   trainingView?: 'plan' | 'next';
   petView?: 'care' | 'profiles';
@@ -473,7 +475,11 @@ export const ACTION_ARGUMENTS = {
         description: 'Step through widgets on the current dashboard page only',
       },
       financeTab: { type: 'string', enum: ['allowance', 'chores', 'expenses'], description: 'Expenses module only: tab to open' },
-      prepView: { type: 'string', enum: ['blackout', 'inventory'], description: 'Emergency prep only: guide or supplies' },
+      prepView: {
+        type: 'string',
+        enum: [...PREP_VIEWS],
+        description: 'Emergency prep only: days it lasts, supplies by place, guide or practice run',
+      },
       petView: { type: 'string', enum: ['care', 'profiles'], description: 'Pets only. Open today’s care or pet records.' },
       studyView: {
         type: 'string',
@@ -629,7 +635,7 @@ function germanPrompt(ctx: VoiceContext): string {
     '- openMiniApp: Name einer installierten HomeWally Wally App (Wapp) aus der Liste oben, wenn sie geöffnet werden soll (sonst leer).',
     '- openWappStore: true bei „Öffne den HomeWally Store“ oder „Öffne den Wapps Store“.',
     '  „Zeig das Taschengeld“, „Zeig die Hausarbeiten“ oder „Öffne die Ausgaben“ → show.module "finance", financeTab "allowance", "chores" bzw. "expenses".',
-    '  „Öffne die Notfallvorsorge“ → show.module "prepping". „Zeig unsere Vorräte“ → zusätzlich prepView "inventory", „Was tun bei Stromausfall?“ → prepView "blackout". Nur öffnen.',
+    '  „Öffne die Notfallvorsorge“ → show.module "prepping". „Wie lange reichen unsere Vorräte?“ → zusätzlich prepView "days", „Was liegt wo?“, „Zeig unsere Vorräte“ → prepView "places", „Starte einen Probealarm“ → prepView "drill", „Was tun bei Stromausfall?“ → prepView "blackout". Nur öffnen.',
     '  „Öffne Mein Tag“, „Zeig meinen Tag“, „Zeig Mias Tag“ → show.module "myday" (mit members falls eine Person genannt wird).',
     '  „Zeig den Putzplan“, „Öffne den Putzplan“ → show.module "cleaning", cleaningView "todo". „Zeig, was wir geschafft haben“, „Zeig unsere Putzrekorde“ → cleaningView "work", mit members, wenn eine Person genannt wird.',
     '  „Zeig meine Reminder“, „Öffne die Reminder“, „Zeig Verträge & Fristen“ → show.module "reminders".',
@@ -745,7 +751,7 @@ function englishPrompt(ctx: VoiceContext): string {
     '- openMiniApp: name of an installed HomeWally Wally App (Wapp) from the list above to open (empty otherwise).',
     '- openWappStore: true for “Open the HomeWally Store” or “Open the Wapps Store”.',
     '  “Show allowance”, “Show chores” or “Open expenses” → show.module "finance", financeTab "allowance", "chores" or "expenses", respectively.',
-    '  “Open emergency prep” → show.module "prepping". “Show emergency supplies” → also prepView "inventory", “What to do in a power outage?” → prepView "blackout". Navigation only.',
+    '  “Open emergency prep” → show.module "prepping". “How long do our supplies last?” → also prepView "days", “Show emergency supplies”, “What is where?” → prepView "places", “Start a practice run” → prepView "drill", “What to do in a power outage?” → prepView "blackout". Navigation only.',
     '  “Open My Day”, “Show my day”, “Show Mia’s day” → show.module "myday" (with members if a person is named).',
     '  “Show the cleaning schedule”, “Open cleaning” → show.module "cleaning", cleaningView "todo". “Show what we have got done”, “Show our cleaning records” → cleaningView "work", with members if a person is named.',
     '  “Show my reminders”, “Open reminders” → show.module "reminders".',
@@ -838,7 +844,7 @@ function parseShow(raw: unknown): ShowRequest | undefined {
         : undefined,
     medView:
       module === 'meds' && (raw.medView === 'today' || raw.medView === 'plan' || raw.medView === 'history') ? raw.medView : undefined,
-    prepView: module === 'prepping' && (raw.prepView === 'blackout' || raw.prepView === 'inventory') ? raw.prepView : undefined,
+    prepView: module === 'prepping' ? PREP_VIEWS.find((v) => v === raw.prepView) : undefined,
     trainingView: module === 'training' && (raw.trainingView === 'plan' || raw.trainingView === 'next') ? raw.trainingView : undefined,
     petView: module === 'pets' && (raw.petView === 'care' || raw.petView === 'profiles') ? raw.petView : undefined,
     studyView:

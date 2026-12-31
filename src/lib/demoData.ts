@@ -977,7 +977,7 @@ export function loadDemo(today = new Date()): { members: Member[]; photos: Promi
           slotId: 'chk-food-staples',
           name: isDe ? 'Konserven (Eintöpfe, Bohnen, Gemüse)' : 'Canned meals, beans & veggies',
           category: 'food',
-          quantity: 12,
+          quantity: 14,
           target: 16,
           unit: isDe ? 'Dosen' : 'cans',
           location: 'pantry',

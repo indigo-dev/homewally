@@ -1,4 +1,5 @@
-export type PrepTarget = 'blackout' | 'dashboard' | 'expiring' | 'low' | 'checklist' | 'inventory' | 'water';
+/** `days` = how long it lasts, `places` = everything with its place, `drill` = practice run. */
+export type PrepTarget = 'days' | 'emergency' | 'blackout' | 'places' | 'water' | 'drill';
 
 let target: PrepTarget | undefined;
 let show: ((target: PrepTarget) => void) | undefined;

@@ -708,6 +708,7 @@ const createPreppingAdapter = () =>
       readIdList(out, state.customChecklist, { prefix: 'check:', tagKey: 'kind', tagValue: 'check' });
       const hasMeta =
         state.checkedIds.length > 0 ||
+        !!state.drilledOn ||
         Object.keys(state.slotNotes ?? {}).length > 0 ||
         state.scenarioChecked.length > 0 ||
         state.plan.contacts.length > 0 ||
@@ -719,6 +720,7 @@ const createPreppingAdapter = () =>
           ...(state.slotNotes && Object.keys(state.slotNotes).length > 0 ? { slotNotes: state.slotNotes } : {}),
           scenarioChecked: state.scenarioChecked,
           plan: state.plan,
+          ...(state.drilledOn ? { drilledOn: state.drilledOn } : {}),
         });
       }
       return out;
@@ -728,12 +730,14 @@ const createPreppingAdapter = () =>
       let slotNotes: unknown = cur.slotNotes;
       let scenarioChecked: unknown = cur.scenarioChecked;
       let plan: unknown = cur.plan;
+      let drilledOn: unknown = cur.drilledOn;
 
       if (removedSet.has('state:meta')) {
         checkedIds = [];
         slotNotes = {};
         scenarioChecked = [];
         plan = defaultEmergencyPlan();
+        drilledOn = undefined;
       }
       const meta = asRecord(activeRecords['state:meta']);
       if (meta?.kind === 'meta') {
@@ -741,6 +745,7 @@ const createPreppingAdapter = () =>
         if (asRecord(meta.slotNotes)) slotNotes = meta.slotNotes;
         if (Array.isArray(meta.scenarioChecked)) scenarioChecked = meta.scenarioChecked;
         if (asRecord(meta.plan)) plan = meta.plan;
+        if (typeof meta.drilledOn === 'string') drilledOn = meta.drilledOn;
       }
       return {
         items: mergeIdList(cur.items, activeRecords, removedSet, { prefix: 'item:', tagKey: 'kind', tagValue: 'item' }),
@@ -753,6 +758,7 @@ const createPreppingAdapter = () =>
         slotNotes,
         scenarioChecked,
         plan,
+        ...(drilledOn ? { drilledOn } : {}),
         ...(cur.shoppingLinks && Object.keys(cur.shoppingLinks).length > 0 ? { shoppingLinks: cur.shoppingLinks } : {}),
       };
     },

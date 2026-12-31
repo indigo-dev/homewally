@@ -321,14 +321,15 @@ describe('full backup export & import', () => {
       checkedIds: ['chk-light-led'],
       slotNotes: { 'chk-light-led': { location: 'kitchen' as const, note: 'Flurschrank' } },
       plan: { ...defaultPreppingState().plan, meetingPointNear: 'Park', radioStation: '94,3 MHz' },
+      drilledOn: '2026-11-08',
     };
     const nextSettings = {
       targetDays: 14,
       householdOverride: 3,
       expiryWarnDays: 60,
       showInCalendar: false,
-      features: { checklist: true },
-      featureOrder: ['checklist' as const, 'dashboard' as const],
+      features: { stock: true },
+      featureOrder: ['emergency' as const, 'stock' as const],
     };
     preppingStore.set(nextState);
     preppingSettingsStore.set(nextSettings);
