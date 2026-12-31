@@ -2,7 +2,7 @@ import { useCallback } from 'react';
 import type { DayMarks, Member } from '../types';
 import { useStore } from '../store';
 import { useMinute, useToday } from './clock';
-import { addDays, dayKey } from './dates';
+import { addDays, dayKey, startOfDay } from './dates';
 import { useSourceData } from '../modules/dataSources';
 import '../modules/registerDataSources';
 import { minutes, subjectMap } from './school';
@@ -21,6 +21,8 @@ export function useSchoolDays(kids: Member[], marks: Map<string, DayMarks>, prev
   const hints = isSchoolFeatureEnabled(features, 'pack') ? packHints : undefined;
   const rows = (tomorrow: boolean) => kids.map((kid) => schoolDay(kid, now, tomorrow, marks, freeByDay, hints, dayOverrides));
   const current = rows(false);
+  /** A whole day from its first lesson on, whatever the time is now. */
+  const dayAt = (kid: Member, date: Date) => schoolDay(kid, startOfDay(date), false, marks, freeByDay, hints, dayOverrides);
   const tomorrow = previewTomorrow && !current.some((day) => day.current || day.next);
   const endOn = (kid: Member, date: Date) => {
     if (schoolOffReason(kid, date, marks, freeByDay) !== undefined) return null;
@@ -49,6 +51,7 @@ export function useSchoolDays(kids: Member[], marks: Map<string, DayMarks>, prev
     feed,
     now,
     offOn,
+    dayAt,
     schoolToday,
     nextSchoolDate,
     days: tomorrow ? rows(true) : current,

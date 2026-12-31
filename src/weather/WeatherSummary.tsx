@@ -29,6 +29,8 @@ interface SummaryProps {
   onOpen?: () => void;
   /** Set false when the surrounding dashboard widget renders its own `<Head>` title. */
   showHead?: boolean;
+  /** Small line above the figure, only in the dashboard tile. */
+  over?: string;
 }
 
 const SUN_ARC = 'M10 48A78 78 0 0 1 150 48';
@@ -84,7 +86,7 @@ function Gauge({ hours, hour, day }: { hours: Hour[]; hour: Hour; day: Day }) {
 }
 
 /** Shared reading and graphic. The dashboard tile itself already handles navigation. */
-export function WeatherSummary({ kind, data, day, hours, hour, at, onOpen, showHead = true }: SummaryProps) {
+export function WeatherSummary({ kind, data, day, hours, hour, at, onOpen, showHead = true, over }: SummaryProps) {
   let value: ReactNode;
   let note: string;
   let graphic: ReactNode;
@@ -143,9 +145,11 @@ export function WeatherSummary({ kind, data, day, hours, hour, at, onOpen, showH
     }
     case 'uv': {
       const peak = hours.reduce((best, h) => (h.uv > best.uv ? h : best), hour);
-      value = Math.round(hour.uv) + ' · ' + uvLevel(hour.uv).label;
-      note =
-        peak.uv >= 1
+      // the tile has a line of its own for what the figure means
+      value = over ? Math.round(hour.uv) : Math.round(hour.uv) + ' · ' + uvLevel(hour.uv).label;
+      note = over
+        ? uvLevel(hour.uv).label
+        : peak.uv >= 1
           ? t('weather.uvPeakAt', { v: Math.round(day.uvMax), time: fmtTime(peak.time) })
           : t('weather.uvMax', { v: Math.round(day.uvMax) });
       graphic = (
@@ -178,6 +182,7 @@ export function WeatherSummary({ kind, data, day, hours, hour, at, onOpen, showH
         </span>
       )}
       {onOpen && prop}
+      {over && <span className="dw-fig-over">{over}</span>}
       <span className="wx-big">{value}</span>
       <span className="wx-summary-note">{note}</span>
       {graphic && <span className="wx-summary-chart">{graphic}</span>}

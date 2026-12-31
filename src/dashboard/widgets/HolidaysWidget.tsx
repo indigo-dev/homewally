@@ -1,8 +1,8 @@
 import { useEffect, useState } from 'react';
 import { useStore } from '../../store';
-import { dayKey, startOfDay } from '../../lib/dates';
+import { dayKey, fmt, startOfDay } from '../../lib/dates';
 import { loadHolidays, type Holiday } from '../../lib/holidays';
-import { Empty, Head, useDash, type WidgetProps } from './shared';
+import { Empty, Figure, Head, useDash, type WidgetProps } from './shared';
 import { useToday } from '../../lib/clock';
 import { t, useLanguage } from '../../i18n';
 
@@ -57,6 +57,25 @@ export function HolidaysWidget({ size }: WidgetProps) {
   const current = school.find((h) => h.start <= today && h.end >= today);
   const next = school.find((h) => h.start > today);
   const pub = list.filter((h) => h.type === 'public' && h.start >= today && !h.name.endsWith('(regional)'));
+
+  if (size === 's' && (current || next)) {
+    const n = current ? daysBetween(now, parseDay(current.end)) + 1 : daysBetween(now, parseDay(next!.start));
+    return (
+      <div className="dw-countdown s">
+        <Head title={t('dashboard.holidays')} />
+        {current ? (
+          <Figure
+            over={t('dashboard.still')}
+            value={n}
+            label={t('dashboard.holidayDays', { n })}
+            foot={t('dashboard.lastDay', { day: fmt(parseDay(current.end), { weekday: 'long' }) })}
+          />
+        ) : (
+          <Figure over={t('dashboard.still')} value={n} label={t('dashboard.daysUntil', { n, name: next!.name.replace(/ \d{4}$/, '') })} />
+        )}
+      </div>
+    );
+  }
 
   return (
     <div className={`dw-countdown ${size}`}>

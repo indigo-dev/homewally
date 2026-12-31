@@ -310,6 +310,12 @@ Eine Seite bündelt, was die Familie gemeinsam im Blick haben möchte. Die erste
 
 Die Wapp ist am Inhalt erkennbar. Ein Timer zeigt seine Restzeit auf der Stundenscheibe, die WG ihre angeheftete Nachricht in der gewählten Zettelfarbe und Medikamente die Tageskassette. Personen, Objektfarben und Status haben dieselbe Bedeutung wie in der Wapp. Die nächste Handlung hat Vorrang vor Zusatzinformationen. Verlauf und Verwaltung bleiben in der Wapp. Fehlt mehreren Widgets derselben Seite dieselbe Einrichtung, genügt eine Aufforderung.
 
+- **Gleiche Linien.** Kacheln in 1 × 1 mit einer Zahl nutzen dieselben vier Zeilen: kleine Zeile, Zahl, Bedeutung, Zusatz (`<Figure>`, bei den Wetterkacheln dieselben CSS-Zeilen). So stehen die Zahlen benachbarter Kacheln auf einer Höhe und sind gleich groß.
+- **Freier Platz zeigt mehr vom Inhalt.** Termine füllen sich mit den nächsten Tagen, aber nur ganze Tage und nie auf Kosten von heute und morgen. Haben alle Kinder frei, steht das einmal da, darunter der nächste Schultag.
+- **Nichts doppelt.** Die Uhr lässt Temperatur und Ferien weg, wenn das passende Widget auf demselben Bildschirm liegt. Ein Feiertag heute bleibt stehen.
+- **Tageslinie der Uhr** (`clockLine.ts`). Sie reicht von 6 bis 22 Uhr und öffnet sich auf den ganzen Tag, sobald ein Termin oder die Uhrzeit außerhalb liegt. Termine tragen Personenfarben, Vergangenes ist blass, die Marke rückt einmal pro Minute vor. Aufgaben und ganztägige Einträge fehlen. Im Größenmenü lässt sie sich ausschalten.
+- **Gruß.** Der Titel der Übersicht wechselt nur an wenigen festen Tagen und an Geburtstagen (`specialDay.ts`), ohne Bewegung und ohne Bilder.
+
 | Größe | Leitfrage für die Gestaltung |
 | --- | --- |
 | 1 × 1 | Welche einzelne Information brauche ich jetzt? |

@@ -40,6 +40,7 @@ export function SizeMenu({
   destinations,
   onTransfer,
   onSelectRoute,
+  onClockPlain,
   widget,
   anchor,
   onPick,
@@ -48,6 +49,7 @@ export function SizeMenu({
   destinations: DashboardPage[];
   onTransfer: (id: string) => void;
   onSelectRoute?: (routeId?: string) => void;
+  onClockPlain: (plain: boolean) => void;
   widget: WidgetInstance;
   anchor: DOMRect;
   onPick: (s: WidgetSize) => void;
@@ -64,9 +66,10 @@ export function SizeMenu({
     widget.type === 'miniapp' ? miniApps.installed.find((m) => m.manifest.id === widget.miniAppId)?.manifest.widget : undefined;
   const sizes = extSpec?.sizes.length ? extSpec.sizes : def.sizes;
   const routeExtraH = roadRoutes.length > 0 ? 44 + (roadRoutes.length + 1) * 48 : 0;
+  const dayLine = widget.type === 'clock' && widget.size === 'm';
   const height = Math.min(
     window.innerHeight - 16,
-    44 + sizes.length * 54 + routeExtraH + (destinations.length ? 44 + destinations.length * 48 : 0),
+    44 + sizes.length * 54 + routeExtraH + (dayLine ? 54 : 0) + (destinations.length ? 44 + destinations.length * 48 : 0),
   );
   const below = anchor.bottom + 8 + height < window.innerHeight;
   const top = below ? anchor.bottom + 8 : Math.max(8, anchor.top - 8 - height);
@@ -145,6 +148,18 @@ export function SizeMenu({
             </span>
           </button>
         ))}
+        {dayLine && (
+          <button
+            type="button"
+            role="menuitemcheckbox"
+            aria-checked={!widget.plain}
+            className="size-opt size-toggle"
+            onClick={() => onClockPlain(!widget.plain)}
+          >
+            <span className="size-opt-label">{t('dashboard.dayLineToggle')}</span>
+            <span className="size-opt-dim">{t(widget.plain ? 'dashboard.off' : 'dashboard.on')}</span>
+          </button>
+        )}
         {roadRoutes.length > 0 && onSelectRoute && (
           <>
             <div className="size-menu-title">{t('departures.pickRouteMenuTitle')}</div>

@@ -37,7 +37,8 @@ import { remindersStore } from './lib/reminders';
 import { wasteStore, wasteSettingsStore } from './lib/waste';
 import { startWasteIcsRefresh } from './lib/wasteIcsRefresh';
 import { medsStore } from './lib/meds';
-import { birthdays as birthdaysStore } from './lib/birthdays';
+import { birthdays as birthdaysStore, nextBirthdayInfo } from './lib/birthdays';
+import { specialDay } from './lib/specialDay';
 import { trainingSettingsStore, trainingStore } from './lib/training';
 import { clearAndroidLocalNotifications, syncAndroidLocalNotifications } from './native/notifications';
 import { useOnboardingOpen, useOnboardingRequest } from './lib/onboarding';
@@ -864,7 +865,7 @@ export function App() {
                 {module === 'dashboard' && (
                   <>
                     <ModuleHeader
-                      title={<Greeting />}
+                      title={<Greeting birthdays={isAnyModuleEnabled('birthdays', settings.schoolEnabled, games.enabled, miniApps)} />}
                       clock={false}
                       onSettings={() => openSettings()}
                       actions={
@@ -1196,9 +1197,19 @@ export function App() {
   );
 }
 
-/** Greeting by time of day; its own component so only it follows the clock. */
-function Greeting() {
-  return <>{greeting(useMinute().getHours())}</>;
+/** Greeting by time of day, on a few days a special one; its own component so only it follows the clock. */
+function Greeting({ birthdays }: { birthdays: boolean }) {
+  const now = useMinute();
+  const list = usePersisted(birthdaysStore);
+  const { deviceMemberId } = useStore();
+  const today = birthdays ? list.filter((b) => (b.kind ?? 'birthday') === 'birthday' && nextBirthdayInfo(b, now).isToday) : [];
+  if (today.length === 1) {
+    const [{ name, memberId }] = today;
+    return <>{t(memberId && memberId === deviceMemberId ? 'app.greeting.birthdayYou' : 'app.greeting.birthday', { name })}</>;
+  }
+  if (today.length > 1) return <>{t('app.greeting.birthdayMany', { n: today.length })}</>;
+  const special = specialDay(now);
+  return <>{special ? t(`app.greeting.${special}`) : greeting(now.getHours())}</>;
 }
 
 function greeting(h: number): string {

@@ -161,6 +161,8 @@ export interface WidgetInstance {
   birthdayId?: string;
   /** optional pinned route ID for type 'routeMap' */
   routeId?: string;
+  /** only for type 'clock': without the line of the day */
+  plain?: boolean;
   /** Manual cell by matrix (e.g. '6x3') or legacy column count. Rows continue across screens. */
   pos?: Record<string, { x: number; y: number }>;
 }
@@ -331,6 +333,17 @@ export function addRouteMapWidget(size: WidgetSize = 'l', routeId?: string, page
 }
 
 /** updates the pinned route of a routeMap widget (undefined = automatic first road route) */
+/** the clock with or without the line of the day */
+export function setClockPlain(id: string, plain: boolean, pageId?: string) {
+  editWidgets(pageId, (l) =>
+    l.map((w) => {
+      if (w.id !== id) return w;
+      const { plain: _, ...rest } = w;
+      return plain ? { ...rest, plain } : rest;
+    }),
+  );
+}
+
 export function setWidgetRoute(id: string, routeId?: string, pageId?: string) {
   editWidgets(pageId, (l) =>
     l.map((w) => {

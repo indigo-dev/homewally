@@ -44,6 +44,16 @@ function CockpitLive({ kind, size }: { kind: CockpitKind; size: WidgetProps['siz
   );
 }
 
+/** What the figure of a tile stands for: this hour or the whole day. */
+const OVER = {
+  wind: () => t('dashboard.now'),
+  precip: () => t('common.today'),
+  air: () => t('dashboard.now'),
+  sun: () => t('common.today'),
+  uv: () => t('dashboard.now'),
+  quality: () => t('weather.aqi.indexShort'),
+};
+
 function CockpitView({
   kind,
   size,
@@ -110,7 +120,7 @@ function CockpitView({
   return (
     <div className={`dw-wxc dw-wxc-tile dw-wxc-${kind}`}>
       <Head icon="⛅" iconName="weather" title={detailTitle(kind)} />
-      <WeatherSummary kind={kind} data={data} hour={hour} day={day} hours={dayHours} at={now} showHead={false} />
+      <WeatherSummary kind={kind} data={data} hour={hour} day={day} hours={dayHours} at={now} showHead={false} over={OVER[kind]()} />
     </div>
   );
 }

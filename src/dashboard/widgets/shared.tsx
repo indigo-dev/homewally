@@ -59,7 +59,7 @@ export interface DashPreview {
 }
 
 export interface DashData {
-  /** today and tomorrow, all family members */
+  /** the next seven days, all family members */
   events: CalEvent[];
   /** true when at least one subscribed calendar failed to refresh */
   eventsStale?: boolean;
@@ -81,6 +81,8 @@ export interface WidgetProps {
   size: WidgetSize;
   /** the placed widget (app tiles read their app from it) */
   widget?: WidgetInstance;
+  /** types of the widgets on the same screen, separated by spaces: only the clock asks for them */
+  neighbours?: string;
 }
 
 /** Stops the tap from reaching the widget (which would open the module). */
@@ -95,6 +97,21 @@ export function Head({ title, meta }: { icon?: string; iconName?: IconName; titl
     <div className="dw-head">
       <span className="dw-head-title">{title}</span>
       {meta != null && <span className="dw-head-meta">{meta}</span>}
+    </div>
+  );
+}
+
+/**
+ * One figure in a 1×1 tile. The four lines always have the same height, so that the figures of neighbouring
+ * tiles stand on one line. Without `foot` the label may take its line too.
+ */
+export function Figure({ over, value, label, foot }: { over?: string; value: ReactNode; label: string; foot?: ReactNode }) {
+  return (
+    <div className="dw-fig">
+      <span className="dw-fig-over">{over}</span>
+      <span className="dw-cd-num">{value}</span>
+      <span className={`dw-fig-label ${foot ? '' : 'two'}`}>{label}</span>
+      {foot && <span className="dw-fig-foot">{foot}</span>}
     </div>
   );
 }
