@@ -21,6 +21,7 @@ import { REMINDER_KIND_COLORS, remindersStore } from './reminders';
 import { buildDemoPets, petsStore } from './pets';
 import { buildDemoHealth, healthStore } from './health';
 import { flatshareStore } from './flatshare';
+import { presenceStore } from './presence';
 import { medsStore } from './meds';
 import { wasteStore } from './waste';
 import { cycleStore, type CycleDayLog, type CycleSymptom, type FlowLevel } from './cycle';
@@ -1267,7 +1268,15 @@ export function loadDemo(today = new Date()): { members: Member[]; photos: Promi
     }));
   }
 
-  // Demo flatshare (WG-Tafel): shared basics, rules, post-it notes & live presence
+  // Who is at home. Nobody has asked the last one yet.
+  presenceStore.set((cur) => ({
+    ...(parent1 ? { [parent1.id]: { status: 'home' as const, since: Date.now() - 2 * 3600_000 } } : {}),
+    ...(parent2 ? { [parent2.id]: { status: 'work' as const, since: Date.now() - 5 * 3600_000 } } : {}),
+    ...(kid1 ? { [kid1.id]: { status: 'focus' as const, since: Date.now() - 3600_000 } } : {}),
+    ...cur,
+  }));
+
+  // Demo flatshare (WG-Tafel): shared basics, rules, post-it notes
   if (!flatshareStore.get().supplies.some((x) => isDemoId(x.id))) {
     const wgMembers = [parent1, parent2, kid1].filter((m): m is Member => Boolean(m));
     const wgIds = wgMembers.map((m) => m.id);
@@ -1275,6 +1284,13 @@ export function loadDemo(today = new Date()): { members: Member[]; photos: Promi
     const r1 = wgIds[1] ?? r0;
     const r2 = wgIds[2] ?? r0;
     const nowTs = Date.now();
+    // a quiet evening and a party, both still to come whenever the demo is opened
+    const evening = (inDays: number, hour: number) => {
+      const d = addDays(new Date(nowTs), inDays);
+      return new Date(d.getFullYear(), d.getMonth(), d.getDate(), hour).getTime();
+    };
+    const quietDay = new Date(nowTs).getHours() < 18 ? 0 : 1;
+    const partyNote = demoId();
     flatshareStore.set((cur) => ({
       ...cur,
       supplies: [
@@ -1301,6 +1317,7 @@ export function loadDemo(today = new Date()): { members: Member[]; photos: Promi
           body: isDe
             ? 'Ab 22 Uhr Zimmerlautstärke unter der Woche – einfach kurz Bescheid geben bei Besuch.'
             : 'Keep volume low after 10 pm on weekdays — just give a heads-up when guests come over.',
+          quiet: { from: '22:00', to: '07:00', weekdays: true },
         },
       ],
       notes: [
@@ -1321,13 +1338,28 @@ export function loadDemo(today = new Date()): { members: Member[]; photos: Promi
           pinned: false,
           createdAt: nowTs - 7200_000,
         },
+        {
+          id: demoId(),
+          text: isDe ? 'Prüfung am nächsten Tag' : 'Exam the next day',
+          color: 'violet' as const,
+          authorId: r2,
+          createdAt: nowTs - 5400_000,
+          from: evening(quietDay, 19),
+          to: evening(quietDay, 22),
+          level: 'quiet' as const,
+        },
+        {
+          id: partyNote,
+          text: isDe ? 'Freunde da, es wird gekocht' : 'Friends over for dinner',
+          color: 'amber' as const,
+          authorId: r0,
+          createdAt: nowTs - 3600_000,
+          from: evening(quietDay + 1, 19),
+          to: evening(quietDay + 1, 23),
+          level: 'loud' as const,
+        },
       ],
-      presence: {
-        ...cur.presence,
-        ...(r0 ? { [r0]: 'home' as const } : {}),
-        ...(r1 ? { [r1]: 'uni' as const } : {}),
-        ...(r2 ? { [r2]: 'focus' as const } : {}),
-      },
+      replies: r1 && r1 !== r0 ? { ...cur.replies, [partyNote]: { [r1]: 'join' as const } } : cur.replies,
     }));
   }
 
@@ -1729,19 +1761,21 @@ export async function removeDemo(): Promise<void> {
       .filter((task) => !isDemoId(task.id))
       .map((task) => ({ ...task, memberIds: task.memberIds.filter((id) => !isDemoId(id)) })),
   }));
+  presenceStore.set((cur) => Object.fromEntries(Object.entries(cur).filter(([mid]) => !isDemoId(mid))));
   flatshareStore.set((cur) => {
-    const presence: typeof cur.presence = {};
-    for (const [mid, status] of Object.entries(cur.presence)) {
-      if (!isDemoId(mid)) presence[mid] = status;
-    }
     return {
       ...cur,
       supplies: cur.supplies
         .filter((s) => !isDemoId(s.id))
-        .map((s) => (s.lastBuyerId && isDemoId(s.lastBuyerId) ? { ...s, lastBuyerId: undefined } : s)),
+        .map((s) => (s.lastBuyerId && isDemoId(s.lastBuyerId) ? { ...s, lastBuyerId: undefined } : s))
+        .map((s) => (s.claimedBy && isDemoId(s.claimedBy) ? { ...s, claimedBy: undefined } : s)),
       rules: cur.rules.filter((r) => !isDemoId(r.id)),
       notes: cur.notes.filter((n) => !isDemoId(n.id)).map((n) => (n.authorId && isDemoId(n.authorId) ? { ...n, authorId: undefined } : n)),
-      presence,
+      replies: Object.fromEntries(
+        Object.entries(cur.replies)
+          .filter(([noteId]) => !isDemoId(noteId))
+          .map(([noteId, answers]) => [noteId, Object.fromEntries(Object.entries(answers).filter(([mid]) => !isDemoId(mid)))]),
+      ),
     };
   });
   gamesRecordsStore.set((cur) => {

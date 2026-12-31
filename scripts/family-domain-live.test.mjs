@@ -390,7 +390,7 @@ describe('Live multi-domain sync bridge (all 6 extended family domains)', () => 
       supplies: [{ id: 'fs-1', name: 'Spülmittel', emoji: '🧴', status: 'low' }],
       rules: [],
       notes: [],
-      presence: {},
+      replies: {},
     });
     gamesRecordsStore.set({ gems: { 'm-anna': 4200 } });
     weatherSettings.set({ places: [{ id: 'pl-1', name: 'Frankfurt', lat: 50.11, lon: 8.68 }] });

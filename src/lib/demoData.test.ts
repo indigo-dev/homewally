@@ -40,6 +40,7 @@ async function load(stored: Record<string, unknown> = {}) {
     pets,
     health,
     flatshare,
+    presence,
     games,
     demo,
     id,
@@ -68,6 +69,7 @@ async function load(stored: Record<string, unknown> = {}) {
     import('./pets'),
     import('./health'),
     import('./flatshare'),
+    import('./presence'),
     import('../games/store'),
     import('./demo'),
     import('./id'),
@@ -98,6 +100,7 @@ async function load(stored: Record<string, unknown> = {}) {
     pets: pets.petsStore,
     health: health.healthStore,
     flatshare: flatshare.flatshareStore,
+    presence: presence.presenceStore,
     gamesRecords: games.gamesRecordsStore,
     demo,
     id,
@@ -142,6 +145,7 @@ describe('demo family', () => {
       wxQuality: s.weather.get().places.length > 0,
       timetable: cfg.members.filter((m) => m.timetable).length === 2,
       myday: s.myday.get().tasks.length > 0,
+      presence: Object.keys(s.presence.get()).length > 0,
       pinboard: s.todos.get().filter((t) => !t.done).length > 0,
       shopping: s.shopping.get().list.length > 0,
       birthdays: s.birthdays.get().length > 0,
@@ -270,7 +274,7 @@ describe('remove demo data', () => {
     expect(s.flatshare.get().supplies).toEqual([]);
     expect(s.flatshare.get().rules).toEqual([]);
     expect(s.flatshare.get().notes).toEqual([]);
-    expect(s.flatshare.get().presence).toEqual({});
+    expect(s.presence.get()).toEqual({});
     expect(s.gamesRecords.get()).toEqual({});
     expect(frame.removeDemoPhotos).toHaveBeenCalledOnce();
     expect(s.hasDemoData(s.demoSummary())).toBe(false);

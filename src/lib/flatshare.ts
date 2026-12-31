@@ -1,23 +1,16 @@
 import { getLanguage } from '../i18n';
 import { registerShoppingCatalogProvider } from '../modules/shoppingProviders';
+import type { PresenceStatus } from '../modules/presence';
 import { uid } from './id';
 import { isRecord, persisted, usePersisted } from './persisted';
 
 const KEY = 'fc.flatshare';
 
-export type FlatsharePresence = 'home' | 'uni' | 'focus' | 'away' | 'guests';
-export const FLATSHARE_PRESENCES: readonly FlatsharePresence[] = ['home', 'uni', 'focus', 'away', 'guests'];
+/** What flatmates can say about where they are (words of the data source `presence`). */
+export const FLATSHARE_PRESENCES: readonly PresenceStatus[] = ['home', 'uni', 'focus', 'away', 'guests'];
 
 export const FLATSHARE_NOTE_COLORS = ['amber', 'rose', 'sky', 'emerald', 'violet'] as const;
 export type FlatshareNoteColor = (typeof FLATSHARE_NOTE_COLORS)[number];
-
-export const PRESENCE_EMOJI: Record<FlatsharePresence, string> = {
-  home: '🏠',
-  uni: '📚',
-  focus: '🤫',
-  away: '✈️',
-  guests: '🎉',
-};
 
 export const NOTE_COLOR_HEX: Record<FlatshareNoteColor, string> = {
   amber: '#f59e0b',
@@ -27,6 +20,9 @@ export const NOTE_COLOR_HEX: Record<FlatshareNoteColor, string> = {
   violet: '#8b5cf6',
 };
 
+export const FLATSHARE_LEVELS = ['quiet', 'loud'] as const;
+export type FlatshareLevel = (typeof FLATSHARE_LEVELS)[number];
+
 export interface FlatshareNote {
   id: string;
   text: string;
@@ -34,7 +30,15 @@ export interface FlatshareNote {
   authorId?: string;
   pinned?: boolean;
   createdAt: number;
+  /** An announcement: from when to when (ms) the others adapt, and in which direction. All three or none. */
+  from?: number;
+  to?: number;
+  level?: FlatshareLevel;
 }
+export type FlatshareAnnouncement = FlatshareNote & Required<Pick<FlatshareNote, 'from' | 'to' | 'level'>>;
+
+export const FLATSHARE_REPLIES = ['ok', 'join', 'mine', 'talk'] as const;
+export type FlatshareReply = (typeof FLATSHARE_REPLIES)[number];
 
 export interface FlatshareSupply {
   id: string;
@@ -43,6 +47,16 @@ export interface FlatshareSupply {
   status: 'ok' | 'low';
   /** Optional resident who last bought it */
   lastBuyerId?: string;
+  /** Resident who said they would bring it */
+  claimedBy?: string;
+}
+
+/** Daily quiet hours, HH:MM. They may pass midnight. */
+export interface QuietHours {
+  from: string;
+  to: string;
+  /** only nights before Monday to Friday */
+  weekdays?: boolean;
 }
 
 export interface FlatshareRule {
@@ -50,6 +64,7 @@ export interface FlatshareRule {
   title: string;
   body: string;
   emoji: string;
+  quiet?: QuietHours;
 }
 
 export interface FlatshareState {
@@ -57,11 +72,17 @@ export interface FlatshareState {
   rules: FlatshareRule[];
   /** Post-it notes pinned on the central WG board */
   notes: FlatshareNote[];
-  /** memberId -> current flat presence status */
-  presence: Record<string, FlatsharePresence>;
+  /** noteId -> memberId -> short answer. Beside the notes, so that two people can answer at the same time. */
+  replies: Record<string, Record<string, FlatshareReply>>;
 }
 
-const PRESENCE_SET = new Set<string>(FLATSHARE_PRESENCES);
+const REPLY_SET = new Set<string>(FLATSHARE_REPLIES);
+const HHMM = /^([01]\d|2[0-3]):[0-5]\d$/;
+const DAY_MS = 86_400_000;
+/** Longest announcement, e.g. a week of exams or builders. */
+export const MAX_ANNOUNCEMENT_MS = 14 * DAY_MS;
+/** Past announcements leave the board at once and the storage after this time. */
+const KEEP_PAST_MS = 7 * DAY_MS;
 const NOTE_COLOR_SET = new Set<string>(FLATSHARE_NOTE_COLORS);
 
 export function defaultFlatshareState(): FlatshareState {
@@ -69,8 +90,23 @@ export function defaultFlatshareState(): FlatshareState {
     supplies: [],
     rules: [],
     notes: [],
-    presence: {},
+    replies: {},
   };
+}
+
+export const isAnnouncement = (note: FlatshareNote): note is FlatshareAnnouncement => note.level !== undefined;
+
+/** The three parts of an announcement, or nothing if they make no sense together. */
+function timing(raw: { from?: unknown; to?: unknown; level?: unknown }): Pick<FlatshareNote, 'from' | 'to' | 'level'> {
+  const { from, to, level } = raw;
+  if ((level !== 'quiet' && level !== 'loud') || typeof from !== 'number' || typeof to !== 'number') return {};
+  return from > 0 && to > from && to - from <= MAX_ANNOUNCEMENT_MS ? { from, to, level } : {};
+}
+
+function sanitizeQuiet(raw: unknown): QuietHours | undefined {
+  if (!isRecord(raw) || typeof raw.from !== 'string' || typeof raw.to !== 'string') return undefined;
+  if (!HHMM.test(raw.from) || !HHMM.test(raw.to) || raw.from === raw.to) return undefined;
+  return { from: raw.from, to: raw.to, ...(raw.weekdays === true ? { weekdays: true } : {}) };
 }
 
 function sanitizeSupply(raw: unknown): FlatshareSupply | null {
@@ -83,6 +119,7 @@ function sanitizeSupply(raw: unknown): FlatshareSupply | null {
     emoji: typeof raw.emoji === 'string' && raw.emoji.trim() ? raw.emoji.trim() : '🧴',
     status: raw.status === 'low' ? 'low' : 'ok',
     lastBuyerId: typeof raw.lastBuyerId === 'string' && raw.lastBuyerId ? raw.lastBuyerId : undefined,
+    ...(raw.status === 'low' && typeof raw.claimedBy === 'string' && raw.claimedBy ? { claimedBy: raw.claimedBy } : {}),
   };
 }
 
@@ -90,11 +127,13 @@ function sanitizeRule(raw: unknown): FlatshareRule | null {
   if (!isRecord(raw) || typeof raw.id !== 'string' || !raw.id) return null;
   const title = typeof raw.title === 'string' ? raw.title.trim() : '';
   if (!title) return null;
+  const quiet = sanitizeQuiet(raw.quiet);
   return {
     id: raw.id,
     title,
     body: typeof raw.body === 'string' ? raw.body.trim() : '',
     emoji: typeof raw.emoji === 'string' && raw.emoji.trim() ? raw.emoji.trim() : '📌',
+    ...(quiet ? { quiet } : {}),
   };
 }
 
@@ -111,6 +150,7 @@ function sanitizeNote(raw: unknown): FlatshareNote | null {
     authorId: typeof raw.authorId === 'string' && raw.authorId ? raw.authorId : undefined,
     pinned: raw.pinned === true,
     createdAt: typeof raw.createdAt === 'number' && Number.isFinite(raw.createdAt) ? raw.createdAt : Date.now(),
+    ...timing(raw),
   };
 }
 
@@ -119,13 +159,15 @@ export function parseFlatshareState(raw: unknown): FlatshareState {
   const supplies = Array.isArray(raw.supplies) ? raw.supplies.map(sanitizeSupply).filter((x): x is FlatshareSupply => !!x) : [];
   const rules = Array.isArray(raw.rules) ? raw.rules.map(sanitizeRule).filter((x): x is FlatshareRule => !!x) : [];
   const notes = Array.isArray(raw.notes) ? raw.notes.map(sanitizeNote).filter((x): x is FlatshareNote => !!x) : [];
-  const presence: Record<string, FlatsharePresence> = {};
-  if (isRecord(raw.presence)) {
-    for (const [k, v] of Object.entries(raw.presence)) {
-      if (k && typeof v === 'string' && PRESENCE_SET.has(v)) presence[k] = v as FlatsharePresence;
+  const replies: FlatshareState['replies'] = {};
+  if (isRecord(raw.replies)) {
+    for (const [noteId, answers] of Object.entries(raw.replies)) {
+      if (!noteId || !isRecord(answers)) continue;
+      const valid = Object.entries(answers).filter(([who, reply]) => who && typeof reply === 'string' && REPLY_SET.has(reply));
+      if (valid.length) replies[noteId] = Object.fromEntries(valid) as Record<string, FlatshareReply>;
     }
   }
-  return { supplies, rules, notes, presence };
+  return { supplies, rules, notes, replies };
 }
 
 export const flatshareStore = persisted<FlatshareState>(KEY, parseFlatshareState);
@@ -154,6 +196,7 @@ export function seedFlatshareStarter(memberIds: readonly string[], lang = getLan
       body: isDe
         ? 'Ab 22:30 Uhr Zimmerlautstärke – vor Klausuren kurz Bescheid sagen.'
         : 'Keep volume low after 10:30 pm — give a heads-up before exams.',
+      quiet: { from: '22:30', to: '07:00', weekdays: true },
     },
     {
       id: uid(),
@@ -198,27 +241,8 @@ export function seedFlatshareStarter(memberIds: readonly string[], lang = getLan
   }));
 }
 
-export function setMemberPresence(memberId: string, status: FlatsharePresence | null): void {
-  if (!memberId || (status !== null && !PRESENCE_SET.has(status))) return;
-  flatshareStore.set((cur) => {
-    const presence = { ...cur.presence };
-    // Missing is a cleared status, also for older backups and family sync.
-    if (status === null) delete presence[memberId];
-    else presence[memberId] = status;
-    return { ...cur, presence };
-  });
-}
-
 export function flatshareResidents<T extends { id: string }>(members: T[], allowed?: readonly string[]) {
   return allowed ? members.filter((m) => allowed.includes(m.id)) : members;
-}
-
-export function presenceSummary<T extends { id: string }>(members: readonly T[], presence: FlatshareState['presence']) {
-  const atHome = members.filter(({ id }) => presence[id] === 'home' || presence[id] === 'guests');
-  return {
-    reported: members.filter(({ id }) => PRESENCE_SET.has(presence[id])).length,
-    atHome,
-  };
 }
 
 export function initialNoteAuthor(note: FlatshareNote | undefined, deviceId: string | null, residents: readonly { id: string }[]) {
@@ -237,10 +261,39 @@ export function toggleFlatshareSupply(id: string, buyerId?: string): 'ok' | 'low
     supplies: cur.supplies.map((s) => {
       if (s.id !== id) return s;
       nextStatus = s.status === 'ok' ? 'low' : 'ok';
-      return { ...s, status: nextStatus, lastBuyerId: nextStatus === 'ok' && buyerId ? buyerId : s.lastBuyerId };
+      const { claimedBy, ...rest } = s;
+      return { ...rest, status: nextStatus, lastBuyerId: (nextStatus === 'ok' && (buyerId ?? claimedBy)) || s.lastBuyerId };
     }),
   }));
   return nextStatus;
+}
+
+/** Someone will bring it, or with `null` nobody any more. */
+export function claimFlatshareSupply(id: string, memberId: string | null): void {
+  flatshareStore.set((cur) => ({
+    ...cur,
+    supplies: cur.supplies.map((s) => {
+      if (s.id !== id || s.status !== 'low') return s;
+      const { claimedBy: _before, ...rest } = s;
+      return memberId ? { ...rest, claimedBy: memberId } : rest;
+    }),
+  }));
+}
+
+/** One answer per person. The same answer again takes it back. */
+export function toggleFlatshareReply(noteId: string, memberId: string, reply: FlatshareReply): void {
+  if (!memberId || !REPLY_SET.has(reply)) return;
+  flatshareStore.set((cur) => {
+    if (!cur.notes.some((n) => n.id === noteId)) return cur;
+    const { [memberId]: before, ...answers } = cur.replies[noteId] ?? {};
+    if (before !== reply) answers[memberId] = reply;
+    return { ...cur, replies: withAnswers(cur.replies, noteId, answers) };
+  });
+}
+
+function withAnswers(replies: FlatshareState['replies'], noteId: string, answers: Record<string, FlatshareReply>) {
+  const { [noteId]: _before, ...rest } = replies;
+  return Object.keys(answers).length ? { ...rest, [noteId]: answers } : rest;
 }
 
 export function addFlatshareSupply(name: string, emoji = '🧴'): void {
@@ -269,6 +322,8 @@ export function upsertFlatshareRule(rule: Omit<FlatshareRule, 'id'> & { id?: str
     body: rule.body.trim(),
     emoji: rule.emoji.trim() || '📌',
   };
+  const quiet = sanitizeQuiet(rule.quiet);
+  if (quiet) entry.quiet = quiet;
   flatshareStore.set((cur) => ({
     ...cur,
     rules: cur.rules.some((r) => r.id === entry.id) ? cur.rules.map((r) => (r.id === entry.id ? entry : r)) : [...cur.rules, entry],
@@ -279,9 +334,12 @@ export function removeFlatshareRule(id: string): void {
   flatshareStore.set((cur) => ({ ...cur, rules: cur.rules.filter((r) => r.id !== id) }));
 }
 
-export function upsertFlatshareNote(note: Omit<FlatshareNote, 'id' | 'createdAt'> & { id?: string; createdAt?: number }): void {
+export function upsertFlatshareNote(
+  note: Omit<FlatshareNote, 'id' | 'createdAt'> & { id?: string; createdAt?: number },
+): string | undefined {
   const cleanText = note.text.trim();
   if (!cleanText) return;
+  const past = Date.now() - KEEP_PAST_MS;
   const entry: FlatshareNote = {
     id: note.id || uid(),
     text: cleanText,
@@ -289,11 +347,18 @@ export function upsertFlatshareNote(note: Omit<FlatshareNote, 'id' | 'createdAt'
     authorId: note.authorId || undefined,
     pinned: note.pinned === true,
     createdAt: note.createdAt ?? Date.now(),
+    ...timing(note),
   };
-  flatshareStore.set((cur) => ({
-    ...cur,
-    notes: cur.notes.some((n) => n.id === entry.id) ? cur.notes.map((n) => (n.id === entry.id ? entry : n)) : [entry, ...cur.notes],
-  }));
+  flatshareStore.set((cur) => {
+    const gone = cur.notes.filter((n) => isAnnouncement(n) && n.to < past && n.id !== entry.id).map((n) => n.id);
+    const kept = cur.notes.filter((n) => !gone.includes(n.id));
+    return {
+      ...cur,
+      notes: kept.some((n) => n.id === entry.id) ? kept.map((n) => (n.id === entry.id ? entry : n)) : [entry, ...kept],
+      replies: gone.reduce((all, id) => withAnswers(all, id, {}), cur.replies),
+    };
+  });
+  return entry.id;
 }
 
 export function toggleFlatshareNotePin(id: string): void {
@@ -304,7 +369,7 @@ export function toggleFlatshareNotePin(id: string): void {
 }
 
 export function removeFlatshareNote(id: string): void {
-  flatshareStore.set((cur) => ({ ...cur, notes: cur.notes.filter((n) => n.id !== id) }));
+  flatshareStore.set((cur) => ({ ...cur, notes: cur.notes.filter((n) => n.id !== id), replies: withAnswers(cur.replies, id, {}) }));
 }
 
 /** Undo restores only this item. Never roll back edits from another member. */
@@ -313,6 +378,7 @@ export function deleteBoardItem(kind: 'notes' | 'supplies' | 'rules', id: string
   const index = list.findIndex((item) => item.id === id);
   if (index < 0) return;
   const item = list[index];
+  const answers = kind === 'notes' ? flatshareStore.get().replies[id] : undefined;
   if (kind === 'notes') removeFlatshareNote(id);
   else if (kind === 'supplies') removeFlatshareSupply(id);
   else removeFlatshareRule(id);
@@ -321,18 +387,24 @@ export function deleteBoardItem(kind: 'notes' | 'supplies' | 'rules', id: string
       const entries = [...current[kind]];
       if (entries.some((entry) => entry.id === id)) return current;
       entries.splice(index, 0, item);
-      return { ...current, [kind]: entries };
+      const replies = answers ? { ...current.replies, [id]: { ...answers, ...current.replies[id] } } : current.replies;
+      return { ...current, [kind]: entries, replies };
     });
 }
 
 export function pruneFlatshareMember(memberId: string): void {
   flatshareStore.set((cur) => {
-    const presence = { ...cur.presence };
-    delete presence[memberId];
     return {
       ...cur,
-      presence,
-      supplies: cur.supplies.map((s) => (s.lastBuyerId === memberId ? { ...s, lastBuyerId: undefined } : s)),
+      replies: Object.keys(cur.replies).reduce((all, noteId) => {
+        const { [memberId]: _gone, ...answers } = all[noteId];
+        return withAnswers(all, noteId, answers);
+      }, cur.replies),
+      supplies: cur.supplies.map((s) => {
+        const { claimedBy, ...rest } = s;
+        const kept = claimedBy && claimedBy !== memberId ? { ...rest, claimedBy } : rest;
+        return kept.lastBuyerId === memberId ? { ...kept, lastBuyerId: undefined } : kept;
+      }),
       notes: cur.notes.map((n) => (n.authorId === memberId ? { ...n, authorId: undefined } : n)),
     };
   });
@@ -342,7 +414,6 @@ export function useFlatshare() {
   const state = usePersisted(flatshareStore);
   return {
     state,
-    setPresence: setMemberPresence,
     toggleSupply: toggleFlatshareSupply,
     addSupply: addFlatshareSupply,
     removeSupply: removeFlatshareSupply,

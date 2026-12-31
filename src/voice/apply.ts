@@ -1,3 +1,11 @@
+import {
+  PRESENCE_EMOJI,
+  placeOf,
+  presenceSentence,
+  type PresenceEntries,
+  type PresenceEntry,
+  type PresenceStatus,
+} from '../modules/presence';
 import { increasedQuantity } from '../lib/shoppingActions';
 import {
   BUILTIN,
@@ -70,6 +78,8 @@ export interface ApplyDeps {
   undoCleaning?: (logId: string) => void;
   /** puts a chore on the list and returns the way back */
   noteCleaning?: (title: string, task: CleaningTask | null, memberId?: string) => (() => void) | undefined;
+  presence?: PresenceEntries;
+  setPresence?: (memberId: string, status: PresenceStatus | null) => void;
   remindersEnabled?: boolean;
   remindersState?: RemindersState;
   completeReminder?: (itemId: string) => ReminderLog | null;
@@ -288,6 +298,8 @@ type Changes = Pick<Command, 'addShopping' | 'checkShopping' | 'addTodos' | 'che
       | 'noteCleaning'
       | 'checkReminders'
       | 'checkPets'
+      | 'setPresence'
+      | 'askPresence'
       | 'addEvents'
       | 'deleteEvents'
       | 'addBirthdays'
@@ -504,6 +516,33 @@ export function applyCommand(cmd: Changes, deps: ApplyDeps): Applied {
     const msg = who ? t('voice.cleaningNotedFor', { task, name: who.name }) : t('voice.cleaningNoted', { task });
     lines.push({ icon: '🧽', text: msg });
     speech.push(msg);
+  }
+
+  /* who is at home. Without a name it is the person of this device; nobody is guessed. */
+  const entries: Record<string, PresenceEntry> = { ...deps.presence };
+  for (const req of cmd.setPresence ?? []) {
+    const who = req.members.length ? whoOf(deps.members, req.members) : deps.members.filter((m) => m.id === deps.deviceMemberId);
+    if (!who.length || !deps.setPresence) {
+      lines.push({ icon: '🏠', text: t('voice.presenceWho') });
+      speech.push(t('voice.presenceWho'));
+      continue;
+    }
+    for (const m of who) {
+      const before = entries[m.id]?.status ?? null;
+      deps.setPresence(m.id, req.status);
+      entries[m.id] = { status: req.status };
+      const set = deps.setPresence;
+      undos.push(() => set(m.id, before));
+      const msg = `${m.name}: ${t(`presence.status.${req.status}`)}`;
+      lines.push({ icon: PRESENCE_EMOJI[req.status], text: msg });
+      speech.push(msg);
+    }
+  }
+  if (cmd.askPresence) {
+    const out = deps.members.filter((m) => placeOf(entries[m.id]?.status) === 'out');
+    const said = [presenceSentence(deps.members, entries), ...out.map((m) => `${m.name}: ${t(`presence.status.${entries[m.id].status}`)}`)];
+    lines.push(...said.map((text, i) => ({ icon: i ? PRESENCE_EMOJI[entries[out[i - 1].id].status] : '🏠', text })));
+    speech.push(said.join('. '));
   }
 
   /* done long-term reminders */

@@ -22,6 +22,7 @@ import type { RemindersState } from '../../lib/reminders';
 import type { PetsState } from '../../lib/pets';
 import type { HealthState } from '../../lib/health';
 import type { FlatshareState } from '../../lib/flatshare';
+import type { PresenceEntries } from '../../modules/presence';
 import type { BatterySample, BatteryStatus } from '../../lib/battery';
 import type { DaySourceId } from '../../modules/dayProviders';
 import { fmtTime } from '../../lib/dates';
@@ -51,6 +52,7 @@ export interface DashPreview {
   pets: { state: PetsState; members: Member[] };
   health: { state: HealthState; members: Member[] };
   flatshare: { state: FlatshareState; members: Member[] };
+  presence: { entries: PresenceEntries; members: Member[] };
   games: { records: Record<string, Record<string, number>>; members: Member[] };
   battery: { status: BatteryStatus; history: BatterySample[] };
   myday?: { doneCount: number; open: { id: string; title: string; source: DaySourceId; overdue?: boolean }[] };

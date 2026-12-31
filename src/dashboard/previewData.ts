@@ -868,13 +868,32 @@ export function buildPreviewDashData(members: Member[], lang: string): DashData 
           pinned: false,
           createdAt: now.getTime() - 7200_000,
         },
+        {
+          id: 'p-wgn3',
+          text: isDe ? 'Besuch da' : 'Guest over',
+          color: 'sky',
+          authorId: kidA.id,
+          createdAt: now.getTime() - 7200_000,
+          from: now.getTime() + 4 * 3600_000,
+          to: now.getTime() + 8 * 3600_000,
+          level: 'quiet',
+        },
+        {
+          id: 'p-wgn4',
+          text: 'Party',
+          color: 'rose',
+          authorId: adultB.id,
+          createdAt: now.getTime() - 7200_000,
+          from: now.getTime() + 26 * 3600_000,
+          to: now.getTime() + 32 * 3600_000,
+          level: 'loud',
+        },
       ],
       supplies: [
         { id: 'p-wgs1', name: isDe ? 'Toilettenpapier' : 'Toilet paper', emoji: '🧻', status: 'low' },
         { id: 'p-wgs2', name: isDe ? 'Spülmittel' : 'Dish soap', emoji: '🧴', status: 'ok' },
       ],
       rules: [],
-      presence: { [adultA.id]: 'home', [adultB.id]: 'uni', [kidA.id]: 'focus' },
     },
   };
 
@@ -967,6 +986,10 @@ export function buildPreviewDashData(members: Member[], lang: string): DashData 
         members: Member[];
       },
       flatshare: previewFlatshare,
+      presence: {
+        members: [adultA, adultB, kidA],
+        entries: { [adultA.id]: { status: 'home' }, [adultB.id]: { status: 'work' }, [kidA.id]: { status: 'focus' } },
+      },
       games: previewGames,
       battery: previewBattery,
       myday: {

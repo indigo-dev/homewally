@@ -373,6 +373,7 @@ describe('HomeWally design & native bridge guardrails (AGENTS.md)', () => {
       medPack: 'meds',
       petNav: 'pets',
       prepNav: 'prepping',
+      presence: 'myday',
       preppingCatalog: 'prepping',
       rainRadar: 'weather',
       roadRouting: 'departures',

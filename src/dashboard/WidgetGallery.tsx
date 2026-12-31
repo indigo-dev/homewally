@@ -127,7 +127,7 @@ export function buildGallerySections(opts: {
     });
   }
 
-  const mydayItems = cardsForBuiltIn(['myday']);
+  const mydayItems = cardsForBuiltIn(['myday', 'presence']);
   if (mydayItems.length) {
     sections.push({
       id: 'core-myday',

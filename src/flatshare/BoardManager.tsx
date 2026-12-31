@@ -162,6 +162,8 @@ function ItemEditor({ edit, onCancel, onDelete }: { edit: Edit; onCancel: () => 
   const stock = edit.kind === 'supplies';
   const [name, setName] = useState((stock ? edit.item?.name : edit.item?.title) ?? '');
   const [body, setBody] = useState(!stock ? (edit.item?.body ?? '') : '');
+  const [quiet, setQuiet] = useState(!stock ? edit.item?.quiet : undefined);
+  const quietValid = !quiet || (quiet.from && quiet.to && quiet.from !== quiet.to);
   const icons = stock ? supplyIcons : ruleIcons;
   const [emoji, setEmoji] = useState(edit.item?.emoji ?? icons[0]);
   const [low, setLow] = useState(!stock || edit.item?.status !== 'ok');
@@ -170,9 +172,9 @@ function ItemEditor({ edit, onCancel, onDelete }: { edit: Edit; onCancel: () => 
       className="wg-item-form"
       onSubmit={(e) => {
         e.preventDefault();
-        if (!name.trim()) return;
+        if (!name.trim() || !quietValid) return;
         if (stock) saveFlatshareSupply({ ...edit.item, name, emoji, status: low ? 'low' : 'ok' });
-        else upsertFlatshareRule({ id: edit.item?.id, title: name, emoji, body });
+        else upsertFlatshareRule({ id: edit.item?.id, title: name, emoji, body, quiet });
         playSound('eventSaved');
         haptic('tap');
         onCancel();
@@ -196,10 +198,42 @@ function ItemEditor({ edit, onCancel, onDelete }: { edit: Edit; onCancel: () => 
             {t('flatshare.supplyLow')}
           </label>
         ) : (
-          <label className="event-field">
-            <span>{t('flatshare.ruleBody')}</span>
-            <textarea rows={3} value={body} onChange={(e) => setBody(e.target.value)} placeholder={t('flatshare.ruleBodyPlaceholder')} />
-          </label>
+          <>
+            <label className="event-field">
+              <span>{t('flatshare.ruleBody')}</span>
+              <textarea rows={3} value={body} onChange={(e) => setBody(e.target.value)} placeholder={t('flatshare.ruleBodyPlaceholder')} />
+            </label>
+            <label className="wg-pin-check">
+              <input
+                type="checkbox"
+                checked={!!quiet}
+                onChange={(e) => setQuiet(e.target.checked ? { from: '22:00', to: '07:00' } : undefined)}
+              />
+              {t('flatshare.quietHours')}
+            </label>
+            {quiet && (
+              <>
+                <div className="wg-times">
+                  <label className="event-field">
+                    <span>{t('flatshare.fromTime')}</span>
+                    <input type="time" required value={quiet.from} onChange={(e) => setQuiet({ ...quiet, from: e.target.value })} />
+                  </label>
+                  <label className="event-field">
+                    <span>{t('flatshare.toTime')}</span>
+                    <input type="time" required value={quiet.to} onChange={(e) => setQuiet({ ...quiet, to: e.target.value })} />
+                  </label>
+                </div>
+                <label className="wg-pin-check">
+                  <input
+                    type="checkbox"
+                    checked={!!quiet.weekdays}
+                    onChange={(e) => setQuiet({ ...quiet, weekdays: e.target.checked || undefined })}
+                  />
+                  {t('flatshare.quietWeekdays')}
+                </label>
+              </>
+            )}
+          </>
         )}
         <div className="wg-emoji-row" role="group" aria-label={t('flatshare.symbol')}>
           {(icons.includes(emoji) ? icons : [emoji, ...icons]).map((icon) => (
@@ -225,7 +259,7 @@ function ItemEditor({ edit, onCancel, onDelete }: { edit: Edit; onCancel: () => 
         <button type="button" className="btn" onClick={onCancel}>
           {t('common.cancel')}
         </button>
-        <button type="submit" className="btn primary" disabled={!name.trim()}>
+        <button type="submit" className="btn primary" disabled={!name.trim() || !quietValid}>
           {t('common.save')}
         </button>
       </footer>
