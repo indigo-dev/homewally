@@ -5654,6 +5654,8 @@ export const en: Messages = {
       waterAria: 'Refill the water for {pet}',
       feedFull: 'Fed',
       feedEmpty: 'Bowl is empty',
+      tankEmpty: 'Not fed yet',
+      tankHint: 'Drag the food over the tank or tap it.',
       waterFull: 'Water is fresh',
       waterEmpty: 'Refill water',
       never: 'never recorded',

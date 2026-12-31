@@ -13,8 +13,10 @@ Die Haustiere-Wapp koordiniert Fütterung, Auslauf, Pflege und Gesundheit der ti
 
 ## 3. Typische Alltagssituationen
 - **Die überzeugend bettelnde Katze:** Partner A füttert vor der Frühschicht um 06:30 Uhr. Partner B steht eine Stunde später auf und wird lautstark angebettelt – ein Blick genügt, um zu sehen, dass die Morgenportion längst gegeben wurde.
-- **Gassi-Übergabe nach Schule oder Arbeit:** Ein Kind oder Elternteil kommt von der Nachmittagsrunde zurück und hakt sie kurz ab, damit abends klar ist, wann der Hund zuletzt draußen war.
+- **Gassi-Übergabe nach Schule oder Arbeit:** Ein Kind oder Elternteil kommt von der Nachmittagsrunde zurück und hakt sie kurz ab, damit abends klar ist, wann der Hund zuletzt draußen war. Das passiert mehrmals am Tag, und nicht jeder Haushalt möchte es festhalten.
 - **Zeitkritische Medikamentengabe:** Nach einer Behandlung braucht das Tier zehn Tage lang morgens und abends eine Tablette. Jede Gabe wird mit Uhrzeit vermerkt, um gefährliche Doppelgaben sicher auszuschließen.
+- **„Wann war der Käfig zuletzt dran?“:** Bei Vögeln, Kleintieren und Aquarien weiß nach zwei Wochen niemand mehr, wann zuletzt sauber gemacht wurde. Ein Blick zeigt es.
+- **Reicht das Futter noch?** Vor dem Einkauf ist zu sehen, wie lange der Sack noch reicht und ob noch Hirsestangen da sind.
 - **Rückfrage beim Tierarzt:** Im Behandlungszimmer fragt die Tierärztin nach der letzten Impfung, der letzten Wurmkur, der Gewichtsentwicklung oder der Chipnummer – alle Daten sind sofort zur Hand.
 - **Wochenend-Übergabe an Nachbarn:** Die Nachbarin füttert die Tiere für drei Tage und findet ohne lange Zettelwirtschaft sofort Futtermenge, Besonderheiten und die Telefonnummer der Tierarztpraxis.
 
@@ -27,12 +29,19 @@ Die Haustiere-Wapp koordiniert Fütterung, Auslauf, Pflege und Gesundheit der ti
 - **Eindeutiger Tagesstatus gegen Doppelversorgung:** Fütterungen, Auslauf, Pflege und Medikamente zeigen klar, was heute offen oder erledigt ist – inklusive Uhrzeit und ausführender Person.
 - **Wichtige Gesundheits- und Stammdaten griffbereit:** Tierarztkontakt (inkl. Notdienst), Chip-/Registrierungsnummer, Geburtsdatum, Gewicht, Allergien/Unverträglichkeiten, Impfungen und laufende Medikation.
 - **Erinnerung an seltene, wichtige Intervalle:** Wiederkehrende Pflege- und Vorsorgeaufgaben (Zeckenschutz, Wurmkur, Impfung, Krallenpflege, Käfig-/Aquarienreinigung) gehen über Wochen und Monate nicht verloren.
+- **Zuletzt erledigt ist so wichtig wie als Nächstes fällig:** Für Reinigung, Futter und Pflege ist erkennbar, wann es zuletzt war und wer es gemacht hat.
+- **Vorrat grob im Blick (optional):** Futter, Stangen und Snacks mit einer ehrlichen Schätzung, wie lange sie reichen. Ohne Angaben funktioniert alles andere genauso.
+- **Gassirunden (optional):** Beliebig viele am Tag, jede mit Uhrzeit und Person.
+- **Gesundheit und Papiere an einem Ort:** Operationen und Befunde mit Datum, Versicherung sowie Fotos von Impf- oder Hundeausweis. Wo die Fotos gespeichert sind, steht dabei.
+- **Wenige Tiere sind der Normalfall:** Meist ein Hund oder eine Katze, manchmal zwei, selten mehr. Mit ein oder zwei Tieren ist ohne Auswählen alles zu sehen. Tiere, die zusammen in einem Käfig oder Becken leben, dürfen ein gemeinsames Profil haben.
 - **Kompakte Sitter-Übersicht:** Alle wesentlichen Infos für eine Vertretung (Routinen, Futtermengen, Tabus, Notfallkontakt) sind schnell verständlich zusammengefasst.
 - **Einfache Bedienung für alle Altersgruppen:** Auch Kinder oder Großeltern können eine erledigte Fütterung ohne Hürde dokumentieren.
 
 ## 5. Ausdrückliche Nicht-Erwartungen
 - **Keine IoT- oder GPS-Hardware-Zentrale:** Kein Live-Halsband-Tracking, keine zwingende Kopplung mit smarten Futterautomaten, Kameras oder Katzenklappen.
 - **Keine tierärztliche Diagnose- oder Therapie-KI:** Keine Symptom-Checker oder medizinischen Behandlungsempfehlungen.
+- **Keine exakte Lagerhaltung:** Der Vorrat ist eine Schätzung, kein Abwiegen und keine Pflicht.
+- **Kein Foto-Abgleich:** Fotos von Papieren müssen nicht auf allen Geräten liegen.
 - **Kein Haustier-Social-Network:** Kein öffentlicher Fotofeed, keine Community-Foren, keine Zuchtbuch- oder Stammbaumverwaltung.
 - **Keine lückenlose Mikrodokumentation:** Kein Zwang, jedes einzelne Leckerli, jede Minute Spaziergang oder jeden Toilettengang protokollieren zu müssen.
 - **Keine überladene Finanz- und Versicherungsbuchhaltung:** Laufende Futterkosten-Statistiken dürfen den schnellen Blick auf die tägliche Versorgung nicht verdrängen.
@@ -48,3 +57,5 @@ Die Haustiere-Wapp koordiniert Fütterung, Auslauf, Pflege und Gesundheit der ti
 2. **Mehrtägige Medikamentengabe koordinieren:** Eine Katze benötigt 5 Tage lang morgens und abends eine Tablette, betreut von zwei abwechselnden Personen. **Erfolg:** Jede fällige Gabe ist eindeutig als offen oder erledigt erkennbar; Doppelgaben und vergessene Gaben werden zuverlässig vermieden.
 3. **Unterwegs beim Tierarzt auskunftsfähig sein:** Die Tierärztin fragt nach letzter Impfung, aktuellem Gewicht und Chipnummer. **Erfolg:** Alle drei Angaben lassen sich auf dem Smartphone in wenigen Sekunden ablesen, und das neu gemessene Gewicht wird direkt ergänzt.
 4. **Urlaubsvertretung einweisen:** Ein Nachbar übernimmt für ein Wochenende die Betreuung von zwei Tieren mit unterschiedlichem Futter. **Erfolg:** Der Nachbar findet für jedes Tier klar getrennt Futtermenge, Routinen, Unverträglichkeiten und Tierarztkontakt und kann seine Fütterungen direkt vermerken.
+5. **Letzte Käfigreinigung nachsehen:** Jemand möchte wissen, wann der Vogelkäfig zuletzt gereinigt wurde. **Erfolg:** Das ist ohne Öffnen eines Dialogs zu sehen, und eine Reinigung ist mit wenigen Berührungen eingetragen und umkehrbar.
+6. **Drei Gassirunden an einem Tag:** Morgens, mittags und abends geht jeweils eine andere Person. **Erfolg:** Alle drei Runden stehen mit Uhrzeit da, ein versehentlicher Doppeltipp erzeugt keine vierte.

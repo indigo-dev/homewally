@@ -4342,6 +4342,7 @@
   }
   .w-pets-list {
     flex: 1;
+    padding: 2px 12px 10px;
     min-height: 0;
     display: flex;
     flex-direction: column;
@@ -4377,7 +4378,7 @@
   }
   .w-pets-row.due > span > span {
     color: var(--text);
-    font-weight: 700;
+    font-weight: var(--fw-label);
   }
   .w-pets-next {
     display: flex;

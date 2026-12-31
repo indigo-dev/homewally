@@ -296,7 +296,7 @@
   }
   .pet-profiles-grid {
     display: grid;
-    grid-template-columns: repeat(auto-fill, minmax(min(100%, 350px), 1fr));
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, 350px), 1fr));
     gap: 16px;
     align-items: start;
   }
@@ -343,7 +343,7 @@
   .pet-facts {
     margin: 0;
     display: grid;
-    grid-template-columns: repeat(auto-fill, minmax(min(100%, 150px), 1fr));
+    grid-template-columns: repeat(auto-fill, minmax(min(100%, 170px), 1fr));
     gap: 8px;
   }
   .pet-fact {
@@ -923,6 +923,11 @@
     text-align: center;
     color: var(--text);
   }
+  @media (max-width: 640px) {
+    .pet-say:empty {
+      display: none;
+    }
+  }
   .pet-say button {
     color: var(--accent-ink);
     font-weight: 700;
@@ -1059,14 +1064,15 @@
     display: flex;
     flex-wrap: wrap;
     align-items: center;
-    width: min-content;
-    min-width: min(100%, 176px);
+    min-width: 0;
     max-width: 100%;
     border-radius: 16px;
     background: color-mix(in srgb, var(--surface) 76%, transparent);
     border: 1px solid var(--line);
   }
   .pet-supply.low {
+    width: min-content;
+    min-width: min(100%, 200px);
     border-color: color-mix(in srgb, var(--warn, #d97706) 65%, var(--line));
   }
   .pet-supply-main {
@@ -1157,7 +1163,13 @@
     grid-template-columns: repeat(auto-fit, minmax(min(100%, 150px), 1fr));
     gap: 12px 16px;
   }
+  .pet-vet a {
+    display: inline-flex;
+    align-items: center;
+    text-decoration: none;
+  }
   .pet-key dt {
+    hyphens: auto;
     color: var(--muted);
     font-size: 0.86rem;
   }

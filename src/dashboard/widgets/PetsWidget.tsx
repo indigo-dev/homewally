@@ -47,7 +47,7 @@ function PetsView({ size, state, members, now }: WidgetProps & { state: PetsStat
     }
     const id = bowl.task?.id ?? bowl.last?.taskId;
     if (bowl.conflict) return { pet, id, line: t('pets.checkHistory'), open: true };
-    if (hungry) return { pet, id, line: t('pets.place.feedEmpty'), open: true };
+    if (hungry) return { pet, id, line: t(pet.species === 'fish' ? 'pets.place.tankEmpty' : 'pets.place.feedEmpty'), open: true };
     if (bowl.last?.date === today)
       return { pet, id, line: ['✓ ' + fmtTime(new Date(bowl.last.completedAt)), who(bowl.last)].filter(Boolean).join(' · '), open: false };
     return { pet, id, line: bowl.tracked ? t('pets.place.feedFull') : t(`pets.species.${pet.species}`), open: false };

@@ -66,6 +66,8 @@ export function PetPlace(p: PetPlaceProps) {
   const { pet, state, rows, asking } = p;
   const now = useMinute();
   const today = dayKey(now);
+  const tank = pet.species === 'fish';
+  const feedHint = t(tank ? 'pets.place.tankHint' : 'pets.place.feedHint');
   const food = petBowl(state, pet.id, 'feed', now);
   const water = petBowl(state, pet.id, 'water', now);
   const dirt = petDirt(state, pet.id, now);
@@ -106,7 +108,7 @@ export function PetPlace(p: PetPlaceProps) {
   function askBowl() {
     if (busy(food.task?.id)) return;
     if (food.conflict && foodRow) return p.onTask(foodRow.task.id);
-    if (!food.full || !food.last) return setSay({ text: t('pets.place.feedHint') });
+    if (!food.full || !food.last) return setSay({ text: feedHint });
     const who = p.actorName(food.last);
     setBeg((n) => n + 1);
     setSay({
@@ -138,7 +140,11 @@ export function PetPlace(p: PetPlaceProps) {
     if (!row) return null;
     return (
       <button type="button" className={`pet-status ${full ? 'on' : ''}`} onClick={() => p.onTask(row.task.id)}>
-        <strong>{bowl.conflict ? t('pets.checkHistory') : t(`pets.place.${kind}${full ? 'Full' : 'Empty'}`)}</strong>
+        <strong>
+          {bowl.conflict
+            ? t('pets.checkHistory')
+            : t(kind === 'feed' && !full && tank ? 'pets.place.tankEmpty' : `pets.place.${kind}${full ? 'Full' : 'Empty'}`)}
+        </strong>
         <span>{bowl.last ? by(bowl.last) : t('pets.place.never')}</span>
       </button>
     );
@@ -201,7 +207,7 @@ export function PetPlace(p: PetPlaceProps) {
               </button>
             )}
             <p className="pet-say" aria-live="polite">
-              {say?.text ?? (food.tracked && !foodFull && food.task ? t('pets.place.feedHint') : '')}
+              {say?.text ?? (food.tracked && !foodFull && food.task ? feedHint : '')}
               {say?.again && foodRow && (
                 <button type="button" onClick={() => p.onTask(foodRow.task.id)}>
                   {t('pets.place.again')}

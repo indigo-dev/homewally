@@ -1243,7 +1243,7 @@ export function loadDemo(today = new Date()): { members: Member[]; photos: Promi
     }));
   }
 
-  // Demo pets (dog, budgie, cat with species-specific care tasks)
+  // Demo pets (a dog and two budgies)
   if (!petsStore.get().pets.some((x) => isDemoId(x.id))) {
     const petMemberIds = [parent1, parent2, kid1].filter((m): m is Member => Boolean(m)).map((m) => m.id);
     const demoPets = buildDemoPets(petMemberIds, isDe ? 'de' : 'en', todayStart);

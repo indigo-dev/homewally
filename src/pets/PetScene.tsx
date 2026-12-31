@@ -106,6 +106,8 @@ export function PetScene(p: PetSceneProps) {
   const down = (e: PointerEvent<HTMLButtonElement>) => {
     swallowClick.current = false;
     if (e.button !== 0 || !e.isPrimary || performance.now() < pouring.current) return;
+    // right away: a quick mouse is off the pack before its first move arrives
+    e.currentTarget.setPointerCapture(e.pointerId);
     drag.current = { id: e.pointerId, x: e.clientX, y: e.clientY, dx: 0, dy: 0, moved: false };
   };
   const move = (e: PointerEvent<HTMLButtonElement>) => {
@@ -117,7 +119,6 @@ export function PetScene(p: PetSceneProps) {
     if (!d.moved) {
       if (Math.hypot(d.dx, d.dy) < SLOP) return;
       d.moved = true;
-      e.currentTarget.setPointerCapture(e.pointerId);
     }
     if (sack.current) sack.current.style.transform = `translate(${d.dx}px, ${d.dy}px) rotate(${Math.max(-24, d.dx / 8)}deg)`;
     look(Math.max(-3, Math.min(5, (SACK.x + d.dx - bowl.x) / 30)), Math.max(-5, Math.min(3, d.dy / 20 + 1)));
@@ -200,7 +201,13 @@ export function PetScene(p: PetSceneProps) {
           : [[128, 100, 1.22, 1]];
   const specks = dirt === undefined || (!habitat && species !== 'small') ? [] : crumbs(p.petId);
   const floor =
-    habitat && !tank ? { x: 20, y: 208, w: 212, h: 14 } : tank ? { x: 14, y: 70, w: 224, h: 126 } : { x: 20, y: 212, w: 214, h: 16 };
+    species === 'reptile'
+      ? { x: 18, y: 192, w: 216, h: 11 }
+      : species === 'bird'
+        ? { x: 20, y: 208, w: 212, h: 14 }
+        : tank
+          ? { x: 14, y: 70, w: 224, h: 126 }
+          : { x: 20, y: 212, w: 214, h: 16 };
 
   return (
     <div className="pet-scene">
@@ -376,7 +383,15 @@ export function PetScene(p: PetSceneProps) {
         <button
           type="button"
           className="pet-hit"
-          style={tank ? spot(16, 92, 222, 108) : habitat ? spot(14, 204, 224, 28) : spot(16, 206, 170, 28)}
+          style={
+            tank
+              ? spot(16, 92, 222, 108)
+              : species === 'reptile'
+                ? spot(14, 192, 224, 34)
+                : habitat
+                  ? spot(14, 204, 224, 28)
+                  : spot(16, 206, 170, 28)
+          }
           aria-label={labels.clean}
           onClick={p.onClean}
         />
