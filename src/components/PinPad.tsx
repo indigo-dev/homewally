@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState, type KeyboardEvent } from 'react';
 import { t } from '../i18n';
-import { PIN_LENGTH } from '../lib/cyclePin';
+import { PIN_LENGTH } from '../lib/pins';
 import { haptic } from '../lib/haptics';
 import './pinpad.css';
 

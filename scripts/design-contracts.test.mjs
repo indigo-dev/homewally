@@ -445,7 +445,7 @@ describe('HomeWally design & native bridge guardrails (AGENTS.md)', () => {
       ['src/meals/meals.css', ['.meal-rec-orb', '.meal-detail-orb', '.meal-ed-orb', '.meal-pick-orb']],
       ['src/finance/finance.css', ['.fin-group-orb', '.fin-chore-icon']],
       ['src/birthdays/birthdays.css', ['.bday-hero-orb']],
-      ['src/health/health.css', ['.hlth-empty-orb', '.hlth-apt-ico']],
+      ['src/health/health.css', ['.hlth-empty-orb']],
       ['src/departures/departures.css', ['.dep-empty-orb', '.dep-route-orb']],
       ['src/meds/meds.css', ['.med-empty-orb']],
       ['src/pinboard/pinboard.css', ['.todo-empty-orb']],

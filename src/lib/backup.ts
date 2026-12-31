@@ -23,7 +23,8 @@ import { preppingSettingsStore, preppingStore } from './prepping';
 import { cleaningSettingsStore, cleaningStore } from './cleaning';
 import { remindersSettingsStore, remindersStore } from './reminders';
 import { petsSettingsStore, petsStore } from './pets';
-import { healthSettingsStore, healthStore } from './health';
+import { healthOf, healthPeople, healthSettingsStore, healthStore, parseHealthState } from './health';
+import { healthPinStore } from './healthPin';
 import { flatshareStore } from './flatshare';
 import { shopping } from './shopping';
 import { soundSettings } from './sounds';
@@ -119,19 +120,30 @@ function portableWasteSettings(raw: unknown) {
   return { showInCalendar, remindEveningBefore, remindTime, defaultView, assignMembers };
 }
 
-/** People whose cycle data are protected by a PIN and would be missing in a backup without it. */
-export function protectedCycleMembers(cfg: AppConfig) {
-  const pins = cyclePinStore.get();
-  const withData = new Set(cycleStore.get().logs.map((l) => l.memberId));
-  return cfg.members.filter((m) => pins[m.id] && withData.has(m.id));
+export type ProtectedArea = 'cycle' | 'health';
+export interface ProtectedEntry {
+  area: ProtectedArea;
+  member: AppConfig['members'][number];
+}
+/** How a protected record is named in `opened`; cycle and health have separate PINs. */
+export const protectedKey = (area: ProtectedArea, memberId: string) => `${area}:${memberId}`;
+
+/** Records that are protected by a PIN and would be missing in a backup without it. */
+export function protectedEntries(cfg: AppConfig): ProtectedEntry[] {
+  const cycle = new Set(cycleStore.get().logs.map((l) => l.memberId));
+  const health = healthPeople(healthStore.get());
+  return cfg.members.flatMap((member) => [
+    ...(cyclePinStore.get()[member.id] && cycle.has(member.id) ? [{ area: 'cycle' as const, member }] : []),
+    ...(healthPinStore.get()[member.id] && health.has(member.id) ? [{ area: 'health' as const, member }] : []),
+  ]);
 }
 
 /**
  * Builds a complete backup snapshot: config (family, calendars, timetables, school, settings) + all module data.
- * Cycle data behind a PIN only go in for the people in `opened`; the PIN itself never does.
+ * Records behind a PIN only go in when their `protectedKey` is in `opened`; the PIN itself never does.
  */
 export function buildBackup(cfg: AppConfig, opened: ReadonlySet<string> = new Set()) {
-  const pins = cyclePinStore.get();
+  const allowed = (area: ProtectedArea, pins: object, id: string) => !(id in pins) || opened.has(protectedKey(area, id));
   const voice = getVoiceSettings();
   // Never export the proxy access key (secret credential belonging to the local device/worker).
   const portableCfg: AppConfig = { ...cfg, settings: { ...cfg.settings, proxyKey: '' } };
@@ -152,7 +164,7 @@ export function buildBackup(cfg: AppConfig, opened: ReadonlySet<string> = new Se
       schoolSettings: schoolSettingsStore.get(),
       waste: wasteStore.get(),
       wasteSettings: portableWasteSettings(wasteSettingsStore.get()),
-      cycle: { logs: cycleStore.get().logs.filter((l) => !l.memberId || !pins[l.memberId] || opened.has(l.memberId)) },
+      cycle: { logs: cycleStore.get().logs.filter((l) => !l.memberId || allowed('cycle', cyclePinStore.get(), l.memberId)) },
       cycleSettings: cycleSettingsStore.get(),
       meals: mealsStore.get(),
       mealsSettings: mealsSettingsStore.get(),
@@ -173,7 +185,7 @@ export function buildBackup(cfg: AppConfig, opened: ReadonlySet<string> = new Se
       remindersSettings: remindersSettingsStore.get(),
       pets: petsStore.get(),
       petsSettings: petsSettingsStore.get(),
-      health: healthStore.get(),
+      health: healthOf(healthStore.get(), (id) => allowed('health', healthPinStore.get(), id)),
       healthSettings: healthSettingsStore.get(),
       flatshare: flatshareStore.get(),
       shopping: shopping.get(),
@@ -381,7 +393,22 @@ function restoreBackup(backup: BackupPayload, replaceConfig: (cfg: AppConfig) =>
   if ('remindersSettings' in d) remindersSettingsStore.restore(d.remindersSettings);
   if ('pets' in d) petsStore.restore(d.pets);
   if ('petsSettings' in d) petsSettingsStore.restore(d.petsSettings);
-  if ('health' in d) healthStore.restore(d.health);
+  if ('health' in d) {
+    // As with cycle: a backup made without the PIN must not delete what is protected here.
+    const incoming = parseHealthState(d.health);
+    const known = healthPeople(incoming);
+    const pins = healthPinStore.get();
+    const members = new Set(backup.config.members.map((m) => m.id));
+    const kept = healthOf(healthStore.get(), (id) => Boolean(pins[id]) && members.has(id) && !known.has(id));
+    healthStore.restore({
+      profiles: { ...incoming.profiles, ...kept.profiles },
+      vaccines: [...incoming.vaccines, ...kept.vaccines],
+      allergies: [...incoming.allergies, ...kept.allergies],
+      conditions: [...incoming.conditions, ...kept.conditions],
+      checkups: [...incoming.checkups, ...kept.checkups],
+      appointments: [...incoming.appointments, ...kept.appointments],
+    });
+  }
   if ('healthSettings' in d) healthSettingsStore.restore(d.healthSettings);
   if ('flatshare' in d) flatshareStore.restore(d.flatshare);
   if ('shopping' in d) shopping.restore(d.shopping);

@@ -34,7 +34,8 @@ import { completeReminderItem, remindersStore, scopedReminders, undoReminderLog 
 import { collectionsInRange, toggleWastePutOut, wasteStore } from '../lib/waste';
 import { schoolExtrasStore, toggleSchoolHomework } from '../lib/schoolExtras';
 import { studyStore, toggleStudyDeadlineDone } from '../lib/study';
-import { completeHealthCheckup, healthStore, toggleHealthAppointmentDone } from '../lib/health';
+import { bookedCareIds, completeHealthCheckup, healthStore, isHealthHidden, toggleHealthAppointmentDone } from '../lib/health';
+import { healthPinStore } from '../lib/healthPin';
 import { requestPetTask } from '../lib/petNav';
 import { t } from '../i18n';
 
@@ -689,14 +690,30 @@ registerDayTaskProvider({
 
 /* ----------------------------------------------------- 10. Health (confidential opt-in) */
 
+let healthSnapshot: { state: unknown; pins: unknown } | undefined;
+function healthDaySnapshot() {
+  const state = healthStore.get();
+  const pins = healthPinStore.get();
+  if (healthSnapshot?.state !== state || healthSnapshot.pins !== pins) healthSnapshot = { state, pins };
+  return healthSnapshot;
+}
+
 registerDayTaskProvider({
   source: 'health',
   moduleId: 'health',
   confidential: true,
-  subscribe: (fn) => healthStore.subscribe(fn),
-  getSnapshot: () => healthStore.get(),
+  subscribe: (fn) => {
+    const u1 = healthStore.subscribe(fn);
+    const u2 = healthPinStore.subscribe(fn);
+    return () => {
+      u1();
+      u2();
+    };
+  },
+  getSnapshot: healthDaySnapshot,
   collect: ({ date, ymd, todayYmd }) => {
     const state = healthStore.get();
+    const booked = bookedCareIds(state);
     const allowed = miniAppsStore.get().builtInMembers?.health;
     const out: DayTaskItem[] = [];
 
@@ -711,8 +728,9 @@ registerDayTaskProvider({
         id: `health:apt:${apt.id}`,
         source: 'health',
         moduleId: 'health',
-        title: apt.title,
-        subtitle: apt.doctor ?? t('nav.health'),
+        // With a PIN the title would tell what the closed record keeps.
+        title: isHealthHidden(apt) ? t('health.privateAppointment') : apt.title,
+        subtitle: (!isHealthHidden(apt) && apt.doctor) || t('nav.health'),
         iconName: 'health',
         emoji: '🩺',
         dueDate: apt.date,
@@ -739,14 +757,13 @@ registerDayTaskProvider({
     }
 
     for (const chk of state.checkups) {
-      if (allowed && !allowed.includes(chk.memberId)) continue;
+      if (booked.has(chk.id) || (allowed && !allowed.includes(chk.memberId))) continue;
       if (!matchesViewedDay(chk.dueDate, ymd, todayYmd)) continue;
-      const prevDue = chk.dueDate;
       out.push({
         id: `health:chk:${chk.id}:${chk.dueDate}`,
         source: 'health',
         moduleId: 'health',
-        title: chk.title,
+        title: isHealthHidden(chk) ? t('health.privateAppointment') : chk.title,
         subtitle: t('nav.health'),
         iconName: 'health',
         emoji: '🩺',
@@ -757,14 +774,9 @@ registerDayTaskProvider({
         memberIds: [chk.memberId],
         confidential: true,
         complete: () => {
-          completeHealthCheckup(chk.id, date);
+          const undo = completeHealthCheckup(chk.id, date);
           playSound('todoDone');
-          return () => {
-            healthStore.set((cur) => ({
-              ...cur,
-              checkups: cur.checkups.map((c) => (c.id === chk.id ? { ...c, dueDate: prevDue } : c)),
-            }));
-          };
+          return undo;
         },
       });
     }

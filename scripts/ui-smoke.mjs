@@ -260,6 +260,33 @@ async function checkFrame(cdp, sessionId, cfg, mod) {
       if(scroll.scrollWidth>scroll.clientWidth+1) throw new Error('Cycle view wider than its viewport');
     `);
   }
+  if (mod === 'health') {
+    await evaluate(`
+      const state=()=>JSON.parse(localStorage.getItem('fc.health'));
+      const teeth=()=>state().checkups.find(c=>c.id==='teeth');
+      const area=find('.hlth-mod');
+      if(area.textContent.includes('Geheimer')) throw new Error('A private entry shows its title on the start page');
+      const fits=()=>{
+        const scroll=find('.hlth-scroll');
+        if(scroll.scrollWidth>scroll.clientWidth+1) throw new Error('Health view wider than its viewport');
+        const small=[...scroll.querySelectorAll('button,a,.switch')].filter(b=>b.offsetWidth<44||b.offsetHeight<44);
+        if(small.length) throw new Error('Small health touch target: '+(small[0].textContent||small[0].className));
+      };
+      await click('.hlth-item .hlth-row');
+      if(!document.querySelector('.hlth-family .hlth-dot.on')) throw new Error('The figure does not answer the row');
+      fits();
+      await click('.hlth-family > button');
+      if(!find('.hlth-blood').textContent.includes('A+')) throw new Error('Blood type missing in the own area');
+      fits();
+      const due=teeth().dueDate;
+      await click('.hlth-say .hlth-actions .btn:not(.primary)');
+      find('.hlth-sheet form').requestSubmit();
+      await new Promise(r=>setTimeout(r,700));
+      if(teeth().dueDate===due||teeth().visits?.length!==1) throw new Error('A visit does not count on');
+      await click('.app-toast-action button');
+      if(teeth().dueDate!==due||teeth().visits?.length) throw new Error('Undo keeps the visit');
+    `);
+  }
   if (mod === 'weather') {
     await evaluate(`
       const board=find('.wx-scroll');
@@ -794,6 +821,7 @@ async function main() {
       'weather',
       'cycle',
       'training',
+      'health',
     ];
 
     for (const cfg of matrix) {
@@ -905,6 +933,7 @@ async function main() {
             weather: true,
             cycle: true,
             training: true,
+            health: true,
           },
           builtInMembers: { meds: ['m0', 'm2'], flatshare: ['m0', 'm1', 'm2'] },
         },
@@ -955,6 +984,18 @@ async function main() {
           })),
         },
         presence: {},
+        'health.pins': {},
+        health: {
+          profiles: { m0: { memberId: 'm0', bloodType: 'A+', emergencyOpen: true } },
+          vaccines: [],
+          allergies: [],
+          conditions: [],
+          checkups: [
+            { id: 'teeth', memberId: 'm0', title: 'Zahnkontrolle', specialty: 'dentist', shared: true },
+            { id: 'secret', memberId: 'm1', title: 'Geheimer Anlass', specialty: 'gynUro' },
+          ].map((c) => ({ ...c, dueDate: dayFromNow(3), intervalMonths: 6, createdAt: 1 })),
+          appointments: [],
+        },
         'reminders.settings': { nudgesEnabled: false },
         reminders: {
           entities: [

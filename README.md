@@ -159,7 +159,7 @@ Developers can [simulate a read-only Firebase inventory check](docs/BACKENDS.md#
   - **Cleaning:** chores gather dust until somebody wipes them clean; note what you notice, see who got what done, and keep household records.
   - **Reminders:** recurring maintenance & deadline tracker (car, appliances, contracts, documents) with configurable lead times.
   - **Pets:** per-pet profiles, feeding/care schedules, vet & chip info and completion logs.
-  - **Health:** discreet per-person health records (vaccines, checkups, allergies, conditions, appointments) with privacy-first single-profile view.
+  - **Health:** see on calm figures what comes up next (“book a visit”, “booked”, “been there”) and keep vaccines, checkups, allergies and blood type in one place per person. Entries can stay private, an emergency card is optional, and each person can lock their area with a PIN on this device.
   - **Flatshare board:** pull the line up for “getting louder” or down for “quiet please”, and flatmates answer with a tap. Tap a flatmate to send them home or out. The widget counts only people marked at home or hosting guests.
     Pin shared or signed notes, send low supplies to the shopping list and open **All supplies** or **All house rules** to manage entries.
     Delete from the editor and use **Undo** to restore an entry.

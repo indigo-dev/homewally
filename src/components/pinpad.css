@@ -72,6 +72,47 @@
     margin: 0;
     text-align: center;
   }
+  .pin-actions,
+  .pin-line {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: center;
+    gap: 10px;
+  }
+  .pin-line {
+    margin-top: 18px;
+  }
+  .pin-dialog {
+    width: min(440px, 100%);
+    padding: 24px;
+    background: var(--sheet, var(--surface));
+    display: grid;
+    gap: 16px;
+  }
+  .pin-dialog :is(h2, p, ul) {
+    margin: 0;
+  }
+  .pin-dialog ul {
+    padding-left: 1.2em;
+    display: grid;
+    gap: 8px;
+    line-height: 1.45;
+  }
+  .pin-dialog button {
+    min-height: 44px;
+  }
+  .pin-person {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    min-height: 44px;
+  }
+  .pin-person strong {
+    flex: 1;
+    min-width: 0;
+  }
+
   @media (prefers-reduced-motion: reduce) {
     .pin-dots,
     .pin-dots i {
