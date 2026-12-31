@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { OverlayToast } from '../components/OverlayToast';
 import { useStore } from '../store';
-import { applyBackup, exportBackup, protectedCycleMembers, readBackupFile, type BackupPayload } from '../lib/backup';
+import { applyBackup, exportBackup, protectedEntries, protectedKey, readBackupFile, type BackupPayload } from '../lib/backup';
 import { fmt } from '../lib/dates';
 import { storage } from '../lib/persisted';
 import { hasDemoData, loadDemo, removeDemo, resetApp, useDemoSummary, type DemoSummary } from '../lib/demoData';
@@ -65,7 +65,7 @@ export function BackupTab() {
     setAskPins(false);
     setMsg(null);
     setExporting(true);
-    const missing = protectedCycleMembers(config).filter((m) => !opened.has(m.id));
+    const missing = protectedEntries(config).filter((e) => !opened.has(protectedKey(e.area, e.member.id)));
     try {
       const saved = await exportBackup(config, opened);
       if (saved) {
@@ -75,7 +75,7 @@ export function BackupTab() {
         setMsg({
           ok: true,
           text: missing.length
-            ? t('pin.backup.savedWithout', { names: missing.map((m) => m.name).join(', ') })
+            ? t('pin.backup.savedWithout', { names: missing.map((e) => `${e.member.name} (${t(`titles.${e.area}`)})`).join(', ') })
             : t('settings.backup.exported'),
         });
       }
@@ -133,7 +133,7 @@ export function BackupTab() {
         <button
           className="btn primary"
           disabled={exporting}
-          onClick={() => (protectedCycleMembers(config).length ? setAskPins(true) : void save(new Set()))}
+          onClick={() => (protectedEntries(config).length ? setAskPins(true) : void save(new Set()))}
         >
           {t('settings.backup.export')}
         </button>
@@ -220,7 +220,7 @@ export function BackupTab() {
       </details>
 
       {askPins && (
-        <BackupPins members={protectedCycleMembers(config)} onSave={(opened) => void save(opened)} onClose={() => setAskPins(false)} />
+        <BackupPins entries={protectedEntries(config)} onSave={(opened) => void save(opened)} onClose={() => setAskPins(false)} />
       )}
       {pendingImport && (
         <ConfirmDialog

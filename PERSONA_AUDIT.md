@@ -846,6 +846,8 @@ Auf dem Wand-Tablet ist die 4-Fächer-Box mit großem Bestätigen-Button ergonom
 
 ### Gesundheit (`health`)
 
+> Erstbefund vor dem Umbau vom 31. Dezember 2026. Seitdem geschlossen: Startseite mit Figuren und freigegebenen Einträgen, Impf- und Besuchsverlauf (auch nur mit Jahr), Termine schreiben verknüpfte Vorsorgen und Impfungen fort, Telefon der Praxis, Notizen direkt am Termin, Freigabe pro Eintrag, Notfallkarte und freiwillige PIN pro Gerät. Offen: Ein verbundenes Gerät ohne PIN zeigt die Einträge weiterhin, die PIN verschlüsselt nichts.
+
 **Gesamturteil:** `Gut mit gezielten Lücken` — „Gesundheit“ punktet mit herausragender Diskretion gegenüber Dashboard, Kalender und Sprachsteuerung sowie einem praxistauglichen Notfall-Gesundheitspass. Im Detail bremsen jedoch starre Datumszwänge bei historischen Impfungen, fehlende Bestätigungsdialoge beim Löschen, versteckte Termin-Notizen und die fehlende Verknüpfung zwischen Terminen und wiederkehrenden Vorsorgen den Alltag.
 
 **Kern-Erwartungen:**

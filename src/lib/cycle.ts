@@ -1,4 +1,5 @@
-import { cyclePinStore, type CyclePins } from './cyclePin';
+import { cyclePinStore } from './cyclePin';
+import type { Pins } from './pins';
 import { useCallback } from 'react';
 import { t } from '../i18n';
 import { registerCalendarProvider } from '../modules/calendarProviders';
@@ -350,7 +351,7 @@ let snapshot:
       settings: CycleSettings;
       members: { id: string }[];
       allowed?: string[];
-      pins: CyclePins;
+      pins: Pins;
       participants: Set<string>;
     }
   | undefined;

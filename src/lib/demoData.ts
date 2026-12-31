@@ -1280,7 +1280,7 @@ export function loadDemo(today = new Date()): { members: Member[]; photos: Promi
 
   // Demo health (blood type profiles, vaccines, allergies, chronic condition, checkups & doctor appointment)
   if (!healthStore.get().vaccines.some((x) => isDemoId(x.id))) {
-    const healthMemberIds = [parent1, kid1, parent2].filter((m): m is Member => Boolean(m)).map((m) => m.id);
+    const healthMemberIds = [parent1, kid1, parent2, kid2].filter((m): m is Member => Boolean(m)).map((m) => m.id);
     const demoHealth = buildDemoHealth(healthMemberIds, isDe ? 'de' : 'en', todayStart);
     healthStore.set((cur) => ({
       profiles: { ...demoHealth.profiles, ...cur.profiles },
