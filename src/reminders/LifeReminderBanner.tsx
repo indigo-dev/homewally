@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useEffect, useMemo, useRef } from 'react';
 import { Avatar } from '../components/Avatar';
 import { SnoozeButton, useReminderSnooze } from '../components/ReminderSnooze';
 import { clearSnoozes, deadlineKey, snoozeStatus } from '../lib/reminderSnooze';
@@ -59,7 +59,6 @@ export function LifeReminderBanner({ onOpenReminders }: { onOpenReminders: () =>
   const skipChime = useRef<string | undefined>(undefined);
   const top = due.find((item) => snoozeStatus(pending, deadlineKey(item), nowMs) === 'due') ?? due[0];
   const topId = top?.id;
-  const [expandedId, setExpandedId] = useState<string>();
   useEffect(() => {
     const silent = skipChime.current === topId;
     skipChime.current = undefined;
@@ -79,12 +78,7 @@ export function LifeReminderBanner({ onOpenReminders }: { onOpenReminders: () =>
   const owner = ownerId ? memberById.get(ownerId) : undefined;
 
   return (
-    <div className="life-reminders" role="region" aria-label={t('titles.reminders')}>
-      {expandedId !== topId && (
-        <button type="button" className="reminder-expand" onClick={() => setExpandedId(topId)}>
-          {t('reminders.expandDue')} ({due.length})
-        </button>
-      )}
+    <div className="life-reminders deadline-nudge" role="region" aria-label={t('titles.reminders')}>
       <div key={item.id} className="reminder-banner life-nudge-card">
         <span
           className="life-nudge-ico"

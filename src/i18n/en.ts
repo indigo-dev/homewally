@@ -664,7 +664,6 @@ export const en: Messages = {
     nudgeAt: 'Again from {date}, {time}',
     region: 'Event reminders',
     wake: 'Show reminders',
-    expandDue: 'Show upcoming deadlines',
     snooze: 'Snooze',
     snoozeHint: 'Remind me again in {n} minutes',
     snoozed: 'Snoozed for {n} minutes',

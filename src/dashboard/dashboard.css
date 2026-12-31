@@ -4270,7 +4270,7 @@
     border: 2px solid var(--sheet, var(--surface));
     box-shadow: 0 0 10px rgba(251, 191, 36, 0.7);
   }
-  /* ---------------- Notfallvorsorge: the days first, the house beside it */
+  /* ---------------- Notfallvorsorge: the days first, with the house */
   .w-prep {
     display: flex;
     flex-direction: column;
@@ -4328,14 +4328,17 @@
     line-height: 1.1;
     white-space: nowrap;
   }
-  .w-prep-t .w-prep-main {
-    flex-direction: column-reverse;
+  .w-prep-t .w-prep-main,
+  .w-prep-l .w-prep-main {
+    flex-direction: column;
     align-items: stretch;
   }
-  .w-prep-t .w-prep-main > span {
+  .w-prep-t .w-prep-main > span,
+  .w-prep-l .w-prep-main > span {
     flex: none;
   }
-  .w-prep-t .w-prep-main .prep-house {
+  .w-prep-t .w-prep-main .prep-house,
+  .w-prep-l .w-prep-main .prep-house {
     flex: 1 1 0;
     height: auto;
   }

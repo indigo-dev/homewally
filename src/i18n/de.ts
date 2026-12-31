@@ -668,7 +668,6 @@ export const de = {
     nudgeAt: 'Wieder ab {date}, {time}',
     region: 'Termin-Erinnerungen',
     wake: 'Erinnerungen anzeigen',
-    expandDue: 'Fristen anzeigen',
     snooze: 'Snooze',
     snoozeHint: 'In {n} Minuten erneut erinnern',
     snoozed: 'Erinnerung um {n} Minuten verschoben',

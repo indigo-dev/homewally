@@ -1887,11 +1887,11 @@
   }
   .reminder-stack.in-frame > :not(.reminder-wake),
   .reminder-wake:only-child,
-  .reminder-expand {
+  /* a deadline weeks away waits until everything about today is answered */
+  .reminder-stack:has(.event-reminders, .life-reminders:not(.deadline-nudge)) .deadline-nudge {
     display: none;
   }
-  .reminder-wake,
-  .reminder-expand {
+  .reminder-wake {
     pointer-events: auto;
     min-height: 44px;
     padding: 8px 18px;
@@ -1900,17 +1900,6 @@
     font-weight: 600;
     background: var(--sheet, var(--surface));
     color: var(--text);
-  }
-  @media (max-height: 600px), (max-width: 480px) {
-    .event-reminders + .life-reminders .reminder-expand {
-      display: flex;
-      justify-content: center;
-      align-items: center;
-      width: 100%;
-    }
-    .event-reminders + .life-reminders .reminder-expand + .life-nudge-card {
-      display: none;
-    }
   }
   .reminder-stack > .app-toast-layer {
     position: static;
