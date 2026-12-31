@@ -90,7 +90,7 @@ export function LifeReminderBanner({ onOpenReminders }: { onOpenReminders: () =>
           className="life-nudge-ico"
           style={{ background: 'color-mix(in srgb, var(--accent) 12%, var(--surface-2))', color: 'var(--accent-ink, var(--accent))' }}
         >
-          <ReminderIcon kind={entity?.kind ?? 'custom'} size={22} />
+          <ReminderIcon kind={entity?.kind ?? 'custom'} size={20} />
         </span>
         <div className="reminder-meta">
           <div className="reminder-lead">
@@ -101,22 +101,24 @@ export function LifeReminderBanner({ onOpenReminders }: { onOpenReminders: () =>
           </div>
           <div className="reminder-title">{item.title}</div>
         </div>
-        {owner && <Avatar member={owner} size={28} ring={false} />}
+        {owner && <Avatar member={owner} size={24} ring={false} />}
         <div className="reminder-actions life-nudge-actions">
           <button
             type="button"
             className="btn small"
+            title={next ? t('reminders.nudgeAt', { date: fmt(next, { day: 'numeric', month: 'short' }), time: fmtTime(next) }) : undefined}
             onClick={() => {
+              // the next deadline moves up without another chime
+              skipChime.current = due.find((other) => other.id !== item.id)?.id;
               clearSnoozes([deadlineKey(item)]);
               markReminderNudged(item.id, now);
               haptic('tap');
             }}
           >
-            {next
-              ? t('reminders.nudgeAt', { date: fmt(next, { day: 'numeric', month: 'short' }), time: fmtTime(next) })
-              : t('reminders.laterBtn')}
+            {t('reminders.laterBtn')}
           </button>
           <SnoozeButton
+            voiceOnly
             target={deadlineKey(item)}
             onSnooze={() => {
               skipChime.current = due.find((other) => other.id !== item.id)?.id;
@@ -131,7 +133,7 @@ export function LifeReminderBanner({ onOpenReminders }: { onOpenReminders: () =>
               haptic('tap');
             }}
           >
-            {t('reminders.review')}
+            {t('reminders.view')}
           </button>
         </div>
       </div>

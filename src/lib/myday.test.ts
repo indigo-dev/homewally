@@ -24,6 +24,7 @@ import {
 import { collectDayTaskItems } from '../modules/dayProviders';
 import { pinboardNotes } from './pinboard';
 import { healthStore } from './health';
+import { cleaningStore } from './cleaning';
 import { wasteStore } from './waste';
 import { miniAppsStore } from '../modules/miniAppsStore';
 import { addDays, dayKey } from './dates';
@@ -42,6 +43,33 @@ describe('myday store & dayProviders', () => {
     healthStore.restore({ profiles: {}, vaccines: [], allergies: [], conditions: [], checkups: [], appointments: [] });
     wasteStore.restore({ bins: [], putOut: {} });
     miniAppsStore.restore({ builtInEnabled: { pinboard: true, waste: true, health: true }, installed: [] });
+  });
+
+  it('shows a chore from earlier days without calling it late', () => {
+    miniAppsStore.restore({ builtInEnabled: { cleaning: true }, installed: [] });
+    cleaningStore.restore({
+      tasks: [
+        {
+          id: 'beds',
+          title: 'Betten beziehen',
+          icon: 'other',
+          color: '#327ac7',
+          points: 1,
+          frequency: 'weekly',
+          dueDate: yesterdayYmd,
+          taskAssign: 'open',
+          rotationOrder: [],
+          steps: [],
+          stepsDone: [],
+          active: true,
+          createdAt: 1,
+        },
+      ],
+      logs: [],
+    });
+    const items = collectDayTaskItems({ date: today, today, allMemberIds: ['m1'], selectedMemberIds: new Set() });
+    expect(items.filter((x) => x.source === 'cleaning').map((x) => [x.title, x.overdue])).toEqual([['Betten beziehen', false]]);
+    cleaningStore.restore({ tasks: [], logs: [] });
   });
 
   it('creates, completes, undoes and moves internal My Day tasks', () => {

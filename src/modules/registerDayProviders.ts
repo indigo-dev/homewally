@@ -337,7 +337,8 @@ registerDayTaskProvider({
         emoji: '🧽',
         dueDate: task.dueDate,
         bucket: 'anytime',
-        overdue: task.dueDate < ymd,
+        // the cleaning plan never scolds: it may be done later, so it is not late here either
+        overdue: false,
         done: false,
         memberIds: assignee ? [assignee] : [],
         complete: (actorMemberId) => {

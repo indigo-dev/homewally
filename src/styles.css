@@ -1947,9 +1947,6 @@
     min-width: 0;
     overflow-wrap: anywhere;
   }
-  .life-nudge-card .reminder-title {
-    white-space: normal;
-  }
   .life-nudge-ico {
     width: 38px;
     height: 38px;
@@ -1980,8 +1977,40 @@
     justify-content: center;
     gap: 6px;
   }
+  /* One quiet row: a deadline weeks away must not cover the Wapp below. */
+  .life-nudge-card {
+    flex-wrap: nowrap;
+    width: fit-content;
+    max-width: 100%;
+    margin-inline: auto;
+    gap: 10px;
+    padding: 5px 6px 5px 8px;
+  }
+  /* On the wall it sits between the title and the people, who stay in reach. */
+  @media (min-width: 1000px) {
+    .life-reminders:first-child .life-nudge-card {
+      max-width: 396px;
+      margin-left: 0;
+    }
+  }
+  .life-nudge-card .reminder-lead,
+  .life-nudge-card .reminder-title {
+    max-width: 100%;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+  .life-nudge-card .reminder-title {
+    font-size: 0.95rem;
+  }
   .life-nudge-actions {
-    flex-basis: 100%;
+    flex: none;
+    flex-wrap: nowrap;
+    gap: 6px;
+  }
+  .life-nudge-actions .btn {
+    padding: 6px 12px;
+    white-space: nowrap;
   }
   @media (max-width: 540px) {
     .reminder-actions {
@@ -1990,8 +2019,11 @@
     .reminder-actions .btn {
       flex: 1 1 auto;
     }
-    .life-nudge-actions .btn:first-child {
-      flex-basis: 100%;
+    .life-nudge-actions {
+      flex-basis: auto;
+    }
+    .life-nudge-card .life-nudge-ico {
+      display: none;
     }
   }
   .reminder-open {

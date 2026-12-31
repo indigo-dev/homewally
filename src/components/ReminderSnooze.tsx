@@ -51,12 +51,15 @@ export function ReminderSnoozeProvider({ children }: { children: ReactNode }) {
   );
 }
 
-export function SnoozeButton({ target, onSnooze }: { target: string; onSnooze?: () => void }) {
+/** `voiceOnly` keeps the button out of sight: the voice command "remind me again in 15 minutes" presses it. */
+export function SnoozeButton({ target, onSnooze, voiceOnly }: { target: string; onSnooze?: () => void; voiceOnly?: boolean }) {
   const { snooze } = useReminderSnooze();
   return (
     <button
       type="button"
-      className="btn small reminder-snooze"
+      className={voiceOnly ? 'reminder-snooze visually-hidden' : 'btn small reminder-snooze'}
+      tabIndex={voiceOnly ? -1 : undefined}
+      aria-hidden={voiceOnly}
       title={t('reminders.snoozeHint', { n: SNOOZE_MINUTES })}
       onClick={() => {
         snooze(target);

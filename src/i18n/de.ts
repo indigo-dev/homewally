@@ -652,7 +652,7 @@ export const de = {
     doneToday: 'Heute bereits erledigt',
     ends: 'Einmalig · endet mit dem Abschluss',
     wasDue: 'Bisherige Frist: {date}',
-    review: 'Frist prüfen',
+    view: 'Ansehen',
     confirm: 'Heute erledigt',
     dateHint: 'Vorschlag aus dem Rhythmus. Falls nötig, das tatsächliche Folgedatum eintragen.',
     future: 'Bitte ein Datum nach heute wählen.',

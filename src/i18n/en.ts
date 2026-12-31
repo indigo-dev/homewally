@@ -648,7 +648,7 @@ export const en: Messages = {
     doneToday: 'Already completed today',
     ends: 'One-time · ends on completion',
     wasDue: 'Previous due date: {date}',
-    review: 'Review deadline',
+    view: 'View',
     confirm: 'Completed today',
     dateHint: 'Suggested from the interval. Enter the actual next due date if different.',
     future: 'Choose a date after today.',
