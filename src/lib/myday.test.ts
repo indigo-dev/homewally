@@ -17,7 +17,12 @@ import {
   setMyDayRoutineDone,
   setMyDayTaskDone,
   snoozeDayItem,
-  suggestedCheckinMode,
+  clearSnoozedForScope,
+  dayCardOf,
+  dayPartOf,
+  laterScopeKey,
+  markSwipeKnown,
+  parseMyDaySettings,
   unsnoozeDayItem,
   upsertMyDayTask,
 } from './myday';
@@ -212,15 +217,40 @@ describe('myday store & dayProviders', () => {
     expect(forBoth.some((x) => x.source === 'health')).toBe(false);
   });
 
-  it('adapts suggested check-in mode to morning, midday and evening rituals', () => {
+  it('opens and closes the day with a card, once each', () => {
     const settings = defaultMyDaySettings();
     const key = myDayScopeKey(new Set(['m1']), todayYmd);
+    const at = (h: number, m = 0) => new Date(2026, 11, 25, h, m);
+    const card = (left: number, now: Date) => dayCardOf(settings, myDayStore.get().checkins[key], left, now);
 
-    expect(suggestedCheckinMode(settings, undefined, new Date(2026, 11, 25, 8, 30))).toBe('morning');
+    expect([at(8), at(14), at(19, 30)].map((now) => dayPartOf(settings, now))).toEqual(['morning', 'day', 'evening']);
+    expect(card(3, at(8, 30))).toBe('morning');
     recordDayCheckin(key, 'morning', today);
-    expect(suggestedCheckinMode(settings, myDayStore.get().checkins[key], new Date(2026, 11, 25, 9, 0))).toBe('midday');
-    expect(suggestedCheckinMode(settings, myDayStore.get().checkins[key], new Date(2026, 11, 25, 14, 0))).toBe('midday');
-    expect(suggestedCheckinMode(settings, myDayStore.get().checkins[key], new Date(2026, 11, 25, 19, 30))).toBe('evening');
+    expect(card(3, at(9))).toBeNull();
+    expect(card(0, at(14))).toBeNull();
+    // the look at tomorrow comes after the last thing of today
+    expect(card(2, at(19, 30))).toBeNull();
+    expect(card(0, at(19, 30))).toBe('evening');
+    recordDayCheckin(key, 'evening', today);
+    expect(card(0, at(20))).toBeNull();
+    expect(dayCardOf({ ...settings, eveningCheckEnabled: false }, undefined, 0, at(20))).toBeNull();
+  });
+
+  it('keeps "later" apart from "not today" and remembers who can swipe', () => {
+    const key = myDayScopeKey(new Set(['m1']), todayYmd);
+    snoozeDayItem(laterScopeKey(key), 'meds:1', today);
+    snoozeDayItem(key, 'waste:1', today);
+    // the dashboard reads only what is off for today, so a medicine put off stays visible there
+    expect(myDayStore.get().snoozed[key]).toEqual(['waste:1']);
+    clearSnoozedForScope(laterScopeKey(key));
+    expect(myDayStore.get().snoozed).toEqual({ [key]: ['waste:1'] });
+
+    markSwipeKnown('m1');
+    markSwipeKnown('m1');
+    expect(parseMyDaySettings(JSON.parse(JSON.stringify(myDaySettingsStore.get()))).swipeKnown).toEqual(['m1']);
+    expect(parseMyDaySettings({ swipeKnown: 'x' }).swipeKnown).toEqual([]);
+    pruneMyDayMember('m1');
+    expect(myDaySettingsStore.get().swipeKnown).toEqual([]);
   });
 
   it('supports snoozing, unsnoozing, per-person prefs and member pruning', () => {

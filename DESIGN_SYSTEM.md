@@ -28,7 +28,7 @@ HomeWally hilft Familien und WGs, ihren Alltag auf einen Blick zu organisieren. 
 
 | Muster | Passt, wenn … | Beispiele |
 | --- | --- | --- |
-| **Moment** | genau eine Sache als Nächstes dran ist | Müll, Geburtstage, Reminder, Training |
+| **Moment** | genau eine Sache als Nächstes dran ist | Mein Tag, Müll, Geburtstage, Reminder, Training |
 | **Cockpit** | mehrere Themen erst zusammen ein Bild ergeben | Schule, Studium |
 | **Objekt oder Ort** | man direkt am Gegenstand oder in einem Raum handelt | Medikamente, Pinnwand, Putzplan, Haustiere, Vorsorge |
 
@@ -326,7 +326,7 @@ Die folgende Übersicht zeigt, wie die Regeln je nach Aufgabe zu unterschiedlich
 
 | Wapp | Was zuerst ins Auge fällt | Was bei Bedarf folgt |
 | --- | --- | --- |
-| Mein Tag | Persönlicher Tagesring mit fälligen Aufgaben und ruhigem Tageskontext | Morgen-, Zwischen- und Abend-Check-in sowie persönliche Quellenwahl |
+| Mein Tag | Ein Kartenstapel unter der Linie des Tages: nach rechts ist geschafft und fliegt auf die Linie, nach links kommt später wieder. Die oberste Karte macht die Geste vor, bis die Person einmal gewischt hat, danach nie mehr. Unter „Alle“ hat jede Person ihren eigenen kleinen Stapel. Gezählt wird nur, was noch offen ist; nichts wird rot | Daneben die ganze Liste mit derselben Geste, eigene Aufgaben, andere Tage, Morgen- und Abendkarte sowie persönliche Quellenwahl |
 | Pinnwand | Frei platzierbare, verschiebbare und skalierbare Zettel mit klarer Zuständigkeit. In Ruhe still; Licht im Raster nur, während etwas bewegt wird. Langsam abgelegt bleibt ein Zettel genau liegen, mit Schwung losgelassen gleitet er und bleibt im sichtbaren Bereich. Ein neuer Zettel stellt sich einmal vor: Sein Rand wächst gleichmäßig und leuchtet dreimal auf | Checkliste am Zettel, Routinen, Merkzettel und Bearbeitung |
 | Geburtstage | Eine Kerze pro Lebensjahr in der Personenfarbe: darüberstreichen zeigt die Jahre, am Geburtstag pustet dieselbe Geste sie aus | Jahresliste, die an einer Marke einrastet und den Tag im Kalender aufleuchten lässt; Geschenke und Details |
 | Ausgaben | Nulllinie der Gruppe: Wer Geld bekommt, steht darüber, wer noch gibt, darunter. Beim Taschengeld pro Kind „bekommen oder nicht“ und das Guthaben als Münzen | Buchungen als Streifen, der den Stand zurückrollt; Verlauf, Bonus, Splid und eigene Aufteilungen |
