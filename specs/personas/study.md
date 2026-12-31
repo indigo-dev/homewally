@@ -23,7 +23,8 @@
 
 ## 4. Kern-Erwartungen
 - **Verbindung von Terminen und Deadlines:** Wiederkehrende Lehrveranstaltungen (Vorlesung, Seminar, Übung, Tutorium mit Zeit und Ort/Online-Hinweis) und punktuelle Fristen (Abgaben, Referate, Klausuren) gehören unter ein Dach.
-- **Mehrwöchiger Fristen-Horizont:** Neben dem heutigen Tag braucht es einen klaren Vorausblick auf die kommenden Tage und Wochen, damit Ballungen frühzeitig sichtbar werden.
+- **Mehrwöchiger Fristen-Horizont:** Neben dem heutigen Tag braucht es einen klaren Vorausblick bis zum Ende des Semesters. Es läuft immer viel gleichzeitig, Ballungen müssen Wochen vorher auffallen.
+- **Rechtzeitig anfangen:** Eine Klausur ist nicht erst am Prüfungstag wichtig. Zu jeder Abgabe und Prüfung gehört, ab wann man damit anfangen will. Das ist ein eigener Vorsatz und jederzeit verschiebbar, nie eine Vorgabe.
 - **Eindeutige Kurs- und Modulzuordnung:** Jede Abgabe, jeder Raum und jede Prüfung ist klar einem Fach bzw. Kurs zugeordnet.
 - **Realität des Hochschulalltags abbilden:** Vierzehntägige Rhythmen, Blockveranstaltungen, einzelne Ausfälle und vorlesungsfreie Zeiten müssen handhabbar sein, ohne falsche Termine anzuzeigen.
 - **Genaue Fristangaben:** Datum und Uhrzeit einer Abgabe (z. B. 12:00 Uhr vs. 23:59 Uhr) bleiben unmissverständlich erhalten; Erledigtes lässt sich befreiend abhaken und vom Offenen trennen.
@@ -46,3 +47,4 @@
 - **Szenario 2 – Neue Abgabe direkt im Seminar erfassen:** Am Ende einer Sitzung wird eine neue Hausarbeiten-Frist in drei Wochen um 18:00 Uhr verkündet. *Erfolg:* Die Abgabe ist am Smartphone in weniger als einer halben Minute mit Kurs, Datum und genauer Uhrzeit angelegt und erscheint direkt im Fristen-Überblick.
 - **Szenario 3 – Abgaben-Ballung frühzeitig bemerken:** Mitte des Semesters liegen drei Abgaben und eine Klausur innerhalb derselben Woche. *Erfolg:* Die Häufung fällt im Vorausblick sofort auf, ohne erst jeden einzelnen Kalendertag durchsuchen zu müssen.
 - **Szenario 4 – Wechsel ins neue Semester:** Nach der vorlesungsfreien Zeit beginnt das nächste Semester mit neuen Modulen, darunter ein vierzehntägiges Tutorium. *Erfolg:* Der alte Plan lässt sich sauber abschließen und der neue Semesterrhythmus ohne Altlasten einrichten.
+- **Szenario 5 – Früher anfangen:** Für die Klausur in sieben Wochen soll das Lernen schon nächste Woche losgehen, weil danach zu viel zusammenkommt. *Erfolg:* Der Anfang ist mit einem Handgriff verschoben und von da an als „jetzt dran“ erkennbar, ohne Lernstunden zu planen.

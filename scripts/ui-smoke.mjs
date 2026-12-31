@@ -337,6 +337,48 @@ async function checkFrame(cdp, sessionId, cfg, mod) {
       if(scroll.scrollWidth>scroll.clientWidth+1) throw new Error('Cleaning view wider than its viewport');
     `);
   }
+  if (mod === 'study') {
+    await evaluate(`
+      const wait=async test=>{for(let i=0;i<120&&!test();i++) await paint();if(!test()) throw new Error('Study timeout: '+test)};
+      const store=()=>JSON.parse(localStorage.getItem('fc.study')).deadlines;
+      const card=(id)=>document.querySelector('.std-due[data-id='+id+']');
+      const head=()=>find('.std-head h2').textContent;
+      const small=[...document.querySelectorAll('.std-mod button')].filter(b=>b.offsetWidth<44||b.offsetHeight<44);
+      if(small.length) throw new Error('Small study touch target: '+small[0].className);
+      const fits=()=>{const s=find('.std-scroll');if(s.scrollWidth>s.clientWidth+1) throw new Error('Study wider than the viewport')};
+      fits();
+      if(!document.querySelector('.std-crunch-line')?.textContent.includes('3 Sachen')) throw new Error('Tight weeks not named');
+      const before=localStorage.getItem('fc.study');
+      const start=head();
+      const top=find('.std-strip').getBoundingClientRect().top;
+      const seg=[...document.querySelectorAll('.member-seg')];
+      if(seg.length){
+        seg[2].click();
+        await wait(()=>document.querySelector('.std-empty'));
+        seg[0].click();
+        await wait(()=>document.querySelector('.std-strip svg'));
+      }
+      const strip=find('.std-strip-track');
+      strip.dispatchEvent(new KeyboardEvent('keydown',{key:'ArrowRight',bubbles:true}));
+      await wait(()=>head()!==start);
+      if(Math.abs(find('.std-strip').getBoundingClientRect().top-top)>1) throw new Error('The strip moves away while looking ahead');
+      strip.dispatchEvent(new KeyboardEvent('keydown',{key:'Home',bubbles:true}));
+      await wait(()=>head()===start);
+      card('algo').querySelector('.std-due-main').click();
+      await wait(()=>card('algo')?.classList.contains('is-picked'));
+      if(localStorage.getItem('fc.study')!==before) throw new Error('Looking ahead changed data');
+      fits();
+      card('algo').querySelector('.std-start button').click();
+      await wait(()=>store().find(d=>d.id==='algo').startOn);
+      for(const id of ['algo','ana']){await wait(()=>card(id));card(id).querySelector('.std-check').click();await wait(()=>store().find(d=>d.id===id).done)}
+      if(!matchMedia('(prefers-reduced-motion: reduce)').matches) await wait(()=>document.querySelector('.std-hat'));
+      document.querySelectorAll('.std-mod [role=tab]')[1].click();
+      await wait(()=>document.querySelector('.std-term'));
+      fits();
+      document.querySelectorAll('.std-mod [role=tab]')[0].click();
+      await wait(()=>document.querySelector('.std-strip'));
+    `);
+  }
   if (mod === 'prepping') {
     await evaluate(`
       const wait=async test=>{for(let i=0;i<120&&!test();i++) await paint();if(!test()) throw new Error('Prepping timeout: '+test)};
@@ -807,6 +849,7 @@ async function main() {
 
     const modulesToCheck = [
       'dashboard',
+      'study', // before others leave a person selected
       'calendar',
       'myday',
       'pinboard',
@@ -934,6 +977,7 @@ async function main() {
             cycle: true,
             training: true,
             health: true,
+            study: true,
           },
           builtInMembers: { meds: ['m0', 'm2'], flatshare: ['m0', 'm1', 'm2'] },
         },
@@ -982,6 +1026,36 @@ async function main() {
             memberId: 'm0',
             loggedAt: 1,
           })),
+        },
+        study: {
+          courses: ['Algorithmen und Datenstrukturen', 'Analysis II'].map((title, i) => ({
+            id: 'course' + i,
+            title,
+            short: i ? 'Ana' : 'AuD',
+            kind: 'lecture',
+            color: i ? '#7c3aed' : '#2563eb',
+            weekday: i + 1,
+            start: '10:00',
+            end: '11:30',
+            room: 'H14',
+            memberId: 'm0',
+          })),
+          deadlines: [
+            ['sheet', 'Übungsblatt 6', 'paper', 0, 1],
+            ['algo', 'Klausur Algorithmen', 'exam', 0, 42],
+            ['project', 'Projekt', 'project', 0, 43],
+            ['ana', 'Klausur Analysis II', 'exam', 1, 45],
+          ].map(([id, title, kind, course, days]) => ({
+            id,
+            title,
+            kind,
+            courseId: 'course' + course,
+            date: dayFromNow(days),
+            progress: 0,
+            done: false,
+            memberId: 'm0',
+          })),
+          sessions: [],
         },
         presence: {},
         'health.pins': {},
