@@ -12,6 +12,7 @@ import {
 import { ConfirmDialog } from '../../components/ConfirmDialog';
 import { GlyphIcon } from '../../components/Icon';
 import { MapStylePicker } from '../../departures/MapStylePicker';
+import { ClockFacePicker, FitPicker } from '../../frame/LookPickers';
 import { resetGamesRecords, updateGamesSettings, useGamesSettings, useRecords } from '../../games/store';
 import { t, useLanguage } from '../../i18n';
 import { useDeparturesStore } from '../../lib/departures';
@@ -22,7 +23,7 @@ import {
   useFinanceSettings,
   type FinanceFeatureId,
 } from '../../lib/finance';
-import { CLOCK_FACES, INTERVALS, SCREENSAVER, patchFrameSettings, useFrameSettings, type FrameFit } from '../../lib/frame';
+import { INTERVALS, SCREENSAVER, patchFrameSettings, useFrameSettings } from '../../lib/frame';
 import { useIsPhone } from '../../lib/hooks';
 import {
   SLEEP_METHODS,
@@ -57,8 +58,6 @@ import { WeatherIconPicker } from '../../weather/WeatherIconPicker';
 import { Group, OptionGroup, Row, Stepper, Switch } from '../controls';
 import { FeatureOrderList, type FeatureOrderItem } from '../FeatureOrderList';
 import { MiniAppMembersPicker } from './shared';
-
-const FITS: FrameFit[] = ['cover', 'contain', 'mat'];
 
 export function StudySettingsPlugin() {
   const { settings, updateSettings, setFeatureEnabled, moveFeatureInOrder, moveFeatureToIndex } = useStudy();
@@ -124,7 +123,7 @@ export function StudySettingsPlugin() {
         </div>
       </Group>
       {deadlinesEnabled && (
-        <Group title={t('study.settingsDeadlinesTitle')} note={t('study.settingsDeadlinesNote')}>
+        <Group title={t('study.settingsDeadlinesTitle')}>
           <div className="set-card">
             <Row label={t('study.settingsShowInCalendar')} hint={t('study.settingsShowInCalendarHint')}>
               <Switch
@@ -235,33 +234,23 @@ export function FrameSettingsPlugin() {
               options={INTERVALS.map((item) => ({ value: item.sec, label: item.label }))}
             />
           </Row>
-          <Row label={t('frame.fit')}>
-            <OptionGroup
-              label={t('frame.fit')}
-              value={cfg.fit}
-              onChange={(fit) => patchFrameSettings({ fit })}
-              options={FITS.map((f) => ({ value: f, label: t(`frame.fits.${f}`) }))}
-            />
-          </Row>
+          <div className="set-card-fields">
+            <div className="field">
+              <span>{t('frame.fit')}</span>
+              <FitPicker />
+            </div>
+          </div>
           {cfg.fit !== 'mat' && (
             <Row label={t('frame.zoom')}>
               <Switch checked={cfg.motion} onChange={(motion) => patchFrameSettings({ motion })} label={t('frame.zoom')} />
             </Row>
           )}
-          <Row label={t('frame.clock')}>
-            <select
-              aria-label={t('frame.clock')}
-              value={cfg.clockFace}
-              onChange={(e) => patchFrameSettings({ clockFace: e.target.value as typeof cfg.clockFace })}
-            >
-              <option value="none">{t('frame.noClock')}</option>
-              {CLOCK_FACES.map((f) => (
-                <option key={f.id} value={f.id}>
-                  {f.label}
-                </option>
-              ))}
-            </select>
-          </Row>
+          <div className="set-card-fields">
+            <div className="field">
+              <span>{t('frame.clock')}</span>
+              <ClockFacePicker />
+            </div>
+          </div>
         </div>
       </Group>
 
@@ -809,7 +798,7 @@ export function TimerSettingsPlugin() {
   const settings = useTimerSettings();
   return (
     <div className="form">
-      <Group title={t('timer.settingsTitle')} note={t('timer.settingsNote')}>
+      <Group title={t('timer.settingsTitle')}>
         <div className="set-card">
           <Row label={t('timer.settingsDefaultCat')} hint={t('timer.settingsDefaultCatHint')}>
             <OptionGroup<TimerTabId>

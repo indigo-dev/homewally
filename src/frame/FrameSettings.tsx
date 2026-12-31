@@ -1,21 +1,9 @@
 import { Modal } from '../components/Modal';
 import { OptionGroup } from '../components/OptionGroup';
-import {
-  CLOCK_FACES,
-  CLOCK_LAYOUTS,
-  INTERVALS,
-  SCREENSAVER,
-  isAnalog,
-  patchFrameSettings,
-  useFrameSettings,
-  type ClockFace,
-  type FrameFit,
-} from '../lib/frame';
+import { CLOCK_LAYOUTS, INTERVALS, SCREENSAVER, isAnalog, patchFrameSettings, useFrameSettings } from '../lib/frame';
 import { useHasSource } from '../modules/dataSources';
 import { t } from '../i18n';
-import { Clock } from './Clocks';
-
-const FITS: FrameFit[] = ['cover', 'contain', 'mat'];
+import { ClockFacePicker, FitPicker } from './LookPickers';
 
 /** Everything about the look that is not touched on the stage itself. */
 export function DesignDialog({ onClose }: { onClose: () => void }) {
@@ -84,23 +72,7 @@ export function DesignDialog({ onClose }: { onClose: () => void }) {
 
           <div className="fr-field">
             <span>{t('frame.fit')}</span>
-            <div className="fr-fits" role="radiogroup" aria-label={t('frame.fit')}>
-              {FITS.map((f) => (
-                <button
-                  key={f}
-                  role="radio"
-                  aria-checked={cfg.fit === f}
-                  className={`fr-fit ${cfg.fit === f ? 'on' : ''}`}
-                  onClick={() => patchFrameSettings({ fit: f })}
-                >
-                  {/* miniature screen with a portrait photo, drawn the way this option shows it */}
-                  <span className={`fr-fit-thumb fit-${f}`} aria-hidden>
-                    <i />
-                  </span>
-                  <span>{t(`frame.fits.${f}`)}</span>
-                </button>
-              ))}
-            </div>
+            <FitPicker />
             <label className="fr-toggle">
               {t('frame.zoom')}
               <input
@@ -153,37 +125,14 @@ export function AutoStartDialog({ onClose }: { onClose: () => void }) {
   );
 }
 
-/** 10:09 – the classic watch pose, so the previews show both hands nicely */
-const PREVIEW_TIME = new Date(2026, 0, 1, 10, 9);
-
 /** Clock face and its placement – each choice with a small preview. */
 function ClockSettings() {
   const cfg = useFrameSettings();
   const on = cfg.clockFace !== 'none';
-  const faceCard = (id: ClockFace, label: string) => (
-    <button
-      key={id}
-      role="radio"
-      aria-checked={cfg.clockFace === id}
-      className={`fr-ck ${cfg.clockFace === id ? 'on' : ''}`}
-      onClick={() => patchFrameSettings({ clockFace: id })}
-    >
-      <span className="fr-ck-thumb" aria-hidden>
-        {id === 'none' ? <span className="fr-ck-none">—</span> : <Clock face={id} now={PREVIEW_TIME} seconds={cfg.seconds} still />}
-      </span>
-      <span>{label}</span>
-    </button>
-  );
   return (
     <>
       <div className="fr-field">
-        <div className="fr-cks" role="radiogroup" aria-label={t('frame.clock')}>
-          {faceCard('none', t('frame.noClock'))}
-          {CLOCK_FACES.filter((f) => f.kind === 'digital').map((f) => faceCard(f.id, f.label))}
-        </div>
-        <div className="fr-cks" role="radiogroup" aria-label={t('frame.analog')}>
-          {CLOCK_FACES.filter((f) => f.kind === 'analog').map((f) => faceCard(f.id, f.label))}
-        </div>
+        <ClockFacePicker />
 
         {on && (
           <>

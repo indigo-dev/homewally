@@ -206,6 +206,8 @@ export const DEFAULT_MED_ENABLED_FEATURES: Record<MedOption, boolean> = {
 
 export interface MedSettings {
   showInCalendar: boolean;
+  /** Banner at intake time, whether or not the doses are in the calendar */
+  remind: boolean;
   calendarMode: 'grouped' | 'individual';
   /** Ordered list of Meds views; the first enabled view becomes the start view. */
   featureOrder?: MedFeatureId[];
@@ -219,8 +221,10 @@ export interface MedsState {
   settings: MedSettings;
 }
 
+/** For a household without stored medicines. Stored states from before `remind` keep their old behaviour, see `parseState`. */
 const DEFAULT_MED_SETTINGS: MedSettings = {
-  showInCalendar: true,
+  showInCalendar: false,
+  remind: true,
   calendarMode: 'grouped',
   featureOrder: [...MED_FEATURES],
   enabledFeatures: { ...DEFAULT_MED_ENABLED_FEATURES },
@@ -353,8 +357,12 @@ function parseState(raw: unknown): MedsState {
   const medications = Array.isArray(r.medications) ? r.medications.map(parseMedication).filter((m): m is Medication => !!m) : [];
   const logs = Array.isArray(r.logs) ? r.logs.map(parseLog).filter((l): l is MedLog => !!l) : [];
   const rawSet = isRecord(r.settings) ? r.settings : {};
+  // Until 2026-12 doses were in the calendar by default, and only doses in the calendar were announced.
+  const showInCalendar =
+    typeof rawSet.showInCalendar === 'boolean' ? rawSet.showInCalendar : raw === undefined ? DEFAULT_MED_SETTINGS.showInCalendar : true;
   const settings: MedSettings = {
-    showInCalendar: typeof rawSet.showInCalendar === 'boolean' ? rawSet.showInCalendar : DEFAULT_MED_SETTINGS.showInCalendar,
+    showInCalendar,
+    remind: typeof rawSet.remind === 'boolean' ? rawSet.remind : raw === undefined ? DEFAULT_MED_SETTINGS.remind : showInCalendar,
     calendarMode: rawSet.calendarMode === 'individual' ? 'individual' : 'grouped',
     featureOrder: normalizeMedFeatureOrder(rawSet.featureOrder),
     enabledFeatures: normalizeMedEnabledFeatures(rawSet.enabledFeatures),
@@ -742,6 +750,15 @@ export function adherenceSummary(medications: Medication[], logs: MedLog[], now:
  */
 export function expandMedEvents(state: MedsState, range: DateRange, participants?: readonly string[]): CalEvent[] {
   if (!state.settings.showInCalendar) return [];
+  return medDoseEvents(state, range, participants);
+}
+
+/** Doses to announce at intake time, independent of what the calendar shows. */
+export function medReminderEvents(state: MedsState, range: DateRange, participants?: readonly string[]): CalEvent[] {
+  return state.settings.remind ? medDoseEvents(state, range, participants) : [];
+}
+
+function medDoseEvents(state: MedsState, range: DateRange, participants?: readonly string[]): CalEvent[] {
   const active = visibleMedications(state.medications, participants).filter((m) => m.active && m.schedule.kind === 'daily');
   if (active.length === 0) return [];
 

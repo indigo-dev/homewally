@@ -1162,6 +1162,11 @@ export function App() {
               onOpenEvent={(ev) => {
                 setFrame(null);
                 setSettingsOpen(false);
+                // a dose the calendar does not show opens where it is ticked off
+                if (ev.sourceModuleId === 'meds' && !medsStore.get().settings.showInCalendar) {
+                  goModule('meds');
+                  return;
+                }
                 requestCalendar({ date: ev.start, event: ev });
                 goModule('calendar');
               }}

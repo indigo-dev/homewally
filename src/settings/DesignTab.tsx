@@ -12,7 +12,7 @@ import {
   ROBOT_ACCENTS,
 } from '../lib/colors';
 import { normalizeInstalledStyles, UI_STYLES } from '../lib/config';
-import { Group } from './controls';
+import { Group, Row, Switch } from './controls';
 
 /** Core app design settings: light/dark appearance, installed UI styles and style-specific accent colour. */
 export function DesignTab({ onOpenDesignStore }: { onOpenDesignStore?: () => void }) {
@@ -149,6 +149,18 @@ export function DesignTab({ onOpenDesignStore }: { onOpenDesignStore?: () => voi
           </div>
         </Group>
       )}
+
+      <Group>
+        <div className="set-card">
+          <Row label={t('settings.device.surprises')} hint={t('settings.device.surprisesHint')}>
+            <Switch
+              checked={settings.surprises}
+              onChange={(surprises) => updateSettings({ surprises })}
+              label={t('settings.device.surprises')}
+            />
+          </Row>
+        </div>
+      </Group>
     </div>
   );
 }

@@ -93,7 +93,7 @@ Developers can [simulate a read-only Firebase inventory check](docs/BACKENDS.md#
     automatically calculates the age).
   - **School hours:** on regular school days (outside holidays and school-free days), children's school hours appear
     as subtle background bands in each child's colour in the day/multi-day/week grid (tap to jump to the timetable,
-    toggleable under Settings → Calendars → View).
+    toggleable under Settings → Calendars → Contents & view).
   - Public and school holidays for all German states are shown as markers.
 - **Person filter:** tap an avatar to show only that person (tap again or “All” = everyone); long-press adds or removes
   a person.
@@ -112,7 +112,7 @@ Developers can [simulate a read-only Firebase inventory check](docs/BACKENDS.md#
   Weather widgets open the home location. Cached forecasts show their age and flag unavailable warning data.
 - **Photos & screensaver:** an album on the device and a slideshow with clock faces (also a word clock) and today's
   events. After a set idle time – or with a tap on the clock – it runs as the screensaver.
-- **Games corner (optional):** 12 family games (Minefield, Tile Pairs, Gems, Paddle, Brick Breaker, Rocket Duel,
+- **Games (optional):** 12 family games (Minefield, Tile Pairs, Gems, Paddle, Brick Breaker, Rocket Duel,
   Billiards, Mini Golf, Pinball, Sky Hopper, Flutter Flight, Little Things) with player selection, progressive stages/difficulties, selectable game themes, a global & per-game
   highscore board, and local daily time limit and opening hours (via its ⚙ settings).
 - **Sounds & event reminders:** soft, locally synthesized Web Audio chimes for actions, games and reminders, with
@@ -271,7 +271,7 @@ to use the worker from the browser – localhost and the local network are alway
 3. Optionally set `ALLOWED_HOSTS` / `ALLOWED_ORIGINS` under Settings → Variables.
 
 Then enter the address (`https://homewally-ics-proxy.<name>.workers.dev`) in the app under
-**Settings → Calendars → Proxy** and click “Save & test”.
+**Settings → Calendars → Advanced** and click “Save & test”.
 
 ### Access key (recommended)
 
@@ -280,7 +280,7 @@ own app:
 
 1. Set a long random value as the secret `ACCESS_KEY` – `npx wrangler@4 secret put ACCESS_KEY --config worker/wrangler.toml`
    or in the dashboard under Settings → Variables and Secrets (type “Secret”).
-2. Enter the same value in the app under **Settings → Calendars → Proxy** in the “Key” field and click “Save & test”.
+2. Enter the same value in the app under **Settings → Calendars → Advanced** in the “Key” field and click “Save & test”.
    Needed on every device (never exported in JSON backups).
 
 Errors come back as English codes (e.g. `{"error": "host_not_allowed", "detail": "example.com"}`); the app shows them

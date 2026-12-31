@@ -33,7 +33,7 @@ Nie wieder frühmorgens im Schlafanzug dem Müllwagen hinterherlaufen oder zwei 
 - **Kein Zwang zu bestimmten Entsorger-Portalen:** Die Wapp darf nicht nutzlos werden, wenn die eigene Gemeinde keinen Online-Dienst unterstützt; sie muss komplett eigenständig funktionieren.
 - **Kein Mülltrennungs-Lexikon und keine Öko-Statistik:** Keine KI-Kamera zur Verpackungserkennung, keine Gewichtserfassung pro Sack und keine CO₂-Bilanzierung.
 - **Keine Gamification oder Strafpunkte:** Müll rausbringen ist eine schlichte Routine, kein Wettbewerb mit Abzeichen oder Ranglisten.
-- **Kein Zuspammen des Familienkalenders:** Wer Müll bewusst getrennt und ruhig im Blick behalten will, erwartet keine Flut blockierender Ganztages-Termine zwischen Arztbesuchen und Geburtstagen.
+- **Kein Zuspammen des Familienkalenders:** Wer Müll bewusst getrennt und ruhig im Blick behalten will, erwartet keine Flut blockierender Ganztages-Termine zwischen Arztbesuchen und Geburtstagen. Abholtage stehen anfangs als ruhiger Eintrag im Kalender und lassen sich dort und in der Wapp mit einem Schalter ausblenden.
 
 ## 6. Vertrauen, Rollen & Diskretion
 - Die Abfuhrdaten selbst sind innerhalb des Haushalts unkritisch: Jedes Mitglied darf nachsehen und die Tonne als rausgestellt quittieren.

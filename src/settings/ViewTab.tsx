@@ -1,5 +1,6 @@
 import { useStore } from '../store';
-import { Group, OptionGroup, Row, Switch } from './controls';
+import { CalendarContents } from './CalendarContents';
+import { Group, OptionGroup, Row } from './controls';
 import { fmtHour } from '../lib/dates';
 import { t } from '../i18n';
 
@@ -8,6 +9,7 @@ export function ViewTab() {
   const hours = Array.from({ length: 25 }, (_, i) => i);
   return (
     <div className="form">
+      <CalendarContents />
       <Group>
         <div className="set-card">
           <Row label={t('settings.view.weekStarts')}>
@@ -22,15 +24,6 @@ export function ViewTab() {
               ]}
             />
           </Row>
-          {settings.schoolEnabled && (
-            <Row label={t('settings.view.showSchool')} hint={t('settings.view.showSchoolHint')}>
-              <Switch
-                checked={settings.showSchoolInCalendar}
-                onChange={(showSchoolInCalendar) => updateSettings({ showSchoolInCalendar })}
-                label={t('settings.view.showSchool')}
-              />
-            </Row>
-          )}
         </div>
       </Group>
       <Group title={t('settings.view.visibleTime')} note={t('settings.view.visibleTimeNote')}>

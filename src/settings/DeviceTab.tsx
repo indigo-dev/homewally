@@ -76,15 +76,6 @@ export function DeviceTab() {
       </Group>
       <Group title={t('settings.device.wallTitle')}>
         <div className="set-card">
-          <Row label={t('settings.device.refresh')} hint={t('settings.device.refreshHint')}>
-            <Stepper
-              value={settings.refreshMinutes}
-              min={1}
-              max={120}
-              unit={t('common.minutesShort')}
-              onChange={(v) => updateSettings({ refreshMinutes: v })}
-            />
-          </Row>
           <Row label={t('settings.device.idle')} hint={t('settings.device.idleHint')}>
             <Stepper
               value={settings.idleResetMinutes}
@@ -115,13 +106,6 @@ export function DeviceTab() {
               checked={settings.wallDiscreet}
               onChange={(wallDiscreet) => updateSettings({ wallDiscreet })}
               label={t('settings.device.wallDiscreet')}
-            />
-          </Row>
-          <Row label={t('settings.device.surprises')} hint={t('settings.device.surprisesHint')}>
-            <Switch
-              checked={settings.surprises}
-              onChange={(surprises) => updateSettings({ surprises })}
-              label={t('settings.device.surprises')}
             />
           </Row>
         </div>

@@ -817,6 +817,7 @@ describe('full backup export & import', () => {
       logs: [],
       settings: {
         showInCalendar: false,
+        remind: false,
         calendarMode: 'individual',
         featureOrder: ['plan', 'today'],
         enabledFeatures: { today: true, plan: true, history: false },

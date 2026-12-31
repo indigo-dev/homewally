@@ -5,6 +5,7 @@ import { isBasicBirthdayFeature, isBirthdayFeatureEnabled, useBirthdaySettings, 
 import { useCycle } from '../../lib/cycle';
 import { healthFeatureOrderOf, isBasicHealthFeature, isHealthFeatureEnabled, useHealth, type HealthFeatureId } from '../../lib/health';
 import { isBasicMedFeature, isMedFeatureEnabled, medFeatureOrderOf, useMeds, type MedFeatureId } from '../../lib/meds';
+import { useSoundSettings } from '../../lib/sounds';
 import { trainingParticipants, useTraining } from '../../lib/training';
 import { useMiniApps } from '../../modules/miniAppsStore';
 import { syncHealthConnectTraining, useHealthConnectSettings } from '../../native/healthConnect';
@@ -15,6 +16,7 @@ import { FeatureOrderList, type FeatureOrderItem } from '../FeatureOrderList';
 import { MiniAppMembersPicker } from './shared';
 
 export function MedsSettingsPlugin() {
+  const { remindersEnabled } = useSoundSettings();
   const { settings, updateSettings, setFeatureEnabled, moveFeatureInOrder, moveFeatureToIndex } = useMeds();
   const featureItems: FeatureOrderItem<MedFeatureId>[] = medFeatureOrderOf(settings).map((id) => ({
     id,
@@ -47,8 +49,11 @@ export function MedsSettingsPlugin() {
           </Row>
         </div>
       </Group>
-      <Group title={t('meds.settingsCalendarTitle')} note={t('meds.settingsCalendarNote')}>
+      <Group title={t('meds.settingsCalendarTitle')}>
         <div className="set-card">
+          <Row label={t('meds.settingsRemind')} hint={remindersEnabled ? t('meds.settingsRemindHint') : t('meds.settingsRemindOff')}>
+            <Switch checked={settings.remind} onChange={(remind) => updateSettings({ remind })} label={t('meds.settingsRemind')} />
+          </Row>
           <Row label={t('meds.settingsShowInCalendar')} hint={t('meds.settingsShowInCalendarHint')}>
             <Switch
               checked={settings.showInCalendar}
@@ -112,7 +117,7 @@ export function CycleSettingsPlugin() {
               value={settings.defaultCycleLength}
               min={20}
               max={45}
-              unit="d"
+              unit={t('cycle.settingsDays')}
               onChange={(v) => updateSettings({ defaultCycleLength: v })}
             />
           </Row>
@@ -121,7 +126,7 @@ export function CycleSettingsPlugin() {
               value={settings.defaultPeriodLength}
               min={2}
               max={10}
-              unit="d"
+              unit={t('cycle.settingsDays')}
               onChange={(v) => updateSettings({ defaultPeriodLength: v })}
             />
           </Row>
@@ -250,7 +255,7 @@ export function BirthdaysSettingsPlugin() {
           onMoveTo={moveFeatureToIndex}
         />
       </Group>
-      <Group title={t('birthdays.settingsTitle')} note={t('birthdays.settingsNote')}>
+      <Group title={t('birthdays.settingsTitle')}>
         <div className="set-card">
           <Row label={t('birthdays.settingsShowInCalendar')} hint={t('birthdays.settingsShowInCalendarHint')}>
             <Switch
@@ -302,7 +307,7 @@ export function HealthSettingsPlugin() {
         />
       </Group>
       {(settings.enabledFeatures.appointments || settings.enabledFeatures.vaccines) && (
-        <Group title={t('titles.health')} note={t('settings.miniAppNotes.health')}>
+        <Group title={t('titles.health')}>
           <div className="set-card">
             <Row label={t('health.settingsShowInCalendar')} hint={t('health.settingsShowInCalendarHint')}>
               <Switch

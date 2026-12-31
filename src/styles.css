@@ -2430,6 +2430,19 @@
     hyphenate-limit-chars: 8 3 4;
     overflow-wrap: anywhere;
   }
+  .settings-hit .settings-nav-label {
+    display: flex;
+    flex-direction: column;
+    text-wrap: wrap;
+  }
+  .settings-hit small {
+    font-size: 0.8rem;
+    font-weight: 400;
+    color: var(--muted);
+  }
+  .settings-hit.picked {
+    background: color-mix(in srgb, var(--text) 6%, transparent);
+  }
   .settings-brand {
     flex: none;
     margin-top: auto;
@@ -2637,8 +2650,43 @@
     color: var(--text);
     font-weight: 600;
   }
-  .set-card-fields + .set-row {
+  .set-card-fields + .set-row,
+  .set-row + .set-card-fields {
     border-top: 1px solid var(--line);
+  }
+  /* the setting a search hit led to */
+  .set-found {
+    border-radius: 10px;
+    animation: set-found 2.2s ease-out;
+  }
+  @keyframes set-found {
+    0%,
+    60% {
+      background: color-mix(in srgb, var(--accent) 18%, transparent);
+      box-shadow: 0 0 0 8px color-mix(in srgb, var(--accent) 18%, transparent);
+    }
+  }
+  @media (prefers-reduced-motion: reduce) {
+    .set-found {
+      animation: none;
+      background: color-mix(in srgb, var(--accent) 18%, transparent);
+      box-shadow: 0 0 0 8px color-mix(in srgb, var(--accent) 18%, transparent);
+    }
+  }
+  .set-row.has-icon {
+    flex-wrap: nowrap;
+  }
+  .set-row-icon {
+    flex: none;
+    width: 28px;
+    display: grid;
+    place-items: center;
+    font-size: 1.15rem;
+    color: color-mix(in srgb, var(--muted) 70%, var(--text));
+  }
+  .set-row-icon .ui-icon {
+    width: 20px;
+    height: 20px;
   }
   .set-footer-actions {
     display: flex;

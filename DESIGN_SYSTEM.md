@@ -205,6 +205,8 @@ Eine Ausnahme setzt voraus, dass die Auswertung vergangener Daten selbst die Ker
 
 **Einstellungen zeigen Abhängigkeiten schrittweise.** Allgemeines steht zuerst, danach folgen personenbezogene Einstellungen in Avatar-Tabs. Jede optionale Funktion beginnt mit ihrer Grundentscheidung. Unteroptionen erscheinen erst bei aktivierter Funktion und erfüllten Voraussetzungen. Das gilt auch für weitere Unterebenen. Ein fehlender Zugang wird dort erklärt, wo man ihn einrichten kann.
 
+**Einzelne Einstellungen sind auffindbar.** Die Suche nennt nicht nur Bereiche, sondern auch Zeilen und führt direkt dorthin. Jede neue Zeile steht in `src/settings/settingsIndex.ts`; ein Test prüft das. Was mehrere Wapps gleich anbieten, etwa Einträge im Kalender, steht zusätzlich gesammelt an einer Stelle und bedient dort denselben Schalter. Untertitel nennen in wenigen Wörtern, was auf der Seite wirklich steht.
+
 Bei vielen Einstellungsbereichen mobil eine durchsuchbare Übersicht statt einer überlangen horizontalen Leiste anbieten. Der direkte Einstieg aus einer Wapp öffnet ihren Bereich ohne Umweg. Neue Bereiche beginnen oben; bei Rückkehr in die Übersicht bleiben Suche, Position und Fokus erhalten.
 
 Zurück oder Abbrechen führt zur vorherigen Auswahl, Position und zum auslösenden Element. Bei Änderungen bleibt der Kontext erhalten, soweit das bearbeitete Objekt noch existiert.
