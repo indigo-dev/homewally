@@ -1,4 +1,5 @@
-import { useRound } from './round';
+import { useDuelNames, useRound } from './round';
+import { useLiveScore } from './live';
 import { RoundButton } from './RoundButton';
 import { useEffect, useRef, useState, type PointerEvent as RPointerEvent } from 'react';
 import { OptionGroup } from '../components/OptionGroup';
@@ -21,7 +22,7 @@ import {
   type Duel,
   type PaddleDiff,
 } from './logic/paddle';
-import { PADDLE_THEMES, submitResult, updateGamesThemes, useGamesThemes, useRecords, type PaddleTheme } from './store';
+import { PADDLE_THEMES, submitWin, updateGamesThemes, useGamesThemes, useRecords, type PaddleTheme } from './store';
 import { playSound } from '../lib/sounds';
 import { haptic } from '../lib/haptics';
 import { GameStart, GameThemePicker, Result } from './shared';
@@ -109,7 +110,7 @@ interface PaddleFx {
 
 /** Paddle duel: two players (one side of the tablet each, multi-touch) or against the tablet. */
 export function Paddle({ player, initialBoard }: { player: string; initialBoard?: string }) {
-  const [mode, setMode] = useState<Mode>(initialBoard ? 'solo' : 'duo');
+  const [mode, setMode] = useState<Mode>(initialBoard && initialBoard !== 'duo' ? 'solo' : 'duo');
   const [diff, setDiff] = useState<Diff>('easy');
   const [phase, setPhase] = useState<'ready' | 'play' | 'over'>('ready');
   const [won, setWon] = useState<'left' | 'right' | null>(null);
@@ -128,6 +129,13 @@ export function Paddle({ player, initialBoard }: { player: string; initialBoard?
   const wins = useRecords().paddle?.[player] ?? 0;
 
   const paused = useRound(phase !== 'ready', phase === 'over');
+  const names = useDuelNames();
+  // every point is a part of the next win, so the own face moves during the round, not only at its end
+  const [points, setPoints] = useState(0);
+  useLiveScore(
+    phase !== 'ready' && mode === 'solo' ? 'paddle' : null,
+    wins + (phase === 'play' ? points / PADDLE_DIFF_SPEC[diff].winScore : 0),
+  );
   useEffect(() => {
     const c = canvas.current;
     const css = c ? getComputedStyle(c) : null;
@@ -407,6 +415,7 @@ export function Paddle({ player, initialBoard }: { player: string; initialBoard?
           haptic('tap');
         } else if (r.event === 'pointLeft' || r.event === 'pointRight') {
           curFx.trail.length = 0;
+          setPoints(r.duel.score[0]);
           if (!winner(r.duel, targetScore)) {
             playSound('gameMatch');
             haptic('score');
@@ -418,7 +427,7 @@ export function Paddle({ player, initialBoard }: { player: string; initialBoard?
           setWon(w);
           setFinal(r.duel.score);
           setPhase('over');
-          setRecord(mode === 'solo' && w === 'left' ? submitResult('paddle', player, wins + 1, false) : false);
+          setRecord(mode === 'solo' && w === 'left' ? submitWin('paddle', player) : false);
         }
       }
       draw();
@@ -475,25 +484,21 @@ export function Paddle({ player, initialBoard }: { player: string; initialBoard?
     stageRectRef.current = null;
     setWon(null);
     setRecord(false);
+    setPoints(0);
     setPhase('play');
   };
 
-  const text =
-    won === null
-      ? ''
-      : mode === 'duo'
-        ? won === 'left'
-          ? t('games.paddle.leftWins')
-          : t('games.paddle.rightWins')
-        : won === 'left'
-          ? t('games.paddle.youWin')
-          : t('games.paddle.tabletWins');
+  const text = won === null ? '' : mode === 'duo' ? undefined : won === 'left' ? t('games.paddle.youWin') : t('games.paddle.tabletWins');
 
   return (
     <div className={`game paddle ${phase !== 'ready' ? 'is-playing' : 'is-start'}`} data-board-theme={themes.paddle}>
       {phase !== 'ready' && (
         <div className="game-bar">
-          {mode === 'solo' && <span className="game-stat muted">{t('games.paddle.wins', { n: wins })}</span>}
+          {mode === 'solo' ? (
+            <span className="game-stat muted">{t('games.paddle.wins', { n: wins })}</span>
+          ) : (
+            <span className="game-stat">{t('games.duel.versus', { a: names[0], b: names[1] })}</span>
+          )}
           <span className="game-spacer" />
           <RoundButton />
         </div>
@@ -549,6 +554,7 @@ export function Paddle({ player, initialBoard }: { player: string; initialBoard?
           <Result
             won={mode === 'duo' || won === 'left'}
             title={text}
+            duel={mode === 'duo' ? (won ?? 'draw') : undefined}
             text={`${final[0]} : ${final[1]}`}
             stats={[
               { label: t('games.stats.result'), value: `${final[0]} : ${final[1]}`, highlight: true },

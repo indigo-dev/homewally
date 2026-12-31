@@ -1,4 +1,5 @@
 import { useRound } from './round';
+import { useLiveScore } from './live';
 import { RoundButton } from './RoundButton';
 import { memo, useCallback, useEffect, useRef, useState, type PointerEvent as RPointerEvent } from 'react';
 import { t } from '../i18n';
@@ -198,6 +199,7 @@ export function LittleThings({ player }: { player: string }) {
   });
 
   const paused = useRound(started, hud.stageComplete);
+  useLiveScore(started ? 'things' : null, hud.score);
   useEffect(() => {
     const el = wrapRef.current;
     const font = el ? getComputedStyle(el).fontFamily || 'system-ui, sans-serif' : 'system-ui, sans-serif';

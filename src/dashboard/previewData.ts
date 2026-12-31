@@ -3,6 +3,7 @@ import type { Holiday } from '../lib/holidays';
 import type { Birthday } from '../lib/birthdays';
 import type { MedLog, Medication } from '../lib/meds';
 import type { WasteState } from '../lib/waste';
+import { monthKey } from '../games/store';
 import { defaultMealsSettings, planKey, type MealsSettings, type MealsState } from '../lib/meals';
 import type { TrainingState } from '../lib/training';
 import type { StudyState } from '../lib/study';
@@ -905,9 +906,9 @@ export function buildPreviewDashData(members: Member[], lang: string): DashData 
   const previewGames = {
     members,
     records: {
-      gems: { [kidA.id]: 1420, [kidB.id]: 1180, [adultA.id]: 940 },
-      'mines:easy': { [adultA.id]: 34, [kidA.id]: 48 },
-      'tiles:easy': { [kidB.id]: 29, [kidA.id]: 35 },
+      [`gems@${monthKey(now)}`]: { [kidA.id]: 1420, [kidB.id]: 1180, [adultA.id]: 940 },
+      [`mines:easy@${monthKey(now)}`]: { [adultA.id]: 34, [kidA.id]: 48 },
+      [`tiles:easy@${monthKey(now)}`]: { [kidB.id]: 29, [kidA.id]: 35 },
     },
   };
 

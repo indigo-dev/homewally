@@ -1,5 +1,5 @@
 /**
- * Pure, deterministic Flappy-Bird-style arcade flight engine ("Flatterflug / Flappy Wing").
+ * Pure, deterministic flight engine of "Flatterflug": a butterfly between hedges.
  * Coordinate space: 160 × 100 (16:10 widescreen flight).
  * Includes progressive stages (Stage 1: wide welcoming gaps -> Stage 2+: faster flight -> Stage 3+: oscillating gates),
  * forgiving hitbox, and collectible bonus stars!
@@ -10,7 +10,7 @@ export const FLAPPY_H = 100;
 export const GROUND_Y = 90;
 export const BIRD_X = 44;
 export const BIRD_R = 4.2;
-/** Slightly forgiving collision radius so grazing a pipe edge feels fair and exciting */
+/** Slightly forgiving collision radius so brushing the leaves feels fair and exciting */
 export const BIRD_HIT_R = 3.35;
 export const PIPE_W = 14.5;
 

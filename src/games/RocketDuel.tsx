@@ -1,4 +1,5 @@
-import { useRound } from './round';
+import { useDuelNames, useRound } from './round';
+import { useLiveScore } from './live';
 import { RoundButton } from './RoundButton';
 import { AimControls } from './AimControls';
 import { useEffect, useRef, useState, type PointerEvent as RPointerEvent } from 'react';
@@ -27,7 +28,7 @@ import {
   type RocketMatch,
   type Turn,
 } from './logic/rockets';
-import { ROCKET_THEMES, submitResult, updateGamesThemes, useGamesThemes, useRecords, type RocketTheme } from './store';
+import { ROCKET_THEMES, submitWin, updateGamesThemes, useGamesThemes, useRecords, type RocketTheme } from './store';
 import { GameStart, GameThemePicker, Result } from './shared';
 import { canvasScale, releaseCanvas } from './canvas';
 
@@ -98,10 +99,10 @@ const STARS = Array.from({ length: 24 }, (_, i) => ({
   a: 0.25 + (i % 4) * 0.14,
 }));
 
-/** Artillery rocket duel with Angry-Birds-style slingshot aim directly from the active character. */
+/** Artillery rocket duel with slingshot aim directly from the active character. */
 export function RocketDuel({ player, initialBoard }: { player: string; initialBoard?: string }) {
   const [started, setStarted] = useState(false);
-  const [mode, setMode] = useState<Mode>(initialBoard ? 'solo' : 'duo');
+  const [mode, setMode] = useState<Mode>(initialBoard && initialBoard !== 'duo' ? 'solo' : 'duo');
   const [stage, setStage] = useState(1);
   const [selectedAmmo, setSelectedAmmo] = useState<AmmoType>('standard');
   const [over, setOver] = useState<{ winner: Turn; record: boolean } | null>(null);
@@ -129,6 +130,10 @@ export function RocketDuel({ player, initialBoard }: { player: string; initialBo
   const wins = useRecords().rockets?.[player] ?? 0;
 
   const paused = useRound(started, !!over);
+  const names = useDuelNames();
+  // every hit is a part of the next win
+  const hits = over ? 0 : 1 - Math.max(0, hud.hp[1]) / rocketStageSpec(stage).enemyHp;
+  useLiveScore(started && mode === 'solo' ? 'rockets' : null, wins + Math.max(0, hits));
   useEffect(() => {
     themeRef.current = themes.rockets;
     if (canvasRef.current) {
@@ -571,7 +576,7 @@ export function RocketDuel({ player, initialBoard }: { player: string; initialBo
               setSelectedAmmo('standard');
             }
             if (w) {
-              const rec = mode === 'solo' && w === 'left' ? submitResult('rockets', player, wins + 1, false) : false;
+              const rec = mode === 'solo' && w === 'left' ? submitWin('rockets', player) : false;
               setOver({ winner: w, record: rec });
             }
           }
@@ -670,15 +675,7 @@ export function RocketDuel({ player, initialBoard }: { player: string; initialBo
   };
 
   const resultTitle =
-    over === null
-      ? ''
-      : mode === 'duo'
-        ? over.winner === 'left'
-          ? t('games.paddle.leftWins')
-          : t('games.paddle.rightWins')
-        : over.winner === 'left'
-          ? t('games.paddle.youWin')
-          : t('games.paddle.tabletWins');
+    over === null ? '' : mode === 'duo' ? undefined : over.winner === 'left' ? t('games.paddle.youWin') : t('games.paddle.tabletWins');
 
   const windDir = Math.abs(hud.wind) < 1 ? '·' : hud.wind > 0 ? '→' : '←';
   const windStr = Math.abs(hud.wind).toFixed(1);
@@ -697,10 +694,10 @@ export function RocketDuel({ player, initialBoard }: { player: string; initialBo
           </span>
           <span className={`game-turn ${hud.turn}`}>
             {hud.turn === 'left'
-              ? t('games.rockets.turnLeft')
+              ? t('games.duel.turn', { name: names[0] })
               : mode === 'solo'
                 ? t('games.rockets.turnTablet')
-                : t('games.rockets.turnRight')}
+                : t('games.duel.turn', { name: names[1] })}
           </span>
           {canPickAmmo && (
             <div className="game-ammo" role="radiogroup" aria-label={t('games.rockets.ammoLabel')}>
@@ -792,6 +789,7 @@ export function RocketDuel({ player, initialBoard }: { player: string; initialBo
           <Result
             won={mode === 'duo' || over.winner === 'left'}
             title={resultTitle}
+            duel={mode === 'duo' ? over.winner : undefined}
             text={`${'❤️'.repeat(Math.max(0, hud.hp[0])) || '💥'} : ${'❤️'.repeat(Math.max(0, hud.hp[1])) || '💥'}`}
             stats={[
               ...(mode === 'solo' ? [{ label: t('games.stats.level'), value: String(stage) }] : []),

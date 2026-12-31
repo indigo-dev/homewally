@@ -1,6 +1,14 @@
 import { afterEach, describe, expect, it } from 'vitest';
-import { buildLeaderboard, formatRecordValue, spokenRecordValue } from './leaderboard';
-import { gamesRecordsStore, GUEST, pruneGamesRecordsMember, submitResult } from './store';
+import {
+  buildLeaderboard,
+  currentLeaderboard,
+  goalText,
+  railBoard,
+  scopedRecords,
+  formatRecordValue,
+  spokenRecordValue,
+} from './leaderboard';
+import { gamesRecordsStore, GUEST, monthKey, monthRecords, pruneGamesRecordsMember, submitResult, submitWin } from './store';
 import { setLanguage } from '../i18n';
 import type { Member } from '../types';
 
@@ -83,8 +91,8 @@ describe('formatRecordValue & spokenRecordValue', () => {
     expect(spokenRecordValue('time', 61)).toBe('1 Minute 1 Sekunde');
     expect(spokenRecordValue('points', 1500)).toBe('1500 Punkte');
     expect(spokenRecordValue('wins', 1)).toBe('1 Sieg');
-    expect(formatRecordValue('strokes', 14)).toBe('14 Züge');
-    expect(spokenRecordValue('strokes', 1)).toBe('1 Zug');
+    expect(formatRecordValue('strokes', 14)).toBe('14 Schläge');
+    expect(spokenRecordValue('strokes', 1)).toBe('1 Schlag');
 
     setLanguage('en');
     expect(spokenRecordValue('time', 1)).toBe('1 second');
@@ -92,7 +100,7 @@ describe('formatRecordValue & spokenRecordValue', () => {
     expect(spokenRecordValue('time', 125)).toBe('2 minutes 5 seconds');
     expect(spokenRecordValue('points', 800)).toBe('800 points');
     expect(spokenRecordValue('wins', 2)).toBe('2 wins');
-    expect(formatRecordValue('strokes', 14)).toBe('14 shots');
+    expect(formatRecordValue('strokes', 14)).toBe('14 strokes');
   });
 });
 
@@ -116,5 +124,58 @@ describe('pruneGamesRecordsMember', () => {
     expect(gamesRecordsStore.get().gems?.[GUEST]).toBeUndefined();
     expect(submitResult('gems', 'a', 1500, false)).toBe(true);
     expect(gamesRecordsStore.get().gems?.a).toBe(1500);
+  });
+});
+
+describe('records of the month', () => {
+  const family = [member('a', 'Anna'), member('b', 'Ben')];
+  const dec = new Date(2026, 11, 5);
+  const jan = new Date(2027, 0, 1);
+
+  it('counts beside the lasting records and starts again on the first', () => {
+    gamesRecordsStore.set({ gems: { a: 2000 } });
+    expect(submitResult('gems', 'a', 900, false, dec)).toBe(false);
+    expect(gamesRecordsStore.get()).toEqual({ gems: { a: 2000 }, 'gems@2026-12': { a: 900 } });
+    expect(submitResult('gems', 'a', 400, false, jan)).toBe(false);
+    expect(monthRecords(gamesRecordsStore.get(), '2027-01')).toEqual({ gems: { a: 400 } });
+    expect(monthRecords(gamesRecordsStore.get(), '2026-12')).toEqual({});
+    expect(gamesRecordsStore.get().gems).toEqual({ a: 2000 });
+  });
+
+  it('counts wins from zero each month and keeps the total', () => {
+    gamesRecordsStore.set({ paddle: { a: 7 } });
+    submitWin('paddle', 'a', dec);
+    submitWin('paddle', 'a', dec);
+    expect(submitWin('paddle', GUEST, dec)).toBe(false);
+    expect(gamesRecordsStore.get()).toEqual({ paddle: { a: 9 }, 'paddle@2026-12': { a: 2 } });
+  });
+
+  it('never mixes a month into the lasting ranking, and forgets a removed person everywhere', () => {
+    gamesRecordsStore.set({ gems: { a: 2000 }, 'gems@2026-12': { b: 900, a: 100 } });
+    expect(buildLeaderboard(gamesRecordsStore.get(), family).boards.map((b) => b.leader.playerId)).toEqual(['a']);
+    expect(buildLeaderboard(scopedRecords(gamesRecordsStore.get(), 'month', '2026-12'), family).boards[0].leader.playerId).toBe('b');
+    pruneGamesRecordsMember('b');
+    expect(gamesRecordsStore.get()['gems@2026-12']).toEqual({ a: 100 });
+  });
+
+  it('shows the month as soon as somebody has played in it', () => {
+    expect(currentLeaderboard({ gems: { a: 5 } }, family).month).toBeNull();
+    const now = currentLeaderboard({ gems: { a: 5 }, [`gems@${monthKey()}`]: { b: 3 } }, family);
+    expect(now.month).not.toBeNull();
+    expect(now.champions.map((c) => c.playerId)).toEqual(['b']);
+  });
+
+  it('compares on the board the player knows, else where most have played', () => {
+    const records = { 'mines:easy': { a: 30, b: 40 }, 'mines:hard': { b: 300 } };
+    expect(railBoard('mines', records, 'c').key).toBe('mines:easy');
+    expect(railBoard('mines', { ...records, 'mines:hard': { c: 300 } }, 'c').key).toBe('mines:hard');
+    expect(railBoard('minigolf', {}, 'c').key).toBe('minigolf:3');
+  });
+
+  it('puts the goal into one sentence', () => {
+    const name = () => 'Lena';
+    expect(goalText({ kind: 'chase', next: 'l', gap: 1240 }, 'points', name)).toBe('Noch 1.240 Punkte, dann bist du an Lena vorbei.');
+    expect(goalText({ kind: 'chase', next: 'l', gap: 1 }, 'strokes', name)).toBe('Ein Schlag weniger, dann bist du an Lena vorbei.');
+    expect(goalText({ kind: 'first' }, 'points', name)).toContain('noch niemand');
   });
 });

@@ -1,4 +1,5 @@
-import { useRound } from './round';
+import { useDuelNames, useRound, type Side } from './round';
+import { useLiveScore } from './live';
 import { RoundButton } from './RoundButton';
 import { AimControls } from './AimControls';
 import { useEffect, useRef, useState, type PointerEvent as RPointerEvent } from 'react';
@@ -60,9 +61,16 @@ const POOL_VISUALS: Record<PoolTheme, PoolVisual & { neon?: boolean }> = {
 /** Pocket billiards with direct slingshot cue pull on the cue ball (solo few-strokes challenge or duo turn-based). */
 export function Pool({ player, initialBoard }: { player: string; initialBoard?: string }) {
   const [started, setStarted] = useState(false);
-  const [mode, setMode] = useState<Mode>('solo');
+  const [mode, setMode] = useState<Mode>(initialBoard === 'duo' ? 'duo' : 'solo');
   const [rackSize, setRackSize] = useState<PoolRackSize>(initialBoard === 'pool:full' ? 15 : initialBoard === 'pool' ? 10 : 6);
-  const [over, setOver] = useState<{ won: boolean; title: string; text: string; record: boolean; stats?: ResultStat[] } | null>(null);
+  const [over, setOver] = useState<{
+    won: boolean;
+    title?: string;
+    duel?: Side | 'draw';
+    text: string;
+    record: boolean;
+    stats?: ResultStat[];
+  } | null>(null);
   const [hud, setHud] = useState(() => ({
     strokes: 0,
     scores: [0, 0] as [number, number],
@@ -86,6 +94,8 @@ export function Pool({ player, initialBoard }: { player: string; initialBoard?: 
   const best = records[recordKey]?.[player];
 
   const paused = useRound(started, !!over);
+  const names = useDuelNames();
+  useLiveScore(started && mode === 'solo' ? recordKey : null, hud.strokes);
   useEffect(() => {
     const c = canvasRef.current;
     const css = c ? getComputedStyle(c) : null;
@@ -400,7 +410,7 @@ export function Pool({ player, initialBoard }: { player: string; initialBoard?: 
               haptic('combo');
               setOver({
                 won: true,
-                title: s0 === s1 ? t('games.pool.draw') : s0 > s1 ? t('games.paddle.leftWins') : t('games.paddle.rightWins'),
+                duel: s0 === s1 ? 'draw' : s0 > s1 ? 'left' : 'right',
                 text: `${s0} : ${s1}`,
                 record: false,
                 stats: [
@@ -493,7 +503,7 @@ export function Pool({ player, initialBoard }: { player: string; initialBoard?: 
           ) : (
             <>
               <span className={`game-turn ${hud.turn}`}>
-                {hud.turn === 'left' ? t('games.rockets.turnLeft') : t('games.rockets.turnRight')}
+                {hud.turn === 'left' ? t('games.duel.turn', { name: names[0] }) : t('games.duel.turn', { name: names[1] })}
               </span>
               <span className="game-stat">
                 {hud.scores[0]} : {hud.scores[1]}
@@ -576,6 +586,7 @@ export function Pool({ player, initialBoard }: { player: string; initialBoard?: 
           <Result
             won={over.won}
             title={over.title}
+            duel={over.duel}
             text={over.text}
             stats={over.stats}
             record={over.record}

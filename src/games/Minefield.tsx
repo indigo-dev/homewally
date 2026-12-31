@@ -1,4 +1,5 @@
 import { useRound, useGameClock } from './round';
+import { useLiveScore } from './live';
 import { RoundButton } from './RoundButton';
 import { useEffect, useRef, useState, type CSSProperties } from 'react';
 import { OptionGroup } from '../components/OptionGroup';
@@ -77,6 +78,7 @@ export function Minefield({ player, initialBoard }: { player: string; initialBoa
     return () => window.clearInterval(id);
   }, [paused, nowMs, started, end]);
   const seconds = started === null ? 0 : Math.max(0, Math.floor((now - started) / 1000));
+  useLiveScore(startedGame ? key : null, end?.won ? end.seconds : seconds);
 
   const finish = (next: Field[]) => {
     if (isLost(next)) {

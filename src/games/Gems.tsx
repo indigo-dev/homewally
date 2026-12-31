@@ -1,4 +1,5 @@
 import { useRound, useGameClock } from './round';
+import { useLiveScore } from './live';
 import { RoundButton } from './RoundButton';
 import { useEffect, useId, useRef, useState, type CSSProperties, type PointerEvent as RPointerEvent, type ReactNode } from 'react';
 import { t } from '../i18n';
@@ -241,6 +242,7 @@ export function Gems({ player }: { player: string }) {
   const best = useRecords().gems?.[player];
 
   const paused = useRound(started, !!end || !!stageClear);
+  useLiveScore(started ? 'gems' : null, score);
   const [zoom, setZoom] = useState(false);
   const { sleep } = useGameClock(paused);
   useEffect(() => {
@@ -636,6 +638,7 @@ export function Gems({ player }: { player: string }) {
         {stageClear && !end && started && (
           <Result
             won
+            interim
             title={t('games.levelCleared', { n: stageClear.clearedLevel })}
             text={
               stageClear.bonus > 0

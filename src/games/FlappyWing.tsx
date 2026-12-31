@@ -1,4 +1,5 @@
 import { useRound } from './round';
+import { useLiveScore } from './live';
 import { RoundButton } from './RoundButton';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { t } from '../i18n';
@@ -23,10 +24,10 @@ import { GameStart, GameThemePicker, Result } from './shared';
 import { canvasScale, releaseCanvas } from './canvas';
 
 const FLAPPY_THEME_SWATCHES: Record<FlappyTheme, [string, string]> = {
-  day: ['#38bdf8', '#22c55e'],
-  sunset: ['#7c3aed', '#fb923c'],
-  night: ['#0f172a', '#38bdf8'],
-  neon: ['#090418', '#ec4899'],
+  day: ['#a5c9f3', '#fb7a5c'],
+  sunset: ['#5b3f94', '#fdb58a'],
+  night: ['#0b1030', '#dff3c8'],
+  neon: ['#1b0b38', '#22d3ee'],
 };
 
 interface FlappyVisual {
@@ -36,18 +37,18 @@ interface FlappyVisual {
   hillBack: string;
   hillFront: string;
   cloud: string;
-  pipeBody: string;
-  pipeLight: string;
-  pipeDark: string;
-  pipeRim: string;
-  groundTop: string;
-  groundStripe: string;
-  groundDirt: string;
-  birdBody: string;
-  birdWing: string;
-  birdBelly: string;
-  birdBeak: string;
-  birdStroke: string;
+  /** hedges: body, leaves catching light, blossoms at the gap (and of hedges that sway) */
+  hedge: string;
+  leaf: string;
+  blossom: string;
+  blossomSway: string;
+  meadow: string;
+  grass: string;
+  /** butterfly: near wing, wing edge and body, far wing, spots */
+  wing: string;
+  wingEdge: string;
+  wingFar: string;
+  wingSpot: string;
   star: string;
   isNight?: boolean;
   isNeon?: boolean;
@@ -55,93 +56,183 @@ interface FlappyVisual {
 
 const FLAPPY_VISUALS: Record<FlappyTheme, FlappyVisual> = {
   day: {
-    skyTop: '#0284c7',
-    skyBot: '#bae6fd',
-    sunOrMoon: '#fde047',
-    hillBack: '#86efac',
-    hillFront: '#4ade80',
-    cloud: 'rgba(255,255,255,0.82)',
-    pipeBody: '#22c55e',
-    pipeLight: '#86efac',
-    pipeDark: '#15803d',
-    pipeRim: '#14532d',
-    groundTop: '#22c55e',
-    groundStripe: '#16a34a',
-    groundDirt: '#d6a468',
-    birdBody: '#f59e0b',
-    birdWing: '#fde68a',
-    birdBelly: '#fffbeb',
-    birdBeak: '#ef4444',
-    birdStroke: '#78350f',
-    star: '#fde047',
+    skyTop: '#a5c9f3',
+    skyBot: '#fdf0dc',
+    sunOrMoon: '#fde9a8',
+    hillBack: '#c3d9c4',
+    hillFront: '#9fc4a6',
+    cloud: 'rgba(255,255,255,0.8)',
+    hedge: '#2f6f57',
+    leaf: '#4f9a78',
+    blossom: '#f9a8d4',
+    blossomSway: '#fde68a',
+    meadow: '#5f9f74',
+    grass: '#3f7f5c',
+    wing: '#fb7a5c',
+    wingEdge: '#4a2545',
+    wingFar: '#c95468',
+    wingSpot: '#ffe1b8',
+    star: '#f6b73c',
   },
   sunset: {
-    skyTop: '#4c1d95',
-    skyBot: '#fb923c',
-    sunOrMoon: '#fde68a',
-    hillBack: '#7e22ce',
-    hillFront: '#581c87',
-    cloud: 'rgba(254, 215, 170, 0.48)',
-    pipeBody: '#e11d48',
-    pipeLight: '#fda4af',
-    pipeDark: '#9f1239',
-    pipeRim: '#4c0519',
-    groundTop: '#f97316',
-    groundStripe: '#ea580c',
-    groundDirt: '#451a03',
-    birdBody: '#fbbf24',
-    birdWing: '#fef3c7',
-    birdBelly: '#fffbeb',
-    birdBeak: '#f97316',
-    birdStroke: '#451a03',
+    skyTop: '#5b3f94',
+    skyBot: '#fdb58a',
+    sunOrMoon: '#ffe0a3',
+    hillBack: '#a4649b',
+    hillFront: '#7d4687',
+    cloud: 'rgba(254, 215, 190, 0.42)',
+    hedge: '#432258',
+    leaf: '#69397d',
+    blossom: '#fdba8c',
+    blossomSway: '#fef3c7',
+    meadow: '#5a2f63',
+    grass: '#3b1c49',
+    wing: '#fde08a',
+    wingEdge: '#38163f',
+    wingFar: '#e59a5a',
+    wingSpot: '#f4667a',
     star: '#fef08a',
   },
   night: {
-    skyTop: '#020617',
-    skyBot: '#1e293b',
-    sunOrMoon: '#f8fafc',
-    hillBack: '#1e293b',
-    hillFront: '#0f172a',
-    cloud: 'rgba(148, 163, 184, 0.2)',
-    pipeBody: '#0ea5e9',
-    pipeLight: '#7dd3fc',
-    pipeDark: '#0369a1',
-    pipeRim: '#0c4a6e',
-    groundTop: '#334155',
-    groundStripe: '#1e293b',
-    groundDirt: '#0f172a',
-    birdBody: '#38bdf8',
-    birdWing: '#bae6fd',
-    birdBelly: '#f0f9ff',
-    birdBeak: '#fbbf24',
-    birdStroke: '#082f49',
+    skyTop: '#0b1030',
+    skyBot: '#2b3a67',
+    sunOrMoon: '#f1f5f9',
+    hillBack: '#22305a',
+    hillFront: '#182345',
+    cloud: 'rgba(148, 163, 184, 0.18)',
+    hedge: '#12433f',
+    leaf: '#1f6a61',
+    blossom: '#c4b5fd',
+    blossomSway: '#fde68a',
+    meadow: '#163a3d',
+    grass: '#0d2a2f',
+    wing: '#dff3c8',
+    wingEdge: '#35506b',
+    wingFar: '#94b8a4',
+    wingSpot: '#7c8fd9',
     star: '#fde047',
     isNight: true,
   },
   neon: {
     skyTop: '#05020f',
     skyBot: '#1b0b38',
-    sunOrMoon: '#ec4899',
-    hillBack: '#2e1065',
-    hillFront: '#170733',
-    cloud: 'rgba(34, 211, 238, 0.25)',
-    pipeBody: '#06b6d4',
-    pipeLight: '#a5f3fc',
-    pipeDark: '#0e7490',
-    pipeRim: '#ec4899',
-    groundTop: '#ec4899',
-    groundStripe: '#a855f7',
-    groundDirt: '#090418',
-    birdBody: '#facc15',
-    birdWing: '#fef08a',
-    birdBelly: '#ffffff',
-    birdBeak: '#ec4899',
-    birdStroke: '#0f172a',
+    sunOrMoon: '#7c3aed',
+    hillBack: '#24104f',
+    hillFront: '#160833',
+    cloud: 'rgba(34, 211, 238, 0.16)',
+    hedge: '#1c1050',
+    leaf: '#5b2bd1',
+    blossom: '#22d3ee',
+    blossomSway: '#f472b6',
+    meadow: '#170b3a',
+    grass: '#7c3aed',
+    wing: '#22d3ee',
+    wingEdge: '#e0f9ff',
+    wingFar: '#db2777',
+    wingSpot: '#fdf4ff',
     star: '#fde047',
     isNight: true,
     isNeon: true,
   },
 };
+
+const LEAF_STEP = 4.4;
+const TAU = Math.PI * 2;
+
+/** One circle of a path that is filled in a single go – hundreds of leaves, a handful of fills. */
+function dot(ctx: CanvasRenderingContext2D, x: number, y: number, r: number) {
+  ctx.moveTo(x + r, y);
+  ctx.arc(x, y, r, 0, TAU);
+}
+
+/**
+ * A hedge growing from the edge of the picture to the gap. The leaves reach a little further out than the
+ * part that counts, so brushing them is fine.
+ */
+function drawHedge(
+  ctx: CanvasRenderingContext2D,
+  vis: FlappyVisual,
+  x: number,
+  w: number,
+  tip: number,
+  dir: 1 | -1,
+  base: number,
+  sways: boolean,
+) {
+  const length = Math.abs(base - tip);
+  if (length <= 0) return;
+  const rows = Math.ceil(length / LEAF_STEP);
+  ctx.fillStyle = vis.hedge;
+  ctx.beginPath();
+  if (length > 3) ctx.rect(x + 1, Math.min(tip + dir * 3, base), w - 2, length - 3);
+  for (let i = 0; i <= rows; i++) {
+    const y = tip + dir * (1.8 + i * LEAF_STEP);
+    const r = 2.5 + (i % 3) * 0.35;
+    dot(ctx, x + 1.6, y, r);
+    dot(ctx, x + w - 1.6, y + dir * 1.6, r);
+  }
+  dot(ctx, x + w * 0.35, tip + dir * 1.6, 2.9);
+  dot(ctx, x + w * 0.66, tip + dir * 1.4, 3.1);
+  ctx.fill();
+
+  ctx.fillStyle = vis.leaf;
+  ctx.beginPath();
+  for (let i = 0; i < rows; i++) {
+    const y = tip + dir * (3.4 + i * LEAF_STEP);
+    dot(ctx, x + 3 + ((i * 5) % 7), y, 1.25);
+    dot(ctx, x + w - 3.4 - ((i * 3) % 5), y + dir * 2, 0.95);
+  }
+  ctx.fill();
+
+  // blossoms mark the gap; swaying hedges bloom in another colour
+  const flowers: [number, number, number][] = [
+    [x + 2.2, tip + dir * 2.2, 1.15],
+    [x + w * 0.52, tip + dir * 0.9, 1.4],
+    [x + w - 2, tip + dir * 3, 1.05],
+    [x + w * 0.4, tip + dir * 9.5, 1],
+  ];
+  ctx.fillStyle = sways ? vis.blossomSway : vis.blossom;
+  ctx.beginPath();
+  for (const [fx, fy, r] of flowers)
+    for (let k = 0; k < 5; k++) dot(ctx, fx + Math.cos((k * TAU) / 5) * r, fy + Math.sin((k * TAU) / 5) * r, r * 0.72);
+  ctx.fill();
+  ctx.fillStyle = sways ? vis.blossom : vis.blossomSway;
+  ctx.beginPath();
+  for (const [fx, fy, r] of flowers) dot(ctx, fx, fy, r * 0.55);
+  ctx.fill();
+}
+
+/** One side of wings, hinged at the body: `beat` 1 = straight up, below 0 = pressed down. */
+function drawWings(ctx: CanvasRenderingContext2D, beat: number, fill: string, edge: string, spot: string | null) {
+  ctx.save();
+  ctx.scale(1, beat);
+  ctx.fillStyle = fill;
+  ctx.strokeStyle = edge;
+  ctx.lineWidth = 0.7;
+  ctx.beginPath();
+  ctx.moveTo(-0.6, 0);
+  ctx.bezierCurveTo(-3.4, -1.4, -7.4, -2.2, -6.6, -4.4);
+  ctx.bezierCurveTo(-5.8, -6.2, -2.4, -4.6, -0.2, -0.4);
+  ctx.closePath();
+  ctx.fill();
+  ctx.stroke();
+  ctx.beginPath();
+  ctx.moveTo(0.2, 0);
+  ctx.bezierCurveTo(-3.6, -4, -4.4, -8.6, -1.6, -9);
+  ctx.bezierCurveTo(1.6, -9.4, 4.6, -5.6, 1.6, -0.2);
+  ctx.closePath();
+  ctx.fill();
+  ctx.stroke();
+  if (spot) {
+    ctx.fillStyle = spot;
+    ctx.beginPath();
+    dot(ctx, -0.8, -6.4, 1.15);
+    dot(ctx, 1.4, -5.2, 0.75);
+    dot(ctx, -4.6, -3.7, 0.8);
+    ctx.fill();
+  }
+  ctx.restore();
+}
 
 interface Particle {
   x: number;
@@ -186,7 +277,7 @@ function drawStar(ctx: CanvasRenderingContext2D, cx: number, cy: number, r: numb
   ctx.restore();
 }
 
-/** Flappy-Bird-style widescreen arcade flyer with 4 themes, progressive stages & oscillating gates. */
+/** A butterfly flutters through blooming hedges: 4 times of day, rising stages, hedges that sway. */
 export function FlappyWing({ player }: { player: string }) {
   const [started, setStarted] = useState(false);
   const gameRef = useRef<FlappyGame>(newFlappyGame());
@@ -218,6 +309,7 @@ export function FlappyWing({ player }: { player: string }) {
   });
 
   const paused = useRound(started, hud.over);
+  useLiveScore(started ? 'flappy' : null, hud.score);
   useEffect(() => {
     const el = wrapRef.current;
     const font = el ? getComputedStyle(el).fontFamily || 'system-ui, sans-serif' : 'system-ui, sans-serif';
@@ -269,7 +361,7 @@ export function FlappyWing({ player }: { player: string }) {
           y: res.game.y + 1.5,
           vx: -14 - Math.random() * 14,
           vy: 6 + (Math.random() - 0.5) * 14,
-          color: vis.birdWing,
+          color: vis.wingSpot,
           r: 1.0 + Math.random() * 0.8,
           age: 0,
           dur: 0.28 + Math.random() * 0.14,
@@ -333,7 +425,7 @@ export function FlappyWing({ player }: { player: string }) {
               y: ev.y,
               vx: Math.cos(a) * sp,
               vy: Math.sin(a) * sp - 8,
-              color: i % 2 === 0 ? vis.birdBody : vis.birdWing,
+              color: i % 2 === 0 ? vis.wing : vis.wingSpot,
               r: 1.4,
               age: 0,
               dur: 0.45,
@@ -384,15 +476,12 @@ export function FlappyWing({ player }: { player: string }) {
     ctx.fillStyle = vis.sunOrMoon;
     ctx.globalAlpha = vis.isNeon ? 0.6 : 0.88;
     ctx.beginPath();
-    ctx.arc(128, 22, vis.isNeon ? 12 : 9, 0, Math.PI * 2);
-    ctx.fill();
     if (vis.isNight && !vis.isNeon) {
-      // Crescent cutout
-      ctx.fillStyle = vis.skyTop;
-      ctx.beginPath();
-      ctx.arc(131.5, 20, 7.6, 0, Math.PI * 2);
-      ctx.fill();
-    }
+      // crescent: the long way round, and back along a second circle
+      ctx.arc(128, 22, 9, 0.476, 4.769);
+      ctx.arc(131.5, 20, 7.6, 4.308, 0.937, true);
+    } else ctx.arc(128, 22, vis.isNeon ? 12 : 9, 0, TAU);
+    ctx.fill();
     ctx.restore();
 
     // Stars at night / neon
@@ -415,9 +504,9 @@ export function FlappyWing({ player }: { player: string }) {
       const cx = ((((i * 42 - g.scroll * 0.12) % (FLAPPY_W + 30)) + (FLAPPY_W + 30)) % (FLAPPY_W + 30)) - 15;
       const cy = 14 + (i % 3) * 12;
       ctx.beginPath();
-      ctx.arc(cx, cy, 5.2, 0, Math.PI * 2);
-      ctx.arc(cx + 4.8, cy - 1, 4.4, 0, Math.PI * 2);
-      ctx.arc(cx - 4.4, cy + 0.6, 3.8, 0, Math.PI * 2);
+      dot(ctx, cx, cy, 5.2);
+      dot(ctx, cx + 4.8, cy - 1, 4.4);
+      dot(ctx, cx - 4.4, cy + 0.6, 3.8);
       ctx.fill();
     }
 
@@ -444,61 +533,11 @@ export function FlappyWing({ player }: { player: string }) {
     ctx.closePath();
     ctx.fill();
 
-    // Neon synthwave grid lines on sky horizon
-    if (vis.isNeon) {
-      ctx.strokeStyle = 'rgba(236, 72, 153, 0.22)';
-      ctx.lineWidth = 0.4;
-      for (let y = 62; y < GROUND_Y; y += 6) {
-        ctx.beginPath();
-        ctx.moveTo(0, y);
-        ctx.lineTo(FLAPPY_W, y);
-        ctx.stroke();
-      }
-    }
-
-    // Pipes
-    const drawPipeColumn = (x: number, y: number, w: number, h: number, capAtBottom: boolean) => {
-      if (h <= 0) return;
-      const grad = ctx.createLinearGradient(x, 0, x + w, 0);
-      grad.addColorStop(0, vis.pipeDark);
-      grad.addColorStop(0.28, vis.pipeLight);
-      grad.addColorStop(0.55, vis.pipeBody);
-      grad.addColorStop(1, vis.pipeDark);
-
-      ctx.fillStyle = grad;
-      ctx.fillRect(x, y, w, h);
-      ctx.strokeStyle = vis.pipeRim;
-      ctx.lineWidth = 0.6;
-      ctx.strokeRect(x, y, w, h);
-
-      // Lip cap
-      const capH = Math.min(4.8, h);
-      const capY = capAtBottom ? y + h - capH : y;
-      ctx.fillStyle = grad;
-      ctx.beginPath();
-      ctx.roundRect(x - 1.2, capY, w + 2.4, capH, 1.2);
-      ctx.fill();
-      ctx.strokeStyle = vis.pipeRim;
-      ctx.lineWidth = 0.65;
-      ctx.stroke();
-    };
-
+    // Hedges
     for (const p of g.pipes) {
-      const topH = Math.max(0, p.gapY - p.gapH / 2);
-      const botY = p.gapY + p.gapH / 2;
-      const botH = Math.max(0, GROUND_Y - botY);
-      drawPipeColumn(p.x, 0, PIPE_W, topH, true);
-      drawPipeColumn(p.x, botY, PIPE_W, botH, false);
-
-      // Visual indicator for oscillating Stage 3+ gates
-      if (p.oscAmp > 0) {
-        ctx.fillStyle = 'rgba(255,255,255,0.72)';
-        ctx.font = `800 3.2px ${font}`;
-        ctx.textAlign = 'center';
-        ctx.textBaseline = 'middle';
-        if (topH > 7) ctx.fillText('↕', p.x + PIPE_W / 2, topH - 2.4);
-        if (botH > 7) ctx.fillText('↕', p.x + PIPE_W / 2, botY + 2.4);
-      }
+      const sways = p.oscAmp > 0;
+      drawHedge(ctx, vis, p.x, PIPE_W, p.gapY - p.gapH / 2, -1, -3, sways);
+      drawHedge(ctx, vis, p.x, PIPE_W, p.gapY + p.gapH / 2, 1, GROUND_Y + 2, sways);
 
       // Collectible golden star in the gap
       if (p.hasStar && !p.starCollected) {
@@ -507,24 +546,32 @@ export function FlappyWing({ player }: { player: string }) {
       }
     }
 
-    // Scrolling ground strip
-    ctx.fillStyle = vis.groundDirt;
+    // Meadow with blades of grass and a few flowers
+    ctx.fillStyle = vis.meadow;
     ctx.fillRect(0, GROUND_Y, FLAPPY_W, FLAPPY_H - GROUND_Y);
-
-    ctx.fillStyle = vis.groundTop;
-    ctx.fillRect(0, GROUND_Y, FLAPPY_W, 3.2);
-
-    const stripeOff = g.scroll % 10;
-    ctx.fillStyle = vis.groundStripe;
-    for (let x = -10; x < FLAPPY_W + 10; x += 10) {
-      ctx.beginPath();
-      ctx.moveTo(x - stripeOff, GROUND_Y);
-      ctx.lineTo(x - stripeOff + 5, GROUND_Y);
-      ctx.lineTo(x - stripeOff + 3, GROUND_Y + 3.2);
-      ctx.lineTo(x - stripeOff - 2, GROUND_Y + 3.2);
-      ctx.closePath();
-      ctx.fill();
+    const blades = g.scroll % 24;
+    ctx.beginPath();
+    for (let i = -8; i < FLAPPY_W / 3 + 8; i++) {
+      const x = i * 3 - blades;
+      const tall = 1.6 + (((i % 8) + 8) % 8 === 3 ? 2 : ((i * i) % 3) * 0.55);
+      ctx.moveTo(x, GROUND_Y + 0.6);
+      ctx.quadraticCurveTo(x + 0.9, GROUND_Y - tall * 0.4, x + 1.9, GROUND_Y - tall);
+      ctx.quadraticCurveTo(x + 2.2, GROUND_Y - tall * 0.3, x + 3, GROUND_Y + 0.6);
     }
+    ctx.fill();
+    ctx.fillStyle = vis.grass;
+    ctx.beginPath();
+    for (let i = -1; i < 8; i++) {
+      const x = i * 24 - blades;
+      dot(ctx, x + 5, GROUND_Y + 4.4, 0.7);
+      dot(ctx, x + 13, GROUND_Y + 7, 0.9);
+      dot(ctx, x + 20, GROUND_Y + 3.6, 0.6);
+    }
+    ctx.fill();
+    ctx.fillStyle = vis.blossom;
+    ctx.beginPath();
+    for (let i = -1; i < 8; i++) dot(ctx, i * 24 - blades + 10.8, GROUND_Y - 2.4, 0.95);
+    ctx.fill();
 
     // Particles
     for (const pt of fx.particles) {
@@ -538,58 +585,36 @@ export function FlappyWing({ player }: { player: string }) {
       ctx.restore();
     }
 
-    // Bird with smooth pitch tilt & flapping wing
+    // The butterfly: far wings, body, near wings – both pairs beat with the flap
     ctx.save();
     ctx.translate(BIRD_X, g.y);
-    const tilt = g.launched ? Math.max(-0.5, Math.min(0.9, g.vy * 0.011)) : Math.sin(g.time * 4.2) * 0.08;
+    const tilt = g.launched ? Math.max(-0.42, Math.min(0.7, g.vy * 0.009)) : Math.sin(g.time * 4.2) * 0.08;
     ctx.rotate(tilt);
-
-    // Body
-    ctx.fillStyle = vis.birdBody;
-    ctx.strokeStyle = vis.birdStroke;
-    ctx.lineWidth = 0.65;
+    ctx.scale(1.3, 1.3);
+    const beat = 0.32 + 0.68 * Math.cos(g.wingPhase);
+    ctx.save();
+    ctx.translate(0.9, -0.2);
+    drawWings(ctx, 0.35 + beat * 0.6, vis.wingFar, vis.wingEdge, null);
+    ctx.restore();
+    ctx.strokeStyle = vis.wingEdge;
+    ctx.lineCap = 'round';
+    ctx.lineWidth = 0.45;
     ctx.beginPath();
-    ctx.ellipse(0, 0, BIRD_R * 1.12, BIRD_R * 0.94, 0, 0, Math.PI * 2);
-    ctx.fill();
+    ctx.moveTo(BIRD_R * 0.8, -0.8);
+    ctx.quadraticCurveTo(BIRD_R * 1.2, -3.2, BIRD_R * 1.75, -3);
+    ctx.moveTo(BIRD_R * 0.8, -0.8);
+    ctx.quadraticCurveTo(BIRD_R * 1.4, -2, BIRD_R * 1.95, -1.5);
     ctx.stroke();
-
-    // Belly highlight
-    ctx.fillStyle = vis.birdBelly;
+    ctx.fillStyle = vis.wingEdge;
     ctx.beginPath();
-    ctx.ellipse(0.6, 1.3, BIRD_R * 0.68, BIRD_R * 0.42, 0, 0, Math.PI * 2);
+    ctx.ellipse(-0.5, 0.1, BIRD_R * 0.98, 1.05, 0, 0, TAU);
+    dot(ctx, BIRD_R * 0.78, -0.2, 1.3);
     ctx.fill();
-
-    // Beak
-    ctx.fillStyle = vis.birdBeak;
+    ctx.fillStyle = vis.wingSpot;
     ctx.beginPath();
-    ctx.moveTo(BIRD_R * 0.9, -0.7);
-    ctx.lineTo(BIRD_R * 1.62, 0.35);
-    ctx.lineTo(BIRD_R * 0.85, 1.5);
-    ctx.closePath();
+    ctx.arc(BIRD_R * 0.92, -0.4, 0.42, 0, TAU);
     ctx.fill();
-    ctx.stroke();
-
-    // Eye
-    ctx.fillStyle = '#ffffff';
-    ctx.beginPath();
-    ctx.arc(1.7, -1.25, 1.45, 0, Math.PI * 2);
-    ctx.fill();
-    ctx.stroke();
-    ctx.fillStyle = '#0f172a';
-    ctx.beginPath();
-    ctx.arc(2.15, -1.25, 0.68, 0, Math.PI * 2);
-    ctx.fill();
-
-    // Animated wing
-    const wingY = Math.sin(g.wingPhase) * 1.4;
-    ctx.fillStyle = vis.birdWing;
-    ctx.strokeStyle = vis.birdStroke;
-    ctx.lineWidth = 0.55;
-    ctx.beginPath();
-    ctx.ellipse(-1.4, 0.4 + wingY * 0.5, 2.35, 1.45, wingY * 0.25, 0, Math.PI * 2);
-    ctx.fill();
-    ctx.stroke();
-
+    drawWings(ctx, beat, vis.wing, vis.wingEdge, vis.wingSpot);
     ctx.restore();
 
     // Big crisp live score watermark at top center while playing
@@ -806,7 +831,7 @@ export function FlappyWing({ player }: { player: string }) {
               ...(best !== undefined ? [{ label: t('games.stats.best'), value: String(best) }] : []),
             ]}
             record={hud.record}
-            onAgain={() => restart(true)}
+            onAgain={() => restart(false)}
           />
         )}
       </div>

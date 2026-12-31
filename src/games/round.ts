@@ -1,20 +1,47 @@
 import { createContext, useContext, useLayoutEffect, useState } from 'react';
+import { t } from '../i18n';
+import type { Scope } from './leaderboard';
 
 export type Phase = 'setup' | 'playing' | 'result';
-export const RoundContext = createContext<{
+export type Side = 'left' | 'right';
+export interface Round {
   paused: boolean;
   phase: Phase;
   setPhase: (phase: Phase) => void;
   pause: () => void;
   leave: () => void;
-} | null>(null);
+  /** who plays, and which records the rail compares with */
+  player: string;
+  scope: Scope;
+  /** true once after "play" or "again": the setup page then starts the round by itself */
+  takeAuto: () => boolean;
+  /** plays again – as the next person if one is given */
+  again: (restart: () => void, player?: string) => void;
+  /** who sits next to the player, if there is somebody */
+  next?: { id: string; name: string };
+  rival: string;
+  setRival: (id: string) => void;
+  /** names on the left and right of a duel, and how often each of them has won since they sat down */
+  names: [string, string];
+  tally: [number, number];
+  countWin: (side: Side) => void;
+}
+export const RoundContext = createContext<Round | null>(null);
+
+/** The two names of a duel; without a round around it simply the sides. */
+export function useDuelNames(): [string, string] {
+  return useContext(RoundContext)?.names ?? [t('games.duel.left'), t('games.duel.right')];
+}
 
 export function useRound(started: boolean, finished: boolean) {
   const round = useContext(RoundContext);
   const setPhase = round?.setPhase;
+  const takeAuto = round?.takeAuto;
   useLayoutEffect(() => {
+    // the wish to start at once is used up as soon as something runs
+    if (started) takeAuto?.();
     setPhase?.(!started ? 'setup' : finished ? 'result' : 'playing');
-  }, [started, finished, setPhase]);
+  }, [started, finished, setPhase, takeAuto]);
   return round?.paused ?? false;
 }
 

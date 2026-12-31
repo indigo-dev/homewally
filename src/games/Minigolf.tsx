@@ -1,4 +1,5 @@
-import { useRound } from './round';
+import { useDuelNames, useRound, type Side } from './round';
+import { useLiveScore } from './live';
 import { RoundButton } from './RoundButton';
 import { AimControls } from './AimControls';
 import { useEffect, useRef, useState, type PointerEvent as RPointerEvent } from 'react';
@@ -101,11 +102,12 @@ const MINIGOLF_VISUALS: Record<MinigolfTheme, MinigolfVisual> = {
 /** Modern Mini Golf course (3 / 6 / 9 holes) with slingshot putting, sand traps, water hazards, and moving gates. */
 export function Minigolf({ player, initialBoard }: { player: string; initialBoard?: string }) {
   const [started, setStarted] = useState(false);
-  const [mode, setMode] = useState<Mode>('solo');
+  const [mode, setMode] = useState<Mode>(initialBoard === 'duo' ? 'duo' : 'solo');
   const [courseLength, setCourseLength] = useState<MinigolfLength>(initialBoard === 'minigolf:9' ? 9 : initialBoard === 'minigolf' ? 6 : 3);
   const [over, setOver] = useState<{
     won: boolean;
-    title: string;
+    title?: string;
+    duel?: Side | 'draw';
     text: string;
     record: boolean;
     stats?: ResultStat[];
@@ -137,6 +139,8 @@ export function Minigolf({ player, initialBoard }: { player: string; initialBoar
   const best = records[recordKey]?.[player];
 
   const paused = useRound(started, !!over);
+  const names = useDuelNames();
+  useLiveScore(started && mode === 'solo' ? recordKey : null, hud.totals[0]);
   useEffect(() => {
     const c = canvasRef.current;
     const css = c ? getComputedStyle(c) : null;
@@ -583,7 +587,7 @@ export function Minigolf({ player, initialBoard }: { player: string; initialBoar
             const [s0, s1] = res.match.totals;
             setOver({
               won: true,
-              title: s0 === s1 ? t('games.pool.draw') : s0 < s1 ? t('games.paddle.leftWins') : t('games.paddle.rightWins'),
+              duel: s0 === s1 ? 'draw' : s0 < s1 ? 'left' : 'right',
               text: t('games.minigolf.courseDone', { n: courseLength }),
               record: false,
               stats: [
@@ -726,7 +730,7 @@ export function Minigolf({ player, initialBoard }: { player: string; initialBoar
           ) : (
             <>
               <span className={`game-turn ${hud.turn === 0 ? 'left' : 'right'}`}>
-                {hud.turn === 0 ? t('games.rockets.turnLeft') : t('games.rockets.turnRight')}
+                {hud.turn === 0 ? t('games.duel.turn', { name: names[0] }) : t('games.duel.turn', { name: names[1] })}
               </span>
               <span className="game-stat">
                 {hud.totals[0]} : {hud.totals[1]}
@@ -813,6 +817,8 @@ export function Minigolf({ player, initialBoard }: { player: string; initialBoar
           <Result
             won={over.won}
             title={over.title}
+            duel={over.duel}
+            interim={!!over.onNext}
             text={over.text}
             stats={over.stats}
             record={over.record}

@@ -1,4 +1,5 @@
 import { useRound } from './round';
+import { useLiveScore } from './live';
 import { RoundButton } from './RoundButton';
 import { useEffect, useRef, useState, type PointerEvent as RPointerEvent } from 'react';
 import { t } from '../i18n';
@@ -437,6 +438,7 @@ export function BrickBreaker({ player }: { player: string }) {
 
   // Main 60fps simulation loop
   const paused = useRound(started, hud.over || !!stageClear);
+  useLiveScore(started ? 'bricks' : null, hud.score);
   useEffect(() => {
     if (paused) {
       dragRef.current = null;
@@ -690,6 +692,7 @@ export function BrickBreaker({ player }: { player: string }) {
         {stageClear && !hud.over && started && (
           <Result
             won
+            interim
             title={t('games.levelCleared', { n: stageClear.level })}
             text={t('games.gems.score', { n: stageClear.score })}
             stats={[

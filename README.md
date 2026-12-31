@@ -112,7 +112,7 @@ Developers can [simulate a read-only Firebase inventory check](docs/BACKENDS.md#
 - **Photos & screensaver:** an album on the device and a slideshow with clock faces (also a word clock) and today's
   events. After a set idle time – or with a tap on the clock – it runs as the screensaver.
 - **Games corner (optional):** 12 family games (Minefield, Tile Pairs, Gems, Paddle, Brick Breaker, Rocket Duel,
-  Billiards, Mini Golf, Pinball, Sky Hopper, Flappy Wing, Little Things) with player selection, progressive stages/difficulties, selectable game themes, a global & per-game
+  Billiards, Mini Golf, Pinball, Sky Hopper, Flutter Flight, Little Things) with player selection, progressive stages/difficulties, selectable game themes, a global & per-game
   highscore board, and local daily time limit and opening hours (via its ⚙ settings).
 - **Sounds & event reminders:** soft, locally synthesized Web Audio chimes for actions, games and reminders, with
   in-app volume control and quiet hours (Settings → Sounds & reminders). Upcoming timed events (subscribed and local)

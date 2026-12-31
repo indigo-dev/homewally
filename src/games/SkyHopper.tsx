@@ -1,4 +1,5 @@
 import { useRound } from './round';
+import { useLiveScore } from './live';
 import { RoundButton } from './RoundButton';
 import { useCallback, useEffect, useRef, useState, type PointerEvent as RPointerEvent } from 'react';
 import { t } from '../i18n';
@@ -208,6 +209,7 @@ export function SkyHopper({ player }: { player: string }) {
   });
 
   const paused = useRound(started, hud.over);
+  useLiveScore(started ? 'hopper' : null, hud.score);
   useEffect(() => {
     const el = wrapRef.current;
     const font = el ? getComputedStyle(el).fontFamily || 'system-ui, sans-serif' : 'system-ui, sans-serif';
@@ -891,7 +893,7 @@ export function SkyHopper({ player }: { player: string }) {
                 ...(best !== undefined ? [{ label: t('games.stats.best'), value: String(best) }] : []),
               ]}
               record={hud.record}
-              onAgain={() => restart(true)}
+              onAgain={() => restart(false)}
             />
           )}
         </div>

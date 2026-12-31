@@ -1,4 +1,5 @@
 import { useRound, useGameClock } from './round';
+import { useLiveScore } from './live';
 import { RoundButton } from './RoundButton';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { OptionGroup } from '../components/OptionGroup';
@@ -51,6 +52,8 @@ export function TilePairs({ player, initialBoard }: { player: string; initialBoa
   const best = records[level.recordKey]?.[player];
 
   const paused = useRound(startedGame, !!end);
+  const seconds = Math.max(0, Math.floor(((end ? started + end.seconds * 1000 : now) - started) / 1000));
+  useLiveScore(startedGame ? level.recordKey : null, seconds);
   const [zoom, setZoom] = useState(false);
   const { now: nowMs } = useGameClock(paused);
   useEffect(() => {
@@ -205,7 +208,7 @@ export function TilePairs({ player, initialBoard }: { player: string; initialBoa
           </button>
           <span className="game-spacer" />
           <span className="game-stat">{t('games.tiles.left', { n: tiles.size })}</span>
-          <span className="game-stat">⏱ {clockTime(Math.floor(((end ? started + end.seconds * 1000 : now) - started) / 1000))}</span>
+          <span className="game-stat">⏱ {clockTime(seconds)}</span>
           {best !== undefined && <span className="game-stat muted">{t('games.bestTime', { time: clockTime(best) })}</span>}
           <button className={zoom ? 'btn primary' : 'btn'} aria-pressed={zoom} onClick={() => setZoom(!zoom)}>
             {t(zoom ? 'games.fit' : 'games.zoom')}

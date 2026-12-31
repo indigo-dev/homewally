@@ -1,4 +1,5 @@
 import { useRound } from './round';
+import { useLiveScore } from './live';
 import { RoundButton } from './RoundButton';
 import { useCallback, useEffect, useRef, useState, type PointerEvent as RPointerEvent } from 'react';
 import { t } from '../i18n';
@@ -199,6 +200,7 @@ export function Pinball({ player }: { player: string }) {
   const best = records.pinball?.[player];
 
   const paused = useRound(started, hud.over);
+  useLiveScore(started ? 'pinball' : null, hud.score);
   useEffect(() => {
     const el = canvasRef.current;
     return () => releaseCanvas(el);

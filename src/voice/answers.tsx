@@ -19,7 +19,7 @@ import { isAnyModuleEnabled } from '../modules/registry';
 import { schoolFreeReason, useLocalEvents } from '../lib/localEvents';
 import { schoolHours, subjectMap } from '../lib/school';
 import { useGamesSettings, useRecords } from '../games/store';
-import { buildLeaderboard, formatRecordValue, spokenRecordValue } from '../games/leaderboard';
+import { currentLeaderboard, formatRecordValue, spokenRecordValue } from '../games/leaderboard';
 import {
   departuresStore,
   evaluateWalkStatus,
@@ -324,7 +324,7 @@ export function HighscoresAnswer({ speak }: { speak: (t: string) => void }) {
   const { members } = useStore();
   const games = useGamesSettings();
   const records = useRecords();
-  const lb = useMemo(() => buildLeaderboard(records, members), [records, members]);
+  const lb = useMemo(() => currentLeaderboard(records, members), [records, members]);
 
   const [text] = useState(() => {
     if (!games.enabled) return t('voice.gamesOff');
@@ -341,7 +341,7 @@ export function HighscoresAnswer({ speak }: { speak: (t: string) => void }) {
         value: spokenRecordValue(b.spec.format, b.leader.value),
       }),
     );
-    return [lead, ...details].join(' ');
+    return [lb.month ? t('voice.highscoresMonth', { month: lb.month }) : '', lead, ...details].filter(Boolean).join(' ');
   });
   useSpeakOnce(text, speak);
 

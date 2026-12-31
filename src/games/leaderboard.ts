@@ -1,5 +1,6 @@
 import type { Member } from '../types';
-import { clockTime, GUEST, type GameId, type Records } from './store';
+import { clockTime, GUEST, monthRecords, type GameId, type Records } from './store';
+import type { Goal, Values } from './logic/rail';
 import { locale, t } from '../i18n';
 
 export type RecordFormat = 'time' | 'points' | 'wins' | 'strokes';
@@ -64,7 +65,7 @@ export const GAME_BOARDS: readonly BoardSpec[] = [
   {
     key: 'flappy',
     gameId: 'flappy',
-    icon: '🐦',
+    icon: '🦋',
     lowerIsBetter: false,
     format: 'points',
     label: () => t('games.flappy.name'),
@@ -320,6 +321,42 @@ export function buildLeaderboard(records: Records, members: Member[]): FamilyLea
   const champions = topCrowns > 0 ? ranking.filter((r) => r.crowns === topCrowns) : [];
 
   return { boards, ranking, champions };
+}
+
+/* ---------------- the rank rail (start page and running round) */
+
+export type Scope = 'month' | 'ever';
+export const scopedRecords = (records: Records, scope: Scope, month?: string): Records =>
+  scope === 'month' ? monthRecords(records, month) : records;
+
+/** Who is ahead right now: this month, or for ever as long as nobody has played this month (widget, voice). */
+export function currentLeaderboard(records: Records, members: Member[]): FamilyLeaderboard & { month: string | null } {
+  const monthly = buildLeaderboard(monthRecords(records), members);
+  return monthly.boards.length
+    ? { ...monthly, month: new Date().toLocaleDateString(locale(), { month: 'long' }) }
+    : { ...buildLeaderboard(records, members), month: null };
+}
+
+/** The board a game is compared on: one the player has a result on, else the one most people have played. */
+export function railBoard(gameId: GameId, records: Records, player: string): BoardSpec {
+  const boards = GAME_BOARDS.filter((b) => b.gameId === gameId);
+  const weight = (b: BoardSpec) => Object.keys(records[b.key] ?? {}).length + (records[b.key]?.[player] !== undefined ? 100 : 0);
+  return boards.reduce((best, b) => (weight(b) > weight(best) ? b : best));
+}
+
+/** Results of the given people on one board. */
+export function boardValues(records: Records, key: string, ids: string[]): Values {
+  return Object.fromEntries(ids.map((id) => [id, records[key]?.[id]]));
+}
+
+/** "Leicht", "3 Bahnen" – empty when a game has only one board. */
+export const boardVariant = (spec: BoardSpec) => spec.label().split(' · ')[1] ?? '';
+
+export function goalText(goal: Goal, format: RecordFormat, nameOf: (id: string) => string): string {
+  if (goal.kind === 'first' || goal.kind === 'alone') return t(`games.rail.${goal.kind}`);
+  const name = nameOf(goal.next);
+  if (goal.kind === 'chase') return t(`games.rail.gap.${format}`, { n: goal.gap, count: goal.gap.toLocaleString(locale()), name });
+  return t(`games.rail.${goal.kind}`, { name });
 }
 
 function assignRanks<T extends { rank: number }>(sorted: T[], score: (item: T) => number) {

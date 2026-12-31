@@ -41,41 +41,6 @@
     margin-right: 4px;
   }
 
-  /* picker */
-  .games-grid {
-    display: grid;
-    grid-template-columns: repeat(auto-fill, minmax(min(100%, 220px), 1fr));
-    gap: 14px;
-    align-content: start;
-    padding: 2px;
-  }
-  @media (max-width: 520px) {
-    .games-grid {
-      grid-template-columns: repeat(2, minmax(0, 1fr));
-      gap: 10px;
-    }
-  }
-  .game-card {
-    display: flex;
-    flex-direction: column;
-    align-items: flex-start;
-    gap: 4px;
-    padding: 12px 12px 14px;
-    border-radius: var(--radius);
-    background: var(--surface-2);
-    border: 1px solid var(--line);
-    text-align: left;
-    color: var(--text);
-    transition:
-      transform 0.15s ease,
-      box-shadow 0.2s ease;
-  }
-  .game-card:active {
-    transform: scale(0.97);
-  }
-  .game-card:hover {
-    box-shadow: var(--shadow);
-  }
   .game-art {
     width: 100%;
     aspect-ratio: 3 / 2;
@@ -89,14 +54,6 @@
   .game-art svg {
     width: 88%;
     height: 88%;
-  }
-  .game-card-name {
-    font-size: 1.05rem;
-    font-weight: 800;
-  }
-  .game-card-note {
-    font-size: 0.82rem;
-    color: var(--muted);
   }
   /* previews */
   .a-open {
@@ -667,90 +624,157 @@
 
   /* Flappy Wing (Flatterflug) cover art & themes */
   .art-flappy .a-fl-sky {
-    fill: #38bdf8;
+    fill: #b9d5f5;
   }
   .art-flappy .a-fl-sun {
-    fill: #fde047;
+    fill: #fde9a8;
   }
   .art-flappy .a-fl-cloud {
-    fill: rgba(255, 255, 255, 0.78);
+    fill: rgba(255, 255, 255, 0.8);
   }
-  .art-flappy .a-fl-pipe {
-    fill: #22c55e;
-    stroke: #14532d;
-    stroke-width: 1;
+  .art-flappy .a-fl-hedge {
+    fill: #2f6f57;
   }
-  .art-flappy .a-fl-ground {
-    fill: #d6a468;
+  .art-flappy .a-fl-leaf {
+    fill: #4f9a78;
+  }
+  .art-flappy .a-fl-bloom {
+    fill: #f9a8d4;
+  }
+  .art-flappy .a-fl-meadow {
+    fill: #5f9f74;
   }
   .art-flappy .a-fl-star {
-    fill: #fde047;
-  }
-  .art-flappy .a-fl-bird {
-    fill: #f59e0b;
+    fill: #f6b73c;
   }
   .art-flappy .a-fl-wing {
-    fill: #fde68a;
+    fill: #fb7a5c;
+    stroke: #4a2545;
+    stroke-width: 1.6;
   }
-  .art-flappy .a-fl-beak {
-    fill: #ef4444;
+  .art-flappy .a-fl-wing.far {
+    fill: #c95468;
+  }
+  .art-flappy .a-fl-spot {
+    fill: #ffe1b8;
+  }
+  .art-flappy .a-fl-body {
+    fill: #4a2545;
+  }
+  .art-flappy .a-fl-feeler {
+    stroke: #4a2545;
+    stroke-width: 1.2;
   }
   .art-flappy[data-game-theme='sunset'] .a-fl-sky {
-    fill: #6d28d9;
+    fill: #a4649b;
   }
   .art-flappy[data-game-theme='sunset'] .a-fl-sun {
-    fill: #fb923c;
+    fill: #ffe0a3;
   }
-  .art-flappy[data-game-theme='sunset'] .a-fl-pipe {
-    fill: #e11d48;
-    stroke: #4c0519;
+  .art-flappy[data-game-theme='sunset'] .a-fl-cloud {
+    fill: rgba(254, 215, 190, 0.42);
   }
-  .art-flappy[data-game-theme='sunset'] .a-fl-ground {
-    fill: #f97316;
+  .art-flappy[data-game-theme='sunset'] .a-fl-hedge {
+    fill: #432258;
   }
-  .art-flappy[data-game-theme='sunset'] .a-fl-bird {
-    fill: #fbbf24;
+  .art-flappy[data-game-theme='sunset'] .a-fl-leaf {
+    fill: #69397d;
+  }
+  .art-flappy[data-game-theme='sunset'] .a-fl-bloom {
+    fill: #fdba8c;
+  }
+  .art-flappy[data-game-theme='sunset'] .a-fl-meadow {
+    fill: #5a2f63;
+  }
+  .art-flappy[data-game-theme='sunset'] .a-fl-wing {
+    fill: #fde08a;
+    stroke: #38163f;
+  }
+  .art-flappy[data-game-theme='sunset'] .a-fl-wing.far {
+    fill: #e59a5a;
+  }
+  .art-flappy[data-game-theme='sunset'] .a-fl-spot {
+    fill: #f4667a;
+  }
+  .art-flappy[data-game-theme='sunset'] .a-fl-body {
+    fill: #38163f;
+  }
+  .art-flappy[data-game-theme='sunset'] .a-fl-feeler {
+    stroke: #38163f;
   }
   .art-flappy[data-game-theme='night'] .a-fl-sky {
-    fill: #0f172a;
+    fill: #1b2650;
   }
   .art-flappy[data-game-theme='night'] .a-fl-sun {
-    fill: #f8fafc;
+    fill: #f1f5f9;
   }
   .art-flappy[data-game-theme='night'] .a-fl-cloud {
-    fill: rgba(148, 163, 184, 0.25);
+    fill: rgba(148, 163, 184, 0.22);
   }
-  .art-flappy[data-game-theme='night'] .a-fl-pipe {
-    fill: #0ea5e9;
-    stroke: #0c4a6e;
+  .art-flappy[data-game-theme='night'] .a-fl-hedge {
+    fill: #12433f;
   }
-  .art-flappy[data-game-theme='night'] .a-fl-ground {
-    fill: #334155;
+  .art-flappy[data-game-theme='night'] .a-fl-leaf {
+    fill: #1f6a61;
   }
-  .art-flappy[data-game-theme='night'] .a-fl-bird {
-    fill: #38bdf8;
+  .art-flappy[data-game-theme='night'] .a-fl-bloom {
+    fill: #c4b5fd;
+  }
+  .art-flappy[data-game-theme='night'] .a-fl-meadow {
+    fill: #163a3d;
   }
   .art-flappy[data-game-theme='night'] .a-fl-wing {
-    fill: #bae6fd;
+    fill: #dff3c8;
+    stroke: #35506b;
+  }
+  .art-flappy[data-game-theme='night'] .a-fl-wing.far {
+    fill: #94b8a4;
+  }
+  .art-flappy[data-game-theme='night'] .a-fl-spot {
+    fill: #7c8fd9;
+  }
+  .art-flappy[data-game-theme='night'] .a-fl-body {
+    fill: #35506b;
+  }
+  .art-flappy[data-game-theme='night'] .a-fl-feeler {
+    stroke: #35506b;
   }
   .art-flappy[data-game-theme='neon'] .a-fl-sky {
-    fill: #090418;
+    fill: #120726;
   }
   .art-flappy[data-game-theme='neon'] .a-fl-sun {
-    fill: #ec4899;
+    fill: #7c3aed;
   }
-  .art-flappy[data-game-theme='neon'] .a-fl-pipe {
-    fill: #06b6d4;
-    stroke: #ec4899;
+  .art-flappy[data-game-theme='neon'] .a-fl-cloud {
+    fill: rgba(34, 211, 238, 0.16);
   }
-  .art-flappy[data-game-theme='neon'] .a-fl-ground {
-    fill: #ec4899;
+  .art-flappy[data-game-theme='neon'] .a-fl-hedge {
+    fill: #2a1670;
   }
-  .art-flappy[data-game-theme='neon'] .a-fl-bird {
-    fill: #facc15;
+  .art-flappy[data-game-theme='neon'] .a-fl-leaf {
+    fill: #7c3aed;
   }
-  .art-flappy[data-game-theme='neon'] .a-fl-beak {
-    fill: #ec4899;
+  .art-flappy[data-game-theme='neon'] .a-fl-bloom {
+    fill: #22d3ee;
+  }
+  .art-flappy[data-game-theme='neon'] .a-fl-meadow {
+    fill: #170b3a;
+  }
+  .art-flappy[data-game-theme='neon'] .a-fl-wing {
+    fill: #22d3ee;
+    stroke: #e0f9ff;
+  }
+  .art-flappy[data-game-theme='neon'] .a-fl-wing.far {
+    fill: #db2777;
+  }
+  .art-flappy[data-game-theme='neon'] .a-fl-spot {
+    fill: #fdf4ff;
+  }
+  .art-flappy[data-game-theme='neon'] .a-fl-body {
+    fill: #e0f9ff;
+  }
+  .art-flappy[data-game-theme='neon'] .a-fl-feeler {
+    stroke: #e0f9ff;
   }
 
   /* Sky Hopper & Flappy Wing layout & controls */
@@ -990,6 +1014,574 @@
   }
   .art-minigolf[data-game-theme='night'] .a-golf-flag {
     fill: #f472b6;
+  }
+
+  /* ---------------------------------------------------------------- start page: reel, stage and rank rail */
+  .games-corner-scroll {
+    flex: 1;
+    min-height: 0;
+    overflow: hidden auto;
+    overscroll-behavior: contain;
+    display: flex;
+  }
+  .corner {
+    --item: 150px;
+    flex: 1;
+    min-width: 0;
+    display: grid;
+    grid-template: minmax(0, 1fr) auto / minmax(0, 1fr) clamp(230px, 26%, 310px);
+    gap: 12px 20px;
+  }
+  .corner-stage {
+    container-type: size;
+    min-height: 210px;
+    border-radius: var(--radius);
+    background: var(--surface-2);
+    display: grid;
+    grid-template: minmax(0, 1fr) auto / minmax(0, 11fr) minmax(0, 9fr);
+    gap: 18px 28px;
+    padding: clamp(14px, 2.4vw, 28px);
+  }
+  .corner-cover.game-art {
+    margin: 0;
+    height: 100%;
+    min-height: 0;
+    aspect-ratio: auto;
+    background: transparent;
+    animation: corner-in 0.28s cubic-bezier(0.2, 0.8, 0.2, 1);
+  }
+  .corner-cover.game-art svg {
+    width: 100%;
+    height: 100%;
+  }
+  .corner-info {
+    align-self: center;
+    min-width: 0;
+  }
+  .corner-info h2 {
+    margin: 0;
+    font-size: clamp(1.45rem, 5cqw, 2.2rem);
+    font-weight: 800;
+    line-height: 1.12;
+    overflow-wrap: anywhere;
+    hyphens: auto;
+  }
+  .corner-info p {
+    margin: 8px 0 0;
+  }
+  .corner-info .corner-goal {
+    margin-top: clamp(10px, 4cqh, 26px);
+    min-height: 2.7em;
+    font-size: clamp(1.05rem, 2.7cqw, 1.3rem);
+    font-weight: 700;
+    line-height: 1.35;
+    text-wrap: balance;
+  }
+  .corner-actions {
+    grid-column: 1 / -1;
+    display: flex;
+    flex-wrap: wrap;
+    gap: 10px;
+  }
+  .corner-actions .btn.game-start-btn {
+    width: auto;
+    min-height: 56px;
+    padding-inline: 34px;
+    font-size: 1.1rem;
+  }
+  .corner-actions .btn:not(.primary) {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    min-height: 56px;
+  }
+  .corner-reel-box {
+    position: relative;
+    height: 138px;
+    min-width: 0;
+  }
+  .corner-notch {
+    position: absolute;
+    inset: 0 auto 0 50%;
+    width: calc(var(--item) - 8px);
+    transform: translateX(-50%);
+    border-radius: var(--radius);
+    background: var(--surface-2);
+    box-shadow: inset 0 0 0 2px var(--accent);
+  }
+  .corner-reel {
+    position: relative;
+    height: 100%;
+    display: flex;
+    align-items: center;
+    overflow: auto hidden;
+    scroll-snap-type: x mandatory;
+    overscroll-behavior-x: contain;
+    scrollbar-width: none;
+    padding-inline: calc(50% - var(--item) / 2);
+  }
+  .corner-reel::-webkit-scrollbar {
+    display: none;
+  }
+  .corner-item {
+    --far: 1;
+    flex: none;
+    width: var(--item);
+    height: 100%;
+    padding: 6px 12px;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 8px;
+    border: 0;
+    background: none;
+    color: var(--text);
+    scroll-snap-align: center;
+    border-radius: var(--radius);
+  }
+  .corner-item:focus-visible {
+    outline-offset: -5px;
+  }
+  .corner-item .game-art {
+    margin: 0;
+    height: 70px;
+    aspect-ratio: auto;
+    background: transparent;
+    transform: scale(calc(1.12 - 0.26 * var(--far)));
+    opacity: calc(1 - 0.35 * var(--far));
+  }
+  .corner-item .game-art svg {
+    width: 100%;
+    height: 100%;
+  }
+  .corner-item-name {
+    max-width: 100%;
+    font-size: 0.86rem;
+    font-weight: 700;
+    line-height: 1.15;
+    text-align: center;
+  }
+  .corner-rail {
+    grid-area: 1 / 2 / -1 / 3;
+    min-width: 0;
+    min-height: 0;
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+  }
+  .corner-rail-head {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 2px 10px;
+    min-height: 54px;
+  }
+  .corner-rail-head > div:first-child {
+    display: grid;
+  }
+  .corner-rail-head h3 {
+    margin: 0;
+    font-size: 1.1rem;
+  }
+
+  /* one axis for both: upright on a wide screen, lying down where there is only a strip */
+  .rail-track {
+    --face: 44px;
+    position: relative;
+    flex: 1;
+    min-width: 0;
+    min-height: 0;
+    container-type: size;
+  }
+  .corner-rail .rail-track {
+    --face: 52px;
+    /* room for the bigger face at both ends */
+    margin: 4px 0 6px 4px;
+  }
+  .rail-line {
+    position: absolute;
+    left: calc(var(--face) / 2 - 3px);
+    top: calc(var(--face) / 2);
+    bottom: calc(var(--face) / 2);
+    width: 6px;
+    border-radius: 3px;
+    background: var(--line-strong);
+    overflow: hidden;
+  }
+  .rail-line i {
+    position: absolute;
+    inset: 0;
+    background: var(--accent);
+    transform-origin: 50% 100%;
+    transform: scaleY(var(--at));
+    transition: transform 0.45s cubic-bezier(0.3, 1.2, 0.5, 1);
+  }
+  .rail-run,
+  .rail-old {
+    --at: 0;
+    --n: 0;
+    position: absolute;
+    top: 0;
+    left: 0;
+    height: var(--face);
+    transform: translate(
+      calc(var(--n) * min(36px, (100cqw - var(--face)) / var(--many, 1))),
+      calc((1 - var(--at)) * (100cqh - var(--face)))
+    );
+  }
+  .rail-run {
+    display: flex;
+    align-items: center;
+    gap: 14px;
+    padding: 0;
+    border: 0;
+    background: none;
+    color: var(--text);
+    text-align: left;
+    white-space: nowrap;
+  }
+  .rail-run > .avatar,
+  .rail-guest {
+    flex: none;
+    transition: transform 0.3s cubic-bezier(0.3, 1.5, 0.5, 1);
+  }
+  .rail-run > .avatar {
+    border-radius: 50%;
+  }
+  .rail-guest {
+    display: grid;
+    place-items: center;
+    border-radius: 50%;
+    background: var(--surface-2);
+    box-shadow: inset 0 0 0 1px var(--line-strong);
+  }
+  .rail-run.me {
+    z-index: 2;
+  }
+  .rail-run.me > .avatar,
+  .rail-run.me > .rail-guest {
+    transform: scale(1.16);
+  }
+  .rail-label {
+    display: grid;
+    font-size: 0.84rem;
+    font-weight: 600;
+    line-height: 1.15;
+    transition: opacity 0.2s;
+  }
+  .rail-label b {
+    font-size: 1.02rem;
+    font-variant-numeric: tabular-nums;
+  }
+  .rail-label.gone {
+    opacity: 0;
+  }
+  .rail-track.ease .rail-run,
+  .round-rail .rail-run {
+    transition: transform 0.5s cubic-bezier(0.3, 1.25, 0.5, 1);
+  }
+  .rail-old {
+    width: var(--face);
+    border: 2.5px dashed var(--muted);
+    border-radius: 50%;
+  }
+  .rail-run.duck > .avatar {
+    animation: rail-duck 0.7s;
+  }
+  .rail-run.nudge > .avatar {
+    animation: rail-nudge 1.1s;
+  }
+
+  /* beside a running round */
+  .round-table {
+    flex: 1;
+    min-width: 0;
+    min-height: 0;
+    display: flex;
+    gap: 10px;
+  }
+  .round-table > .game {
+    min-width: 0;
+  }
+  .round-rail {
+    flex: none;
+    width: 112px;
+    display: flex;
+    padding: 6px 0 6px 4px;
+  }
+  .round-rail .rail-track {
+    --face: 40px;
+  }
+  .round-rail .rail-run {
+    gap: 9px;
+  }
+  .round-rail .rail-label b {
+    font-size: 0.86rem;
+  }
+  .rail-shout {
+    position: absolute;
+    z-index: 5;
+    right: calc(100% + 12px);
+    top: calc((1 - var(--at)) * (100cqh - var(--face)));
+    padding: 10px 18px;
+    border-radius: 999px;
+    background: var(--sheet, var(--surface));
+    color: var(--text);
+    box-shadow: var(--shadow);
+    font-weight: 700;
+    white-space: nowrap;
+    pointer-events: none;
+    animation: rail-shout 1.3s both;
+  }
+  .rail-shout.good {
+    background: var(--accent);
+    color: var(--accent-text);
+    font-size: 1.15rem;
+    font-weight: 800;
+  }
+  .game-tally {
+    font-weight: 700;
+    font-variant-numeric: tabular-nums;
+  }
+  .game-result-card .game-tally b {
+    font-size: 1.35rem;
+    color: var(--text);
+    margin-inline: 3px;
+  }
+  .game-result-card .game-result-goal {
+    color: var(--text);
+    font-weight: 700;
+  }
+  .games-hs-scope {
+    display: flex;
+    justify-content: flex-end;
+    margin-bottom: -16px;
+  }
+
+  @media (max-width: 760px), (orientation: portrait) {
+    .corner {
+      --item: 124px;
+      grid-template: minmax(290px, 1fr) auto auto / minmax(0, 1fr);
+      gap: 10px;
+    }
+    .corner-stage {
+      grid-template: minmax(80px, 1fr) auto auto / minmax(0, 1fr);
+      gap: 12px;
+      padding: 14px;
+    }
+    .corner-info {
+      text-align: center;
+    }
+    .corner-info p:not(.corner-goal) {
+      margin-top: 2px;
+      font-size: 0.9rem;
+    }
+    .corner-info .corner-goal {
+      margin-top: 8px;
+    }
+    .corner-actions {
+      justify-content: center;
+      flex-wrap: nowrap;
+      gap: 8px;
+    }
+    .corner-actions .btn {
+      flex: 0 1 auto;
+      min-width: 0;
+      padding-inline: 14px;
+    }
+    .corner-actions .btn.game-start-btn {
+      flex: 1 1 auto;
+      max-width: 260px;
+      padding-inline: 10px;
+    }
+    .corner-reel-box {
+      height: 112px;
+    }
+    .corner-item .game-art {
+      height: 54px;
+    }
+    .corner-rail {
+      grid-area: auto;
+      gap: 6px;
+    }
+    .corner-rail .rail-track {
+      --face: 40px;
+      flex: none;
+      height: 64px;
+      margin: 3px 6px;
+    }
+    .corner-rail .rail-run > .avatar,
+    .corner-rail .rail-guest {
+      zoom: 0.77;
+    }
+    .round-table {
+      flex-direction: column-reverse;
+      gap: 4px;
+    }
+    .round-rail {
+      width: auto;
+      height: 62px;
+      padding: 2px 4px;
+    }
+    .rail-track,
+    .round-rail .rail-track {
+      --face: 40px;
+    }
+    .rail-line {
+      left: calc(var(--face) / 2);
+      right: calc(var(--face) / 2);
+      top: calc(var(--face) / 2 - 3px);
+      bottom: auto;
+      width: auto;
+      height: 6px;
+    }
+    .rail-line i {
+      transform-origin: 0 50%;
+      transform: scaleX(var(--at));
+    }
+    .rail-run,
+    .rail-old {
+      transform: translate(calc(var(--at) * (100cqw - var(--face)) + var(--n) * 22px), 0);
+    }
+    .rail-run,
+    .round-rail .rail-run {
+      width: var(--face);
+      height: 100%;
+      flex-direction: column;
+      align-items: center;
+      gap: 4px;
+    }
+    .rail-old {
+      height: var(--face);
+    }
+    .rail-label > span,
+    .rail-label.none {
+      display: none;
+    }
+    .rail-label b,
+    .round-rail .rail-label b {
+      font-size: 0.78rem;
+    }
+    .corner-rail .rail-label b {
+      max-width: 72px;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+    .rail-shout {
+      right: auto;
+      left: 50%;
+      top: calc(100% + 8px);
+      translate: -50%;
+    }
+  }
+  @media (max-height: 480px) and (orientation: landscape) {
+    .corner {
+      --item: 104px;
+      grid-template-columns: minmax(0, 1fr) 190px;
+      gap: 6px 12px;
+    }
+    .corner-stage {
+      min-height: 120px;
+      padding: 8px 12px;
+      gap: 6px 14px;
+    }
+    .corner-info p:not(.corner-goal),
+    .corner-item-name,
+    .corner-rail-head > div:first-child,
+    .corner-rail .rail-label > span,
+    .corner-rail .rail-label.none {
+      display: none;
+    }
+    .corner-info .corner-goal {
+      margin-top: 4px;
+      min-height: 0;
+      font-size: 0.92rem;
+    }
+    .corner-actions .btn.game-start-btn,
+    .corner-actions .btn:not(.primary) {
+      min-height: 44px;
+    }
+    .corner-rail-head {
+      min-height: 0;
+    }
+    .corner-rail {
+      gap: 6px;
+    }
+    .corner-rail .rail-label b {
+      font-size: 0.86rem;
+    }
+    .corner-reel-box {
+      height: 62px;
+    }
+    .corner-item .game-art {
+      height: 42px;
+    }
+    .round-rail {
+      width: 92px;
+    }
+    .corner-rail .rail-track,
+    .round-rail .rail-track {
+      --face: 32px;
+    }
+    .corner-rail .rail-run > .avatar,
+    .corner-rail .rail-guest {
+      zoom: 0.62;
+    }
+    .round-rail .rail-run > .avatar,
+    .round-rail .rail-guest {
+      zoom: 0.8;
+    }
+  }
+  @keyframes corner-in {
+    from {
+      opacity: 0;
+      transform: scale(0.94);
+    }
+  }
+  @keyframes rail-duck {
+    30% {
+      transform: translateX(-20px) rotate(-22deg);
+    }
+    60% {
+      transform: translateX(8px) rotate(8deg);
+    }
+  }
+  @keyframes rail-nudge {
+    25%,
+    65% {
+      transform: translateY(-9px);
+    }
+    45% {
+      transform: translateY(0) scale(1.06, 0.94);
+    }
+  }
+  @keyframes rail-shout {
+    0% {
+      opacity: 0;
+      scale: 0.7;
+    }
+    15%,
+    75% {
+      opacity: 1;
+      scale: 1;
+    }
+    100% {
+      opacity: 0;
+    }
+  }
+  @media (prefers-reduced-motion: reduce) {
+    .corner-cover.game-art,
+    .rail-run > .avatar {
+      animation: none;
+    }
+    .rail-track .rail-run,
+    .round-rail .rail-run,
+    .rail-line i,
+    .rail-run > .avatar {
+      transition: none;
+    }
   }
 
   /* ---------------------------------------------------------------- unified games & highscores */
@@ -1319,14 +1911,6 @@
   .games-view .game-bar {
     gap: 6px;
   }
-  .games-view .game-card {
-    min-width: 0;
-    overflow-wrap: anywhere;
-  }
-  .game-card .game-art {
-    aspect-ratio: 2.3;
-    max-height: clamp(76px, 12vh, 116px);
-  }
   .games-hs-podium {
     display: grid;
     grid-template-columns: repeat(auto-fit, minmax(min(100%, 260px), 1fr));
@@ -1568,6 +2152,10 @@
     margin: 0;
     font-size: 0.86rem;
     line-height: 1.45;
+  }
+  .game-start-player {
+    display: grid;
+    gap: 14px;
   }
   .game-start-player .game-players {
     flex-direction: column;

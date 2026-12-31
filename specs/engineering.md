@@ -106,6 +106,8 @@ Jedes Feature mit Nutzereinstellungen oder gespeicherten Daten muss durchgängig
 
 - **Drei Feedback-Säulen:** Audio (`playSound()` respektiert Stummschaltung/Spiele-Ton/Ruhezeit), Haptik (`haptic()`), GPU-schonendes visuelles Feedback.
 - **Progression & Highscores:** Schneller Einstieg in Stufe/Level 1 (30–60 s), danach ansteigend; Stufen-Spiele mit 3 klaren Stufen (*Leicht / Mittel / Schwer*), Arcade-/Duell-Spiele mit fortlaufenden Levels; eigener Bestwert + Familien-Highscore direkt auf `<GameStart>`.
+- **Schiene & Reihum:** Jedes Spiel meldet seinen laufenden Stand mit `useLiveScore()`; die Schiene (`Rail.tsx`, Rechnung in `logic/rail.ts`) macht daraus Plätze und Überholmanöver. Bei Zeit und Schlägen sinkt das Gesicht. Nach der Runde führt `<Result>` direkt zur nächsten Person. Duelle nennen beide Namen (`useDuelNames()`).
+- **Monat & Immer:** `submitResult()`/`submitWin()` schreiben den bleibenden Rekord und denselben Wert unter `<brett>@JJJJ-MM` in `fc.games.records`. Nur der laufende Monat bleibt stehen. Bleibende Rekorde ändert der Monatswechsel nie.
 
 ---
 
