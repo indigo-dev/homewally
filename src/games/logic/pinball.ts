@@ -365,6 +365,11 @@ export function hasWaitingBall(g: PinballGame): boolean {
   return g.balls.some((b) => b.inLane && Math.abs(b.vy) < 4 && b.y > 125);
 }
 
+/** True while a ball rests in the chute or is still rolling back down to the spring. */
+export function hasLaneBall(g: PinballGame): boolean {
+  return g.balls.some((b) => b.inLane && b.vy > -4);
+}
+
 /** Fires the waiting ball up the shooter lane with strength 0..1 (quick tap uses brisk 0.88 default). */
 export function launchPlunger(g: PinballGame, strength = 0.88, rand = Math.random): { game: PinballGame; launched: boolean } {
   if (g.over) return { game: g, launched: false };

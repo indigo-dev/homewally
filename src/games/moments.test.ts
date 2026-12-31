@@ -6,7 +6,7 @@ import { SKY_STEPS, newHopperGame, skyAt, stepHopper, yOfHeight } from './logic/
 import { LEVELS, laySolvable, neighbours, open, openAround, unsolved, waveFrom, type Field } from './logic/mines';
 import { COURSES, millBlades, newGolfMatch, pullAt, pullPuttShot, stepMinigolf, type GolfMatch } from './logic/minigolf';
 import { newDuel, rallyHeat, step, type Duel } from './logic/paddle';
-import { buildMission, newPinballGame, pullPlunger, stepPinball } from './logic/pinball';
+import { buildMission, hasLaneBall, hasWaitingBall, launchPlunger, newPinballGame, pullPlunger, stepPinball } from './logic/pinball';
 import { BALL_R, CUE_SPOT, aimPath, rollSpot, type PoolBall } from './logic/pool';
 import { driftWind } from './logic/rockets';
 import { MISS_COST, newThingsGame, quickBonus, tapThing, visibleTargets } from './logic/things';
@@ -288,6 +288,14 @@ describe('pinball table', () => {
     expect(res.events.some((e) => e.kind === 'mission')).toBe(true);
     const again = stepPinball({ ...hit, mission: res.game.mission }, 0.02, { left: false, right: false }, seeded(5));
     expect(again.events.some((e) => e.kind === 'mission')).toBe(false);
+  });
+
+  it('keeps the chute for the spring while the ball rolls back, not while it shoots up', () => {
+    const g = newPinballGame();
+    const rolling = { ...g, balls: g.balls.map((b) => ({ ...b, y: 90, vy: 30 })) };
+    expect(hasWaitingBall(rolling)).toBe(false);
+    expect(hasLaneBall(rolling)).toBe(true);
+    expect(hasLaneBall(launchPlunger(g, 1).game)).toBe(false);
   });
 
   it('draws the spring only as far as it goes', () => {

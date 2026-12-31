@@ -21,6 +21,7 @@ import {
   PLUNGER_X,
   SPINNER_POS,
   TABLE_WALLS,
+  hasLaneBall,
   hasWaitingBall,
   launchPlunger,
   newPinballGame,
@@ -200,6 +201,8 @@ export function Pinball({ player }: { player: string }) {
     /** where the finger took hold of the plunger, and whether it has pulled at all */
     laneY: 0,
     lanePulled: false,
+    /** how far, 0..1; the spring takes it up as soon as the ball rests */
+    lanePull: 0,
   });
 
   const themes = useGamesThemes();
@@ -805,6 +808,7 @@ export function Pinball({ player }: { player: string }) {
       const right = inp.keyRight || inp.btnRight || inp.touchRightIds.size > 0;
       const charging = inp.keyLaunch || inp.btnLaunch;
 
+      if (inp.touchLaneId !== null && inp.lanePulled) gameRef.current = pullPlunger(gameRef.current, inp.lanePull);
       const prev = gameRef.current;
       const { game: next, events } = stepPinball(prev, dt, { left, right, charging });
       gameRef.current = next;
@@ -905,10 +909,12 @@ export function Pinball({ player }: { player: string }) {
     const tableX = (relX - ox) / Math.max(1, s);
     e.currentTarget.setPointerCapture(e.pointerId);
 
-    if (hasWaitingBall(gameRef.current) && tableX >= LANE_WALL_X - 18 && inputRef.current.touchLaneId === null) {
+    // also while the ball still rolls back: a finger on the chute never means the right flipper
+    if (hasLaneBall(gameRef.current) && tableX >= LANE_WALL_X - 18 && inputRef.current.touchLaneId === null) {
       inputRef.current.touchLaneId = e.pointerId;
       inputRef.current.laneY = e.clientY;
       inputRef.current.lanePulled = false;
+      inputRef.current.lanePull = 0;
       playSound('gameSelect');
       haptic('tap');
       return;
@@ -927,6 +933,7 @@ export function Pinball({ player }: { player: string }) {
     const pull = (e.clientY - inp.laneY) / Math.max(1, geometry().s) / PULL_WAY;
     if (pull > 0.06) inp.lanePulled = true;
     if (!inp.lanePulled) return;
+    inp.lanePull = pull;
     const before = gameRef.current.plungerCharge;
     gameRef.current = pullPlunger(gameRef.current, pull);
     if (Math.floor(before * 5) < Math.floor(gameRef.current.plungerCharge * 5)) {
