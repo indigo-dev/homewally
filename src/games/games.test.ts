@@ -871,7 +871,8 @@ describe('little things (Kleine Dinge)', () => {
       const spec = thingsStageSpec(s);
       expect(insideSilhouette(spec.silhouette, 0, 0)).toBe(true);
       const g = newThingsGame(s, seeded(100 + s));
-      expect(g.items.length).toBeGreaterThanOrEqual(18);
+      expect(g.items.length).toBeGreaterThanOrEqual(16);
+      expect(Math.min(...g.items.map((it) => it.r))).toBeGreaterThan(3);
       expect(g.stageGoal).toBeGreaterThanOrEqual(3);
 
       // Every requested target kind has at least `total` instances in the collage
@@ -880,12 +881,12 @@ describe('little things (Kleine Dinge)', () => {
         expect(count).toBeGreaterThanOrEqual(tg.total);
       }
 
-      // No two items overlap noticeably
+      // Clear space between any two items
       for (let i = 0; i < g.items.length; i++) {
         for (let j = i + 1; j < g.items.length; j++) {
           const a = g.items[i];
           const b = g.items[j];
-          expect(Math.hypot(a.x - b.x, a.y - b.y)).toBeGreaterThanOrEqual(a.r + b.r);
+          expect(Math.hypot(a.x - b.x, a.y - b.y)).toBeGreaterThanOrEqual(a.r + b.r + 1);
         }
       }
     }

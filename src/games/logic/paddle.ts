@@ -5,6 +5,8 @@ export const FIELD_H = 100;
 export const PADDLE_H = 20;
 export const PADDLE_W = 2.6;
 export const PADDLE_X = 6;
+/** how far the paddles stay away from the top and bottom edge: clear of the frame, its round corners and their own glow */
+export const PADDLE_GAP = 4;
 export const BALL_R = 1.8;
 export const WIN_SCORE = 5;
 const START_SPEED = 74;
@@ -59,7 +61,7 @@ const SPIN_FADE = 0.55;
 const STEEPEST = 1.15;
 
 const clamp = (v: number, min: number, max: number) => Math.min(max, Math.max(min, v));
-export const clampPaddle = (y: number) => clamp(y, PADDLE_H / 2, FIELD_H - PADDLE_H / 2);
+export const clampPaddle = (y: number) => clamp(y, PADDLE_H / 2 + PADDLE_GAP, FIELD_H - PADDLE_H / 2 - PADDLE_GAP);
 
 /** the ball in the middle, flying towards `dir` (1 = right) at a slight random angle */
 export function serve(dir: 1 | -1, rnd = Math.random, startSpeed = START_SPEED): Ball {
@@ -88,7 +90,9 @@ export function step(d: Duel, dt: number, rnd = Math.random, startSpeed = START_
 
   const hit = (paddleY: number, side: 1 | -1, swing: number) => {
     const off = (b.y - paddleY) / (PADDLE_H / 2);
-    if (Math.abs(off) > 1.15) return false;
+    // pushed right into the corner it covers the gap as well, so that no ball slips through behind it
+    const cornered = (off < 0 && paddleY <= clampPaddle(0)) || (off > 0 && paddleY >= clampPaddle(FIELD_H));
+    if (Math.abs(off) > 1.15 && !cornered) return false;
     const speed = Math.min(MAX_SPEED, Math.hypot(b.vx, b.vy) * 1.06);
     const angle = clamp(off, -1, 1) * 1.0;
     b.vx = Math.cos(angle) * speed * side;

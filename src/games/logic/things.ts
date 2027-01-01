@@ -1,11 +1,13 @@
 /**
  * Pure, deterministic hidden-object collage puzzle engine ("Kleine Dinge / Little Things").
  * Packs colorful illustrated items inside iconic silhouettes (Heart, Cat, Rocket, Butterfly, Tree, Whale, Owl, House, Crown, Star)
- * with progressive density, multi-item search lists, combo scoring, hints, and endless "Forever" stage progression.
+ * with progressive density, multi-item search lists, combo scoring and hints.
  */
 
 export const THINGS_W = 160;
 export const THINGS_H = 112;
+/** half the size of the big shape */
+export const THINGS_HALF = 51;
 
 export type SilhouetteId = 'heart' | 'cat' | 'rocket' | 'butterfly' | 'tree' | 'whale' | 'owl' | 'house' | 'crown' | 'star';
 
@@ -96,8 +98,6 @@ export interface CollageItem {
   r: number;
   /** Rotation in radians */
   rot: number;
-  /** Optional color variant index (0..2) */
-  variant: number;
   found: boolean;
 }
 
@@ -161,6 +161,12 @@ export type ThingsTapResult =
       stageBonus: number;
     };
 
+/** free space between two things: every outline stays visible on its own */
+const THING_GAP = 1.2;
+const MIN_THINGS = 16;
+/** still easy to make out and to hit on a phone */
+const SMALL_THING = 3.5;
+
 /** Every picture is a little denser than the one before. */
 export function thingsStageSpec(stage: number, first = 0): ThingsStageSpec {
   const s = Math.max(1, Math.floor(stage));
@@ -168,11 +174,11 @@ export function thingsStageSpec(stage: number, first = 0): ThingsStageSpec {
   return {
     stage: s,
     silhouette,
-    itemCount: Math.min(115, 42 + (s - 1) * 10),
+    itemCount: Math.min(44, 26 + (s - 1) * 6),
     targetGroups: Math.min(10, 5 + Math.floor((s - 1) * 0.85)),
     maxPerGroup: s === 1 ? 1 : s <= 3 ? 2 : 3,
-    minR: Math.max(3.1, 4.3 - (s - 1) * 0.16),
-    maxR: Math.max(5.4, 7.6 - (s - 1) * 0.25),
+    minR: Math.max(3.8, 4.8 - (s - 1) * 0.4),
+    maxR: Math.max(4.8, 6.6 - (s - 1) * 0.6),
   };
 }
 
@@ -188,7 +194,7 @@ function pointInPolygon(px: number, py: number, pts: readonly [number, number][]
 }
 
 const STAR_POLY: [number, number][] = Array.from({ length: 10 }, (_, i) => {
-  const r = i % 2 === 0 ? 0.96 : 0.42;
+  const r = i % 2 === 0 ? 0.98 : 0.56;
   const a = (i * Math.PI) / 5 - Math.PI / 2;
   return [Math.cos(a) * r, Math.sin(a) * r];
 });
@@ -224,6 +230,62 @@ const CAT_RIGHT_EAR: [number, number][] = [
   [0.74, -0.92],
   [0.18, -0.54],
 ];
+
+/** two small tufts, the wing tips and the feet */
+const OWL_PARTS: [number, number][][] = [-1, 1].flatMap((side): [number, number][][] => [
+  [
+    [side * 0.56, -0.44],
+    [side * 0.52, -0.96],
+    [side * 0.2, -0.7],
+  ],
+  [
+    [side * 0.5, -0.24],
+    [side * 0.84, 0.16],
+    [side * 0.86, 0.6],
+    [side * 0.5, 0.4],
+  ],
+  [
+    [side * 0.16, 0.6],
+    [side * 0.42, 0.6],
+    [side * 0.42, 0.92],
+    [side * 0.16, 0.92],
+  ],
+]);
+
+const WHALE_TAIL: [number, number][] = [
+  [0.3, -0.2],
+  [0.58, -0.34],
+  [0.4, -0.78],
+  [0.74, -0.62],
+  [0.98, -0.86],
+  [0.94, -0.3],
+  [0.78, 0.06],
+  [0.4, 0.42],
+];
+
+/** The straight-edged pieces of the shapes, for drawing them. */
+export const SILHOUETTE_POLYGONS: Partial<Record<SilhouetteId, readonly (readonly [number, number][])[]>> = {
+  star: [STAR_POLY],
+  crown: [CROWN_POLY],
+  house: [HOUSE_POLY],
+  cat: [CAT_LEFT_EAR, CAT_RIGHT_EAR],
+  rocket: [-1, 1].map((side): [number, number][] => [
+    [side * 0.22, 0.15],
+    [side * 0.85, 0.72],
+    [side * 0.85, 0.78],
+    [side * 0.22, 0.78],
+  ]),
+  tree: [
+    [
+      [-0.2, 0.18],
+      [0.2, 0.18],
+      [0.2, 0.88],
+      [-0.2, 0.88],
+    ],
+  ],
+  whale: [WHALE_TAIL],
+  owl: OWL_PARTS,
+};
 
 /**
  * Tests whether normalized coordinates `(nx, ny)` in `[-1..1] × [-1..1]` lie inside the silhouette.
@@ -270,29 +332,16 @@ export function insideSilhouette(shape: SilhouetteId, nx: number, ny: number): b
       return top || left || right || trunk;
     }
     case 'whale': {
-      // Plump body + swept tail fin on the right
+      // Plump body + raised tail fin on the right
       const body = ((nx + 0.16) / 0.76) ** 2 + ((ny - 0.08) / 0.56) ** 2 <= 1;
-      const tailStem = nx >= 0.35 && nx <= 0.82 && Math.abs(ny - (0.12 - (nx - 0.35) * 0.55)) <= 0.18;
-      const tailTop = ((nx - 0.76) / 0.24) ** 2 + ((ny + 0.38) / 0.28) ** 2 <= 1;
-      const tailBot = ((nx - 0.82) / 0.2) ** 2 + ((ny + 0.04) / 0.22) ** 2 <= 1;
-      return body || tailStem || tailTop || tailBot;
+      return body || pointInPolygon(nx, ny, WHALE_TAIL);
     }
     case 'owl': {
-      const body = (nx / 0.68) ** 2 + ((ny - 0.14) / 0.72) ** 2 <= 1;
+      const body = (nx / 0.62) ** 2 + ((ny - 0.14) / 0.68) ** 2 <= 1;
       const head = (nx / 0.58) ** 2 + ((ny + 0.38) / 0.42) ** 2 <= 1;
-      const tuftL = ((nx + 0.42) / 0.22) ** 2 + ((ny + 0.72) / 0.22) ** 2 <= 1;
-      const tuftR = ((nx - 0.42) / 0.22) ** 2 + ((ny + 0.72) / 0.22) ** 2 <= 1;
-      return body || head || tuftL || tuftR;
+      return body || head || OWL_PARTS.some((p) => pointInPolygon(nx, ny, p));
     }
   }
-}
-
-/** Converts world playfield coordinates into normalized silhouette space `[-1..1]`. */
-export function worldToSilhouette(x: number, y: number): [number, number] {
-  const cx = THINGS_W / 2;
-  const cy = THINGS_H / 2;
-  const half = Math.min(THINGS_W * 0.45, THINGS_H * 0.45);
-  return [(x - cx) / half, (y - cy) / half];
 }
 
 function shuffle<T>(arr: readonly T[], rand: () => number): T[] {
@@ -311,43 +360,28 @@ function shuffle<T>(arr: readonly T[], rand: () => number): T[] {
 export function generateCollage(spec: ThingsStageSpec, rand = Math.random): { items: CollageItem[]; targets: SearchTarget[] } {
   const cx = THINGS_W / 2;
   const cy = THINGS_H / 2;
-  const half = Math.min(THINGS_W * 0.46, THINGS_H * 0.47);
+  const half = THINGS_HALF;
 
   // 1. Pack non-overlapping circles inside the silhouette (largest anchor items first, then cozy smaller fillers)
   const slots: { x: number; y: number; r: number }[] = [];
-  const tryPlace = (r: number, attempts: number, strictEdge = true): boolean => {
+  const fits = (nx: number, ny: number, r: number) => {
+    const edge = (r * 0.7) / half;
+    for (let k = 0; k < 8; k++) {
+      const a = (k * Math.PI) / 4;
+      if (!insideSilhouette(spec.silhouette, nx + Math.cos(a) * edge, ny + Math.sin(a) * edge)) return false;
+    }
+    return insideSilhouette(spec.silhouette, nx, ny);
+  };
+  const tryPlace = (r: number, attempts: number): boolean => {
     for (let a = 0; a < attempts; a++) {
-      const nx = (rand() * 2 - 1) * 0.96;
-      const ny = (rand() * 2 - 1) * 0.96;
-      if (!insideSilhouette(spec.silhouette, nx, ny)) continue;
-
+      const nx = rand() * 2 - 1;
+      const ny = rand() * 2 - 1;
+      if (!fits(nx, ny, r)) continue;
       const x = cx + nx * half;
       const y = cy + ny * half;
-
-      if (strictEdge) {
-        const edgeR = (r * 0.42) / half;
-        if (
-          !insideSilhouette(spec.silhouette, nx - edgeR, ny) ||
-          !insideSilhouette(spec.silhouette, nx + edgeR, ny) ||
-          !insideSilhouette(spec.silhouette, nx, ny - edgeR) ||
-          !insideSilhouette(spec.silhouette, nx, ny + edgeR)
-        ) {
-          continue;
-        }
-      }
-
-      let collides = false;
-      for (const s of slots) {
-        const minDist = s.r + r + 0.4;
-        if ((s.x - x) ** 2 + (s.y - y) ** 2 < minDist * minDist) {
-          collides = true;
-          break;
-        }
-      }
-      if (!collides) {
-        slots.push({ x, y, r });
-        return true;
-      }
+      if (slots.some((s) => Math.hypot(s.x - x, s.y - y) < s.r + r + THING_GAP)) continue;
+      slots.push({ x, y, r });
+      return true;
     }
     return false;
   };
@@ -355,18 +389,12 @@ export function generateCollage(spec: ThingsStageSpec, rand = Math.random): { it
   for (let i = 0; i < spec.itemCount; i++) {
     const t = i / Math.max(1, spec.itemCount - 1);
     const targetR = spec.maxR - t * (spec.maxR - spec.minR);
-    if (!tryPlace(targetR, 65, true)) {
-      if (!tryPlace(Math.max(spec.minR * 0.88, targetR * 0.78), 55, true)) {
-        tryPlace(spec.minR * 0.82, 45, false);
-      }
-    }
+    if (!tryPlace(targetR, 220)) tryPlace(spec.minR, 220);
   }
-
-  // Fallback guarantee on narrow silhouettes (e.g. Rocket or Star points): tuck extra small treasures into open gaps
-  let guard = 0;
-  while (slots.length < 24 && guard < 40) {
-    guard++;
-    tryPlace(spec.minR * 0.78, 120, false);
+  // narrow shapes (rocket, star) hold fewer big things: fill up with slightly smaller ones, but never squeeze
+  for (let r = spec.minR; r > 3; r *= 0.94) {
+    const wanted = r >= SMALL_THING ? spec.itemCount : MIN_THINGS;
+    while (slots.length < wanted && tryPlace(r, 400));
   }
 
   // 2. Pick distinct target kinds and their exact counts
@@ -408,7 +436,6 @@ export function generateCollage(spec: ThingsStageSpec, rand = Math.random): { it
     y: slot.y,
     r: slot.r,
     rot: (rand() - 0.5) * 0.95,
-    variant: idx % 3,
     found: false,
   }));
 

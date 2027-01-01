@@ -5,7 +5,7 @@ import { SIZE, gemGoal, towardsGoal } from './logic/gems';
 import { SKY_STEPS, newHopperGame, skyAt, stepHopper, yOfHeight } from './logic/hopper';
 import { LEVELS, laySolvable, neighbours, open, openAround, unsolved, waveFrom, type Field } from './logic/mines';
 import { COURSES, millBlades, newGolfMatch, pullAt, pullPuttShot, stepMinigolf, type GolfMatch } from './logic/minigolf';
-import { newDuel, rallyHeat, step, type Duel } from './logic/paddle';
+import { FIELD_H, PADDLE_GAP, PADDLE_H, clampPaddle, newDuel, rallyHeat, step, type Duel } from './logic/paddle';
 import { buildMission, hasLaneBall, hasWaitingBall, launchPlunger, newPinballGame, pullPlunger, stepPinball } from './logic/pinball';
 import { BALL_R, CUE_SPOT, aimPath, rollSpot, type PoolBall } from './logic/pool';
 import { driftWind } from './logic/rockets';
@@ -323,5 +323,19 @@ describe('finding and pairing', () => {
     const freed = freedBy(before, a, b);
     expect(freed.length).toBeGreaterThan(0);
     for (const i of LAYOUT.keys()) if (after.has(i)) expect(freed.includes(i)).toBe(isFree(i, after) && !isFree(i, before));
+  });
+});
+
+describe('the paddles stay inside the frame', () => {
+  it('stops short of the edge and still covers the corner', () => {
+    expect(clampPaddle(-50)).toBe(PADDLE_H / 2 + PADDLE_GAP);
+    expect(clampPaddle(500)).toBe(FIELD_H - PADDLE_H / 2 - PADDLE_GAP);
+    const along = (left: number): Duel => ({ ...newDuel(), wait: 0, left, ball: { ...newDuel().ball, x: 10, y: 2, vx: -80, vy: 0 } });
+    const run = (d: Duel) => {
+      for (let i = 0; i < 40; i++) d = step(d, 0.01).duel;
+      return d;
+    };
+    expect(run(along(clampPaddle(0))).ball.vx).toBeGreaterThan(0);
+    expect(run(along(clampPaddle(0) + 2)).score[1]).toBe(1);
   });
 });

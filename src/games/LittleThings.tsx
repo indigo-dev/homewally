@@ -14,6 +14,7 @@ import {
   quickBonus,
   type CollageItem,
   THINGS_H,
+  THINGS_HALF,
   THINGS_W,
   advanceThingsStage,
   newThingsGame,
@@ -24,7 +25,7 @@ import {
   type ThingKind,
   type ThingsGame,
 } from './logic/things';
-import { drawSilhouetteBackdrop, drawThing, type ThingPalette } from './thingsArt';
+import { drawSilhouetteBackdrop, drawThing } from './thingsArt';
 import { THINGS_THEMES, submitResult, updateGamesThemes, useGamesThemes, useRecords, type ThingsTheme } from './store';
 import { GameStart, GameThemePicker, Result } from './shared';
 import { canvasScale, releaseCanvas } from './canvas';
@@ -40,43 +41,28 @@ interface ThingsVisual {
   bgTop: string;
   bgBot: string;
   silhouette: string;
-  frame: string;
-  foundFill: string;
-  palette: ThingPalette;
 }
 
 const THINGS_VISUALS: Record<ThingsTheme, ThingsVisual> = {
   paper: {
     bgTop: '#fffdf8',
     bgBot: '#f5ede0',
-    silhouette: 'rgba(120, 113, 108, 0.11)',
-    frame: 'rgba(120, 113, 108, 0.22)',
-    foundFill: 'rgba(34, 197, 94, 0.18)',
-    palette: { stroke: '#1e293b', highlight: '#fffdf8', shadow: 'rgba(15, 23, 42, 0.12)' },
+    silhouette: '#efe6d8',
   },
   linen: {
     bgTop: '#f5ede0',
     bgBot: '#e7d9c4',
-    silhouette: 'rgba(120, 53, 15, 0.1)',
-    frame: 'rgba(120, 53, 15, 0.2)',
-    foundFill: 'rgba(16, 185, 129, 0.2)',
-    palette: { stroke: '#451a03', highlight: '#f5ede0', shadow: 'rgba(69, 26, 3, 0.14)' },
+    silhouette: '#fbf5ea',
   },
   midnight: {
     bgTop: '#0f172a',
     bgBot: '#1e1b4b',
-    silhouette: 'rgba(148, 163, 184, 0.14)',
-    frame: 'rgba(148, 163, 184, 0.28)',
-    foundFill: 'rgba(56, 189, 248, 0.22)',
-    palette: { stroke: '#020617', highlight: '#1e293b', shadow: 'rgba(0, 0, 0, 0.36)' },
+    silhouette: '#2b3358',
   },
   pastel: {
     bgTop: '#fdf2f8',
     bgBot: '#ecfeff',
-    silhouette: 'rgba(168, 85, 247, 0.1)',
-    frame: 'rgba(168, 85, 247, 0.2)',
-    foundFill: 'rgba(168, 85, 247, 0.18)',
-    palette: { stroke: '#334155', highlight: '#fdf2f8', shadow: 'rgba(51, 65, 85, 0.11)' },
+    silhouette: '#ffffff',
   },
 };
 
@@ -111,7 +97,7 @@ interface PopText {
 }
 
 /** Tiny HiDPI badge canvas drawing the exact same vector illustration as the main collage. */
-const ThingBadge = memo(function ThingBadge({ kind, palette }: { kind: ThingKind; palette: ThingPalette }) {
+const ThingBadge = memo(function ThingBadge({ kind }: { kind: ThingKind }) {
   const ref = useRef<HTMLCanvasElement>(null);
 
   useEffect(() => {
@@ -128,9 +114,9 @@ const ThingBadge = memo(function ThingBadge({ kind, palette }: { kind: ThingKind
     ctx.scale(dpr, dpr);
     ctx.clearRect(0, 0, 30, 30);
     ctx.translate(15, 15);
-    drawThing(ctx, kind, 13.2, palette);
+    drawThing(ctx, kind, 13.2);
     ctx.restore();
-  }, [kind, palette]);
+  }, [kind]);
 
   useEffect(() => {
     const el = ref.current;
@@ -264,7 +250,8 @@ export function LittleThings({ player }: { player: string }) {
   }, []);
 
   const baseScale = useCallback(() => {
-    const s = Math.min(size.width / THINGS_W, size.height / THINGS_H);
+    // the shapes are square: on an upright phone they may use the whole width
+    const s = Math.min(size.width / (THINGS_HALF * 2 + 8), size.height / THINGS_H);
     return Math.max(0.1, s);
   }, [size.width, size.height]);
 
@@ -335,27 +322,10 @@ export function LittleThings({ player }: { player: string }) {
       ctx.translate(item.x, item.y);
 
       if (item.found) {
-        // Gently muted + subtle green check badge so silhouette stays whole and artistic
-        ctx.globalAlpha = 0.22;
+        // only a trace stays behind: what is still to be found stands out more with every find
+        ctx.globalAlpha = 0.12;
         ctx.rotate(item.rot);
-        drawThing(ctx, item.kind, item.r, vis.palette);
-        ctx.restore();
-
-        ctx.save();
-        ctx.translate(item.x, item.y);
-        ctx.fillStyle = vis.foundFill;
-        ctx.beginPath();
-        ctx.arc(0, 0, Math.max(2.6, item.r * 0.42), 0, Math.PI * 2);
-        ctx.fill();
-        ctx.strokeStyle = '#16a34a';
-        ctx.lineWidth = 0.7;
-        ctx.lineCap = 'round';
-        ctx.lineJoin = 'round';
-        ctx.beginPath();
-        ctx.moveTo(-1.4, 0.1);
-        ctx.lineTo(-0.3, 1.3);
-        ctx.lineTo(1.7, -1.2);
-        ctx.stroke();
+        drawThing(ctx, item.kind, item.r);
         ctx.restore();
         continue;
       }
@@ -374,17 +344,8 @@ export function LittleThings({ player }: { player: string }) {
         ctx.restore();
       }
 
-      // Soft drop shadow beneath each paper cutout
-      ctx.save();
-      ctx.translate(0.55, 0.8);
-      ctx.fillStyle = vis.palette.shadow;
-      ctx.beginPath();
-      ctx.arc(0, 0, item.r * 0.86, 0, Math.PI * 2);
-      ctx.fill();
-      ctx.restore();
-
       ctx.rotate(item.rot);
-      drawThing(ctx, item.kind, item.r, vis.palette);
+      drawThing(ctx, item.kind, item.r);
       ctx.restore();
     }
 
@@ -421,8 +382,9 @@ export function LittleThings({ player }: { player: string }) {
       ctx.textAlign = 'center';
       ctx.textBaseline = 'middle';
       ctx.font = `800 ${pop.big ? 6.4 : 4.4}px ${font}`;
-      ctx.lineWidth = 1.4;
-      ctx.strokeStyle = 'rgba(15, 23, 42, 0.65)';
+      ctx.lineJoin = 'round';
+      ctx.lineWidth = 1.1;
+      ctx.strokeStyle = '#1e293b';
       ctx.strokeText(pop.text, pop.x, pop.y - p * 7);
       ctx.fillStyle = pop.color;
       ctx.fillText(pop.text, pop.x, pop.y - p * 7);
@@ -666,8 +628,6 @@ export function LittleThings({ player }: { player: string }) {
     haptic('tap');
   };
 
-  const activeVis = THINGS_VISUALS[themes.things];
-
   return (
     <div ref={boxRef} className={`game things ${started ? 'is-playing' : 'is-start'}`}>
       {started && (
@@ -712,7 +672,7 @@ export function LittleThings({ player }: { player: string }) {
               const left = tg.total - tg.found;
               return (
                 <div key={tg.kind} className="things-target-chip" role="listitem" data-kind={tg.kind}>
-                  <ThingBadge kind={tg.kind} palette={activeVis.palette} />
+                  <ThingBadge kind={tg.kind} />
                   <span className="things-target-name">{t(`games.things.items.${tg.kind}`)}</span>
                   {left > 1 && (
                     <span key={left} className="things-target-count">
@@ -731,7 +691,7 @@ export function LittleThings({ player }: { player: string }) {
               style={{ left: f.x, top: f.y, '--dx': `${f.dx}px`, '--dy': `${f.dy}px`, '--s': f.scale } as CSSProperties}
             >
               <span>
-                <ThingBadge kind={f.kind} palette={activeVis.palette} />
+                <ThingBadge kind={f.kind} />
               </span>
             </span>
           ))}

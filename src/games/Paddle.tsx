@@ -265,8 +265,8 @@ export function Paddle({ player, initialBoard }: { player: string; initialBoard?
       // Tennis court sidelines & service box markings
       ctx.strokeStyle = 'rgba(255, 255, 255, 0.24)';
       ctx.lineWidth = 0.55;
-      ctx.strokeRect(4, 6, FIELD_W - 8, FIELD_H - 12);
-      ctx.strokeRect(22, 6, FIELD_W - 44, FIELD_H - 12);
+      ctx.strokeRect(2, 2, FIELD_W - 4, FIELD_H - 4);
+      ctx.strokeRect(22, 2, FIELD_W - 44, FIELD_H - 4);
       ctx.beginPath();
       ctx.moveTo(22, FIELD_H / 2);
       ctx.lineTo(FIELD_W - 22, FIELD_H / 2);
