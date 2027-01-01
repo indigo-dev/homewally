@@ -156,10 +156,10 @@ Developers can [simulate a read-only Firebase inventory check](docs/BACKENDS.md#
     door-to-door transit/car/bike commute routes (Valhalla out of the box, optional TomTom or Google Routes live traffic),
     and a lazy-loaded interactive Leaflet route map with selectable free map styles and traffic segments. Older saved stops are
     looked up by name. If a stop cannot be matched, edit the existing board and select the stop again to keep its settings.
-  - **Emergency Prep:** supply inventory with expiry tracking, BBK/NINA alerts, crisis action guides (power outage, water, storm, heat, etc.), preparedness checklist and offline emergency plan.
+  - **Emergency Prep:** how many days your household gets by, the official German (BBK) checklist as your inventory with target and actual amounts, expiry tracking, NINA alerts, and step-by-step help when something happens, also offline.
   - **Cleaning:** chores gather dust until somebody wipes them clean; note what you notice, see who got what done, and keep household records.
   - **Reminders:** recurring maintenance & deadline tracker (car, appliances, contracts, documents) with configurable lead times.
-  - **Pets:** per-pet profiles, feeding/care schedules, vet & chip info and completion logs.
+  - **Pets:** several animals per home, profiles, feeding/care schedules, vet & chip info and completion logs.
   - **Health:** see on calm figures what comes up next (“book a visit”, “booked”, “been there”) and keep vaccines, checkups, allergies and blood type in one place per person. Entries can stay private, an emergency card is optional, and each person can lock their area with a PIN on this device.
   - **Flatshare board:** pull the line up for “getting louder” or down for “quiet please”, and flatmates answer with a tap. Tap a flatmate to send them home or out. The widget counts only people marked at home or hosting guests.
     Pin shared or signed notes, send low supplies to the shopping list and open **All supplies** or **All house rules** to manage entries.
