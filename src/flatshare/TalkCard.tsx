@@ -123,7 +123,7 @@ export function DraftCard({
   );
 }
 
-/** The chosen announcement with its answers, below it the others that are still to come. */
+/** Everything that is announced, one below the other. The chosen one also shows its answers. */
 export function TalkCard({
   all,
   selected,
@@ -151,54 +151,59 @@ export function TalkCard({
       </section>
     );
   }
-  const author = memberById.get(selected.authorId ?? '');
   return (
-    <section className="wg-card wg-talk" aria-label={t('flatshare.talkTitle')}>
-      <div className="wg-talk-head" key={selected.id}>
-        {author && <Avatar member={author} size={44} ring={false} />}
-        <span className="wg-talk-main">
-          <strong className="wg-talk-title">{selected.text}</strong>
-          <span className="muted">
-            {[author?.name, t(`flatshare.level.${selected.level}`)].filter(Boolean).join(' · ')}
-            <br />
-            {spanText(selected, now)}
-          </span>
-        </span>
-        <button
-          type="button"
-          className="icon-btn"
-          aria-haspopup="dialog"
-          aria-label={`${t('common.edit')} · ${selected.text}`}
-          onClick={() => onEdit(selected)}
-        >
-          <GlyphIcon name="edit" glyph="✎" />
-        </button>
-      </div>
-      <Hint span={selected} all={all} rules={state.rules} memberById={memberById} />
-      <Replies
-        key={`r${selected.id}`}
-        noteId={selected.id}
-        options={selected.level === 'loud' ? ['ok', 'join', 'talk'] : ['ok', 'talk']}
-        answers={state.replies[selected.id]}
-        residents={residents}
-        authorId={selected.authorId}
-      />
-      {all.length > 1 && (
-        <div className="wg-coming">
-          {all
-            .filter((note) => note.id !== selected.id)
-            .map((note) => {
-              const by = memberById.get(note.authorId ?? '');
-              return (
-                <button key={note.id} type="button" className="wg-coming-row" onClick={() => onSelect(note.id)}>
-                  {by && <Avatar member={by} size={28} ring={false} />}
-                  <strong>{note.text}</strong>
-                  <span className="muted">{spanText(note, now).split(' – ')[0]}</span>
+    <section className="wg-card wg-talk is-list" aria-label={t('flatshare.talkTitle')}>
+      <ul>
+        {all.map((note) => {
+          const author = memberById.get(note.authorId ?? '');
+          const open = note.id === selected.id;
+          const faces = residents.filter((m) => m.id !== note.authorId && state.replies[note.id]?.[m.id]);
+          return (
+            <li key={note.id} className={`wg-entry${open ? ' on' : ''}`}>
+              <div className="wg-talk-head">
+                <button type="button" className="wg-entry-main" aria-expanded={open} onClick={() => onSelect(note.id)}>
+                  {author && <Avatar member={author} size={40} ring={false} />}
+                  <span className="wg-talk-main">
+                    <strong className="wg-talk-title">{note.text}</strong>
+                    <span className="wg-entry-when">{spanText(note, now)}</span>
+                    <span className="muted">{[author?.name, t(`flatshare.level.${note.level}`)].filter(Boolean).join(' · ')}</span>
+                  </span>
+                  {!open && faces.length > 0 && (
+                    <span className="wg-faces">
+                      {faces.map((m) => (
+                        <Avatar key={m.id} member={m} size={24} ring={false} />
+                      ))}
+                    </span>
+                  )}
                 </button>
-              );
-            })}
-        </div>
-      )}
+                {open && (
+                  <button
+                    type="button"
+                    className="icon-btn"
+                    aria-haspopup="dialog"
+                    aria-label={`${t('common.edit')} · ${note.text}`}
+                    onClick={() => onEdit(note)}
+                  >
+                    <GlyphIcon name="edit" glyph="✎" />
+                  </button>
+                )}
+              </div>
+              {open && (
+                <div className="wg-entry-open">
+                  <Hint span={note} all={all} rules={state.rules} memberById={memberById} />
+                  <Replies
+                    noteId={note.id}
+                    options={note.level === 'loud' ? ['ok', 'join', 'talk'] : ['ok', 'talk']}
+                    answers={state.replies[note.id]}
+                    residents={residents}
+                    authorId={note.authorId}
+                  />
+                </div>
+              )}
+            </li>
+          );
+        })}
+      </ul>
     </section>
   );
 }

@@ -25,6 +25,9 @@ import {
   removePet,
   scopedPets,
   speciesFields,
+  petMates,
+  firstMateId,
+  setPetHistory,
   undoPetCareLog,
   upsertPetCareTask,
 } from './pets';
@@ -254,5 +257,49 @@ describe('Pets Wapp library (src/lib/pets.ts)', () => {
     // 3rd attempt same day is blocked
     expect(completePetCareTask(task.id, TODAY, 'm2')).toBeNull();
     expect(pet.id).toBeTruthy();
+  });
+});
+
+describe('animals that live together', () => {
+  const find = (id: string) => petsStore.get().pets.find((p) => p.id === id)!;
+
+  it('reads a joined name as two, but not for dogs', () => {
+    const names = (name: string, species: 'bird' | 'dog') => petMates({ id: 'p', name, species }).map((m) => m.name);
+    expect(names('Kiwi', 'bird')).toEqual([]);
+    expect(names('Kiwi & Koko', 'bird')).toEqual(['Kiwi', 'Koko']);
+    expect(names('Kiwi, Koko und Pip', 'bird')).toEqual(['Kiwi', 'Koko', 'Pip']);
+    expect(names('Tim und Struppi', 'dog')).toEqual([]);
+  });
+
+  it('keeps what was noted when one moves in and another one moves out', () => {
+    const pet = createPetWithTasks({ name: 'Kiwi', species: 'bird', color: '#16a34a', ringNumber: 'A1', weight: '40 g' }, []);
+    setPetHistory(pet.id, () => [{ id: 'h1', date: '2026-01-02', title: 'Kralle' }]);
+    const first = { id: firstMateId(pet.id), name: 'Kiwi', ringNumber: 'A1', weight: '42 g' };
+    upsertPet({
+      id: pet.id,
+      createdAt: pet.createdAt,
+      name: '',
+      species: 'bird',
+      color: pet.color,
+      mates: [first, { id: 'm2', name: 'Koko' }],
+    });
+    const pair = find(pet.id);
+    expect(pair.name).toBe('Kiwi & Koko');
+    expect(pair.weight).toBeUndefined();
+    expect(pair.mates?.[0].weightHistory?.map((w) => w.weight)).toEqual(['40 g', '42 g']);
+    expect(pair.history).toEqual([{ id: 'h1', date: '2026-01-02', title: 'Kralle', who: first.id }]);
+    // survives being saved and read again
+    expect(
+      parsePetsState(JSON.parse(JSON.stringify(petsStore.get())))
+        .pets.find((p) => p.id === pet.id)
+        ?.mates?.map((m) => m.name),
+    ).toEqual(['Kiwi', 'Koko']);
+
+    upsertPet({ ...pair, name: '', mates: [pair.mates![1]] });
+    const left = find(pet.id);
+    expect(left.mates).toBeUndefined();
+    expect(left.name).toBe('Koko');
+    expect(left.ringNumber).toBeUndefined();
+    expect(left.history).toEqual([{ id: 'h1', date: '2026-01-02', title: 'Kiwi: Kralle' }]);
   });
 });

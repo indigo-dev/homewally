@@ -1,5 +1,5 @@
 import { useLayoutEffect, useMemo, useRef, useState } from 'react';
-import { GlyphIcon } from '../components/Icon';
+import { GlyphIcon, MoreDots } from '../components/Icon';
 import { Modal, useModalClose } from '../components/Modal';
 import { moduleOrderStore, moveModuleInOrder, moveModuleToIndex, type ModuleId } from '../components/ModuleNav';
 import { locale, t, useLanguage } from '../i18n';
@@ -129,7 +129,7 @@ export function MiniAppsTab({ onBrowse, onOpenPermissions }: { onBrowse: () => v
                     onClick={() => setManaging(entry)}
                   >
                     <span className="wapp-manage-options-label">{t('settings.miniApps.manageAction')}</span>
-                    <GlyphIcon glyph="⋯" name="wappMore" />
+                    <MoreDots />
                   </button>
                 </li>
               );

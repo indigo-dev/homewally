@@ -36,13 +36,16 @@ import {
 import { HERO_R, HOPPER_H, HOPPER_W, hopperStageForScore, newHopperGame, platformWidthForStage, stepHopper } from './logic/hopper';
 import { BIRD_X, GROUND_Y, PIPE_W, flapBird, flappyStageForGates, flappyStageSpec, newFlappyGame, stepFlappy } from './logic/flappy';
 import {
-  SILHOUETTE_ORDER,
+  SEEN,
+  THINGS_PICTURES,
   advanceThingsStage,
-  insideSilhouette,
+  bodyOf,
   newThingsGame,
+  nudge,
   requestHint,
+  rummage,
   tapThing,
-  thingsStageSpec,
+  visibleShare,
   visibleTargets,
 } from './logic/things';
 import { GAME_IDS, gate, parseGamesSettings, parseGamesThemes, remainingSeconds, type GamesSettings } from './store';
@@ -866,69 +869,88 @@ describe('flappy wing (Flatterflug)', () => {
 });
 
 describe('little things (Kleine Dinge)', () => {
-  it('packs non-overlapping items inside every silhouette and guarantees all requested targets exist', () => {
-    for (let s = 1; s <= SILHOUETTE_ORDER.length; s++) {
-      const spec = thingsStageSpec(s);
-      expect(insideSilhouette(spec.silhouette, 0, 0)).toBe(true);
-      const g = newThingsGame(s, seeded(100 + s));
-      expect(g.items.length).toBeGreaterThanOrEqual(16);
-      expect(Math.min(...g.items.map((it) => it.r))).toBeGreaterThan(3);
-      expect(g.stageGoal).toBeGreaterThanOrEqual(3);
+  const shapes = [0.62, 1, 1.75];
 
-      // Every requested target kind has at least `total` instances in the collage
-      for (const tg of g.targets) {
-        const count = g.items.filter((it) => it.kind === tg.kind).length;
-        expect(count).toBeGreaterThanOrEqual(tg.total);
-      }
-
-      // Clear space between any two items
-      for (let i = 0; i < g.items.length; i++) {
-        for (let j = i + 1; j < g.items.length; j++) {
-          const a = g.items[i];
-          const b = g.items[j];
-          expect(Math.hypot(a.x - b.x, a.y - b.y)).toBeGreaterThanOrEqual(a.r + b.r + 1);
+  it('fills every picture and shows or hides what is looked for as promised', () => {
+    for (const aspect of shapes)
+      for (let stage = 1; stage <= THINGS_PICTURES; stage++)
+        for (let seed = 1; seed <= 6; seed++) {
+          const g = newThingsGame(aspect, seeded(seed * 100 + stage), stage);
+          expect(g.items.length).toBeGreaterThan(90);
+          // from tiny to huge, side by side: only loose things may lie on others
+          const fixed = g.items.filter((it) => !it.loose);
+          const sizes = fixed.map((it) => it.r);
+          expect(Math.max(...sizes) / Math.min(...sizes)).toBeGreaterThan(4);
+          const bodies = fixed.map(bodyOf);
+          const over = bodies.some((a, i) =>
+            bodies.slice(i + 1).some((b) => a.some(([x, y, r]) => b.some(([u, v, q]) => Math.hypot(x - u, y - v) < r + q - 0.9))),
+          );
+          expect(over).toBe(false);
+          expect(g.w / g.h).toBeCloseTo(aspect);
+          const hidden = g.targets.map((tg) => {
+            const mine = g.items.map((it, i) => ({ it, i })).filter(({ it }) => it.kind === tg.kind);
+            // neither one too few nor one too many
+            expect(mine).toHaveLength(tg.total);
+            for (const { it } of mine) {
+              expect(it.tone).toBe(tg.tone);
+              expect(it.r).toBeGreaterThan(3);
+              expect(it.x > 0 && it.x < g.w && it.y > 0 && it.y < g.h).toBe(true);
+            }
+            return mine.filter(({ i }) => visibleShare(g.items, i) < SEEN).length;
+          });
+          const under = hidden.reduce((a, b) => a + b, 0);
+          if (g.mode === 'dig') expect(under).toBeGreaterThanOrEqual(2);
+          else expect(under).toBe(0);
         }
-      }
-    }
   });
 
-  it('scores matches with combo, supports hints, completes a silhouette, and advances forever', () => {
-    let g = newThingsGame(1, seeded(201));
-    expect(g.silhouette).toBe('heart');
-
-    // Hint points directly to an active unfound target
-    const hinted = requestHint(g);
-    expect(hinted.item).not.toBeNull();
-    expect(hinted.game.hintsUsed).toBe(1);
-    expect(hinted.game.hintItemId).toBe(hinted.item?.id);
-    g = hinted.game;
-
-    // Tapping empty margin misses and resets combo without ending game
-    const miss = tapThing(g, 1, 1);
-    expect(miss.kind).toBe('miss');
-    expect(miss.game.combo).toBe(0);
-
-    // Find every visible target until the silhouette completes
-    let guard = 0;
-    while (!g.stageComplete && guard < 40) {
-      guard++;
-      const active = visibleTargets(g);
-      const targetItem = g.items.find((it) => !it.found && it.kind === active[0].kind)!;
-      const res = tapThing(g, targetItem.x, targetItem.y);
-      expect(res.kind).toBe('found');
-      g = res.game;
+  it('plays a round of three pictures, digging included', () => {
+    let g = newThingsGame(1.4, seeded(201));
+    const modes: string[] = [];
+    for (let stage = 1; stage <= THINGS_PICTURES; stage++) {
+      modes.push(g.mode);
+      const hinted = requestHint(g);
+      expect(hinted.item?.kind).toBe(visibleTargets(g)[0].kind);
+      g = hinted.game;
+      for (let guard = 0; !g.stageComplete && guard < 40; guard++) {
+        const kind = visibleTargets(g)[0].kind;
+        const at = () => g.items.findIndex((it) => !it.found && it.kind === kind);
+        const start = g.items[at()];
+        // stroke round and round over the place until the thing shows
+        for (let k = 0; visibleShare(g.items, at()) < SEEN && k < 400; k++) {
+          const a = k * 0.5;
+          const { x, y } = g.items[at()];
+          g = rummage(g, x + Math.cos(a) * 3, y + Math.sin(a) * 3, -Math.sin(a) * 2, Math.cos(a) * 2);
+        }
+        const item = g.items[at()];
+        expect(item.id).toBe(start.id);
+        const res = tapThing(g, item.x, item.y);
+        expect(res.kind).toBe('found');
+        g = res.game;
+      }
+      expect(g.stageComplete).toBe(true);
+      expect(g.hintItemId).toBeNull();
+      if (stage < THINGS_PICTURES) g = advanceThingsStage(g, seeded(300 + stage));
     }
+    expect(new Set(modes).size).toBe(3);
+    expect(new Set(g.seen).size).toBe(3);
+    expect(g.score).toBeGreaterThan(g.totalFound * 100);
+  });
 
-    expect(g.stageComplete).toBe(true);
-    expect(g.stageFound).toBe(g.stageGoal);
-    expect(g.score).toBeGreaterThanOrEqual(g.stageGoal * 100 + 250);
-
-    // Advancing moves to Level 2 (Cat) while keeping total score & denser collage
-    const g2 = advanceThingsStage(g, seeded(202));
-    expect(g2.stage).toBe(2);
-    expect(g2.silhouette).toBe('cat');
-    expect(g2.score).toBe(g.score);
-    expect(g2.stageComplete).toBe(false);
-    expect(thingsStageSpec(4).itemCount).toBeGreaterThan(thingsStageSpec(1).itemCount);
+  it('does not reward tapping on what lies underneath, and only the box can be rummaged', () => {
+    const box = newThingsGame(1.4, seeded(8), 3);
+    const under = box.items.findIndex(
+      (it, i) => visibleTargets(box).some((tg) => tg.kind === it.kind) && visibleShare(box.items, i) < SEEN,
+    );
+    expect(tapThing(box, box.items[under].x, box.items[under].y).kind).toBe('miss');
+    const moved = rummage(box, box.items[under].x, box.items[under].y, 3, 0);
+    expect(moved.items.some((it, i) => it.x !== box.items[i].x)).toBe(true);
+    expect(moved.items.every((it) => it.x > 0 && it.x < box.w && it.y > 0 && it.y < box.h)).toBe(true);
+    // tapping digs as well, for whoever cannot swipe
+    let tapped = box;
+    for (let i = 0; i < 12; i++) tapped = nudge(tapped, box.items[under].x, box.items[under].y);
+    expect(visibleShare(tapped.items, under)).toBeGreaterThanOrEqual(SEEN);
+    const pile = newThingsGame(1.4, seeded(8), 1);
+    expect(rummage(pile, 40, 40, 3, 0)).toBe(pile);
   });
 });

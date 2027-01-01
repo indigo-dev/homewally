@@ -600,6 +600,9 @@
     text-align: left;
     transition: background 0.12s;
   }
+  .size-opt.size-toggle {
+    grid-template-columns: 1fr auto;
+  }
   .size-opt:hover {
     background: var(--surface-2);
   }
@@ -669,7 +672,7 @@
     -webkit-line-clamp: 2;
     line-clamp: 2;
     overflow: hidden;
-    line-height: 1.15;
+    line-height: 1.3;
   }
   /* narrow widgets: compact header padding */
   .dw-inner {
@@ -682,7 +685,7 @@
     }
     .dw-body,
     .dw-cd-split,
-    .dw-bday.s .dw-cd-main,
+    .dw-fig,
     .dw-bat-content,
     .dw-app-body,
     .w-waste-s,
@@ -691,6 +694,7 @@
     }
   }
   .dw-head-meta {
+    line-height: 1.3;
     text-transform: none;
     letter-spacing: 0;
     font-weight: var(--fw-meta);
@@ -881,44 +885,229 @@
     }
   }
 
+  /* ---------------- one figure in a 1×1 tile: the same four lines everywhere, so neighbours stand level */
+  .dw-fig,
+  .dw-wxc-tile .wx-summary {
+    --fig: clamp(1.7rem, min(26cqh, 27cqw), 4rem);
+    flex: 1;
+    min-height: 0;
+    min-width: 0;
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-rows: 1.15rem calc(var(--fig) * 1.15) 1.3rem clamp(1.15rem, 17cqh, 3.2rem);
+    align-content: center;
+    justify-items: center;
+    gap: 0;
+    padding: 0 12px 10px;
+    text-align: center;
+  }
+  .dw-fig > :nth-child(1),
+  .dw-wxc-tile .dw-fig-over {
+    grid-row: 1;
+  }
+  .dw-fig-over,
+  .dw-fig-foot {
+    max-width: 100%;
+    font-size: 0.78rem;
+    line-height: 1.15rem;
+    font-weight: var(--fw-meta);
+    color: var(--muted);
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+  .dw-fig .dw-cd-num,
+  .dw-wxc-tile .wx-summary .wx-big {
+    grid-row: 2;
+    justify-content: center;
+    font-size: var(--fig);
+    line-height: 1.15;
+    gap: 4px;
+    white-space: nowrap;
+  }
+  .dw-fig-label,
+  .dw-wxc-tile .wx-summary-note {
+    grid-row: 3;
+    max-width: 100%;
+    margin: 0;
+    font-size: 0.85rem;
+    line-height: 1.3rem;
+    font-weight: var(--fw-content);
+    color: var(--text);
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+  .dw-fig-label.two {
+    grid-row: 3 / 5;
+    display: -webkit-box;
+    -webkit-box-orient: vertical;
+    -webkit-line-clamp: 2;
+    line-clamp: 2;
+    align-self: start;
+    line-height: 1.15rem;
+    white-space: normal;
+  }
+  .dw-fig-foot,
+  .dw-wxc-tile .wx-summary-chart {
+    grid-row: 4;
+  }
+  .dw-wxc-tile .wx-summary-chart {
+    width: 100%;
+    height: 100%;
+    margin: 0;
+    max-width: 13rem;
+    padding-top: 5px;
+    min-height: 0;
+  }
+
   /* ---------------- Uhr */
   .dw-clock {
+    /* the date keeps its place, the time takes the rest */
+    --day: clamp(0.95rem, 5cqw, 1.6rem);
+    --day-em: 5.45;
+    --time-em: 2.5;
     display: flex;
     flex-direction: column;
     justify-content: center;
-    padding: 14px 18px;
+    gap: 7cqh;
+    padding: 12px 20px;
     container-type: size;
   }
+  .dw-clock-top {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 16px;
+  }
   .dw-clock-time {
-    font-size: min(34cqh, 22cqw);
+    flex: none;
+    --free: calc((100cqw - 52px - var(--day) * var(--day-em)) / var(--time-em));
+    font-size: min(46cqh, var(--free));
     font-weight: var(--fw-focus);
     line-height: 1;
     letter-spacing: -0.03em;
     font-variant-numeric: tabular-nums;
   }
-  .dw-clock.s .dw-clock-time {
-    font-size: min(32cqh, 34cqw);
+  .dw-clock.plain .dw-clock-time {
+    font-size: min(66cqh, var(--free));
+  }
+  .dw-clock-side {
+    min-width: 0;
+    text-align: end;
   }
   .dw-clock-day {
-    margin-top: 6px;
-    font-size: 1.05rem;
+    margin-inline-start: auto;
+    font-size: var(--day);
+    line-height: 1.2;
     font-weight: var(--fw-strong);
     color: var(--accent-ink, var(--accent));
   }
   .dw-clock-date {
-    font-size: 0.9rem;
-    color: var(--muted);
+    font-size: clamp(0.9rem, 3.6cqw, 1.15rem);
+    font-weight: var(--fw-content);
+    white-space: nowrap;
   }
   .dw-clock-extra {
     display: flex;
-    gap: 12px;
+    justify-content: flex-end;
+    gap: 2px 10px;
     flex-wrap: wrap;
-    margin-top: 6px;
+    margin-top: 2px;
+    font-size: 0.86rem;
+    font-weight: var(--fw-meta);
+    color: var(--muted);
+  }
+  .dw-clock.s {
+    padding: 12px 16px;
+  }
+  .dw-clock.s .dw-clock-top {
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 4cqh;
+  }
+  .dw-clock.s .dw-clock-side {
+    text-align: start;
+  }
+  .dw-clock.s .dw-clock-day {
+    margin: 0;
+    font-size: 1.05rem;
+  }
+  .dw-clock.s .dw-clock-date {
     font-size: 0.9rem;
     font-weight: var(--fw-meta);
+    color: var(--muted);
   }
-  .dw-clock-special {
-    color: var(--text);
+  .dw-clock.s .dw-clock-time {
+    font-size: min(36cqh, 34cqw);
+  }
+
+  /* wide digits and a typewriter date need more room */
+  :is([data-style='minimum'], [data-style='robot'], [data-style='flow']) .dw-clock {
+    --day-em: 6.3;
+    --time-em: 2.95;
+  }
+
+  /* the day as a line */
+  .dw-day {
+    --lane: clamp(6px, 4.4cqh, 11px);
+  }
+  .dw-day-track {
+    position: relative;
+    height: calc(var(--lane) * 3 + 4px);
+  }
+  .dw-day-axis {
+    position: absolute;
+    inset: calc(50% - 1px) 0 auto;
+    height: 2px;
+    border-radius: 2px;
+    background: var(--line-strong);
+  }
+  .dw-day-block {
+    position: absolute;
+    top: calc(50% - var(--lane) / 2);
+    height: var(--lane);
+    border-radius: 99px;
+    box-shadow: 0 0 0 1.5px var(--surface);
+  }
+  [data-lanes='2'] > [data-lane='0'],
+  [data-lanes='3'] > [data-lane='0'] {
+    top: 0;
+  }
+  [data-lanes='2'] > [data-lane='1'],
+  [data-lanes='3'] > [data-lane='2'] {
+    top: auto;
+    bottom: 0;
+  }
+  .dw-day-block.past {
+    opacity: 0.38;
+  }
+  .dw-day-now {
+    position: absolute;
+    inset-block: -4px;
+    width: 3px;
+    margin-inline-start: -1.5px;
+    border-radius: 3px;
+    background: var(--text);
+  }
+  .dw-day-ticks {
+    position: relative;
+    height: 1.1rem;
+    margin-top: 6px;
+    font-size: 0.76rem;
+    font-weight: var(--fw-meta);
+    color: var(--muted);
+    font-variant-numeric: tabular-nums;
+  }
+  .dw-day-ticks > span {
+    position: absolute;
+    transform: translateX(-50%);
+  }
+  .dw-day-ticks > span:first-child {
+    transform: none;
+  }
+  .dw-day-ticks > span:last-child {
+    transform: translateX(-100%);
   }
 
   /* ---------------- Wetter
@@ -1392,32 +1581,10 @@
     min-width: 0;
     overflow: hidden;
   }
-  .dw-wxc-tile .wx-summary {
-    flex: 1;
-    min-height: 0;
-    display: flex;
-    flex-direction: column;
-    justify-content: center;
-    align-items: center;
-    text-align: center;
-    padding: 2px 14px 12px;
-    min-width: 0;
-    gap: 5px;
-  }
-  .dw-wxc-tile .wx-summary .wx-big {
-    justify-content: center;
-    font-size: clamp(1.15rem, 15cqw, 1.75rem);
-    gap: 4px;
-  }
-  .dw-wxc-tile .wx-summary-note {
-    font-size: 0.78rem;
-    line-height: 1.24;
-  }
-  .dw-wxc-tile .wx-summary-chart {
-    width: 100%;
-    margin-top: 4px;
-    height: clamp(22px, 22cqh, 54px);
-    min-height: 0;
+  @container dw (max-width: 165px) {
+    .dw-wxc-tile .wx-mini-lbl {
+      display: none;
+    }
   }
   .dw-wxc-tile .wx-mini-track {
     min-height: 0;
@@ -1425,26 +1592,6 @@
   @container dw (max-height:180px) {
     .dw-wxc-tile .wx-mini-lbl {
       display: none;
-    }
-    .dw-wxc-tile .wx-summary-chart {
-      height: clamp(10px, 14cqh, 22px);
-      margin-top: 2px;
-    }
-    .dw-wxc-tile .wx-summary {
-      gap: 3px;
-      padding: 0 12px 8px;
-    }
-  }
-  @container dw (max-height:145px) {
-    .dw-wxc-tile .wx-summary-note {
-      font-size: 0.7rem;
-    }
-    .dw-wxc-tile .wx-summary .wx-big {
-      font-size: 1.05rem;
-    }
-    .dw-wxc-tile .wx-summary {
-      gap: 2px;
-      padding: 0 10px 6px;
     }
   }
   .dw-wxc-hourly > .wx-tl {
@@ -1660,6 +1807,80 @@
   }
 
   /* ---------------- Stundenplan */
+  .dw-tt-free {
+    display: flex;
+    flex-direction: column;
+    gap: 14px;
+    overflow: hidden;
+  }
+  .dw-tt.s .dw-tt-free {
+    justify-content: center;
+  }
+  .dw-tt-free .dw-tt-status {
+    margin: 0;
+    font-size: clamp(0.8rem, 8cqw, 1.05rem);
+    hyphens: auto;
+  }
+  .dw-tt.m .dw-tt-free {
+    flex-direction: row;
+    align-items: center;
+  }
+  .dw-tt.m .dw-tt-free > * {
+    flex: 1;
+    min-width: 0;
+  }
+  .dw-tt.m .dw-tt-short {
+    display: none;
+  }
+  @container dw (max-width: 330px) {
+    .dw-tt.m .dw-tt-free .dw-tt-status {
+      font-size: 0.86rem;
+    }
+    .dw-tt.m .dw-tt-free .dw-tt-end {
+      display: none;
+    }
+  }
+  @container dw (max-width: 150px) {
+    .dw-tt.t .dw-tt-who {
+      flex-wrap: wrap;
+      row-gap: 0;
+    }
+    .dw-tt.t .dw-tt-end {
+      flex-basis: 100%;
+      padding-inline-start: 29px;
+    }
+  }
+  /* the subjects of a tall widget, only where all children have room for them */
+  .dw-tt.t .dw-tt-short {
+    display: none;
+  }
+  @container dw (min-width: 150px) and (min-height: 300px) {
+    .dw-tt.t .kids-1 .dw-tt-short {
+      display: grid;
+    }
+  }
+  @container dw (min-width: 150px) and (min-height: 440px) {
+    .dw-tt.t .dw-tt-free .kids-2 .dw-tt-short {
+      display: grid;
+    }
+  }
+  @container dw (min-width: 170px) and (min-height: 455px) {
+    .dw-tt.t .kids-2 .dw-tt-short {
+      display: grid;
+    }
+    /* the first line of the list already says it */
+    .dw-tt.t .kids-2 .dw-tt-status.ahead {
+      display: none;
+    }
+  }
+  @container dw (min-width: 150px) and (min-height: 720px) {
+    .dw-tt.t .kids-3 .dw-tt-short {
+      display: grid;
+    }
+  }
+  .dw-tt-free .dw-tt-kids {
+    padding: 0;
+  }
   .dw-tt-kids {
     display: flex;
     flex-direction: column;
@@ -2203,10 +2424,6 @@
     flex-direction: column;
     justify-content: center;
     min-width: 0;
-  }
-  .dw-countdown.s .dw-cd-main {
-    align-items: center;
-    text-align: center;
   }
   .dw-countdown.m .dw-cd-main {
     flex: none;
@@ -3878,6 +4095,34 @@
     font-size: 0.79rem;
     color: var(--muted);
   }
+  /* the same wedge as in the Wapp: starts when one begins, thickest on the due day, today is on the left */
+  .w-std-wedge {
+    position: relative;
+    height: 9px;
+    margin-inline-end: 6px;
+    border-bottom: 1px solid var(--line);
+  }
+  .w-std-wedge::before {
+    content: '';
+    position: absolute;
+    bottom: 0;
+    left: calc(var(--a) * 100%);
+    width: max(3px, calc((var(--b) - var(--a)) * 100%));
+    height: 8px;
+    background: var(--c);
+    opacity: 0.55;
+    clip-path: polygon(0 100%, 100% 0, 100% 100%);
+  }
+  .w-std-wedge::after {
+    content: '';
+    position: absolute;
+    bottom: 0;
+    left: calc(var(--b) * 100% - 4px);
+    width: 8px;
+    height: 8px;
+    border-radius: 3px;
+    background: var(--c);
+  }
   .w-std-row strong,
   .w-std-row span {
     display: -webkit-box;
@@ -5248,49 +5493,59 @@
   }
 
   .dw-myday-summary-text {
-    display: flex;
-    flex-direction: column;
-    gap: 2px;
-    font-size: 0.88rem;
+    font-size: 0.95rem;
+    line-height: 1.25;
+    text-wrap: balance;
   }
 
-  .dw-myday-late {
-    font-size: 0.74rem;
-    font-weight: var(--fw-strong);
-    color: var(--danger);
-  }
-
-  .dw-myday-ring {
+  .dw-myday-pile {
     position: relative;
-    display: inline-flex;
-    align-items: center;
-    justify-content: center;
-    flex-shrink: 0;
+    flex: none;
+    width: 40px;
+    height: 48px;
+    margin: 0 12px 0 2px;
   }
 
-  .dw-myday-track {
-    stroke: color-mix(in srgb, var(--line-strong) 65%, transparent);
+  .dw-myday-pile i,
+  .dw-myday-num {
+    position: absolute;
+    inset: 0;
+    border-radius: 9px;
+    border: 1.5px solid var(--ev);
+    background: var(--sheet, var(--surface));
   }
 
-  .dw-myday-fill {
-    stroke: var(--ring-color, var(--accent));
-    transition: stroke-dashoffset 320ms ease;
+  .dw-myday-pile i {
+    opacity: 0.55;
+    transform: translate(5px, 1px) rotate(6deg);
   }
 
-  .dw-myday-ring.is-complete .dw-myday-fill {
-    stroke: var(--ok);
+  .dw-myday-pile i:nth-last-child(3) {
+    opacity: 0.3;
+    transform: translate(10px, 3px) rotate(12deg);
   }
 
   .dw-myday-num {
-    position: absolute;
-    font-size: 0.92rem;
+    display: grid;
+    place-items: center;
+    font-size: 1.15rem;
     font-weight: var(--fw-focus);
     color: var(--text);
   }
 
-  .dw-myday-ring.is-complete .dw-myday-num {
+  .dw-myday-pile.is-free .dw-myday-num {
+    border-style: dashed;
     color: var(--ok);
-    font-size: 1.1rem;
+  }
+
+  .dw-myday-pile.is-big {
+    width: 52px;
+    height: 64px;
+    margin-bottom: 4px;
+  }
+
+  .dw-myday-pile.is-big .dw-myday-num {
+    font-size: 1.6rem;
   }
 
   .dw-myday-list {
@@ -5586,7 +5841,6 @@
   }
 
   @media (prefers-reduced-motion: reduce) {
-    .dw-myday-fill,
     .w-pr-house {
       transition: none;
     }

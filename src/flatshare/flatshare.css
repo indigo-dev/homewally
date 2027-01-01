@@ -291,28 +291,44 @@
   .wg-faces > * + * {
     margin-left: -7px;
   }
-  .wg-coming {
-    display: flex;
-    flex-direction: column;
+  .wg-talk.is-list {
+    padding: 6px 18px;
+  }
+  .wg-talk ul {
+    margin: 0;
+    padding: 0;
+    list-style: none;
+  }
+  .wg-entry {
+    padding: 10px 0;
+  }
+  .wg-entry + .wg-entry {
     border-top: 1px solid var(--line);
-    margin-bottom: -10px;
   }
-  .wg-coming-row {
-    display: flex;
-    align-items: center;
-    gap: 10px;
-    min-height: 48px;
-    text-align: left;
-  }
-  .wg-coming-row strong {
+  .wg-entry-main {
     flex: 1;
     min-width: 0;
-    font-weight: 620;
+    min-height: 48px;
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    text-align: left;
+    color: var(--text);
   }
-  .wg-coming-row .muted {
-    flex-shrink: 0;
-    font-size: 0.86rem;
-    white-space: nowrap;
+  .wg-entry .wg-talk-title {
+    font-size: 1.08rem;
+  }
+  .wg-entry-when {
+    display: block;
+    font-size: 0.95rem;
+    font-weight: 650;
+    line-height: 1.4;
+  }
+  .wg-entry-open {
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+    padding: 10px 0 4px;
   }
   .wg-ask {
     display: flex;
@@ -703,7 +719,6 @@
   @media (hover: hover) {
     .wg-pres-btn:hover,
     .wg-presence-card:hover,
-    .wg-coming-row:hover,
     .wg-reply:not(:disabled):hover,
     .wg-check:hover {
       background: var(--surface-2);
@@ -737,7 +752,7 @@
     :is(.wg-head-face, .wg-reply, .wg-check, .wg-shop):active {
       scale: 0.94;
     }
-    .wg-talk-head,
+    .wg-entry-open,
     .wg-ask,
     .wg-dialog-body,
     .wg-faces > * {

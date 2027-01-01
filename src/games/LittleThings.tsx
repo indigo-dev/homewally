@@ -1,31 +1,43 @@
 import { useGameClock, useRound } from './round';
 import { useLiveScore } from './live';
 import { RoundButton } from './RoundButton';
-import { memo, useCallback, useEffect, useRef, useState, type CSSProperties, type PointerEvent as RPointerEvent } from 'react';
+import {
+  memo,
+  useCallback,
+  useEffect,
+  useLayoutEffect,
+  useRef,
+  useState,
+  type CSSProperties,
+  type PointerEvent as RPointerEvent,
+} from 'react';
 import { t } from '../i18n';
 import { useSize } from '../lib/hooks';
 import { playSound } from '../lib/sounds';
 import { haptic } from '../lib/haptics';
 import {
+  HAND,
   MISS_COST,
   THINGS_HINT_COST,
+  THINGS_MODES,
   THINGS_PICTURES,
-  THINGS_SHAPES,
-  quickBonus,
-  type CollageItem,
-  THINGS_H,
-  THINGS_HALF,
-  THINGS_W,
   advanceThingsStage,
   newThingsGame,
+  nudge,
+  quickBonus,
   requestHint,
+  rummage,
   tapThing,
   visibleTargets,
+  type CollageItem,
   type SearchTarget,
   type ThingKind,
   type ThingsGame,
+  type ThingsMode,
+  type ToneId,
 } from './logic/things';
-import { drawSilhouetteBackdrop, drawThing } from './thingsArt';
+import { drawThing, thingSprite } from './thingsArt';
+import type { PictureId } from './logic/thingsPictures';
 import { THINGS_THEMES, submitResult, updateGamesThemes, useGamesThemes, useRecords, type ThingsTheme } from './store';
 import { GameStart, GameThemePicker, Result } from './shared';
 import { canvasScale, releaseCanvas } from './canvas';
@@ -37,34 +49,14 @@ const THINGS_THEME_SWATCHES: Record<ThingsTheme, [string, string]> = {
   pastel: ['#fce7f3', '#a855f7'],
 };
 
-interface ThingsVisual {
-  bgTop: string;
-  bgBot: string;
-  silhouette: string;
-}
-
-const THINGS_VISUALS: Record<ThingsTheme, ThingsVisual> = {
-  paper: {
-    bgTop: '#fffdf8',
-    bgBot: '#f5ede0',
-    silhouette: '#efe6d8',
-  },
-  linen: {
-    bgTop: '#f5ede0',
-    bgBot: '#e7d9c4',
-    silhouette: '#fbf5ea',
-  },
-  midnight: {
-    bgTop: '#0f172a',
-    bgBot: '#1e1b4b',
-    silhouette: '#2b3358',
-  },
-  pastel: {
-    bgTop: '#fdf2f8',
-    bgBot: '#ecfeff',
-    silhouette: '#ffffff',
-  },
+/** The stage stays calm: all the colour comes from the things. */
+const THINGS_VISUALS: Record<ThingsTheme, { bgTop: string; bgBot: string }> = {
+  paper: { bgTop: '#fffdf8', bgBot: '#f8f0e2' },
+  linen: { bgTop: '#efe3cf', bgBot: '#e4d3b8' },
+  midnight: { bgTop: '#141d38', bgBot: '#1c1a47' },
+  pastel: { bgTop: '#fdeef6', bgBot: '#e2f9fb' },
 };
+const LID_SHADOW = 'rgba(15, 23, 42, 0.5)';
 
 interface Spark {
   x: number;
@@ -96,572 +88,577 @@ interface PopText {
   big?: boolean;
 }
 
-/** Tiny HiDPI badge canvas drawing the exact same vector illustration as the main collage. */
-const ThingBadge = memo(function ThingBadge({ kind }: { kind: ThingKind }) {
+const BADGE = 34;
+/** The very same drawing as in the picture, for the list of things to find. */
+const ThingBadge = memo(function ThingBadge({ kind, tone }: { kind: ThingKind; tone: ToneId }) {
   const ref = useRef<HTMLCanvasElement>(null);
-
   useEffect(() => {
     const el = ref.current;
     if (!el) return;
-    const { dpr, cw, ch } = canvasScale(30, 30);
-    if (el.width !== cw || el.height !== ch) {
-      el.width = cw;
-      el.height = ch;
-    }
-    const ctx = el.getContext('2d');
-    if (!ctx) return;
-    ctx.save();
-    ctx.scale(dpr, dpr);
-    ctx.clearRect(0, 0, 30, 30);
-    ctx.translate(15, 15);
-    drawThing(ctx, kind, 13.2);
-    ctx.restore();
-  }, [kind]);
-
-  useEffect(() => {
-    const el = ref.current;
-    return () => {
-      if (el) releaseCanvas(el);
-    };
-  }, []);
-
-  return <canvas ref={ref} className="things-badge-canvas" style={{ width: 30, height: 30 }} aria-hidden />;
+    const { cw } = canvasScale(BADGE, BADGE);
+    const sprite = thingSprite(kind, tone, cw);
+    el.width = el.height = cw;
+    el.getContext('2d')?.drawImage(sprite, 0, 0);
+    releaseCanvas(sprite);
+    return () => releaseCanvas(el);
+  }, [kind, tone]);
+  return <canvas ref={ref} className="things-badge-canvas" style={{ width: BADGE, height: BADGE }} aria-hidden />;
 });
 
 /** a found thing on its way up into the search bar, in pixels of the game box */
 interface Flight {
   id: number;
   kind: ThingKind;
+  tone: ToneId;
   x: number;
   y: number;
   dx: number;
   dy: number;
   scale: number;
 }
-const BOARD = 'things2';
+const BOARD = 'things3';
 const FLIGHT_MS = 520;
-const randomFirst = () => Math.floor(Math.random() * THINGS_SHAPES);
+/** after the last find the picture stays for a moment: the light goes on */
+const FINALE_MS = 1300;
+const LIGHT = 21;
+const LAMP = 13;
+const NIGHT = '#060818';
 
-/** Find the little things in three big pictures; quick finds bring more, wild tapping costs. */
+interface Hud {
+  stage: number;
+  mode: ThingsMode;
+  picture: PictureId;
+  score: number;
+  combo: number;
+  stageFound: number;
+  stageGoal: number;
+  totalFound: number;
+  stageComplete: boolean;
+  record: boolean;
+  targets: SearchTarget[];
+}
+const hudOf = (g: ThingsGame): Hud => ({
+  stage: g.stage,
+  mode: g.mode,
+  picture: g.picture,
+  score: g.score,
+  combo: g.combo,
+  stageFound: g.stageFound,
+  stageGoal: g.stageGoal,
+  totalFound: g.totalFound,
+  stageComplete: g.stageComplete,
+  record: false,
+  targets: visibleTargets(g),
+});
+
+interface Light {
+  x: number;
+  y: number;
+  toX: number;
+  toY: number;
+  /** what has been found keeps glowing */
+  lamps: { x: number; y: number; age: number }[];
+  /** 0 = night, 1 = the light is on */
+  day: number;
+}
+const lightAt = (g: ThingsGame): Light => ({ x: g.w / 2, y: g.h / 2, toX: g.w / 2, toY: g.h / 2, lamps: [], day: 0 });
+
+/** Find the little things in three big pictures made of them: by eye, by torchlight and by rummaging. */
 export function LittleThings({ player }: { player: string }) {
   const [started, setStarted] = useState(false);
-  const gameRef = useRef<ThingsGame>(newThingsGame(1));
-  const [hud, setHud] = useState<{
-    stage: number;
-    silhouette: ThingsGame['silhouette'];
-    score: number;
-    combo: number;
-    bestCombo: number;
-    stageFound: number;
-    stageGoal: number;
-    totalFound: number;
-    stageComplete: boolean;
-    record: boolean;
-    targets: SearchTarget[];
-    zoomed: boolean;
-  }>({
-    stage: 1,
-    silhouette: 'heart',
-    score: 0,
-    combo: 0,
-    bestCombo: 0,
-    stageFound: 0,
-    stageGoal: 0,
-    totalFound: 0,
-    stageComplete: false,
-    record: false,
-    targets: [],
-    zoomed: false,
-  });
+  const [first] = useState(() => newThingsGame());
+  const gameRef = useRef<ThingsGame>(first);
+  const [hud, setHud] = useState<Hud>(() => hudOf(first));
+  const [cue, setCue] = useState(false);
 
   const themes = useGamesThemes();
+  const vis = THINGS_VISUALS[themes.things];
   const records = useRecords();
   const best = records[BOARD]?.[player];
 
   const [wrapRef, size] = useSize<HTMLDivElement>();
   const canvasRef = useRef<HTMLCanvasElement>(null);
+  const boxRef = useRef<HTMLDivElement>(null);
+  const fxRef = useRef<{ sparks: Spark[]; rings: Ring[]; pops: PopText[]; time: number }>({ sparks: [], rings: [], pops: [], time: 0 });
+  const lightRef = useRef<Light>(lightAt(first));
+  const dragRef = useRef({ id: -1, startX: 0, startY: 0, x: 0, y: 0, moved: false, inDark: false });
 
-  // Smooth zoom & pan camera state (in world coordinates)
-  const camRef = useRef({ zoom: 1, targetZoom: 1, cx: THINGS_W / 2, cy: THINGS_H / 2, targetCx: THINGS_W / 2, targetCy: THINGS_H / 2 });
-  const dragRef = useRef<{ id: number | null; startX: number; startY: number; lastX: number; lastY: number; moved: boolean }>({
-    id: null,
-    startX: 0,
-    startY: 0,
-    lastX: 0,
-    lastY: 0,
-    moved: false,
-  });
-
-  const fxRef = useRef<{ sparks: Spark[]; rings: Ring[]; pops: PopText[]; time: number }>({
-    sparks: [],
-    rings: [],
-    pops: [],
-    time: 0,
-  });
-
-  const themeRef = useRef<{ vis: ThingsVisual; font: string }>({
-    vis: THINGS_VISUALS[themes.things],
-    font: 'system-ui, sans-serif',
-  });
+  // the picture is drawn once and only again when something in it has changed
+  const pileRef = useRef<HTMLCanvasElement | null>(null);
+  const nightRef = useRef<HTMLCanvasElement | null>(null);
+  const sprites = useRef(new Map<string, HTMLCanvasElement>());
+  const dirty = useRef(true);
+  const fontRef = useRef('system-ui, sans-serif');
 
   const [flights, setFlights] = useState<Flight[]>([]);
   const flightSeq = useRef(0);
-  const boxRef = useRef<HTMLDivElement>(null);
   const timers = useRef(new Set<number>());
-  useEffect(() => {
-    const all = timers.current;
-    return () => all.forEach((id) => window.clearTimeout(id));
-  }, []);
+  const later = (ms: number, act: () => void) => {
+    const id = window.setTimeout(() => {
+      timers.current.delete(id);
+      act();
+    }, ms);
+    timers.current.add(id);
+  };
+  const clearTimers = () => {
+    timers.current.forEach((id) => window.clearTimeout(id));
+    timers.current.clear();
+  };
 
   const last = hud.stage >= THINGS_PICTURES;
   const paused = useRound(started, hud.stageComplete);
   const { now: nowMs } = useGameClock(paused);
   const foundAt = useRef(0);
   useLiveScore(started ? BOARD : null, hud.score);
-  useEffect(() => {
-    const el = wrapRef.current;
-    const font = el ? getComputedStyle(el).fontFamily || 'system-ui, sans-serif' : 'system-ui, sans-serif';
-    themeRef.current = { vis: THINGS_VISUALS[themes.things], font };
-  }, [themes.things, wrapRef]);
+
+  const dropSprites = useCallback(() => {
+    sprites.current.forEach((c) => releaseCanvas(c));
+    sprites.current.clear();
+    dirty.current = true;
+  }, []);
+  useLayoutEffect(() => {
+    if (wrapRef.current) fontRef.current = getComputedStyle(wrapRef.current).fontFamily || fontRef.current;
+    dropSprites();
+  }, [vis, size.width, size.height, wrapRef, dropSprites]);
 
   useEffect(() => {
-    const el = canvasRef.current;
+    const canvas = canvasRef.current;
+    const pending = timers.current;
     return () => {
-      if (el) releaseCanvas(el);
+      pending.forEach((id) => window.clearTimeout(id));
+      releaseCanvas(canvas);
+      releaseCanvas(pileRef.current);
+      releaseCanvas(nightRef.current);
+      dropSprites();
     };
-  }, []);
+  }, [dropSprites]);
 
-  /** `flying`: the bar still shows what is on its way up, and the picture is not over until it lands */
-  const syncHud = useCallback((g: ThingsGame, record = false, zoomed = camRef.current.targetZoom > 1.05, flying = false) => {
-    setHud((cur) => ({
-      stage: g.stage,
-      silhouette: g.silhouette,
-      score: g.score,
-      combo: g.combo,
-      bestCombo: g.bestCombo,
-      stageFound: g.stageFound,
-      stageGoal: g.stageGoal,
-      totalFound: g.totalFound,
-      stageComplete: g.stageComplete && !flying,
-      record,
-      targets: flying ? cur.targets : visibleTargets(g),
-      zoomed,
-    }));
-  }, []);
-
-  const baseScale = useCallback(() => {
-    // the shapes are square: on an upright phone they may use the whole width
-    const s = Math.min(size.width / (THINGS_HALF * 2 + 8), size.height / THINGS_H);
-    return Math.max(0.1, s);
+  /** The picture fills the stage; if the screen is turned during a round it is fitted into it. */
+  const view = useCallback(() => {
+    const g = gameRef.current;
+    const s = Math.max(0.1, Math.min(size.width / g.w, size.height / g.h));
+    return { s, ox: (size.width - g.w * s) / 2, oy: (size.height - g.h * s) / 2 };
   }, [size.width, size.height]);
-
-  const clampCamera = useCallback((cx: number, cy: number, zoom: number) => {
-    const maxPanX = ((zoom - 1) / zoom) * (THINGS_W * 0.48);
-    const maxPanY = ((zoom - 1) / zoom) * (THINGS_H * 0.48);
-    return {
-      cx: Math.max(THINGS_W / 2 - maxPanX, Math.min(THINGS_W / 2 + maxPanX, cx)),
-      cy: Math.max(THINGS_H / 2 - maxPanY, Math.min(THINGS_H / 2 + maxPanY, cy)),
-    };
-  }, []);
-
-  const screenToWorld = useCallback(
-    (clientX: number, clientY: number) => {
-      const el = wrapRef.current;
-      if (!el) return { x: THINGS_W / 2, y: THINGS_H / 2 };
-      const rect = el.getBoundingClientRect();
-      const s = baseScale() * camRef.current.zoom;
-      const sx = clientX - rect.left - size.width / 2;
-      const sy = clientY - rect.top - size.height / 2;
-      return {
-        x: camRef.current.cx + sx / s,
-        y: camRef.current.cy + sy / s,
-      };
-    },
-    [baseScale, size.width, size.height, wrapRef],
-  );
 
   const draw = useCallback(() => {
     const canvas = canvasRef.current;
-    if (!canvas || size.width <= 0 || size.height <= 0) return;
-    const ctx = canvas.getContext('2d');
-    if (!ctx) return;
-
+    const ctx = canvas?.getContext('2d');
+    if (!canvas || !ctx || size.width <= 0 || size.height <= 0) return;
     const { dpr, cw, ch } = canvasScale(size.width, size.height);
     if (canvas.width !== cw || canvas.height !== ch) {
       canvas.width = cw;
       canvas.height = ch;
+      dirty.current = true;
     }
-
     const g = gameRef.current;
-    const { vis, font } = themeRef.current;
-    const fx = fxRef.current;
-    const cam = camRef.current;
-    const s = baseScale() * cam.zoom;
+    const { s, ox, oy } = view();
+    const toWorld = (c: CanvasRenderingContext2D) => c.setTransform(s * dpr, 0, 0, s * dpr, ox * dpr, oy * dpr);
 
-    ctx.save();
-    ctx.scale(dpr, dpr);
-
-    // Full canvas warm backdrop
-    const bg = ctx.createLinearGradient(0, 0, 0, size.height);
-    bg.addColorStop(0, vis.bgTop);
-    bg.addColorStop(1, vis.bgBot);
-    ctx.fillStyle = bg;
-    ctx.fillRect(0, 0, size.width, size.height);
-
-    // World camera transform centered in canvas
-    ctx.translate(size.width / 2, size.height / 2);
-    ctx.scale(s, s);
-    ctx.translate(-cam.cx, -cam.cy);
-
-    // Soft silhouette backdrop so the big iconic shape shines through
-    drawSilhouetteBackdrop(ctx, g.silhouette, vis.silhouette);
-
-    // Draw all collage items
+    const pile = (pileRef.current ??= document.createElement('canvas'));
+    if (dirty.current || pile.width !== cw || pile.height !== ch) {
+      dirty.current = false;
+      if (pile.width !== cw || pile.height !== ch) {
+        pile.width = cw;
+        pile.height = ch;
+      }
+      const pc = pile.getContext('2d');
+      if (!pc) return;
+      pc.setTransform(1, 0, 0, 1, 0, 0);
+      const bg = pc.createLinearGradient(0, 0, 0, ch);
+      bg.addColorStop(0, vis.bgTop);
+      bg.addColorStop(1, vis.bgBot);
+      pc.fillStyle = bg;
+      pc.fillRect(0, 0, cw, ch);
+      for (const item of g.items) {
+        if (item.loose) continue;
+        toWorld(pc);
+        pc.translate(item.x, item.y);
+        pc.rotate(item.rot);
+        // what has been found leaves a trace, and once everything is found the picture is whole again
+        pc.globalAlpha = item.found && !g.stageComplete ? 0.16 : 1;
+        drawThing(pc, item.kind, item.r, item.tone, Math.min(0.6, 25 / (item.r * s * dpr)));
+      }
+      pc.globalAlpha = 1;
+    }
+    ctx.setTransform(1, 0, 0, 1, 0, 0);
+    ctx.drawImage(pile, 0, 0);
+    // what lies on top moves, so it is drawn from finished little pictures
     for (const item of g.items) {
-      ctx.save();
+      if (!item.loose) continue;
+      const key = String(item.id);
+      let sprite = sprites.current.get(key);
+      if (!sprite) sprites.current.set(key, (sprite = thingSprite(item.kind, item.tone, Math.ceil(2.4 * item.r * s * dpr), LID_SHADOW)));
+      toWorld(ctx);
       ctx.translate(item.x, item.y);
-
-      if (item.found) {
-        // only a trace stays behind: what is still to be found stands out more with every find
-        ctx.globalAlpha = 0.12;
-        ctx.rotate(item.rot);
-        drawThing(ctx, item.kind, item.r);
-        ctx.restore();
-        continue;
-      }
-
-      // Hint golden pulsing halo if requested
-      if (g.hintItemId === item.id) {
-        const pulse = 1 + Math.sin(fx.time * 6) * 0.16;
-        ctx.save();
-        ctx.strokeStyle = '#f59e0b';
-        ctx.lineWidth = 1.3;
-        ctx.fillStyle = 'rgba(250, 204, 21, 0.26)';
-        ctx.beginPath();
-        ctx.arc(0, 0, (item.r + 2.2) * pulse, 0, Math.PI * 2);
-        ctx.fill();
-        ctx.stroke();
-        ctx.restore();
-      }
-
       ctx.rotate(item.rot);
-      drawThing(ctx, item.kind, item.r);
-      ctx.restore();
+      ctx.drawImage(sprite, -1.2 * item.r, -1.2 * item.r, 2.4 * item.r, 2.4 * item.r);
+    }
+    toWorld(ctx);
+
+    const fx = fxRef.current;
+    const light = lightRef.current;
+    if (g.mode === 'dark' && light.day < 1) {
+      // the night lies over everything; the torch and the lamps of the things found cut holes into it
+      const night = (nightRef.current ??= document.createElement('canvas'));
+      const nw = Math.max(1, Math.round(size.width / 3));
+      const nh = Math.max(1, Math.round(size.height / 3));
+      if (night.width !== nw || night.height !== nh) {
+        night.width = nw;
+        night.height = nh;
+      }
+      const nc = night.getContext('2d');
+      if (nc) {
+        nc.setTransform(1, 0, 0, 1, 0, 0);
+        nc.globalCompositeOperation = 'source-over';
+        nc.clearRect(0, 0, nw, nh);
+        nc.fillStyle = NIGHT;
+        nc.fillRect(0, 0, nw, nh);
+        nc.globalCompositeOperation = 'destination-out';
+        nc.setTransform(s / 3, 0, 0, s / 3, ox / 3, oy / 3);
+        const hole = (x: number, y: number, r: number, strength: number) => {
+          const grad = nc.createRadialGradient(x, y, 0, x, y, r);
+          grad.addColorStop(0, `rgba(0,0,0,${strength})`);
+          grad.addColorStop(0.62, `rgba(0,0,0,${strength * 0.94})`);
+          grad.addColorStop(1, 'rgba(0,0,0,0)');
+          nc.fillStyle = grad;
+          nc.beginPath();
+          nc.arc(x, y, r, 0, Math.PI * 2);
+          nc.fill();
+        };
+        hole(light.x, light.y, LIGHT, 1);
+        for (const lamp of light.lamps) hole(lamp.x, lamp.y, LAMP * Math.min(1, lamp.age * 3), 0.72);
+      }
+      ctx.setTransform(1, 0, 0, 1, 0, 0);
+      ctx.globalAlpha = (1 - light.day) * 0.985;
+      ctx.imageSmoothingEnabled = true;
+      ctx.drawImage(night, 0, 0, cw, ch);
+      ctx.globalAlpha = 1;
+      toWorld(ctx);
+      // warm glow
+      const warm = (x: number, y: number, r: number, a: number) => {
+        const grad = ctx.createRadialGradient(x, y, 0, x, y, r);
+        grad.addColorStop(0, `rgba(255, 214, 120, ${a * (1 - light.day)})`);
+        grad.addColorStop(1, 'rgba(255, 214, 120, 0)');
+        ctx.fillStyle = grad;
+        ctx.beginPath();
+        ctx.arc(x, y, r, 0, Math.PI * 2);
+        ctx.fill();
+      };
+      warm(light.x, light.y, LIGHT, 0.2);
+      for (const lamp of light.lamps) warm(lamp.x, lamp.y, LAMP, 0.5);
     }
 
-    // Expanding rings (found & wrong-tap feedback)
+    const hinted = g.hintItemId === null ? undefined : g.items.find((it) => it.id === g.hintItemId);
+    if (hinted) {
+      const pulse = 1 + Math.sin(fx.time * 6) * 0.14;
+      ctx.strokeStyle = '#0f172a';
+      ctx.lineWidth = 2.2;
+      ctx.beginPath();
+      ctx.arc(hinted.x, hinted.y, (hinted.r + 2.4) * pulse, 0, Math.PI * 2);
+      ctx.stroke();
+      ctx.strokeStyle = '#facc15';
+      ctx.lineWidth = 1.3;
+      ctx.stroke();
+    }
     for (const r of fx.rings) {
       const p = r.age / r.dur;
-      ctx.save();
       ctx.globalAlpha = Math.max(0, 1 - p);
       ctx.strokeStyle = r.color;
-      ctx.lineWidth = 1.15 * (1 - p * 0.5);
+      ctx.lineWidth = 1.5 * (1 - p * 0.5);
       ctx.beginPath();
       ctx.arc(r.x, r.y, 1.5 + r.maxR * p, 0, Math.PI * 2);
       ctx.stroke();
-      ctx.restore();
     }
-
-    // Sparkles
     for (const sp of fx.sparks) {
       const a = Math.max(0, 1 - sp.age / sp.dur);
-      ctx.save();
       ctx.globalAlpha = a;
       ctx.fillStyle = sp.color;
       ctx.beginPath();
       ctx.arc(sp.x, sp.y, sp.r * a, 0, Math.PI * 2);
       ctx.fill();
-      ctx.restore();
     }
-
-    // Floating score popups
     for (const pop of fx.pops) {
       const p = pop.age / pop.dur;
-      ctx.save();
       ctx.globalAlpha = Math.max(0, 1 - p * p);
       ctx.textAlign = 'center';
       ctx.textBaseline = 'middle';
-      ctx.font = `800 ${pop.big ? 6.4 : 4.4}px ${font}`;
+      ctx.font = `800 ${Math.max(5.4, 19 / s)}px ${fontRef.current}`;
+      ctx.lineWidth = 1.8;
       ctx.lineJoin = 'round';
-      ctx.lineWidth = 1.1;
-      ctx.strokeStyle = '#1e293b';
+      ctx.strokeStyle = 'rgba(15, 23, 42, 0.85)';
       ctx.strokeText(pop.text, pop.x, pop.y - p * 7);
       ctx.fillStyle = pop.color;
       ctx.fillText(pop.text, pop.x, pop.y - p * 7);
-      ctx.restore();
     }
+    ctx.globalAlpha = 1;
+  }, [view, vis, size.width, size.height]);
 
-    ctx.restore();
-  }, [baseScale, size.width, size.height]);
-
+  // resting pictures cost nothing: a frame is only drawn when something moves
   useEffect(() => {
+    if (!started) return;
     draw();
-  }, [draw, themes.things, started, hud.stage, hud.stageFound]);
-
-  // Smooth animation loop (camera lerp, hint pulse, sparkles, popups)
-  useEffect(() => {
     if (paused) {
-      dragRef.current.id = null;
+      dragRef.current.id = -1;
       return;
     }
-    if (!started) return;
     let raf = 0;
-    let last = performance.now();
-
+    let before = performance.now();
     const tick = (now: number) => {
-      const dt = Math.min(0.032, Math.max(0.001, (now - last) / 1000));
-      last = now;
-
+      const dt = Math.min(0.032, Math.max(0.001, (now - before) / 1000));
+      before = now;
       const fx = fxRef.current;
+      const light = lightRef.current;
+      const g = gameRef.current;
       fx.time += dt;
-
-      const cam = camRef.current;
-      const lerp = 1 - Math.exp(-11 * dt);
-      cam.zoom += (cam.targetZoom - cam.zoom) * lerp;
-      cam.cx += (cam.targetCx - cam.cx) * lerp;
-      cam.cy += (cam.targetCy - cam.cy) * lerp;
-
+      let moving = dirty.current || g.hintItemId !== null || fx.sparks.length + fx.rings.length + fx.pops.length > 0;
+      if (g.mode === 'dark') {
+        const k = 1 - Math.exp(-16 * dt);
+        if (Math.hypot(light.toX - light.x, light.toY - light.y) > 0.05) {
+          light.x += (light.toX - light.x) * k;
+          light.y += (light.toY - light.y) * k;
+          moving = true;
+        }
+        for (const lamp of light.lamps) {
+          if (lamp.age < 1) moving = true;
+          lamp.age += dt;
+        }
+        if (g.stageComplete && light.day < 1) {
+          light.day = Math.min(1, light.day + dt * 1.3);
+          moving = true;
+        }
+      }
       for (const sp of fx.sparks) {
         sp.age += dt;
         sp.x += sp.vx * dt;
         sp.y += sp.vy * dt;
         sp.vy += 28 * dt;
       }
-      fx.sparks = fx.sparks.filter((sp) => sp.age < sp.dur);
       for (const r of fx.rings) r.age += dt;
-      fx.rings = fx.rings.filter((r) => r.age < r.dur);
       for (const pop of fx.pops) pop.age += dt;
+      fx.sparks = fx.sparks.filter((sp) => sp.age < sp.dur);
+      fx.rings = fx.rings.filter((r) => r.age < r.dur);
       fx.pops = fx.pops.filter((pop) => pop.age < pop.dur);
-
-      draw();
-      if (hud.stageComplete && fx.sparks.length === 0 && fx.rings.length === 0 && fx.pops.length === 0) {
-        raf = 0;
-        return;
-      }
+      if (moving) draw();
       raf = requestAnimationFrame(tick);
     };
+    raf = requestAnimationFrame(tick);
+    return () => cancelAnimationFrame(raf);
+  }, [paused, started, draw]);
 
-    const startLoop = () => {
-      if (!raf && !document.hidden) {
-        last = performance.now();
-        raf = requestAnimationFrame(tick);
-      }
-    };
-    const onVisibility = () => {
-      if (document.hidden) {
-        cancelAnimationFrame(raf);
-        raf = 0;
-      } else if (!hud.stageComplete) {
-        startLoop();
-      }
-    };
-    document.addEventListener('visibilitychange', onVisibility);
-    startLoop();
-    return () => {
-      document.removeEventListener('visibilitychange', onVisibility);
-      cancelAnimationFrame(raf);
-    };
-  }, [paused, started, hud.stageComplete, draw]);
-
-  const toggleZoom = () => {
-    const cam = camRef.current;
-    const nextZoom = cam.targetZoom > 1.1 ? 1 : 1.85;
-    cam.targetZoom = nextZoom;
-    if (nextZoom === 1) {
-      cam.targetCx = THINGS_W / 2;
-      cam.targetCy = THINGS_H / 2;
-    }
-    playSound('gameSelect', { pitch: nextZoom > 1 ? 1.15 : 0.92 });
-    haptic('tap');
-    syncHud(gameRef.current, hud.record, nextZoom > 1.05);
+  const toWorldPoint = (clientX: number, clientY: number) => {
+    const rect = wrapRef.current?.getBoundingClientRect();
+    const { s, ox, oy } = view();
+    return { x: (clientX - (rect?.left ?? 0) - ox) / s, y: (clientY - (rect?.top ?? 0) - oy) / s };
   };
 
-  const pan = (dx: number, dy: number) => {
-    const cam = camRef.current;
-    const next = clampCamera(cam.targetCx + dx, cam.targetCy + dy, cam.targetZoom);
-    cam.targetCx = next.cx;
-    cam.targetCy = next.cy;
+  /** shows a new picture from its beginning */
+  const show = (g: ThingsGame) => {
+    clearTimers();
+    gameRef.current = g;
+    fxRef.current = { sparks: [], rings: [], pops: [], time: 0 };
+    lightRef.current = lightAt(g);
+    dropSprites();
+    dirty.current = true;
+    foundAt.current = nowMs();
+    setFlights([]);
+    setHud(hudOf(g));
+    setCue(true);
+    later(5200, () => setCue(false));
   };
+  // only now is it known how much room there is: the picture gets the shape of the stage
+  const open = useRef(show);
+  const touched = useRef(false);
+  useLayoutEffect(() => {
+    open.current = show;
+  });
+  useLayoutEffect(() => {
+    touched.current = false;
+    const rect = started ? wrapRef.current?.getBoundingClientRect() : undefined;
+    if (rect) open.current(newThingsGame(rect.width / rect.height));
+  }, [started, wrapRef]);
+  // the bars around the stage may still settle: as long as nothing has been touched, the picture follows
+  useLayoutEffect(() => {
+    if (!started || touched.current || size.width <= 0 || size.height <= 0) return;
+    const g = gameRef.current;
+    const aspect = size.width / size.height;
+    if (g.stage === 1 && Math.abs(g.w / g.h / aspect - 1) > 0.02) open.current(newThingsGame(aspect));
+  }, [started, size.width, size.height]);
+
   const triggerHint = () => {
     // a hint that is still glowing need not be bought again
     if (!started || gameRef.current.stageComplete || gameRef.current.hintItemId !== null) return;
-    const res = requestHint(gameRef.current);
-    gameRef.current = res.game;
-    if (res.item) {
-      playSound('gameOrb', { pitch: 1.05 });
-      haptic('tap');
-      if (camRef.current.targetZoom > 1.1) {
-        const clamped = clampCamera(res.item.x, res.item.y, camRef.current.targetZoom);
-        camRef.current.targetCx = clamped.cx;
-        camRef.current.targetCy = clamped.cy;
-      }
-      fxRef.current.rings.push({ x: res.item.x, y: res.item.y, color: '#f59e0b', age: 0, dur: 0.6, maxR: 12 });
-      fxRef.current.pops.push({ x: res.item.x, y: res.item.y - 8, text: `−${THINGS_HINT_COST}`, color: '#fda4af', age: 0, dur: 0.9 });
-      syncHud(res.game, hud.record);
-    }
+    const { game, item } = requestHint(gameRef.current);
+    if (!item) return;
+    touched.current = true;
+    gameRef.current = game;
+    playSound('gameOrb', { pitch: 1.05 });
+    haptic('tap');
+    lightRef.current.toX = item.x;
+    lightRef.current.toY = item.y;
+    fxRef.current.pops.push({ x: item.x, y: Math.max(12, item.y - 8), text: `−${THINGS_HINT_COST}`, color: '#fda4af', age: 0, dur: 0.9 });
+    setHud((cur) => ({ ...hudOf(game), targets: cur.targets }));
   };
 
   /** The thing leaves the picture and lands on its card in the search bar. */
   const fly = (item: CollageItem) => {
     const box = boxRef.current?.getBoundingClientRect();
     const stage = wrapRef.current?.getBoundingClientRect();
-    const chip = boxRef.current?.querySelector(`[data-kind="${item.kind}"]`)?.getBoundingClientRect();
+    const chip = boxRef.current?.querySelector(`[data-kind="${item.kind}"] canvas`)?.getBoundingClientRect();
     if (!box || !stage || !chip) return;
-    const cam = camRef.current;
-    const s = baseScale() * cam.zoom;
-    const x = stage.left + size.width / 2 + (item.x - cam.cx) * s - box.left;
-    const y = stage.top + size.height / 2 + (item.y - cam.cy) * s - box.top;
-    const id = ++flightSeq.current;
-    const flight = { id, kind: item.kind, x, y, dx: chip.left - box.left + 23 - x, dy: chip.top - box.top + chip.height / 2 - y };
-    setFlights((f) => [...f, { ...flight, scale: Math.max(1, (item.r * s) / 13.2) }]);
+    const { s, ox, oy } = view();
+    const x = stage.left + ox + item.x * s - box.left;
+    const y = stage.top + oy + item.y * s - box.top;
+    const flight = {
+      id: ++flightSeq.current,
+      kind: item.kind,
+      tone: item.tone,
+      x,
+      y,
+      dx: chip.left + chip.width / 2 - box.left - x,
+      dy: chip.top + chip.height / 2 - box.top - y,
+      scale: Math.max(1, (2.4 * item.r * s) / BADGE),
+    };
+    setFlights((f) => [...f, flight]);
+  };
+
+  const sparkle = (x: number, y: number, n: number) => {
+    const colors = ['#facc15', '#22c55e', '#38bdf8', '#f472b6'];
+    for (let i = 0; i < n; i++) {
+      const a = (Math.PI * 2 * i) / n + Math.random() * 0.3;
+      const sp = 18 + Math.random() * 24;
+      fxRef.current.sparks.push({
+        x,
+        y,
+        vx: Math.cos(a) * sp,
+        vy: Math.sin(a) * sp - 6,
+        color: colors[i % colors.length],
+        r: 1.4,
+        age: 0,
+        dur: 0.45 + Math.random() * 0.3,
+      });
+    }
+  };
+
+  const moveLight = (x: number, y: number) => {
+    const g = gameRef.current;
+    if (g.mode !== 'dark') return;
+    lightRef.current.toX = Math.max(0, Math.min(g.w, x));
+    lightRef.current.toY = Math.max(0, Math.min(g.h, y));
   };
 
   const onStageDown = (e: RPointerEvent<HTMLDivElement>) => {
-    if (!started || gameRef.current.stageComplete) return;
+    if (!started || gameRef.current.stageComplete || dragRef.current.id >= 0) return;
     e.currentTarget.setPointerCapture(e.pointerId);
-    dragRef.current = { id: e.pointerId, startX: e.clientX, startY: e.clientY, lastX: e.clientX, lastY: e.clientY, moved: false };
+    touched.current = true;
+    const pt = toWorldPoint(e.clientX, e.clientY);
+    const light = lightRef.current;
+    // a tap into the dark only brings the light there: nobody can be blamed for what cannot be seen
+    const inDark = gameRef.current.mode === 'dark' && Math.hypot(light.x - pt.x, light.y - pt.y) > LIGHT * 0.85;
+    dragRef.current = { id: e.pointerId, startX: e.clientX, startY: e.clientY, x: pt.x, y: pt.y, moved: false, inDark };
+    moveLight(pt.x, pt.y);
+    setCue(false);
   };
 
   const onStageMove = (e: RPointerEvent<HTMLDivElement>) => {
+    if (!started) return;
     const d = dragRef.current;
-    if (d.id !== e.pointerId) return;
-    const dx = e.clientX - d.lastX;
-    const dy = e.clientY - d.lastY;
-    if (Math.hypot(e.clientX - d.startX, e.clientY - d.startY) > 9) {
-      d.moved = true;
+    const pt = toWorldPoint(e.clientX, e.clientY);
+    if (d.id !== e.pointerId) {
+      // with a mouse the light simply follows
+      if (d.id < 0 && e.pointerType === 'mouse') moveLight(pt.x, pt.y);
+      return;
     }
-    if (d.moved && camRef.current.targetZoom > 1.05) {
-      const s = baseScale() * camRef.current.zoom;
-      const clamped = clampCamera(camRef.current.targetCx - dx / s, camRef.current.targetCy - dy / s, camRef.current.targetZoom);
-      camRef.current.targetCx = clamped.cx;
-      camRef.current.targetCy = clamped.cy;
+    if (Math.hypot(e.clientX - d.startX, e.clientY - d.startY) > 9) d.moved = true;
+    moveLight(pt.x, pt.y);
+    if (d.moved && gameRef.current.mode === 'dig') {
+      // a quick swipe is a chain of small ones
+      const dx = pt.x - d.x;
+      const dy = pt.y - d.y;
+      const steps = Math.min(12, Math.ceil(Math.hypot(dx, dy) / HAND));
+      let g = gameRef.current;
+      for (let i = 1; i <= steps; i++) g = rummage(g, d.x + (dx * i) / steps, d.y + (dy * i) / steps, dx / steps, dy / steps);
+      gameRef.current = g;
+      dirty.current = true;
     }
-    d.lastX = e.clientX;
-    d.lastY = e.clientY;
+    d.x = pt.x;
+    d.y = pt.y;
   };
 
   const onStageUp = (e: RPointerEvent<HTMLDivElement>) => {
     const d = dragRef.current;
     if (d.id !== e.pointerId) return;
-    dragRef.current.id = null;
-    if (d.moved || !started || gameRef.current.stageComplete) return;
+    d.id = -1;
+    if (d.moved || d.inDark || !started || gameRef.current.stageComplete) return;
 
-    const pt = screenToWorld(e.clientX, e.clientY);
-    const res = tapThing(gameRef.current, pt.x, pt.y, (nowMs() - foundAt.current) / 1000);
+    const pt = toWorldPoint(e.clientX, e.clientY);
+    const seconds = (nowMs() - foundAt.current) / 1000;
+    const res = tapThing(gameRef.current, pt.x, pt.y, seconds);
     gameRef.current = res.game;
     const fx = fxRef.current;
 
-    if (res.kind === 'found') {
-      const quick = quickBonus((nowMs() - foundAt.current) / 1000) >= 50;
-      foundAt.current = nowMs();
-      fly(res.item);
-      playSound('gameMatch', { pitch: 1.05 + Math.min(0.4, res.game.combo * 0.05) });
-      haptic('match');
-      const colors = ['#facc15', '#22c55e', '#38bdf8', '#f472b6'];
-      for (let i = 0; i < 12; i++) {
-        const a = (Math.PI * 2 * i) / 12 + Math.random() * 0.3;
-        const sp = 14 + Math.random() * 18;
-        fx.sparks.push({
-          x: res.item.x,
-          y: res.item.y,
-          vx: Math.cos(a) * sp,
-          vy: Math.sin(a) * sp - 6,
-          color: colors[i % colors.length],
-          r: 1.15,
-          age: 0,
-          dur: 0.42 + Math.random() * 0.18,
-        });
-      }
-      fx.rings.push({ x: res.item.x, y: res.item.y, color: '#22c55e', age: 0, dur: 0.38, maxR: res.item.r + 5 });
-      fx.pops.push({
-        x: res.item.x,
-        y: res.item.y - res.item.r * 0.6,
-        text: `${quick ? '⚡' : ''}+${res.points}${res.game.combo >= 3 ? ` · ${res.game.combo}×` : ''}`,
-        color: '#fde047',
-        age: 0,
-        dur: 0.78,
-      });
-
-      let isRecord = false;
-      if (res.stageComplete) {
-        if (res.game.stage >= THINGS_PICTURES) isRecord = submitResult(BOARD, player, res.game.score, false);
-        camRef.current.targetZoom = 1;
-        camRef.current.targetCx = THINGS_W / 2;
-        camRef.current.targetCy = THINGS_H / 2;
-      }
-      syncHud(res.game, isRecord, undefined, true);
-      const id = window.setTimeout(() => {
-        timers.current.delete(id);
-        setFlights((f) => f.slice(1));
-        playSound('gameHit', { pitch: 1.25 });
-        syncHud(gameRef.current, isRecord);
-      }, FLIGHT_MS);
-      timers.current.add(id);
-    } else {
+    if (res.kind === 'miss') {
+      // whoever cannot swipe digs by tapping
+      gameRef.current = nudge(res.game, pt.x, pt.y);
+      dirty.current = true;
       playSound('gameError', { pitch: 0.92 });
       haptic('tap');
-      fx.rings.push({ x: pt.x, y: pt.y, color: '#f43f5e', age: 0, dur: 0.3, maxR: 5.5 });
-      fx.pops.push({ x: pt.x, y: pt.y - 3, text: `−${MISS_COST}`, color: '#fda4af', age: 0, dur: 0.6 });
-      syncHud(res.game, hud.record, undefined, flights.length > 0);
+      fx.rings.push({ x: pt.x, y: pt.y, color: '#f43f5e', age: 0, dur: 0.35, maxR: 7 });
+      fx.pops.push({ x: pt.x, y: Math.max(12, pt.y - 4), text: `−${MISS_COST}`, color: '#fda4af', age: 0, dur: 0.7 });
+      setHud((cur) => ({ ...hudOf(res.game), targets: cur.targets }));
+      return;
     }
+
+    const { item, game, stageComplete } = res;
+    foundAt.current = nowMs();
+    dirty.current = true;
+    fly(item);
+    playSound('gameMatch', { pitch: 1.05 + Math.min(0.4, game.combo * 0.05) });
+    haptic('match');
+    sparkle(item.x, item.y, 12);
+    if (game.mode === 'dark') lightRef.current.lamps.push({ x: item.x, y: item.y, age: 0 });
+    fx.rings.push({ x: item.x, y: item.y, color: '#22c55e', age: 0, dur: 0.4, maxR: item.r + 6 });
+    fx.pops.push({
+      x: item.x,
+      y: Math.max(14, item.y - item.r),
+      text: `${quickBonus(seconds) >= 50 ? '⚡' : ''}+${res.points}${game.combo >= 3 ? ` · ${game.combo}×` : ''}`,
+      color: '#fde047',
+      age: 0,
+      dur: 0.9,
+    });
+
+    const record = stageComplete && game.stage >= THINGS_PICTURES && submitResult(BOARD, player, game.score, false);
+    // the bar still shows what is on its way up
+    setHud((cur) => ({ ...hudOf(game), targets: cur.targets, stageComplete: false }));
+    later(FLIGHT_MS, () => {
+      setFlights((f) => f.slice(1));
+      playSound('gameHit', { pitch: 1.25 });
+      setHud({ ...hudOf(gameRef.current), stageComplete: false });
+      if (stageComplete) for (let i = 0; i < 5; i++) sparkle(game.w * (0.1 + i * 0.2), game.h * (0.3 + Math.random() * 0.4), 14);
+    });
+    if (stageComplete) later(FINALE_MS, () => setHud({ ...hudOf(gameRef.current), record }));
   };
 
   const nextPicture = () => {
-    const next = advanceThingsStage(gameRef.current);
-    gameRef.current = next;
-    foundAt.current = nowMs();
-    fxRef.current = { sparks: [], rings: [], pops: [], time: 0 };
-    camRef.current = { zoom: 1, targetZoom: 1, cx: THINGS_W / 2, cy: THINGS_H / 2, targetCx: THINGS_W / 2, targetCy: THINGS_H / 2 };
     playSound('gameStart');
     haptic('tap');
-    syncHud(next, false, false);
+    show(advanceThingsStage(gameRef.current));
   };
 
-  const restart = (keepStarted: boolean) => {
-    const fresh = newThingsGame(1, Math.random, randomFirst());
-    gameRef.current = fresh;
-    fxRef.current = { sparks: [], rings: [], pops: [], time: 0 };
-    camRef.current = { zoom: 1, targetZoom: 1, cx: THINGS_W / 2, cy: THINGS_H / 2, targetCx: THINGS_W / 2, targetCy: THINGS_H / 2 };
-    setStarted(keepStarted);
-    syncHud(fresh, false, false);
-    playSound('gameSelect');
-    haptic('tap');
-  };
+  const next = THINGS_MODES[hud.stage % THINGS_MODES.length];
 
   return (
     <div ref={boxRef} className={`game things ${started ? 'is-playing' : 'is-start'}`}>
       {started && (
         <>
           <div className="game-bar">
-            <span className="game-stat big">
-              {t('games.things.picture', { n: hud.stage, total: THINGS_PICTURES })} · {t(`games.things.shapes.${hud.silhouette}`)}
+            <span className="game-stat big">{t(`games.things.modes.${hud.mode}`)}</span>
+            <span className="game-stat muted">
+              {t('games.things.picture', { n: hud.stage, total: THINGS_PICTURES })} · {hud.stageFound}/{hud.stageGoal}
             </span>
             <span className="game-stat">{t('games.gems.score', { n: hud.score })}</span>
-            <span className="game-stat muted">
-              {hud.stageFound}/{hud.stageGoal}
-            </span>
             {hud.combo >= 2 && <span className="game-power p-pierce">{hud.combo}×</span>}
             <span className="game-spacer" />
-            <button type="button" className={`btn small ${hud.zoomed ? 'primary' : ''}`} onClick={toggleZoom}>
-              🔍 {hud.zoomed ? '2×' : '1×'}
-            </button>
-            {hud.zoomed && (
-              <>
-                <button className="btn" aria-label={t('games.moveLeft')} onClick={() => pan(-15, 0)}>
-                  ←
-                </button>
-                <button className="btn" aria-label={t('games.moveUp')} onClick={() => pan(0, -15)}>
-                  ↑
-                </button>
-                <button className="btn" aria-label={t('games.moveDown')} onClick={() => pan(0, 15)}>
-                  ↓
-                </button>
-                <button className="btn" aria-label={t('games.moveRight')} onClick={() => pan(15, 0)}>
-                  →
-                </button>
-              </>
-            )}
-            <button type="button" className="btn small" onClick={triggerHint} disabled={hud.stageComplete}>
+            <button type="button" className="btn small things-hint" onClick={triggerHint} disabled={hud.stageComplete}>
               💡 {t('games.things.hintBtn')} <small className="tile-cost">−{THINGS_HINT_COST}</small>
             </button>
             <RoundButton />
@@ -672,7 +669,7 @@ export function LittleThings({ player }: { player: string }) {
               const left = tg.total - tg.found;
               return (
                 <div key={tg.kind} className="things-target-chip" role="listitem" data-kind={tg.kind}>
-                  <ThingBadge kind={tg.kind} />
+                  <ThingBadge kind={tg.kind} tone={tg.tone} />
                   <span className="things-target-name">{t(`games.things.items.${tg.kind}`)}</span>
                   {left > 1 && (
                     <span key={left} className="things-target-count">
@@ -691,7 +688,7 @@ export function LittleThings({ player }: { player: string }) {
               style={{ left: f.x, top: f.y, '--dx': `${f.dx}px`, '--dy': `${f.dy}px`, '--s': f.scale } as CSSProperties}
             >
               <span>
-                <ThingBadge kind={f.kind} />
+                <ThingBadge kind={f.kind} tone={f.tone} />
               </span>
             </span>
           ))}
@@ -699,13 +696,13 @@ export function LittleThings({ player }: { player: string }) {
       )}
 
       <div
-        className={`game-stage paddle-stage things-stage ${hud.zoomed ? 'is-zoomed' : ''}`}
+        className={`game-stage paddle-stage things-stage is-${hud.mode}`}
         ref={wrapRef}
         onPointerDown={onStageDown}
         onPointerMove={onStageMove}
         onPointerUp={onStageUp}
         onPointerCancel={() => {
-          dragRef.current.id = null;
+          dragRef.current.id = -1;
         }}
       >
         <canvas
@@ -714,6 +711,11 @@ export function LittleThings({ player }: { player: string }) {
           style={{ width: size.width, height: size.height }}
           aria-label={t('games.things.name')}
         />
+        {started && cue && !hud.stageComplete && (
+          <div className="flappy-tap-cue" key={hud.stage}>
+            <span>{t(`games.things.cues.${hud.mode}`)}</span>
+          </div>
+        )}
 
         {!started && (
           <GameStart
@@ -721,13 +723,7 @@ export function LittleThings({ player }: { player: string }) {
             player={player}
             recordKey={BOARD}
             hint={t('games.things.hint')}
-            onStart={() => {
-              const fresh = newThingsGame(1, Math.random, randomFirst());
-              gameRef.current = fresh;
-              foundAt.current = nowMs();
-              syncHud(fresh, false, false);
-              setStarted(true);
-            }}
+            onStart={() => setStarted(true)}
             theme={
               <GameThemePicker
                 value={themes.things}
@@ -747,7 +743,7 @@ export function LittleThings({ player }: { player: string }) {
             won
             interim={!last}
             icon={last ? undefined : '✨'}
-            title={last ? t('games.things.roundDone') : t('games.things.stageClear', { shape: t(`games.things.shapes.${hud.silhouette}`) })}
+            title={last ? t('games.things.roundDone') : t(`games.things.pictureNames.${hud.picture}`)}
             text={t('games.things.stageBonus', { n: 250 * hud.stage })}
             stats={[
               { label: t('games.things.pictures'), value: `${hud.stage}/${THINGS_PICTURES}` },
@@ -756,9 +752,14 @@ export function LittleThings({ player }: { player: string }) {
               ...(best !== undefined ? [{ label: t('games.stats.best'), value: String(best) }] : []),
             ]}
             record={hud.record}
-            nextLabel={last ? undefined : `${t('games.things.nextPicture')} →`}
+            nextLabel={last ? undefined : `${t(`games.things.modes.${next}`)} →`}
             onNext={last ? undefined : nextPicture}
-            onAgain={() => restart(false)}
+            onAgain={() => {
+              clearTimers();
+              setStarted(false);
+              playSound('gameSelect');
+              haptic('tap');
+            }}
           />
         )}
       </div>

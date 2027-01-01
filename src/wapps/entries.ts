@@ -60,6 +60,12 @@ export function readWappEntries(lang = getLanguage()): StoreEntry[] {
   ];
 }
 
+/** One sentence from everyday life, and what the Wapp takes off your hands. Packages only bring their description. */
+export const pitchOf = (entry: StoreEntry) =>
+  entry.pack ? entry.description : t(`wappsStore.stories.${entry.module as CatalogModule}.pitch`);
+export const benefitsOf = (entry: StoreEntry) =>
+  entry.pack ? [] : t(`wappsStore.stories.${entry.module as CatalogModule}.benefits`).split('\n');
+
 export const INSTALL_STATES = ['all', 'installed', 'notInstalled'] as const;
 export type InstallFilter = (typeof INSTALL_STATES)[number];
 

@@ -165,6 +165,8 @@ export interface CalEvent {
   birthdayAge?: number;
   /** built-in Mini-App ID that provided this event via the standardized calendar provider */
   sourceModuleId?: string;
+  /** its Wapp says: an agreed date that binds somebody, not a thing to do or something that falls due */
+  appointment?: boolean;
   /** Wapp events that always need a known person: hidden when unassigned, and shown with that person's avatar. */
   calendarMemberScoped?: boolean;
   memberIds: string[];

@@ -74,7 +74,7 @@ const ACTIVE_BOARDS: readonly BoardSpec[] = [
     shortLabel: () => t('games.flappy.name'),
   },
   {
-    key: 'things2',
+    key: 'things3',
     gameId: 'things',
     icon: '🔍',
     lowerIsBetter: false,
@@ -205,7 +205,8 @@ const ACTIVE_BOARDS: readonly BoardSpec[] = [
 const RETIRED: readonly [string, string][] = [
   ['gems2', 'gems'],
   ['flappy2', 'flappy'],
-  ['things2', 'things'],
+  ['things3', 'things2'],
+  ['things3', 'things'],
   ['minigolf2:3', 'minigolf:3'],
   ['minigolf2:6', 'minigolf'],
   ['minigolf2:9', 'minigolf:9'],

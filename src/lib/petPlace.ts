@@ -90,6 +90,3 @@ export function petSupplyLow(state: PetsState, supply: PetSupply): boolean {
   const days = petFoodDays(state, supply.petId, supply);
   return days === undefined ? supply.amount <= supply.pack * 0.15 : days <= 7;
 }
-
-/** One profile may stand for several animals: “Kiwi & Koko”. */
-export const petHeads = (name: string) => Math.min(3, name.split(/\s*(?:&|\+|,|\bund\b|\band\b)\s*/i).filter(Boolean).length || 1);

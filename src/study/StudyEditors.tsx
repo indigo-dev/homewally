@@ -4,7 +4,7 @@ import { ConfirmDialog } from '../components/ConfirmDialog';
 import { Modal } from '../components/Modal';
 import { OptionGroup } from '../components/OptionGroup';
 import { t } from '../i18n';
-import { dayKey, fmt } from '../lib/dates';
+import { addDays, dayKey, fmt } from '../lib/dates';
 import {
   COURSE_KINDS,
   courseOccursOnDate,
@@ -20,10 +20,13 @@ import {
   type StudyCourse,
   type StudyDeadline,
 } from '../lib/study';
+import { daysBetween, LEAD_DAYS } from '../lib/studyHorizon';
 import { useStore } from '../store';
 import { useMiniApps } from '../modules/miniAppsStore';
 
 const STUDY_DAYS = [1, 2, 3, 4, 5, 6, 0] as const;
+/** "I start …" as days before the due date */
+const LEADS = [3, 7, 14, 28, 42] as const;
 const PROGRESS_STEPS = [0, 25, 50, 75, 100] as const;
 
 export function CourseEditor({
@@ -481,6 +484,10 @@ export function DeadlineEditor({
   const [date, setDate] = useState(initial.date);
   const [time, setTime] = useState(initial.time ?? '');
   const [progress, setProgress] = useState(initial.progress);
+  // Kept as a distance: if the date moves, the start moves along.
+  const [lead, setLead] = useState(() =>
+    initial.startOn ? daysBetween(parseStudyYmd(initial.startOn), parseStudyYmd(initial.date)) : undefined,
+  );
   const [memberId, setMemberId] = useState(initial.memberId ?? '');
   const [notes, setNotes] = useState(initial.notes ?? '');
   const [askDelete, setAskDelete] = useState(false);
@@ -498,6 +505,7 @@ export function DeadlineEditor({
       courseId: compatible.find((c) => c.id === courseId)?.id,
       date,
       time: time || undefined,
+      startOn: lead === undefined ? undefined : dayKey(addDays(parseStudyYmd(date), -lead)),
       progress,
       done: initial.done,
       memberId: memberId || undefined,
@@ -607,6 +615,24 @@ export function DeadlineEditor({
               </div>
             </div>
           )}
+
+          <div className="event-field">
+            <span>
+              {t('study.startWork')}
+              {date.length === 10 &&
+                ` · ${fmt(addDays(parseStudyYmd(date), -(lead ?? LEAD_DAYS[kind])), { weekday: 'short', day: 'numeric', month: 'short' })}`}
+            </span>
+            <div className="std-pill-row">
+              <button type="button" className={`chip small ${lead === undefined ? 'on' : ''}`} onClick={() => setLead(undefined)}>
+                {t('study.leadUsual')}
+              </button>
+              {LEADS.map((n) => (
+                <button key={n} type="button" className={`chip small ${lead === n ? 'on' : ''}`} onClick={() => setLead(n)}>
+                  {n < 7 ? t('study.leadDays', { n }) : t('study.leadWeeks', { n: n / 7 })}
+                </button>
+              ))}
+            </div>
+          </div>
 
           <div className="event-field">
             <span>{t('study.progressLabel')}</span>

@@ -78,8 +78,9 @@ Developers can [simulate a read-only Firebase inventory check](docs/BACKENDS.md#
     where you placed the widgets. Rotate back to restore the previous arrangement. Widget sizes and the set of widgets
     on each named page are shared across orientations. If a page needs more space, swipe horizontally or use the arrows
     below the grid to see the rest. Phones and very short windows scroll vertically.
-- **Calendar:** 1–6 days (steppable right in the tab), rolling week, continuous month (scrolling week by week) and
-  year (scrolling row by row), plus agenda; swipe/scroll smoothly with snap and pinch to zoom.
+- **Calendar:** an overview that shows everybody at once – the current week is unfolded with a row per person, the rest
+  of the month stays in sight around it, and a tapped day unfolds in place. Plus hours (1–7 days, pinch to zoom), a
+  continuous year and an agenda.
   - **Subscribed calendars (ICS):** Google, Outlook.com, Microsoft 365, iCloud or any iCal link; no sign-in, nothing
     expires. Calendars are separate from people and identical events across calendars are merged into one event with
     several colours.
@@ -92,14 +93,14 @@ Developers can [simulate a read-only Firebase inventory check](docs/BACKENDS.md#
     automatically calculates the age).
   - **School hours:** on regular school days (outside holidays and school-free days), children's school hours appear
     as subtle background bands in each child's colour in the day/multi-day/week grid (tap to jump to the timetable,
-    toggleable under Settings → Calendars → View).
+    toggleable under Settings → Calendars → Contents & view).
   - Public and school holidays for all German states are shown as markers.
 - **Person filter:** tap an avatar to show only that person (tap again or “All” = everyone); long-press adds or removes
   a person.
 - **Timetable:** per child Mon–Fri × periods with bell times and coloured subjects (presets for primary and secondary
   school, custom subjects possible), filled in with a paint mode. Today and the current period are highlighted, holidays
   greyed out.
-- **My Day:** an active, per-person daily hub with a live progress ring (Day Ring), personal tasks, due pinboard notes, and actionable tasks aggregated from active Wapps (medications, training, cleaning, pets, reminders, waste, school, study, plus opt-in confidential health). Includes Yesterday / Today / Tomorrow navigation, calm day context (appointments, weather, meals, birthdays), per-person source settings, a Dashboard widget, and three card-based check-in rituals (**Morning Briefing**, ad-hoc **Quick Check-up**, and **Evening Check-in**).
+- **My Day:** an active, per-person daily hub: a stack of cards under a line of the day. Swipe right for done, left for later, or use the buttons. It holds personal tasks, due pinboard notes, and actionable tasks aggregated from active Wapps (medications, training, cleaning, pets, reminders, waste, school, study, plus opt-in confidential health). Includes Yesterday / Today / Tomorrow navigation, calm day context (appointments, weather, meals, birthdays), per-person source settings, a small stack per person under “All”, a Dashboard widget, and two optional cards: one that opens the day in the morning and one that looks ahead to tomorrow in the evening.
 - **Pinboard:** a free sticky-note board with separate arrangements for the family and each person on phones and tablets in portrait or landscape, a history modal for archived notes, and permanent reference categories (clothing sizes, masked codes, home specs, misc). Drag or pinch a note, use the arrow and +/− keys, or change its position and size in the editor. Tidying only affects the current board. The dashboard shows open notes and lets you check them off directly.
 - **Waste calendar** — Swipe between collection days, check each bin separately and see the day's progress on the dashboard. Use **All dates** on phones or the side list on tablets. Move a collection from its card and undo the move if needed. **My bins** groups setup and ICS import. Review matches and confirm any schedule replacements before importing.
 - **Shopping:** a pantry of everyday items to tap onto the list, sorted by department; tick items off in the store or
@@ -111,7 +112,7 @@ Developers can [simulate a read-only Firebase inventory check](docs/BACKENDS.md#
   Weather widgets open the home location. Cached forecasts show their age and flag unavailable warning data.
 - **Photos & screensaver:** an album on the device and a slideshow with clock faces (also a word clock) and today's
   events. After a set idle time – or with a tap on the clock – it runs as the screensaver.
-- **Games corner (optional):** 12 family games (Minefield, Tile Pairs, Gems, Paddle, Brick Breaker, Rocket Duel,
+- **Games (optional):** 12 family games (Minefield, Tile Pairs, Gems, Paddle, Brick Breaker, Rocket Duel,
   Billiards, Mini Golf, Pinball, Sky Hopper, Flutter Flight, Little Things) with player selection, progressive stages/difficulties, selectable game themes, a global & per-game
   highscore board, and local daily time limit and opening hours (via its ⚙ settings).
 - **Sounds & event reminders:** soft, locally synthesized Web Audio chimes for actions, games and reminders, with
@@ -131,8 +132,8 @@ Developers can [simulate a read-only Firebase inventory check](docs/BACKENDS.md#
   Long-press an app tile to add it to the overview, open Android App Info or uninstall it; includes a quick shortcut to
   Android settings.
 - **HomeWally Wally Apps (Wapps) & HomeWally Store:** Overview, Calendar and My Day (+ Apps on Android) form the fixed core; every other area is a
-  modular **Wapp**. Open the **HomeWally Store** to browse **Wapps** (themed rows in **Discover**, search and category filters) and **Designs** (all 8 visual styles with live light/dark previews).
-  Select a built-in web Wapp to try it in a temporary demo with sample data. **Installed → Manage** opens the
+  modular **Wapp**. Open the **HomeWally Store** to **Discover** what your home does not have yet, see **Our Wapps**, and try **Designs** (all 8 visual styles) on your own overview before keeping one.
+  **Try it** opens the real Wapp with a sample family inside the store, also offline; nothing is saved. **Our Wapps → Manage** opens the
   navigation order and removal controls. Both the Web/PWA and Android builds bundle the reviewed catalog locally
   (uninstalling preserves your saved content for later reinstalls; arbitrary `.wapp` sideloading is intentionally disabled for security),
   and QR codes on detail pages link to the public browse-only [HomeWally Store](https://indigo-dev.github.io/homewally/wapps/).
@@ -147,7 +148,7 @@ Developers can [simulate a read-only Firebase inventory check](docs/BACKENDS.md#
   - **Cycle:** 100% local cycle tracking with 4-phase SVG wheel and a discreet wall-tablet mode.
   - **Meal Plan:** weekly planner with a 24-recipe starter repository, recipe URL import, recipe forking/variants and automatic Shopping pantry sync.
   - **Training:** for exercise, stretching and physio. A ball bounces from one workout to the next; press it down to tick one off. Fixed days or “twice a week”, optional reminders and Android Health Connect import.
-  - **Study:** semester timetable, ECTS progress ring, exam countdowns and Pomodoro focus timer.
+  - **Study:** the whole term in one strip that unfolds the week under your finger; exams and assignments grow as wedges from the day you start. Plus a weekly timetable, ICS import and an optional focus timer.
   - **Expenses:** track allowances (weekly/monthly plans with payout timeline), earnable household chores with bonus
     payouts, and shared euro expenses per group — including live **Splid** group sync (native on Android, via the
     Cloudflare Worker in PWA), local groups with settlement suggestions, and a Dashboard widget.
@@ -155,11 +156,11 @@ Developers can [simulate a read-only Firebase inventory check](docs/BACKENDS.md#
     door-to-door transit/car/bike commute routes (Valhalla out of the box, optional TomTom or Google Routes live traffic),
     and a lazy-loaded interactive Leaflet route map with selectable free map styles and traffic segments. Older saved stops are
     looked up by name. If a stop cannot be matched, edit the existing board and select the stop again to keep its settings.
-  - **Emergency Prep:** supply inventory with expiry tracking, BBK/NINA alerts, crisis action guides (power outage, water, storm, heat, etc.), preparedness checklist and offline emergency plan.
+  - **Emergency Prep:** how many days your household gets by, the official German (BBK) checklist as your inventory with target and actual amounts, expiry tracking, NINA alerts, and step-by-step help when something happens, also offline.
   - **Cleaning:** chores gather dust until somebody wipes them clean; note what you notice, see who got what done, and keep household records.
   - **Reminders:** recurring maintenance & deadline tracker (car, appliances, contracts, documents) with configurable lead times.
-  - **Pets:** per-pet profiles, feeding/care schedules, vet & chip info and completion logs.
-  - **Health:** discreet per-person health records (vaccines, checkups, allergies, conditions, appointments) with privacy-first single-profile view.
+  - **Pets:** several animals per home, profiles, feeding/care schedules, vet & chip info and completion logs.
+  - **Health:** see on calm figures what comes up next (“book a visit”, “booked”, “been there”) and keep vaccines, checkups, allergies and blood type in one place per person. Entries can stay private, an emergency card is optional, and each person can lock their area with a PIN on this device.
   - **Flatshare board:** pull the line up for “getting louder” or down for “quiet please”, and flatmates answer with a tap. Tap a flatmate to send them home or out. The widget counts only people marked at home or hosting guests.
     Pin shared or signed notes, send low supplies to the shopping list and open **All supplies** or **All house rules** to manage entries.
     Delete from the editor and use **Undo** to restore an entry.
@@ -270,7 +271,7 @@ to use the worker from the browser – localhost and the local network are alway
 3. Optionally set `ALLOWED_HOSTS` / `ALLOWED_ORIGINS` under Settings → Variables.
 
 Then enter the address (`https://homewally-ics-proxy.<name>.workers.dev`) in the app under
-**Settings → Calendars → Proxy** and click “Save & test”.
+**Settings → Calendars → Advanced** and click “Save & test”.
 
 ### Access key (recommended)
 
@@ -279,7 +280,7 @@ own app:
 
 1. Set a long random value as the secret `ACCESS_KEY` – `npx wrangler@4 secret put ACCESS_KEY --config worker/wrangler.toml`
    or in the dashboard under Settings → Variables and Secrets (type “Secret”).
-2. Enter the same value in the app under **Settings → Calendars → Proxy** in the “Key” field and click “Save & test”.
+2. Enter the same value in the app under **Settings → Calendars → Advanced** in the “Key” field and click “Save & test”.
    Needed on every device (never exported in JSON backups).
 
 Errors come back as English codes (e.g. `{"error": "host_not_allowed", "detail": "example.com"}`); the app shows them
@@ -388,7 +389,7 @@ src/
   themes.css            the other selectable styles
   styles.css            app shell and shared components
   dashboard/            overview with its widgets
-  CalendarModule.tsx    calendar area; views/ = day/days/week, month, year, agenda
+  CalendarModule.tsx    calendar area; views/ = overview, hours, year, agenda
   modules/              Core module registry, .wapp ZIP/manifest parser & sandboxed Wapp runtime/SDK
   wapps/                HomeWally Store (Wapps & Designs catalog, previews, install/uninstall lifecycle)
   myday/ pinboard/ timetable/ shopping/ weather/ frame/ games/ apps/ voice/

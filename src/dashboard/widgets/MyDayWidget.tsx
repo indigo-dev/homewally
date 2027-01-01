@@ -10,33 +10,17 @@ import { useDayTaskItems, type DaySourceId, type DayTaskItem } from '../../modul
 import { Head, stop, useDash, useUndo, type WidgetProps } from './shared';
 import { t } from '../../i18n';
 
-function MiniRing({ done, total, color = 'var(--accent)', size = 56 }: { done: number; total: number; color?: string; size?: number }) {
-  const stroke = 5;
-  const r = (size - stroke) / 2;
-  const c = 2 * Math.PI * r;
-  const ratio = total > 0 ? Math.max(0, Math.min(1, done / total)) : 0;
-  const allDone = total > 0 && done >= total;
+/** The stack in small: as many cards as there are left, never a quota. */
+function MiniPile({ left, color, big = false }: { left: number; color: string; big?: boolean }) {
   return (
     <div
-      className={`dw-myday-ring ${allDone ? 'is-complete' : ''}`}
-      style={{ width: size, height: size, ['--ring-color' as string]: color }}
+      className={`dw-myday-pile ${big ? 'is-big' : ''} ${left === 0 ? 'is-free' : ''}`}
+      style={{ ['--ev' as string]: color }}
+      aria-hidden="true"
     >
-      <svg width={size} height={size} viewBox={`0 0 ${size} ${size}`} aria-hidden="true">
-        <circle className="dw-myday-track" cx={size / 2} cy={size / 2} r={r} strokeWidth={stroke} fill="none" />
-        <circle
-          className="dw-myday-fill"
-          cx={size / 2}
-          cy={size / 2}
-          r={r}
-          strokeWidth={stroke}
-          fill="none"
-          strokeDasharray={c}
-          strokeDashoffset={c * (1 - ratio)}
-          strokeLinecap="round"
-          transform={`rotate(-90 ${size / 2} ${size / 2})`}
-        />
-      </svg>
-      <span className="dw-myday-num">{allDone ? '✓' : `${done}/${total}`}</span>
+      {left > 2 && <i />}
+      {left > 1 && <i />}
+      <span className="dw-myday-num">{left || '✓'}</span>
     </div>
   );
 }
@@ -68,25 +52,26 @@ export function MyDayWidget({ size }: WidgetProps) {
   const scopeKey = useMemo(() => myDayScopeKey(memberScope, todayYmd), [memberScope, todayYmd]);
   const snoozedSet = useMemo(() => new Set(state.snoozed[scopeKey] ?? []), [state.snoozed, scopeKey]);
 
-  const { open, doneCount, totalCount } = useMemo(() => {
-    if (preview?.myday) {
-      return {
-        open: preview.myday.open,
-        doneCount: preview.myday.doneCount,
-        totalCount: preview.myday.doneCount + preview.myday.open.length,
-      };
-    }
+  const { open, doneCount } = useMemo(() => {
+    if (preview?.myday) return { open: preview.myday.open, doneCount: preview.myday.doneCount };
     const visible = liveItems.filter((item) => item.done || !snoozedSet.has(item.id));
     const openList = visible
       .filter((x) => !x.done)
       .map((item) =>
         deviceSettings.wallDiscreet && item.source === 'meds' ? { ...item, title: t('meds.discreetDose'), subtitle: undefined } : item,
       );
-    const done = visible.length - openList.length;
-    return { open: openList, doneCount: done, totalCount: visible.length };
+    return { open: openList, doneCount: visible.length - openList.length };
   }, [preview, liveItems, snoozedSet, deviceSettings.wallDiscreet]);
 
-  const ringColor = useMemo(() => {
+  const personal = Boolean(deviceMemberId && memberById.has(deviceMemberId)) || members.length === 1;
+  const headline =
+    open.length > 0
+      ? t('myday.left', { n: open.length })
+      : doneCount === 0
+        ? t('myday.nothing')
+        : t(personal ? 'myday.restYours' : 'myday.restOurs');
+
+  const pileColor = useMemo(() => {
     if (deviceMemberId) {
       const m = memberById.get(deviceMemberId);
       if (m) return paint(m.color);
@@ -120,14 +105,8 @@ export function MyDayWidget({ size }: WidgetProps) {
       <div className="dw-myday dw-myday-s">
         <Head title={t('dashboard.widgets.myday.title')} />
         <div className="dw-body dw-myday-s-body">
-          <MiniRing done={doneCount} total={totalCount} color={ringColor} size={66} />
-          <div className="dw-myday-s-label">
-            {totalCount === 0
-              ? t('myday.ringEmpty')
-              : open.length === 0
-                ? t('myday.ringAllDone')
-                : t('myday.widgetOpen', { n: open.length })}
-          </div>
+          <MiniPile left={open.length} color={pileColor} big />
+          <div className="dw-myday-s-label">{headline}</div>
         </div>
         {undoNode}
       </div>
@@ -139,45 +118,32 @@ export function MyDayWidget({ size }: WidgetProps) {
 
   return (
     <div className={`dw-myday dw-myday-${size}`}>
-      <Head title={t('dashboard.widgets.myday.title')} meta={totalCount > 0 ? `${doneCount}/${totalCount}` : undefined} />
+      <Head title={t('dashboard.widgets.myday.title')} />
       <div className="dw-body dw-myday-body">
         <div className="dw-myday-summary">
-          <MiniRing done={doneCount} total={totalCount} color={ringColor} size={size === 'm' ? 52 : 60} />
-          <div className="dw-myday-summary-text">
-            <strong>
-              {totalCount === 0
-                ? t('myday.ringEmpty')
-                : open.length === 0
-                  ? t('myday.ringAllDone')
-                  : t('myday.widgetOpen', { n: open.length })}
-            </strong>
-            {open.some((x) => x.overdue) && <span className="dw-myday-late">{t('myday.overdue')}</span>}
-          </div>
+          <MiniPile left={open.length} color={pileColor} />
+          <strong className="dw-myday-summary-text">{headline}</strong>
         </div>
 
         <div className="dw-myday-list dw-scroll">
-          {shown.length === 0 ? (
-            <div className="dw-none">{totalCount > 0 ? t('dashboard.allDone') : t('myday.emptyTitle')}</div>
-          ) : (
-            shown.map((item) => (
-              <div key={item.id} className={`dw-myday-item ${isCompleting(item.id) ? 'leaving' : ''}`}>
-                <button
-                  type="button"
-                  className="dw-check"
-                  aria-disabled={isCompleting(item.id)}
-                  aria-label={t('myday.completeAria', { title: item.title })}
-                  onClick={(e) => {
-                    stop(e);
-                    if ('complete' in item) checkItem(item as DayTaskItem);
-                  }}
-                >
-                  <span className="dw-check-mark">✓</span>
-                </button>
-                <span className="dw-myday-item-text">{item.title}</span>
-                <span className="dw-myday-item-src">{t(`myday.sources.${item.source}`)}</span>
-              </div>
-            ))
-          )}
+          {shown.map((item) => (
+            <div key={item.id} className={`dw-myday-item ${isCompleting(item.id) ? 'leaving' : ''}`}>
+              <button
+                type="button"
+                className="dw-check"
+                aria-disabled={isCompleting(item.id)}
+                aria-label={t('myday.completeAria', { title: item.title })}
+                onClick={(e) => {
+                  stop(e);
+                  if ('complete' in item) checkItem(item as DayTaskItem);
+                }}
+              >
+                <span className="dw-check-mark">✓</span>
+              </button>
+              <span className="dw-myday-item-text">{item.title}</span>
+              <span className="dw-myday-item-src">{t(`myday.sources.${item.source}`)}</span>
+            </div>
+          ))}
         </div>
       </div>
       {undoNode}

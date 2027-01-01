@@ -28,6 +28,7 @@
 - **Zeit seit der letzten Gabe:** Bei Bedarfsmitteln steht groß, wie lange die letzte Gabe her ist. Ob die nächste schon möglich ist, entscheidet der Mensch, die Wapp gibt keinen Rat.
 - **Mitlaufende Vorratskontrolle:** Man sieht, bis zu welchem Tag der Vorrat reicht, ohne zu rechnen. Bestände zählen bei bestätigten Einnahmen auf Wunsch automatisch herunter, lassen sich bei Nachkauf unkompliziert korrigieren und warnen rechtzeitig vor niedrigem Bestand oder baldigem Ablaufdatum.
 - **Personenzuordnung und klare Hinweise:** Jedes Mittel ist eindeutig einer Person oder der gemeinsamen Hausapotheke zugeordnet und zeigt Dosierung sowie kurze Hinweise (z. B. „nüchtern“, „zum Essen“, „vor Gebrauch schütteln“) ohne Suchen.
+- **Erinnern ohne Kalendereintrag:** Zur Einnahmezeit kommt auf Wunsch ein ruhiger Hinweis. Ob Einnahmen auch im gemeinsamen Kalender stehen, ist eine eigene Entscheidung und anfangs aus.
 - **Verlässlicher Überblick ohne Lärm:** Ruhige Unterscheidung zwischen heute noch offenen, bereits erledigten und pausierten oder beendeten Einnahmen.
 
 ## 5. Ausdrückliche Nicht-Erwartungen

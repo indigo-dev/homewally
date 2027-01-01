@@ -3,7 +3,8 @@ import type { CalEvent } from '../types';
 /** Wapps whose calendar entries are things to do, not appointments. */
 const TASK_SOURCES = new Set(['pinboard', 'pets', 'meds', 'cleaning', 'reminders', 'myday', 'finance', 'prepping', 'waste']);
 
-export function isTaskEvent(e: Pick<CalEvent, 'key' | 'sourceModuleId'>): boolean {
+export function isTaskEvent(e: Pick<CalEvent, 'key' | 'sourceModuleId' | 'appointment'>): boolean {
+  if (e.appointment) return false;
   return (e.sourceModuleId !== undefined && TASK_SOURCES.has(e.sourceModuleId)) || e.key.startsWith('school-hw:');
 }
 

@@ -319,6 +319,7 @@ describe('full backup export & import', () => {
       ...defaultPreppingState(),
       items: [item],
       checkedIds: ['chk-light-led'],
+      skippedIds: ['chk-pet-food'],
       slotNotes: { 'chk-light-led': { location: 'kitchen' as const, note: 'Flurschrank' } },
       plan: { ...defaultPreppingState().plan, meetingPointNear: 'Park', radioStation: '94,3 MHz' },
       drilledOn: '2026-11-08',
@@ -328,8 +329,8 @@ describe('full backup export & import', () => {
       householdOverride: 3,
       expiryWarnDays: 60,
       showInCalendar: false,
-      features: { stock: true },
-      featureOrder: ['emergency' as const, 'stock' as const],
+      features: { stock: true, list: false },
+      featureOrder: ['emergency' as const, 'list' as const, 'stock' as const],
     };
     preppingStore.set(nextState);
     preppingSettingsStore.set(nextSettings);
@@ -817,6 +818,7 @@ describe('full backup export & import', () => {
       logs: [],
       settings: {
         showInCalendar: false,
+        remind: false,
         calendarMode: 'individual',
         featureOrder: ['plan', 'today'],
         enabledFeatures: { today: true, plan: true, history: false },

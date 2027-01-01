@@ -39,6 +39,7 @@ describe('family data change boundary', () => {
       'fc.departuresSecrets',
       'fc.cycle',
       'fc.cycle.pins',
+      'fc.health.pins',
       'fc.meds',
       'fc.finance',
       'fc.unknown',

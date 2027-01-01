@@ -56,6 +56,8 @@ export interface PetProfile {
   foodNotes?: string;
   /** General notes */
   notes?: string;
+  /** animals that live here together, each with what belongs only to it; everything else is shared */
+  mates?: PetMate[];
   /** natural fur or plumage of the drawn animal */
   coat?: PetCoat;
   /** walks are recorded for this pet, as often as they happen */
@@ -69,8 +71,20 @@ export interface PetProfile {
 
 export const PET_COATS = ['sand', 'brown', 'black', 'grey', 'white', 'ginger', 'green', 'blue', 'yellow'] as const;
 export type PetCoat = (typeof PET_COATS)[number];
+/** One of several animals in the same cage, tank or hutch. */
+export interface PetMate {
+  id: string;
+  name: string;
+  coat?: PetCoat;
+  birthDate?: string;
+  ringNumber?: string;
+  weight?: string;
+  weightHistory?: { date: string; weight: string }[];
+}
 export interface PetHealthEntry {
   id: string;
+  /** the animal it is about, if several live together */
+  who?: string;
   /** YYYY-MM-DD */
   date: string;
   title: string;
@@ -449,6 +463,38 @@ const cleanStr = (v: unknown, max = 140): string | undefined => {
   return s || undefined;
 };
 
+const parseWeights = (raw: readonly unknown[]) =>
+  raw.flatMap((v) =>
+    isRecord(v) && typeof v.date === 'string' && (v.date === '' || validPetDate(v.date)) && cleanStr(v.weight, 40)
+      ? [{ date: v.date, weight: cleanStr(v.weight, 40)! }]
+      : [],
+  );
+
+const MAX_MATES = 12;
+function parseMates(raw: readonly unknown[]): PetMate[] {
+  const seen = new Set<string>();
+  return raw
+    .flatMap((v) => {
+      const name = isRecord(v) && cleanStr(v.name, 40);
+      if (!name || typeof v.id !== 'string' || !v.id || seen.has(v.id)) return [];
+      seen.add(v.id);
+      const ringNumber = cleanStr(v.ringNumber, 60);
+      const weight = cleanStr(v.weight, 40);
+      return [
+        {
+          id: v.id,
+          name,
+          ...(PET_COATS.includes(v.coat as PetCoat) ? { coat: v.coat as PetCoat } : {}),
+          ...(typeof v.birthDate === 'string' && YMD_RE.test(v.birthDate) ? { birthDate: v.birthDate } : {}),
+          ...(ringNumber ? { ringNumber } : {}),
+          ...(weight ? { weight } : {}),
+          ...(Array.isArray(v.weightHistory) ? { weightHistory: parseWeights(v.weightHistory) } : {}),
+        },
+      ];
+    })
+    .slice(0, MAX_MATES);
+}
+
 function parsePet(raw: unknown): PetProfile | null {
   if (!isRecord(raw) || typeof raw.id !== 'string' || !raw.id) return null;
   const name = cleanStr(raw.name, 80);
@@ -467,15 +513,8 @@ function parsePet(raw: unknown): PetProfile | null {
     ...(cleanStr(raw.chipNumber, 60) ? { chipNumber: cleanStr(raw.chipNumber, 60) } : {}),
     ...(cleanStr(raw.ringNumber, 60) ? { ringNumber: cleanStr(raw.ringNumber, 60) } : {}),
     ...(livingMode ? { livingMode } : {}),
-    ...(Array.isArray(raw.weightHistory)
-      ? {
-          weightHistory: raw.weightHistory.flatMap((v) =>
-            isRecord(v) && typeof v.date === 'string' && (v.date === '' || validPetDate(v.date)) && cleanStr(v.weight, 40)
-              ? [{ date: v.date, weight: cleanStr(v.weight, 40)! }]
-              : [],
-          ),
-        }
-      : {}),
+    ...(Array.isArray(raw.weightHistory) ? { weightHistory: parseWeights(raw.weightHistory) } : {}),
+    ...(Array.isArray(raw.mates) && parseMates(raw.mates).length ? { mates: parseMates(raw.mates) } : {}),
     ...(typeof raw.lastVaccine === 'string' && validPetDate(raw.lastVaccine) ? { lastVaccine: raw.lastVaccine } : {}),
     ...(cleanStr(raw.emergencyPhone, 50) ? { emergencyPhone: cleanStr(raw.emergencyPhone, 50) } : {}),
     ...(cleanStr(raw.allergies, 240) ? { allergies: cleanStr(raw.allergies, 240) } : {}),
@@ -497,7 +536,7 @@ function parsePet(raw: unknown): PetProfile | null {
           history: raw.history.flatMap((v) => {
             const title = isRecord(v) && cleanStr(v.title, 160);
             return title && typeof v.id === 'string' && v.id && typeof v.date === 'string' && validPetDate(v.date)
-              ? [{ id: v.id, date: v.date, title }]
+              ? [{ id: v.id, date: v.date, title, ...(cleanStr(v.who, 96) ? { who: cleanStr(v.who, 96) } : {}) }]
               : [];
           }),
         }
@@ -637,20 +676,95 @@ export function updatePetsSettings(patch: Partial<PetsSettings>): void {
   petsSettingsStore.set((cur) => parsePetsSettings({ ...cur, ...patch }));
 }
 
+/* ------------------------------------------------------------------ Living together */
+
+/** Animals that share a cage, a tank or a hutch. Dogs and cats each have a bowl of their own. */
+export const PET_TOGETHER: readonly PetSpecies[] = ['bird', 'small', 'fish', 'reptile', 'custom'];
+
+/** “Kiwi, Koko & Pip” */
+export const joinPetNames = (names: readonly string[]) =>
+  names.length < 2 ? (names[0] ?? '') : `${names.slice(0, -1).join(', ')} & ${names.at(-1)}`;
+
+/** Everyone who lives here, or nobody if it is a single animal. A name like “Kiwi & Koko” already means two. */
+export function petMates(pet: Pick<PetProfile, 'id' | 'name' | 'species' | 'coat' | 'mates'>): readonly PetMate[] {
+  if (pet.mates?.length) return pet.mates;
+  if (!PET_TOGETHER.includes(pet.species)) return [];
+  const names = pet.name.split(/\s*(?:&|\+|,|\bund\b|\band\b)\s*/i).filter(Boolean);
+  if (names.length < 2) return [];
+  return names
+    .slice(0, MAX_MATES)
+    .map((name, i) => ({ id: `${pet.id}:${i}`, name: name.slice(0, 40), ...(i === 0 && pet.coat ? { coat: pet.coat } : {}) }));
+}
+
+/** The id a single animal gets when others move in. */
+export const firstMateId = (petId: string) => `${petId}:0`;
+
+type Weighed = Pick<PetMate, 'weight' | 'weightHistory'>;
+/** Keeps the earlier weights and notes a new one with today's date. */
+function weighed<T extends Weighed>(now: T, before: Weighed | undefined): T {
+  const past = before?.weightHistory?.length ? before.weightHistory : before?.weight ? [{ date: '', weight: before.weight }] : [];
+  const fresh = now.weight && now.weight !== before?.weight ? [{ date: dayKey(new Date()), weight: now.weight }] : [];
+  const weightHistory = [...past, ...fresh];
+  return { ...now, weightHistory: weightHistory.length ? weightHistory : undefined };
+}
+
+/** Whoever moves in or out takes along what belongs to them, and nothing that was noted gets lost. */
+function settle(draft: PetProfile, before: PetProfile | undefined): PetProfile {
+  const own = (draft.mates ?? []).filter((m) => m.name.trim());
+  const shared = before ? petMates(before) : [];
+  const { mates: _, ...pet } = draft;
+  if (!own.length && !shared.length) return weighed(pet, before);
+
+  // a single animal that gets company becomes one of them
+  const alone: PetMate | undefined =
+    before && !shared.length
+      ? { id: firstMateId(before.id), name: before.name, weight: before.weight, weightHistory: before.weightHistory }
+      : undefined;
+  const was = alone ? [alone] : shared;
+  const mates = own.map((m) =>
+    weighed(
+      { ...m, name: m.name.trim().slice(0, 40) },
+      was.find((x) => x.id === m.id),
+    ),
+  );
+  const only = mates.length === 1 ? mates[0] : undefined;
+  const history = draft.history?.map((entry): PetHealthEntry => {
+    const { who = alone?.id, ...rest } = entry;
+    if (!who || who === only?.id) return rest;
+    if (mates.some((m) => m.id === who)) return { ...rest, who };
+    const gone = was.find((m) => m.id === who)?.name;
+    return gone ? { ...rest, title: `${gone}: ${rest.title}`.slice(0, 160) } : rest;
+  });
+  const common = alone ? { ...pet, weight: undefined, weightHistory: undefined } : weighed(pet, before);
+  const name = pet.name || joinPetNames(mates.map((m) => m.name)).slice(0, 80);
+  if (mates.length > 1) return { ...common, name, history, coat: mates[0].coat, mates };
+  return {
+    ...common,
+    name,
+    history,
+    ...(only && {
+      coat: only.coat ?? common.coat,
+      birthDate: only.birthDate ?? common.birthDate,
+      ringNumber: only.ringNumber ?? common.ringNumber,
+      weight: only.weight ?? common.weight,
+      weightHistory: only.weightHistory ?? common.weightHistory,
+    }),
+  };
+}
+
 export function upsertPet(draft: Omit<PetProfile, 'id' | 'createdAt'> & { id?: string; createdAt?: number }): PetProfile {
   const before = petsStore.get().pets.find((p) => p.id === draft.id);
-  const saved: PetProfile = {
-    ...draft,
-    id: draft.id ?? uid(),
-    name: draft.name.trim().slice(0, 80),
-    createdAt: draft.createdAt ?? Date.now(),
-  };
+  const saved = settle(
+    {
+      ...draft,
+      id: draft.id ?? uid(),
+      name: draft.name.trim().slice(0, 80),
+      history: draft.history ?? before?.history,
+      createdAt: draft.createdAt ?? Date.now(),
+    },
+    before,
+  );
   petsStore.set((cur) => {
-    if (before?.history && !draft.history) saved.history = before.history;
-    if (before?.weightHistory?.length) saved.weightHistory = before.weightHistory;
-    else if (before?.weight) saved.weightHistory = [{ date: '', weight: before.weight }];
-    if (saved.weight && saved.weight !== before?.weight)
-      saved.weightHistory = [...(saved.weightHistory ?? []), { date: dayKey(new Date()), weight: saved.weight }];
     const exists = cur.pets.some((p) => p.id === saved.id);
     return {
       ...cur,
@@ -763,15 +877,9 @@ export function createPetWithTasks(
   petDraft: Omit<PetProfile, 'id' | 'createdAt'>,
   taskDrafts: Omit<PetCareTask, 'id' | 'petId' | 'createdAt' | 'active'>[],
 ): PetProfile {
-  if (!petDraft.name.trim() || taskDrafts.some((d) => !d.title.trim() || !validPetDate(d.dueDate)))
+  if (!(petDraft.name.trim() || petDraft.mates?.length) || taskDrafts.some((d) => !d.title.trim() || !validPetDate(d.dueDate)))
     throw new Error('Invalid pet care draft');
-  const pet: PetProfile = {
-    ...petDraft,
-    ...(petDraft.weight ? { weightHistory: [{ date: dayKey(new Date()), weight: petDraft.weight }] } : {}),
-    id: uid(),
-    name: petDraft.name.trim().slice(0, 80),
-    createdAt: Date.now(),
-  };
+  const pet = settle({ ...petDraft, id: uid(), name: petDraft.name.trim().slice(0, 80), createdAt: Date.now() }, undefined);
   const now = Date.now();
   const tasks: PetCareTask[] = taskDrafts.map((d, idx) => ({
     ...d,
@@ -940,7 +1048,7 @@ export function findPetCareTaskByQuery(state: PetsState, query: string): { task:
     const pet = petById.get(task.petId);
     if (!pet) continue;
     const title = normQuery(task.title).split(' ');
-    const words = [...normQuery(pet.name).split(' '), ...title];
+    const words = [...normQuery([pet.name, ...petMates(pet).map((m) => m.name)].join(' ')).split(' '), ...title];
     if (!qTokens.every((token) => words.includes(token)) || !qTokens.some((token) => title.includes(token))) continue;
     if (match) return null;
     match = { task, pet };
@@ -1050,6 +1158,7 @@ export function buildDemoPets(memberIds: readonly string[], lang: 'de' | 'en', t
   const now = Date.now();
   const color = PET_SPECIES_COLOR;
   const dog = { petId: demoId(), petName: 'Balu', species: 'dog' as const, color: color.dog };
+  const kiwi = demoId();
   const birds = { petId: demoId(), petName: 'Kiwi & Koko', species: 'bird' as const, color: color.bird };
   const task = (
     petId: string,
@@ -1152,7 +1261,19 @@ export function buildDemoPets(memberIds: readonly string[], lang: 'de' | 'en', t
         color: birds.color,
         coat: 'green',
         breed: de ? 'Wellensittiche' : 'Budgies',
-        ringNumber: 'AZ-23-419',
+        mates: [
+          {
+            id: kiwi,
+            name: 'Kiwi',
+            coat: 'green',
+            birthDate: `${base.getFullYear() - 3}-04-02`,
+            ringNumber: 'AZ-23-419',
+            weight: '41 g',
+            weightHistory: [{ date: dayKey(addDays(base, -20)), weight: '41 g' }],
+          },
+          { id: demoId(), name: 'Koko', coat: 'blue', birthDate: `${base.getFullYear() - 2}-06-18`, ringNumber: 'AZ-24-077' },
+        ],
+        history: [{ id: demoId(), who: kiwi, date: dayKey(addDays(base, -20)), title: de ? 'Schnabel gekürzt' : 'Beak trimmed' }],
         createdAt: now - 2000,
       },
     ],
@@ -1247,6 +1368,7 @@ export function expandPetEvents(
       notes: task.notes,
       calendarName: calName,
       sourceModuleId: 'pets',
+      ...(petTaskKind(task) === 'vet' ? { appointment: true } : {}),
       memberIds: memberId ? [memberId] : [],
     });
   }

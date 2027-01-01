@@ -138,7 +138,7 @@ export function wappsCatalog(root, native = false) {
     configureServer(server) {
       server.middlewares.use(async (req, res, next) => {
         const path = req.url?.split('?')[0] ?? '';
-        if (!native && /^\/demo\/(?:index\.html)?$/.test(path)) {
+        if (/^\/demo\/(?:index\.html)?$/.test(path)) {
           const html = await server.transformIndexHtml(path, readFileSync(join(root, 'index.html'), 'utf8'));
           res.setHeader('Content-Type', 'text/html; charset=utf-8');
           res.end(demoPage(html, '/'));
@@ -170,10 +170,11 @@ export function wappsCatalog(root, native = false) {
       for (const [fileName, source] of assets(built)) this.emitFile({ type: 'asset', fileName, source });
     },
     closeBundle() {
-      if (native) return;
       const html = readFileSync(join(out, 'index.html'), 'utf8');
       mkdirSync(join(out, 'demo'), { recursive: true });
+      // Every build ships the demo: the store shows it in a frame, also without a connection.
       writeFileSync(join(out, 'demo', 'index.html'), demoPage(html, '../'));
+      if (native) return;
       for (const id of [
         '',
         'designs',

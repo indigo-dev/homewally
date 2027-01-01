@@ -8,11 +8,10 @@ import { DashCtx, WIDGET_COMPONENTS } from '../dashboard/widgets';
 import { locale, t, useLanguage } from '../i18n';
 import { demoMembers } from '../lib/config';
 import { WIDGETS, type WidgetType } from '../lib/dashboard';
-import { platform } from '../native/platform';
 import { publicWappUrl, wappDemoUrl, wappStoreUrl } from './catalog';
 import { demoTarget } from './builtInCatalog';
-import { integrations } from './discovery';
-import type { StoreEntry } from './entries';
+import { connectionOf, integrations } from './discovery';
+import { benefitsOf, pitchOf, type StoreEntry } from './entries';
 
 interface Props {
   entry: StoreEntry;
@@ -20,18 +19,38 @@ interface Props {
   installed: boolean;
   required: boolean;
   busy: boolean;
-  onAction: () => void;
+  movedIn: boolean;
+  /** the tile for the overview: still to offer, or there already */
+  tile?: 'offer' | 'there';
+  onInstall: () => void;
+  onOpen: () => void;
+  onTry?: () => void;
+  onTile: () => void;
   onPermissions: () => void;
   onUninstall: () => void;
 }
 
-export function WappDetail({ entry, available, installed, required, busy, onAction, onPermissions, onUninstall }: Props) {
+export function WappDetail({
+  entry,
+  available,
+  installed,
+  required,
+  busy,
+  movedIn,
+  tile,
+  onInstall,
+  onOpen,
+  onTry,
+  onTile,
+  onPermissions,
+  onUninstall,
+}: Props) {
   const [share, setShare] = useState(false);
   const [coverMissing, setCoverMissing] = useState(false);
   const iconName = !isMiniAppModuleId(entry.module) ? (entry.module as IconName) : undefined;
   const labels = integrations(entry);
   const demo = !entry.pack && demoTarget(entry.id);
-  const localDemo = platform === 'web' && import.meta.env.MODE !== 'family-pwa';
+  const benefits = benefitsOf(entry);
   // Photos, school and to-dos consult local household data even in the widget gallery.
   const widget =
     available &&
@@ -66,27 +85,67 @@ export function WappDetail({ entry, available, installed, required, busy, onActi
               {installed && <> · {t('wappsStore.installed')}</>}
             </small>
             <h1>{entry.name}</h1>
-            <p>{entry.description}</p>
+            <p className="ws-pitch">{pitchOf(entry)}</p>
+            {benefits.length > 0 && (
+              <ul className="ws-benefits">
+                {benefits.map((line) => (
+                  <li key={line}>{line}</li>
+                ))}
+              </ul>
+            )}
             {entry.androidOnly && <p>{t(required ? 'wappsStore.requiredOnAndroid' : 'wappsStore.requiresAndroid')}</p>}
+            {movedIn && (
+              <p className="ws-moved" role="status">
+                <GlyphIcon glyph="✓" name="wappCheck" />
+                {t('wappsStore.movedIn', { name: entry.name })}
+              </p>
+            )}
             <div className="wapps-store-detail-actions">
-              {available && (
-                <button className="wapp-action wapp-action--accent" aria-busy={busy && !installed} onClick={onAction} disabled={busy}>
-                  <GlyphIcon glyph={installed ? '›' : '+'} name={installed ? 'forward' : 'wappPlus'} />
-                  {t(busy && !installed ? 'wappsStore.installing' : installed ? 'wappsStore.open' : 'wappsStore.install')}
-                </button>
-              )}
-              {demo && (
-                <a
-                  className="wapp-action"
-                  href={wappDemoUrl(demo, localDemo ? document.baseURI : undefined).href}
-                  target="_blank"
-                  rel="noreferrer"
-                >
+              {available &&
+                (installed ? (
+                  <>
+                    <button className="wapp-action wapp-action--accent" onClick={onOpen} disabled={busy}>
+                      {t('wappsStore.open')}
+                    </button>
+                    {tile === 'offer' && (
+                      <button className="wapp-action" onClick={onTile} disabled={busy}>
+                        <GlyphIcon glyph="+" name="wappPlus" />
+                        {t('wappsStore.addTile')}
+                      </button>
+                    )}
+                    {tile === 'there' && (
+                      <span className="ws-there">
+                        <GlyphIcon glyph="✓" name="wappCheck" />
+                        {t('wappsStore.hasTile')}
+                      </span>
+                    )}
+                  </>
+                ) : (
+                  <>
+                    {onTry && (
+                      <button className="wapp-action wapp-action--accent" onClick={onTry} disabled={busy}>
+                        {t('wappsStore.tryDemo')}
+                      </button>
+                    )}
+                    <button
+                      className={`wapp-action ${onTry ? '' : 'wapp-action--accent'}`}
+                      aria-busy={busy}
+                      onClick={onInstall}
+                      disabled={busy}
+                    >
+                      <GlyphIcon glyph="+" name="wappPlus" />
+                      {t('wappsStore.install')}
+                    </button>
+                  </>
+                ))}
+              {!available && demo && (
+                <a className="wapp-action" href={wappDemoUrl(demo, document.baseURI).href} target="_blank" rel="noreferrer">
                   {t('wappsStore.tryDemo')}
                   <GlyphIcon glyph="↗" name="wappLink" />
                 </a>
               )}
             </div>
+            <p className="ws-net">{t(`wappsStore.connection.${connectionOf(entry)}`)}</p>
           </div>
         </div>
         <div className="ws-detail-lower">

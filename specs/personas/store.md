@@ -22,7 +22,9 @@ Kein Haushalt nutzt von Anfang an alle Möglichkeiten – und Bedürfnisse verä
 
 ## 4. Kern-Erwartungen
 - **Klare Trennung und Übersicht:** Sofort erkennbar, was eine Wapp (Funktion) und was ein Design (Erscheinungsbild) ist – und was bereits aktiv, pausiert oder neu verfügbar ist.
-- **Risikofreies Ausprobieren:** Wapps und Designs lassen sich kurz testen und mit einem Handgriff verlustfrei auf den vorherigen Zustand zurücksetzen.
+- **Risikofreies Ausprobieren:** Wapps und Designs lassen sich kurz testen und mit einem Handgriff verlustfrei auf den vorherigen Zustand zurücksetzen. Der Test verlässt die App nicht und braucht kein Internet. Ein Design zeigt sich dabei mit den eigenen Inhalten.
+- **Neues zuerst:** Beim Stöbern steht im Vordergrund, was der Haushalt noch nicht hat. Eigenes liegt an einem festen Platz daneben.
+- **Guter Start danach:** Nach dem Hinzufügen ist klar, wo die Wapp jetzt zu finden ist. Auf die Startseite kommt sie nur auf Wunsch.
 - **Verständliche Alltagssprache:** Jede Karte erklärt knapp und konkret, welches Alltagsproblem gelöst wird, ob Internet nötig ist und welche Daten betroffen sind.
 - **Sauberes Verwalten:** Aktivieren, Pausieren, Aktualisieren und Entfernen an einem Ort – inklusive klarem Hinweis, ob eigene Daten beim Entfernen erhalten bleiben oder gelöscht werden.
 - **Sichtbare Herkunft:** Offizielle Haus-Module und externe Erweiterungen sind auf den ersten Blick klar unterscheidbar.

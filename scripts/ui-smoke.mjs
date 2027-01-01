@@ -242,6 +242,7 @@ async function checkFrame(cdp, sessionId, cfg, mod) {
     await evaluate(`
       if(document.querySelector('.cyc-rings')) throw new Error('Cycle data visible before a profile was chosen');
       const logs=()=>JSON.parse(localStorage.getItem('fc.cycle')||'{"logs":[]}').logs;
+      for(let i=0;i<120&&!document.querySelector('.cyc-private-card');i++) await paint();
       await click('.cyc-private-card');
       const drop=find('.cyc-drop');
       drop.setPointerCapture=()=>{};
@@ -258,6 +259,33 @@ async function checkFrame(cdp, sessionId, cfg, mod) {
       if(small.length) throw new Error('Small cycle touch target: '+small[0].textContent);
       const scroll=find('.cyc-scroll');
       if(scroll.scrollWidth>scroll.clientWidth+1) throw new Error('Cycle view wider than its viewport');
+    `);
+  }
+  if (mod === 'health') {
+    await evaluate(`
+      const state=()=>JSON.parse(localStorage.getItem('fc.health'));
+      const teeth=()=>state().checkups.find(c=>c.id==='teeth');
+      const area=find('.hlth-mod');
+      if(area.textContent.includes('Geheimer')) throw new Error('A private entry shows its title on the start page');
+      const fits=()=>{
+        const scroll=find('.hlth-scroll');
+        if(scroll.scrollWidth>scroll.clientWidth+1) throw new Error('Health view wider than its viewport');
+        const small=[...scroll.querySelectorAll('button,a,.switch')].filter(b=>b.offsetWidth<44||b.offsetHeight<44);
+        if(small.length) throw new Error('Small health touch target: '+(small[0].textContent||small[0].className));
+      };
+      await click('.hlth-item .hlth-row');
+      if(!document.querySelector('.hlth-family .hlth-dot.on')) throw new Error('The figure does not answer the row');
+      fits();
+      await click('.hlth-family > button');
+      if(!find('.hlth-blood').textContent.includes('A+')) throw new Error('Blood type missing in the own area');
+      fits();
+      const due=teeth().dueDate;
+      await click('.hlth-say .hlth-actions .btn:not(.primary)');
+      find('.hlth-sheet form').requestSubmit();
+      await new Promise(r=>setTimeout(r,700));
+      if(teeth().dueDate===due||teeth().visits?.length!==1) throw new Error('A visit does not count on');
+      await click('.app-toast-action button');
+      if(teeth().dueDate!==due||teeth().visits?.length) throw new Error('Undo keeps the visit');
     `);
   }
   if (mod === 'weather') {
@@ -310,6 +338,48 @@ async function checkFrame(cdp, sessionId, cfg, mod) {
       if(scroll.scrollWidth>scroll.clientWidth+1) throw new Error('Cleaning view wider than its viewport');
     `);
   }
+  if (mod === 'study') {
+    await evaluate(`
+      const wait=async test=>{for(let i=0;i<120&&!test();i++) await paint();if(!test()) throw new Error('Study timeout: '+test)};
+      const store=()=>JSON.parse(localStorage.getItem('fc.study')).deadlines;
+      const card=(id)=>document.querySelector('.std-due[data-id='+id+']');
+      const head=()=>find('.std-head h2').textContent;
+      const small=[...document.querySelectorAll('.std-mod button')].filter(b=>b.offsetWidth<44||b.offsetHeight<44);
+      if(small.length) throw new Error('Small study touch target: '+small[0].className);
+      const fits=()=>{const s=find('.std-scroll');if(s.scrollWidth>s.clientWidth+1) throw new Error('Study wider than the viewport')};
+      fits();
+      if(!document.querySelector('.std-crunch-line')?.textContent.includes('3 Sachen')) throw new Error('Tight weeks not named');
+      const before=localStorage.getItem('fc.study');
+      const start=head();
+      const top=find('.std-strip').getBoundingClientRect().top;
+      const seg=[...document.querySelectorAll('.member-seg')];
+      if(seg.length){
+        seg[2].click();
+        await wait(()=>document.querySelector('.std-empty'));
+        seg[0].click();
+        await wait(()=>document.querySelector('.std-strip svg'));
+      }
+      const strip=find('.std-strip-track');
+      strip.dispatchEvent(new KeyboardEvent('keydown',{key:'ArrowRight',bubbles:true}));
+      await wait(()=>head()!==start);
+      if(Math.abs(find('.std-strip').getBoundingClientRect().top-top)>1) throw new Error('The strip moves away while looking ahead');
+      strip.dispatchEvent(new KeyboardEvent('keydown',{key:'Home',bubbles:true}));
+      await wait(()=>head()===start);
+      card('algo').querySelector('.std-due-main').click();
+      await wait(()=>card('algo')?.classList.contains('is-picked'));
+      if(localStorage.getItem('fc.study')!==before) throw new Error('Looking ahead changed data');
+      fits();
+      card('algo').querySelector('.std-start button').click();
+      await wait(()=>store().find(d=>d.id==='algo').startOn);
+      for(const id of ['algo','ana']){await wait(()=>card(id));card(id).querySelector('.std-check').click();await wait(()=>store().find(d=>d.id===id).done)}
+      if(!matchMedia('(prefers-reduced-motion: reduce)').matches) await wait(()=>document.querySelector('.std-hat'));
+      document.querySelectorAll('.std-mod [role=tab]')[1].click();
+      await wait(()=>document.querySelector('.std-term'));
+      fits();
+      document.querySelectorAll('.std-mod [role=tab]')[0].click();
+      await wait(()=>document.querySelector('.std-strip'));
+    `);
+  }
   if (mod === 'prepping') {
     await evaluate(`
       const wait=async test=>{for(let i=0;i<120&&!test();i++) await paint();if(!test()) throw new Error('Prepping timeout: '+test)};
@@ -337,12 +407,36 @@ async function checkFrame(cdp, sessionId, cfg, mod) {
       await click('.prep-area-modal .event-editor-head .icon-btn');
       await wait(()=>!document.querySelector('.prep-area-modal'));
       document.querySelectorAll('.prep-mod [role=tab]')[1].click();
+      await wait(()=>document.querySelector('.prep-checklist'));
+      fits();
+      const smallList=[...document.querySelectorAll('.prep-checklist button,.prep-checklist input,.prep-checklist a')].filter(b=>b.offsetWidth<44||b.offsetHeight<44);
+      if(smallList.length) throw new Error('Small checklist touch target: '+smallList[0].className);
+      const amount=find('.prep-checklist [data-slot=chk-food-grain] .prep-slot-amount').textContent;
+      if(amount!=='4,5 von 6,6 kg') throw new Error('Wrong official amount: '+amount);
+      await click('.prep-checklist [data-slot=chk-fire-safety] .prep-slot-main');
+      await wait(()=>document.querySelector('[data-part="chk-fire-safety:smoke"]'));
+      await click('[data-part="chk-fire-safety:smoke"]');
+      await wait(()=>store().checkedIds.includes('chk-fire-safety:smoke'));
+      fits();
+      document.querySelectorAll('.prep-mod [role=tab]')[2].click();
       await wait(()=>document.querySelector('.prep-emergency'));
       fits();
       const numbers=find('.prep-numbers').getBoundingClientRect();
       if(numbers.bottom>innerHeight) throw new Error('Emergency numbers need scrolling');
+      if(document.querySelector('.prep-now')) throw new Error('An emergency is chosen before anybody said so');
       await click('.prep-events [data-event=blackout]');
-      if(!find('.prep-guide').textContent.includes('Flur EG')) throw new Error('The guide does not say where the fuse box is');
+      await wait(()=>document.querySelector('.prep-now'));
+      if(!find('.prep-now').textContent.includes('Flur EG')) throw new Error('The guide does not say where the fuse box is');
+      fits();
+      const title=()=>find('.prep-now h3').textContent;
+      const firstStep=title();
+      await click('.prep-now-actions .btn.primary');
+      await wait(()=>title()!==firstStep);
+      if(!store().scenarioChecked.includes('blackout:fuse')) throw new Error('The step was not ticked');
+      await click('.prep-strip button');
+      await wait(()=>title()===firstStep);
+      await click('.prep-now-actions [aria-pressed=true]');
+      if(store().scenarioChecked.length) throw new Error('The tick cannot be taken back');
       document.querySelectorAll('.prep-mod [role=tab]')[0].click();
       await wait(()=>document.querySelector('.prep-stock'));
     `);
@@ -408,6 +502,44 @@ async function checkFrame(cdp, sessionId, cfg, mod) {
       const list=find('.wg-manager .wg-dialog-body');
       if(list.scrollWidth>list.clientWidth+1) throw new Error('WG manager overflows horizontally');
       await click('.wg-manager header .icon-btn:last-child');
+    `);
+  }
+  if (mod === 'training') {
+    // The store: the real Wapp with the sample family, and a design that nobody keeps.
+    await evaluate(`
+      const until=async(test,what)=>{for(let i=0;i<900&&!test();i++) await paint();if(!test()) throw new Error('Store timeout: '+what)};
+      const named=(text,root=document)=>[...root.querySelectorAll('button')].find(b=>b.offsetWidth&&((b.ariaLabel||'')+b.textContent).includes(text));
+      const before=JSON.stringify(Object.entries(localStorage).sort());
+      const open=async()=>{
+        if(!named('Wapp hinzufügen')) [...document.querySelectorAll('.module-nav button')].at(-1).click();
+        await until(()=>named('Wapp hinzufügen'),'entry');
+        named('Wapp hinzufügen').click();
+        await until(()=>document.querySelector('.ws-head-tabs'),'store');
+      };
+      await open();
+      const store=find('.wapp-store-modal');
+      const small=[...store.querySelectorAll('button')].filter(b=>b.offsetWidth&&!b.closest('.vtabs')&&(b.offsetWidth<44||b.offsetHeight<44));
+      if(small.length) throw new Error('Small store target: '+small[0].outerHTML.slice(0,90));
+      if(document.querySelector('.ws-window')){
+        named('Ausprobieren',store).click();
+        await until(()=>document.querySelector('.ws-try-stage[data-state=ready]'),'sample family');
+        const inside=find('.ws-try iframe').contentDocument;
+        if(inside.querySelector('.module-nav,.demo-bar')) throw new Error('The sample shows more than its Wapp');
+        named('Zurück',find('.ws-try-bar')).click();await paint();
+        named('Zurück',store).click();await paint();
+      }
+      named('Designs',store).click();await paint();
+      named('Anprobieren',store).click();
+      await until(()=>document.querySelector('.ds-fit'),'fitting');
+      const own=document.documentElement.dataset.style;
+      find('.ds-fit-item:not(.active)').click();
+      await until(()=>document.documentElement.dataset.style!==own,'other design');
+      find('.ds-fit-back').click();
+      await until(()=>document.querySelector('.wapp-store-modal')&&document.documentElement.dataset.style===own,'own design');
+      const after=JSON.stringify(Object.entries(localStorage).filter(([k])=>k!=='fc.module').sort());
+      if(after!==JSON.stringify(JSON.parse(before).filter(([k])=>k!=='fc.module'))) throw new Error('Trying changed stored data: '+Object.keys(localStorage).filter(k=>k!=='fc.module'&&!before.includes(JSON.stringify([k,localStorage[k]]))));
+      find('.ws-head-end .ws-circle').click();
+      await until(()=>!document.querySelector('.wapp-store-modal'),'close');
     `);
   }
   if (mod === 'dashboard') {
@@ -558,18 +690,35 @@ async function checkFrame(cdp, sessionId, cfg, mod) {
   }
   if (!cfg.mobile && mod === 'calendar') {
     await evaluate(`
+      if (!document.querySelector('.ov-row.is-open .ov-day.today')) throw new Error('Calendar should start with the current week open');
+      if (find('.ov-tape').scrollHeight <= find('.ov-tape').clientHeight) throw new Error('The month is missing around the open week');
+      const rows = Math.max(1, document.querySelectorAll('.ov-face').length);
+      if (find('.ov-day.today').querySelectorAll('.ov-lane').length !== rows && !document.querySelector('.ov-day.today .ov-together'))
+        throw new Error('Open week without a row for everybody');
+      await click('.ov-day.today .ov-date');
+      if (!document.querySelector('.ov-day.today.on') || document.querySelectorAll('.ov-day.slim').length !== 6)
+        throw new Error('Tapped day did not unfold');
+      if (find('.ov-hours').offsetHeight < 44) throw new Error('Small target to the hours');
+      await click('.ov-day.today .ov-date');
+      if (document.querySelector('.ov-day.on')) throw new Error('Day did not close again');
+      await click('.ov-kw');
+      if (document.querySelector('.ov-row.is-open')) throw new Error('Week did not close');
+      const week = find('.ov-row .month-cell.today').closest('.ov-row').querySelector('.month-wk');
+      week.click();
+      await paint();
+      if (!document.querySelector('.ov-row.is-open .ov-day.today')) throw new Error('Week did not open again');
+      await click('.ov-day.today .ov-date');
+      await click('.ov-hours');
       await click('.tg-dayhead.today');
-      const date = find('.cal-day-list .agenda-date');
-      if (date.offsetHeight < 44 || date.offsetWidth < 44) throw new Error('Small day-list date target');
-      await click('.cal-day-list > button:last-child');
-      if (!document.querySelector('.timegrid.days-7')) throw new Error('Day list lost the week view');
+      if (!document.querySelector('.ov-day.today.on')) throw new Error('Day head should lead to the open day');
     `);
   }
   if (cfg.mobile && mod === 'calendar') {
     await evaluate(`
       const tabs = [...document.querySelectorAll('.cal-views-group .vtabs-btn')];
-      if (tabs.length !== 4 || tabs.some((b) => /woche|week/i.test(b.textContent || '')))
-        throw new Error('Mobile calendar should hide Week tab');
+      if (tabs.length !== 4) throw new Error('Calendar should have four tabs');
+      if (!document.querySelector('.overview-phone .is-picked .month-cell.today')) throw new Error('Phone overview should start with this week');
+      if (find('.overview-phone .is-mini .month-cell').offsetHeight < 44) throw new Error('Small day target in the phone month');
       if (find('.agenda .agenda-date').offsetHeight < 44) throw new Error('Small agenda date target');
       if (find('.cal-toolbar').getBoundingClientRect().height > 64) throw new Error('Mobile calendar toolbar wrapped onto 2 rows');
       const todayX=find('.cal-today-btn').getBoundingClientRect().x;
@@ -730,6 +879,10 @@ async function checkFrame(cdp, sessionId, cfg, mod) {
 }
 
 async function main() {
+  // One missing file in this list keeps the whole offline worker from installing.
+  const offline = JSON.parse(/WAPP_FILES = (\[.*?\]);/s.exec(readFileSync(join(DIST_DIR, 'sw.js'), 'utf8'))[1]);
+  const missing = offline.filter((file) => !existsSync(join(DIST_DIR, file)));
+  if (missing.length) throw new Error('Offline files missing in the build: ' + missing);
   if (!existsSync(join(DIST_DIR, 'index.html'))) {
     console.error('dist/index.html missing — run `npm run build` before `npm run test:ui`.');
     process.exit(1);
@@ -780,6 +933,7 @@ async function main() {
 
     const modulesToCheck = [
       'dashboard',
+      'study', // before others leave a person selected
       'calendar',
       'myday',
       'pinboard',
@@ -794,6 +948,7 @@ async function main() {
       'weather',
       'cycle',
       'training',
+      'health',
     ];
 
     for (const cfg of matrix) {
@@ -905,6 +1060,8 @@ async function main() {
             weather: true,
             cycle: true,
             training: true,
+            health: true,
+            study: true,
           },
           builtInMembers: { meds: ['m0', 'm2'], flatshare: ['m0', 'm1', 'm2'] },
         },
@@ -954,7 +1111,49 @@ async function main() {
             loggedAt: 1,
           })),
         },
+        study: {
+          courses: ['Algorithmen und Datenstrukturen', 'Analysis II'].map((title, i) => ({
+            id: 'course' + i,
+            title,
+            short: i ? 'Ana' : 'AuD',
+            kind: 'lecture',
+            color: i ? '#7c3aed' : '#2563eb',
+            weekday: i + 1,
+            start: '10:00',
+            end: '11:30',
+            room: 'H14',
+            memberId: 'm0',
+          })),
+          deadlines: [
+            ['sheet', 'Übungsblatt 6', 'paper', 0, 1],
+            ['algo', 'Klausur Algorithmen', 'exam', 0, 42],
+            ['project', 'Projekt', 'project', 0, 43],
+            ['ana', 'Klausur Analysis II', 'exam', 1, 45],
+          ].map(([id, title, kind, course, days]) => ({
+            id,
+            title,
+            kind,
+            courseId: 'course' + course,
+            date: dayFromNow(days),
+            progress: 0,
+            done: false,
+            memberId: 'm0',
+          })),
+          sessions: [],
+        },
         presence: {},
+        'health.pins': {},
+        health: {
+          profiles: { m0: { memberId: 'm0', bloodType: 'A+', emergencyOpen: true } },
+          vaccines: [],
+          allergies: [],
+          conditions: [],
+          checkups: [
+            { id: 'teeth', memberId: 'm0', title: 'Zahnkontrolle', specialty: 'dentist', shared: true },
+            { id: 'secret', memberId: 'm1', title: 'Geheimer Anlass', specialty: 'gynUro' },
+          ].map((c) => ({ ...c, dueDate: dayFromNow(3), intervalMonths: 6, createdAt: 1 })),
+          appointments: [],
+        },
         'reminders.settings': { nudgesEnabled: false },
         reminders: {
           entities: [
@@ -970,8 +1169,8 @@ async function main() {
         prepping: {
           items: [
             { slotId: 'chk-water-store', category: 'water', name: 'Wasser', quantity: 20, target: 40, unit: 'L', location: 'cellar' },
-            { slotId: 'chk-food-cold', category: 'food', name: 'Dosen', quantity: 9, target: 10, unit: '×', location: 'pantry' },
-            { slotId: 'chk-food-staples', category: 'food', name: 'Nudeln', quantity: 9, target: 10, unit: '×', location: 'pantry' },
+            { slotId: 'chk-food-cold', category: 'food', name: 'Eintopf', quantity: 25, target: 25, unit: 'kg', location: 'pantry' },
+            { slotId: 'chk-food-staples', category: 'food', name: 'Nudeln', quantity: 9, target: 10, unit: 'Pack', location: 'pantry' },
           ].map((item) => ({ ...item, id: item.slotId, createdAt: 1 })),
           plan: { fuseBox: 'Flur EG' },
         },

@@ -17,7 +17,8 @@ export type TermType = 'semester' | 'trimester';
 export const COURSE_KINDS: readonly CourseKind[] = ['lecture', 'seminar', 'exercise', 'lab'];
 export const DEADLINE_KINDS: readonly DeadlineKind[] = ['exam', 'paper', 'presentation', 'project'];
 
-export const STUDY_FEATURES = ['schedule', 'deadlines', 'focus'] as const;
+/** `deadlines` is the outlook over the whole term, `schedule` the timetable of a week. */
+export const STUDY_FEATURES = ['deadlines', 'schedule', 'focus'] as const;
 export type StudyFeatureId = (typeof STUDY_FEATURES)[number];
 
 export const DEFAULT_STUDY_ENABLED_FEATURES: Record<StudyFeatureId, boolean> = {
@@ -84,6 +85,8 @@ export interface StudyDeadline {
   date: string;
   /** Optional HH:MM */
   time?: string;
+  /** YYYY-MM-DD: when one wants to start working on it. Missing: the usual lead of its kind. */
+  startOn?: string;
   /** 0..100 */
   progress: number;
   done: boolean;
@@ -115,6 +118,8 @@ export interface StudySettings {
   targetCredits: number;
   showInCalendar: boolean;
   featureOrder?: StudyFeatureId[];
+  /** 2 = the order was saved since the outlook opens the Wapp */
+  orderRev?: 2;
   enabledFeatures?: Record<StudyFeatureId, boolean>;
 }
 
@@ -126,6 +131,9 @@ const DEADLINE_SET = new Set<string>(DEADLINE_KINDS);
 function normalizeStudyFeatureOrder(raw: unknown): StudyFeatureId[] {
   return normalizeFeatureOrder(raw, STUDY_FEATURES);
 }
+
+/** Written by older versions without anybody having chosen it. */
+const isOldDefaultOrder = (raw: unknown) => Array.isArray(raw) && raw.join() === 'schedule,deadlines,focus';
 
 function normalizeStudyEnabledFeatures(raw: unknown): Record<StudyFeatureId, boolean> {
   // Preserve an explicit legacy opt-out until the household re-enables deadlines.
@@ -180,6 +188,7 @@ export function defaultStudySettings(now = new Date()): StudySettings {
     targetCredits: 30,
     showInCalendar: true,
     featureOrder: [...STUDY_FEATURES],
+    orderRev: 2,
     enabledFeatures: { ...DEFAULT_STUDY_ENABLED_FEATURES },
   };
 }
@@ -284,6 +293,7 @@ function sanitizeDeadline(v: unknown): StudyDeadline | null {
     ...(typeof v.formerCourse === 'string' && v.formerCourse ? { formerCourse: v.formerCourse } : {}),
     date: v.date,
     time: typeof v.time === 'string' && HM_RE.test(v.time) ? v.time : undefined,
+    ...(typeof v.startOn === 'string' && YMD_RE.test(v.startOn) && v.startOn <= v.date ? { startOn: v.startOn } : {}),
     progress,
     done: typeof v.done === 'boolean' ? v.done : progress >= 100,
     memberId: typeof v.memberId === 'string' && v.memberId ? v.memberId : undefined,
@@ -333,13 +343,19 @@ export function sanitizeStudySettings(raw: unknown): StudySettings {
     termEnd,
     targetCredits: tc,
     showInCalendar: typeof raw.showInCalendar === 'boolean' ? raw.showInCalendar : def.showInCalendar,
-    featureOrder: normalizeStudyFeatureOrder(raw.featureOrder),
+    featureOrder: normalizeStudyFeatureOrder(raw.orderRev !== 2 && isOldDefaultOrder(raw.featureOrder) ? undefined : raw.featureOrder),
+    orderRev: 2,
     enabledFeatures: normalizeStudyEnabledFeatures(raw.enabledFeatures),
   };
 }
 
 export const studyStore = persisted<StudyState>('fc.study', sanitizeStudyState);
 export const studySettingsStore = persisted<StudySettings>('fc.study.settings', sanitizeStudySettings);
+
+/** The first colour no other course uses yet, so that every lane can be told apart. */
+export function freeStudyColor(courses: StudyCourse[]): string {
+  return STUDY_COLORS.find((color) => !courses.some((c) => c.color === color)) ?? STUDY_COLORS[courses.length % STUDY_COLORS.length];
+}
 
 export function newCourse(weekday = 1, memberId?: string, initialDate?: string): StudyCourse {
   return {

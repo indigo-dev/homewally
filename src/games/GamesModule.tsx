@@ -159,6 +159,7 @@ export function GamesModule({
       setPhase,
       pause,
       leave,
+      fromRecords: tab === 'records',
       player: roundPlayer,
       scope,
       takeAuto,
@@ -170,7 +171,7 @@ export function GamesModule({
       tally,
       countWin,
     };
-  }, [phase, paused, pause, leave, roundPlayer, scope, takeAuto, again, nextId, nameOf, rival, setRival, tally, countWin]);
+  }, [phase, paused, pause, leave, tab, roundPlayer, scope, takeAuto, again, nextId, nameOf, rival, setRival, tally, countWin]);
   usePlayTime(playing && !paused && !interrupted, cfg, played);
   const remaining = remainingSeconds(cfg, now, played);
   const closingFirst = !cfg.dailyMinutes || remaining < cfg.dailyMinutes * 60 - played;

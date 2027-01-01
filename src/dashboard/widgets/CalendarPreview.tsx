@@ -27,8 +27,10 @@ export function CalendarPreview({
     const grid = el.firstElementChild!;
     const measure = () => {
       const bottom = el.getBoundingClientRect().bottom - 6;
-      const rows = grid.querySelectorAll<HTMLElement>('.dw-fam,.dw-event,.dw-group-label,.dw-none,.dw-tasks');
-      const reserve = Array.from(rows).some((row) => row.getBoundingClientRect().bottom > bottom + 0.5) ? 44 : 0;
+      const rows = Array.from(grid.querySelectorAll<HTMLElement>('.dw-fam,.dw-event,.dw-group-label,.dw-none,.dw-tasks')).filter(
+        (row) => !row.closest('.dw-later'),
+      );
+      const reserve = rows.some((row) => row.getBoundingClientRect().bottom > bottom + 0.5) ? 44 : 0;
       const hidden = [0, 0];
       for (const row of rows) {
         const hide = row.getBoundingClientRect().bottom > bottom - reserve + 0.5;
@@ -38,6 +40,12 @@ export function CalendarPreview({
           const label = row.previousElementSibling;
           if (label instanceof HTMLElement && label.matches('.dw-group-label')) label.style.visibility = 'hidden';
         }
+      }
+      // Later days only fill free space: whole days, in order, and never at the cost of today and tomorrow.
+      let room = reserve === 0;
+      for (const day of grid.querySelectorAll<HTMLElement>('.dw-later')) {
+        room &&= day.getBoundingClientRect().bottom <= bottom + 0.5;
+        day.style.visibility = room ? '' : 'hidden';
       }
       setMore(
         grid.querySelector('.dw-fam')

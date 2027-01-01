@@ -38,6 +38,7 @@ import {
   type MiniAppSettingsTabId,
 } from '../modules/registry';
 import { useStore } from '../store';
+import { findSetting, searchable, searchSettings, type SettingEntry } from './settingsIndex';
 import type { CorePanelTab, PanelTab, SettingsTab } from './settingsTabs';
 
 export type { SettingsTab } from './settingsTabs';
@@ -162,6 +163,7 @@ export function SettingsPanel({
   const compact = useIsPhone(760);
   const [overview, setOverview] = useState(() => compact && !initialTab && members.length > 0);
   const [query, setQuery] = useState('');
+  const [jump, setJump] = useState<{ entry: SettingEntry; n: number } | null>(null);
   const [drafts, setDrafts] = useState<SettingsDrafts>({});
   const dirty = Object.keys(drafts).length > 0;
   const [target, setTarget] = useState<HTMLDivElement | null>(null);
@@ -176,6 +178,7 @@ export function SettingsPanel({
   const origin = useRef<HTMLElement | null>(null);
   const [discard, setDiscard] = useState<(() => void) | null>(null);
   const nav = useRef<HTMLElement>(null);
+  const main = useRef<HTMLDivElement>(null);
   const heading = useRef<HTMLHeadingElement>(null);
   const showList = compact && overview;
   const games = useGamesSettings();
@@ -237,13 +240,50 @@ export function SettingsPanel({
     else action();
   };
   const select = (id: PanelTab) => {
-    const open = () => {
-      if (id === 'calendars' && effectiveTab !== id) setCalSection('sources');
-      setTab(id);
-      setOverview(false);
-    };
-    open();
+    if (id === 'calendars' && effectiveTab !== id) setCalSection('sources');
+    setJump(null);
+    setTab(id);
+    setOverview(false);
   };
+  const jumpTo = (entry: SettingEntry) => {
+    if (entry.tab === 'calendars') setCalSection(entry.section ?? 'sources');
+    setJump((cur) => ({ entry, n: (cur?.n ?? 0) + 1 }));
+    setTab(entry.tab);
+    setOverview(false);
+  };
+  // Pages load lazily: wait for the row, then bring it into view and mark it for a moment.
+  useEffect(() => {
+    if (!jump) return;
+    const { entry } = jump;
+    let marked: HTMLElement | undefined;
+    let clear = 0;
+    let tries = 0;
+    const look = () => {
+      const page = main.current?.querySelector('.settings-body');
+      const row = page && (findSetting(page, t(entry.label)) ?? (tries > 5 && entry.under ? findSetting(page, t(entry.under)) : undefined));
+      if (!row) {
+        if (++tries > 40) window.clearInterval(timer);
+        return;
+      }
+      window.clearInterval(timer);
+      const fold = row.closest('details');
+      if (fold) fold.open = true;
+      row.scrollIntoView({ block: 'center' });
+      row.classList.add('set-found');
+      const control =
+        row.querySelector<HTMLElement>('input[role=switch], [role=radio][aria-checked=true]') ??
+        row.querySelector<HTMLElement>('select, button');
+      control?.focus({ preventScroll: true });
+      marked = row;
+      clear = window.setTimeout(() => row.classList.remove('set-found'), 2200);
+    };
+    const timer = window.setInterval(look, 50);
+    return () => {
+      window.clearInterval(timer);
+      window.clearTimeout(clear);
+      marked?.classList.remove('set-found');
+    };
+  }, [jump]);
   const back = () => {
     if (stepBack.current) {
       stepBack.current();
@@ -270,12 +310,25 @@ export function SettingsPanel({
     } else if (!showList && compact) heading.current?.focus({ preventScroll: true });
     previousList.current = showList;
   }, [showList, compact, effectiveTab]);
-  // Optional hyphens guide wrapping, but must be invisible to search in either direction.
-  const searchable = (text: string) => text.replaceAll('\u00ad', '').toLocaleLowerCase();
-  const needle = searchable(query.trim());
+  // The open page stays visible in the list, also when a Wapp's gear leads straight to it.
+  useLayoutEffect(() => {
+    if (compact) return;
+    const active = nav.current?.querySelector<HTMLElement>('[aria-current="true"],[aria-current="page"]');
+    const list = nav.current;
+    if (!active || !list) return;
+    const a = active.getBoundingClientRect();
+    const l = list.getBoundingClientRect();
+    if (a.top < l.top || a.bottom > l.bottom) list.scrollTop += a.top - l.top - (l.height - a.height) / 2;
+  }, [compact, effectiveTab]);
+  const needle = searchable(query);
   const matches = (label: string, note: string) => searchable(`${label} ${note}`).includes(needle);
   const matchesCore = (id: CorePanelTab) => !hiddenInDemo(id) && matches(t(`settings.tabs.${id}`), t(`settings.notes.${id}`));
   const filteredPlugins = wappPlugins.filter((p) => matches(p.label, p.note));
+  const pageName = (id: PanelTab) => {
+    if (isMiniAppSettingsTab(id)) return miniAppPlugins.find((p) => p.id === id)?.label;
+    return hiddenInDemo(id) ? undefined : t(`settings.tabs.${id}`);
+  };
+  const hits = searchSettings(query, pageName);
   const showAndroid = androidPlugin && matches(androidPlugin.label, androidPlugin.note);
   const groups = GROUPS.map((g) => ({ ...g, tabs: g.tabs.filter((x) => matchesCore(x.id) || (x.id === 'device' && showAndroid)) })).filter(
     (g) => g.tabs.length,
@@ -315,7 +368,9 @@ export function SettingsPanel({
                 value={query}
                 onChange={(e) => setQuery(e.target.value)}
               />
-              {!groups.length && !filteredPlugins.length && !matchesCore('about') && <p role="status">{t('settings.noSections')}</p>}
+              {!groups.length && !filteredPlugins.length && !hits.length && !matchesCore('about') && (
+                <p role="status">{t('settings.noSections')}</p>
+              )}
               {groups.map((g, gi) => (
                 <Fragment key={g.id}>
                   <div className={`settings-nav-group ${gi === 0 ? 'first' : ''}`}>{t(`settings.groups.${g.id}`)}</div>
@@ -373,6 +428,24 @@ export function SettingsPanel({
                   ))}
                 </>
               )}
+              {hits.length > 0 && (
+                <>
+                  <div className="settings-nav-group">{t('settings.groups.hits')}</div>
+                  {hits.map((entry) => (
+                    <button
+                      key={`${entry.tab}:${entry.label}`}
+                      type="button"
+                      className={`settings-nav-item settings-hit ${jump?.entry === entry ? 'picked' : ''}`}
+                      onClick={() => jumpTo(entry)}
+                    >
+                      <span className="settings-nav-label">
+                        {t(entry.label)}
+                        <small>{pageName(entry.tab)}</small>
+                      </span>
+                    </button>
+                  ))}
+                </>
+              )}
               {matchesCore('about') && (
                 <button
                   type="button"
@@ -392,7 +465,7 @@ export function SettingsPanel({
                 </button>
               )}
             </nav>
-            <div className="settings-main" hidden={showList}>
+            <div ref={main} className="settings-main" hidden={showList}>
               <div className="settings-head">
                 {compact && (
                   <button className="icon-btn" aria-label={t('common.back')} onClick={back}>
@@ -425,7 +498,9 @@ export function SettingsPanel({
                           }}
                         />
                       )}
-                      {effectiveTab === 'calendars' && <CalendarsTab initialSection={calSection} />}
+                      {effectiveTab === 'calendars' && (
+                        <CalendarsTab key={jump?.entry.tab === 'calendars' ? jump.n : 0} initialSection={calSection} />
+                      )}
                       {effectiveTab === 'myday' && <MyDaySettingsTab />}
                       {effectiveTab === 'miniApps' && (
                         <MiniAppsTab

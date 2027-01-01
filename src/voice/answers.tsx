@@ -12,7 +12,7 @@ import { usePinboardNotes } from '../lib/pinboard';
 import { cleaningAssignee, cleaningMembers, cleaningStore, orderedCleaningTasks } from '../lib/cleaning';
 import { reminderRows, scopedReminders, findReminderByQuery, parseYmd as parseReminderYmd, remindersStore } from '../lib/reminders';
 import { findPetCareTaskByQuery, parsePetYmd, petCareRows, scopedPets, petsStore } from '../lib/pets';
-import { healthDaysUntil, healthSettingsStore, healthStore, parseHealthYmd, vaccineStatus } from '../lib/health';
+import { bookedCareIds, healthDaysUntil, healthSettingsStore, healthStore, parseHealthYmd, vaccineStatus } from '../lib/health';
 import { usePersisted } from '../lib/persisted';
 import { useMiniApps } from '../modules/miniAppsStore';
 import { isAnyModuleEnabled } from '../modules/registry';
@@ -822,6 +822,7 @@ export function HealthAnswer({ req, speak, profile }: { req: HealthQuestion; spe
     const today = new Date();
     const out: { id: string; title: string; date: string; days: number; urgent: boolean; memberName?: string }[] = [];
     if (!enabled || !member) return out;
+    const booked = enabledFeatures.appointments ? bookedCareIds(state) : new Set<string>();
     for (const a of enabledFeatures.appointments ? state.appointments : []) {
       if (a.done || a.memberId !== member.id) continue;
       const days = healthDaysUntil(a.date, today);
@@ -835,7 +836,7 @@ export function HealthAnswer({ req, speak, profile }: { req: HealthQuestion; spe
       });
     }
     for (const c of enabledFeatures.appointments ? state.checkups : []) {
-      if (c.memberId !== member.id) continue;
+      if (c.memberId !== member.id || booked.has(c.id)) continue;
       const days = healthDaysUntil(c.dueDate, today);
       out.push({
         id: `c:${c.id}`,
@@ -847,7 +848,7 @@ export function HealthAnswer({ req, speak, profile }: { req: HealthQuestion; spe
       });
     }
     for (const v of enabledFeatures.vaccines ? state.vaccines : []) {
-      if (v.memberId !== member.id) continue;
+      if (v.memberId !== member.id || booked.has(v.id)) continue;
       const st = vaccineStatus(v, today);
       if (st.status === 'expired' || st.status === 'soon') {
         out.push({

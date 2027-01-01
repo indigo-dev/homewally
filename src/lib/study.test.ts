@@ -144,8 +144,12 @@ describe('study analytics', () => {
     expect(isBasicStudyFeature('schedule')).toBe(true);
     expect(isStudyFeatureEnabled(def, 'deadlines')).toBe(true);
     expect(isStudyFeatureEnabled(def, 'focus')).toBe(false);
-    expect(visibleStudyFeatures(def)).toEqual(['schedule', 'deadlines']);
-    expect(defaultStudyFeature(def)).toBe('schedule');
+    expect(visibleStudyFeatures(def)).toEqual(['deadlines', 'schedule']);
+    expect(defaultStudyFeature(def)).toBe('deadlines');
+    // The former default was saved without anybody choosing it. A choice made since then stays.
+    const old = { featureOrder: ['schedule', 'deadlines', 'focus'] };
+    expect(defaultStudyFeature(sanitizeStudySettings(old))).toBe('deadlines');
+    expect(defaultStudyFeature(sanitizeStudySettings({ ...old, orderRev: 2 }))).toBe('schedule');
 
     const custom = sanitizeStudySettings({
       enabledFeatures: { schedule: false, deadlines: true, focus: true },

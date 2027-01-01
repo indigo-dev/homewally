@@ -46,6 +46,9 @@ const PROFILES: Tpl[][] = [
   ],
 ];
 
+/** School and daycare of the demo family */
+export const isDemoSchool = (e: Pick<CalEvent, 'key'>) => /^demo-.*-school$/.test(e.key);
+
 export function demoEvents(members: Member[], range: DateRange): CalEvent[] {
   const demo = members.filter((m) => m.demo);
   if (demo.length === 0) return [];

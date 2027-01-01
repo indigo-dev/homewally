@@ -59,7 +59,7 @@ Die folgenden vier Pakete ersetzen die kleinteilige Phasenplanung. Die bisherige
 
 ## Parallel offen
 
-- **[Kalender-Abos für die ganze Familie](shared-calendars.md):** Spec im Entwurf vom 30.12.2026, Umsetzung nicht begonnen. Braucht ein Regel-Upgrade bestehender Firebase-Projekte.
+- **[Gemeinsame Kalender für die ganze Familie](shared-calendars.md):** Spec im Entwurf vom 01.01.2027, Umsetzung nicht begonnen. Umfasst Abos und Android-Handykalender. Braucht ein Regel-Upgrade bestehender Firebase-Projekte.
 - **Öffentliche Freigabe im Play Store:** Kostenlos und werbefrei, Zielgruppe Erwachsene. Vorher das neue Aktivierungswort (Vosk) auf dem Tablet mit echten Stimmen, Akku und Speicherbedarf prüfen und Splid klären.
 - Splid-Zugriff über Android-Build-Secrets und private Worker-Secrets. Der Client-Key bleibt aus Android extrahierbar. Anbieterfreigabe und Live-Test sind offen. Keine echten Gruppen für automatisierte Tests verwenden. Die [Datenschutzerklärung](https://indigo-dev.github.io/homewally/privacy.html) liegt auf GitHub Pages.
 - Regressionstests auf echten Geräten für Kalenderimport, Wapps, Wetter, Gruppen und Backup fortführen.

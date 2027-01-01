@@ -6,7 +6,7 @@ import { addDays, dayKey, daysBetweenYmd, parseYmd, startOfDay } from './dates';
 export { parseYmd };
 import { parseIcs } from './ics';
 import { uid } from './id';
-import { isRecord, persisted, usePersisted } from './persisted';
+import { isRecord, persisted, storage, usePersisted } from './persisted';
 
 export type WasteBinKind = 'residual' | 'paper' | 'plastic' | 'bio' | 'glass' | 'garden' | 'bulky' | 'hazardous';
 
@@ -151,13 +151,15 @@ const EMBLEM_SET = new Set<string>(['auto', 'none', ...WASTE_KINDS]);
 const SCHED_SET = new Set<string>(['weekly', 'biweekly', 'fourweekly', 'monthly', 'dates']);
 const VIEW_SET = new Set<string>(WASTE_VIEWS);
 
+const SETTINGS_KEY = 'fc.waste.settings';
+
 export function defaultWasteState(): WasteState {
   return { bins: [], putOut: {} };
 }
 
 export function defaultWasteSettings(): WasteSettings {
   return {
-    showInCalendar: false,
+    showInCalendar: true,
     remindEveningBefore: true,
     remindTime: '19:00',
     defaultView: 'upcoming',
@@ -261,7 +263,7 @@ export function sanitizeWasteSettings(raw: unknown): WasteSettings {
       : undefined;
   const icsDates = sanitizeIcsDates(raw.icsDates, icsUrl);
   return {
-    showInCalendar: typeof raw.showInCalendar === 'boolean' ? raw.showInCalendar : def.showInCalendar,
+    showInCalendar: typeof raw.showInCalendar === 'boolean' ? raw.showInCalendar : false,
     remindEveningBefore: typeof raw.remindEveningBefore === 'boolean' ? raw.remindEveningBefore : def.remindEveningBefore,
     remindTime: typeof raw.remindTime === 'string' && HM_RE.test(raw.remindTime) ? raw.remindTime : def.remindTime,
     defaultView,
@@ -273,7 +275,19 @@ export function sanitizeWasteSettings(raw: unknown): WasteSettings {
 }
 
 export const wasteStore = persisted<WasteState>('fc.waste', sanitizeWasteState);
-export const wasteSettingsStore = persisted<WasteSettings>('fc.waste.settings', sanitizeWasteSettings);
+
+/**
+ * Collections are in the calendar by default since 2026-12. A household that already had bins but never
+ * touched these settings keeps the former default (off); it is written down once at the first start.
+ */
+export function settleWasteCalendarDefault(): void {
+  if (storage.read(SETTINGS_KEY) !== undefined) return;
+  const hadBins = sanitizeWasteState(storage.read('fc.waste')).bins.length > 0;
+  storage.write(SETTINGS_KEY, { ...defaultWasteSettings(), showInCalendar: !hadBins });
+}
+settleWasteCalendarDefault();
+
+export const wasteSettingsStore = persisted<WasteSettings>(SETTINGS_KEY, sanitizeWasteSettings);
 
 export function newWasteBin(kind: WasteBinKind = 'residual', today = new Date(), memberId?: string): WasteBin {
   const preset = WASTE_PRESETS[kind];

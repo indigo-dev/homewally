@@ -23,7 +23,7 @@ const ROOMS: Record<PrepAreaId, Room> = {
 const CANS = 10;
 
 /** Things in a 26 × 24 box. The outline stays when they are missing. */
-const THINGS: Record<string, { body: string; mark?: string }> = {
+export const THINGS: Record<string, { body: string; mark?: string }> = {
   'chk-cooking-stove': { body: 'M2 14h22v8H2zM5 11h16v2H5z', mark: 'M13 9c-3-3 0-4 0-7 3 3 3 5 0 7z' },
   'chk-cooking-warmth': { body: 'M3 6h20v16H3z', mark: 'M3 11h20M3 17h20' },
   'chk-tools-basic': { body: 'M3 10h20v12H3zM9 10V6h8v4h-2V8h-4v2z', mark: 'M3 15h20' },

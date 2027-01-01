@@ -28,6 +28,7 @@ Kurze, fröhliche Spielmomente mitten im Alltag – allein zur Überbrückung od
 - **Motivierende, faire Rekorde:** Klar ablesbare Familien-Bestenlisten sowie persönliche Bestleistungen; frische Vergleichszeiträume oder zurücksetzbare Runden verhindern, dass ein unerreichbarer Alt-Rekord dauerhaft demotiviert.
 - **Echte Gemeinschaft:** Einfaches Weitergeben („Nächster ist dran“) oder direkte Mehrspieler-Runden am selben Gerät, wo es zum Spiel passt.
 - **Ein eigener Moment pro Spiel:** Jedes Spiel hat eine Stelle, auf die man sich auch beim hundertsten Mal freut. Sie entsteht aus dem eigenen Können, nicht aus Zufallsbelohnungen.
+- **Abwechslung in der Runde:** Eine Runde fühlt sich nicht dreimal gleich an. Beim Suchen etwa hilft erst genaues Hinsehen, dann ein Licht im Dunkeln, dann das Wühlen mit den Händen. Was gewischt wird, geht auch durch Tippen.
 - **Können entscheidet:** Wer aufmerksam spielt, muss nicht raten. Ziele stehen vor der Runde fest und bleiben sichtbar.
 - **Alltagstauglich und rücksichtsvoll:** Jede Runde lässt sich bei Unterbrechungen sofort pausieren oder verlassen; Spielgeräusche sind mühelos stummzuschalten.
 - **Offline-tauglich und reaktionsschnell:** Funktioniert zuverlässig ohne Ladebildschirme, externe Konten oder ständige Internetverbindung.

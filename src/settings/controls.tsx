@@ -13,10 +13,10 @@ export function Group({ title, note, children }: { title?: string; note?: ReactN
 }
 
 const RowLabel = createContext('');
-export function Row({ label, hint, children }: { label: string; hint?: string; children: ReactNode }) {
+export function Row({ label, hint, icon, children }: { label: string; hint?: string; icon?: ReactNode; children: ReactNode }) {
   return (
     <div
-      className="set-row"
+      className={icon ? 'set-row has-icon' : 'set-row'}
       onClick={
         isValidElement(children) && children.type === Switch
           ? (event) => {
@@ -26,6 +26,11 @@ export function Row({ label, hint, children }: { label: string; hint?: string; c
           : undefined
       }
     >
+      {icon && (
+        <span className="set-row-icon" aria-hidden>
+          {icon}
+        </span>
+      )}
       <div className="set-row-label">
         <span>{label}</span>
         {hint && <small>{hint}</small>}

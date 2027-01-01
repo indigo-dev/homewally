@@ -10,7 +10,7 @@ import { useLocalEvents } from '../lib/localEvents';
 import { ConfirmDialog } from '../components/ConfirmDialog';
 import { PersonPicker } from '../components/PersonPicker';
 import { ViewTabs } from '../components/ViewTabs';
-import { Group, Row, Switch } from './controls';
+import { Group, Row, Stepper, Switch } from './controls';
 import { ViewTab } from './ViewTab';
 import { HolidaysTab } from './HolidaysTab';
 import { capabilities } from '../native/platform';
@@ -48,6 +48,15 @@ export function CalendarsTab({ initialSection = 'sources' }: { initialSection?: 
   const [proxyKey, setProxyKey, clearKey] = useSettingsDraft('proxy.key', settings.proxyKey);
   const [proxyTest, setProxyTest] = useTestResult<TestState>();
   const [askClearLocal, setAskClearLocal] = useState(false);
+
+  const advanced = useRef<HTMLDetailsElement>(null);
+  const needsProxy = !capabilities.nativeHttp && !settings.proxyUrl;
+  const openAdvanced = () => {
+    if (!advanced.current) return;
+    advanced.current.open = true;
+    advanced.current.scrollIntoView({ block: 'start' });
+    advanced.current.querySelector('input')?.focus({ preventScroll: true });
+  };
 
   const proxyRevision = useRef(0);
   const saveProxy = async () => {
@@ -112,50 +121,14 @@ export function CalendarsTab({ initialSection = 'sources' }: { initialSection?: 
             </ConfirmDialog>
           )}
 
-          {capabilities.nativeHttp ? (
-            <p className="help">{t('settings.calendars.nativeNote')}</p>
-          ) : (
-            <div className="field">
-              <span>{t('settings.calendars.proxy')}</span>
-              <div className="copy-row">
-                <input
-                  className="copy-row-input"
-                  value={proxy}
-                  placeholder="https://homewally-ics-proxy.NAME.workers.dev"
-                  onChange={(e) => {
-                    proxyRevision.current++;
-                    setProxyTest(null);
-                    setProxy(e.target.value);
-                  }}
-                  autoCapitalize="off"
-                  autoCorrect="off"
-                  spellCheck={false}
-                />
-                <button className="btn primary" onClick={saveProxy} disabled={proxyTest?.busy}>
-                  {t('settings.calendars.saveTest')}
-                </button>
-              </div>
-              <input
-                className="proxy-key"
-                type="password"
-                value={proxyKey}
-                placeholder={t('settings.calendars.keyPlaceholder')}
-                aria-label={t('settings.calendars.keyLabel')}
-                onChange={(e) => {
-                  proxyRevision.current++;
-                  setProxyTest(null);
-                  setProxyKey(e.target.value);
-                }}
-                autoComplete="off"
-                autoCapitalize="off"
-                autoCorrect="off"
-                spellCheck={false}
-              />
-              {proxyTest && !proxyTest.busy && <p className={proxyTest.ok ? 'success' : 'error'}>{proxyTest.text}</p>}
-              {!settings.proxyUrl && <p className="help">{t('settings.calendars.noProxy')}</p>}
+          {needsProxy && (
+            <div className="row-actions">
+              <p className="help">{t('settings.calendars.noProxy')}</p>
+              <button type="button" className="btn" onClick={openAdvanced}>
+                {t('settings.calendars.setUpProxy')}
+              </button>
             </div>
           )}
-
           <p className="help">{t('settings.calendars.assignHelp')}</p>
 
           <div className="cal-account">
@@ -171,6 +144,64 @@ export function CalendarsTab({ initialSection = 'sources' }: { initialSection?: 
 
           {capabilities.nativeCalendar && <AndroidCalendarSection />}
           <DavAccountsSection />
+          <Group>
+            <div className="set-card">
+              <Row label={t('settings.device.refresh')} hint={t('settings.device.refreshHint')}>
+                <Stepper
+                  value={settings.refreshMinutes}
+                  min={1}
+                  max={120}
+                  unit={t('common.minutesShort')}
+                  onChange={(refreshMinutes) => updateSettings({ refreshMinutes })}
+                />
+              </Row>
+            </div>
+          </Group>
+          {capabilities.nativeHttp ? (
+            <p className="help">{t('settings.calendars.nativeNote')}</p>
+          ) : (
+            <details ref={advanced} className="settings-data">
+              <summary>{t('settings.calendars.advanced')}</summary>
+              <div className="field">
+                <span>{t('settings.calendars.proxy')}</span>
+                <div className="copy-row">
+                  <input
+                    className="copy-row-input"
+                    value={proxy}
+                    placeholder="https://homewally-ics-proxy.NAME.workers.dev"
+                    onChange={(e) => {
+                      proxyRevision.current++;
+                      setProxyTest(null);
+                      setProxy(e.target.value);
+                    }}
+                    autoCapitalize="off"
+                    autoCorrect="off"
+                    spellCheck={false}
+                  />
+                  <button className="btn primary" onClick={saveProxy} disabled={proxyTest?.busy}>
+                    {t('settings.calendars.saveTest')}
+                  </button>
+                </div>
+                <input
+                  className="proxy-key"
+                  type="password"
+                  value={proxyKey}
+                  placeholder={t('settings.calendars.keyPlaceholder')}
+                  aria-label={t('settings.calendars.keyLabel')}
+                  onChange={(e) => {
+                    proxyRevision.current++;
+                    setProxyTest(null);
+                    setProxyKey(e.target.value);
+                  }}
+                  autoComplete="off"
+                  autoCapitalize="off"
+                  autoCorrect="off"
+                  spellCheck={false}
+                />
+                {proxyTest && !proxyTest.busy && <p className={proxyTest.ok ? 'success' : 'error'}>{proxyTest.text}</p>}
+              </div>
+            </details>
+          )}
         </>
       )}
     </div>

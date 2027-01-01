@@ -13,28 +13,13 @@ interface Props {
   available: boolean;
   installed: boolean;
   active: boolean;
-  previewing?: boolean;
-  busy: boolean;
-  onInstall: () => void;
   onActivate: () => void;
-  onPreview?: () => void;
+  onFit: () => void;
   onCustomize?: () => void;
   onUninstall: () => void;
 }
 
-export function DesignDetail({
-  entry,
-  available,
-  installed,
-  active,
-  previewing,
-  busy,
-  onInstall,
-  onActivate,
-  onPreview,
-  onCustomize,
-  onUninstall,
-}: Props) {
+export function DesignDetail({ entry, available, installed, active, onActivate, onFit, onCustomize, onUninstall }: Props) {
   const [mode, setMode] = useState<'light' | 'dark'>(() =>
     document.documentElement.getAttribute('data-mode') === 'dark' ? 'dark' : 'light',
   );
@@ -95,35 +80,23 @@ export function DesignDetail({
             <p>{entry.description}</p>
             <div className="wapps-store-detail-actions">
               {available &&
-                (!installed ? (
-                  <button className="wapp-action wapp-action--accent" aria-busy={busy} onClick={onInstall} disabled={busy}>
-                    <GlyphIcon glyph="+" name="wappPlus" />
-                    {t(busy ? 'wappsStore.installing' : 'wappsStore.install')}
-                  </button>
-                ) : !active ? (
-                  <button className="wapp-action wapp-action--accent" onClick={onActivate} disabled={busy}>
-                    <GlyphIcon glyph="✓" name="wappCheck" />
-                    {t('wappsStore.activateDesign')}
-                  </button>
+                (active ? (
+                  onCustomize && (
+                    <button className="wapp-action" onClick={onCustomize}>
+                      <GlyphIcon glyph="⚙" name="settings" />
+                      {t('wappsStore.customizeDesign')}
+                    </button>
+                  )
                 ) : (
                   <>
-                    <button className="wapp-action wapp-action--accent" disabled>
-                      <GlyphIcon glyph="✓" name="wappCheck" />
-                      {t('wappsStore.designActive')}
+                    <button type="button" className="wapp-action wapp-action--accent" onClick={onFit}>
+                      {t('wappsStore.fitting.start')}
                     </button>
-                    {onCustomize && (
-                      <button className="wapp-action" onClick={onCustomize} disabled={busy}>
-                        <GlyphIcon glyph="⚙" name="settings" />
-                        {t('wappsStore.customizeDesign')}
-                      </button>
-                    )}
+                    <button type="button" className="wapp-action" onClick={onActivate}>
+                      {t('wappsStore.useDesign')}
+                    </button>
                   </>
                 ))}
-              {available && !active && onPreview && (
-                <button type="button" className="wapp-action" onClick={onPreview} disabled={busy}>
-                  {t(previewing ? 'wappsStore.stopPreviewDesign' : 'wappsStore.previewDesign')}
-                </button>
-              )}
             </div>
           </div>
         </div>
@@ -173,7 +146,7 @@ export function DesignDetail({
             </details>
             {available && installed && !entry.core && (
               <div className="wapps-store-detail-actions">
-                <button className="ws-text ws-remove" disabled={busy} onClick={onUninstall}>
+                <button className="ws-text ws-remove" onClick={onUninstall}>
                   <GlyphIcon glyph="−" name="wappRemove" />
                   {t('wappsStore.uninstall')}
                 </button>

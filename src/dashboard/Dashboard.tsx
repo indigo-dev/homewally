@@ -20,6 +20,7 @@ import { useGamesSettings } from '../games/store';
 import { requestGame } from '../lib/gamesNav';
 import {
   setPositions,
+  setClockPlain,
   setWidgetRoute,
   removeWidget,
   restoreWidget,
@@ -38,6 +39,7 @@ import { mealsSettingsStore, mealsStore, upcomingMeals } from '../lib/meals';
 import { requestMeal } from '../lib/mealsNav';
 import { requestTimetable } from '../lib/timetableNav';
 import { requestTraining } from '../lib/trainingNav';
+import { defaultStudyFeature, studySettingsStore } from '../lib/study';
 import { requestStudy } from '../lib/studyNav';
 import { SCHOOL_LOOKAHEAD } from '../lib/schoolDay';
 import { requestReminder } from '../lib/reminderNav';
@@ -45,7 +47,7 @@ import { remindersStore, reminderRows, scopedReminders } from '../lib/reminders'
 import { hasNoParticipants, useMiniApps } from '../modules/miniAppsStore';
 import { WIDGET_OWNER_MODULE, isAnyModuleEnabled, toMiniAppModuleId } from '../modules/registry';
 import { PageTabs, type PageTabsHandle } from './PageTabs';
-import { GlyphIcon } from '../components/Icon';
+import { MoreDots } from '../components/Icon';
 import { PageEditor } from './PageEditor';
 import { usePersisted } from '../lib/persisted';
 import { setActivePlace, useWeatherSettings } from '../lib/weather';
@@ -229,7 +231,7 @@ export function Dashboard({ reloadKey, editing, onEditing, openModule, startFram
   const todayKey = dayKey(useToday());
   const range = useMemo(() => {
     const start = startOfDay(new Date(todayKey + 'T12:00'));
-    return { start, end: addDays(start, 2) };
+    return { start, end: addDays(start, 7) };
   }, [todayKey]);
   const marksRange = useMemo(() => ({ start: range.start, end: addDays(range.start, SCHOOL_LOOKAHEAD) }), [range.start]);
   const holidaySettings = useMemo(
@@ -805,7 +807,7 @@ export function Dashboard({ reloadKey, editing, onEditing, openModule, startFram
       const allowed = miniApps.builtInMembers?.study;
       if (deviceMemberId && allowed && !allowed.includes(deviceMemberId)) return;
       resetMemberFilter();
-      requestStudy('schedule');
+      requestStudy(defaultStudyFeature(studySettingsStore.get()));
     }
     if (mod === 'training') {
       const allowed = miniApps.builtInMembers?.training;
@@ -1168,7 +1170,7 @@ export function Dashboard({ reloadKey, editing, onEditing, openModule, startFram
               aria-haspopup="dialog"
               onClick={() => setManagePages(true)}
             >
-              <GlyphIcon name="wappMore" glyph="•••" />
+              <MoreDots />
             </button>
             <button className="btn" onClick={() => setGallery(true)}>
               {t('dashboard.addWidget')}
@@ -1247,7 +1249,11 @@ export function Dashboard({ reloadKey, editing, onEditing, openModule, startFram
                                     <span aria-hidden>—</span>
                                   </div>
                                 ) : (
-                                  <Comp size={w.size} widget={w} />
+                                  <Comp
+                                    size={w.size}
+                                    widget={w}
+                                    neighbours={w.type === 'clock' ? slideWidgets.map((n) => n.type).join(' ') : undefined}
+                                  />
                                 )}
                               </ErrorBoundary>
                             </div>
@@ -1361,7 +1367,7 @@ export function Dashboard({ reloadKey, editing, onEditing, openModule, startFram
           <div className="dw-inner">
             {(() => {
               const Comp = WIDGET_COMPONENTS[dragged.type];
-              return <Comp size={dragged.size} widget={dragged} />;
+              return <Comp size={dragged.size} widget={dragged} neighbours={layout.map((w) => w.type).join(' ')} />;
             })()}
           </div>
         </div>
@@ -1381,6 +1387,7 @@ export function Dashboard({ reloadKey, editing, onEditing, openModule, startFram
             setWidgetRoute(menuWidget.id, routeId, page.id);
             setSizeMenu(null);
           }}
+          onClockPlain={(plain) => setClockPlain(menuWidget.id, plain, page.id)}
           anchor={sizeMenu.rect}
           onPick={(s) => {
             setAnchor(menuWidget.id);

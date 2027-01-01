@@ -31,6 +31,7 @@ import {
   type PetTaskKind,
   type PetCareTask,
   type PetProfile,
+  petMates,
 } from '../lib/pets';
 import { FED_RECENTLY_MS } from '../lib/petPlace';
 import { removePetDocs } from '../lib/petDocs';
@@ -534,6 +535,11 @@ export function PetsModule({ onSettings }: { onSettings: () => void }) {
                       )}
                       {p.sitterNotes && <p>{p.sitterNotes}</p>}
                       {p.emergencyPhone && <Phone label={t('pets.emergencyPhone')} phone={p.emergencyPhone} />}
+                      {petMates(p).map((m) => (
+                        <div key={m.id} className="small muted">
+                          {[m.name, m.ringNumber && `${t('pets.ringLabel')}: ${m.ringNumber}`].filter(Boolean).join(' · ')}
+                        </div>
+                      ))}
                       {(p.chipNumber || p.ringNumber) && (
                         <div className="small muted">
                           {p.chipNumber ? `${t('pets.chipLabel')}: ${p.chipNumber}` : `${t('pets.ringLabel')}: ${p.ringNumber}`}

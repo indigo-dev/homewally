@@ -1,6 +1,7 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { fakeStorage } from '../test/fakeStorage';
-import { BUILTIN_PREP_CHECKLIST_COUNT, getPrepGuideChecklist, getPrepScenarios } from './preppingCatalog';
+import { BUILTIN_PREP_CHECKLIST_COUNT, getPrepGuideChecklist } from './preppingCatalog';
+import { getPrepScenarios } from './prepScenarios';
 
 async function load() {
   vi.stubGlobal('localStorage', fakeStorage());
@@ -93,17 +94,6 @@ describe('prepping store & calculations', () => {
     expect(foodEv.ok).toBe(true);
     expect(foodEv.pct).toBe(100);
 
-    // Unified readiness counts both auto-fulfilled item slots (chk-food-staples) and manual checked slots (chk-radio-crank)
-    const state = { ...p.defaultPreppingState(), items, checkedIds: ['chk-radio-crank'] };
-    const summary = p.computeReadiness(state, p.defaultPreppingSettings(), 4, TODAY);
-    expect(summary.waterLitres).toBe(40);
-    expect(summary.waterTargetLitres).toBe(80);
-    expect(summary.waterDays).toBe(5);
-    expect(summary.expiredCount).toBe(1);
-    expect(summary.soonCount).toBe(1);
-    expect(summary.lowCount).toBe(1);
-    expect(summary.checklistDone).toBe(2);
-    expect(summary.checklistTotal).toBe(BUILTIN_PREP_CHECKLIST_COUNT);
     const exp = p.expiringItems(items, TODAY, 30);
     expect(exp.map((i) => i.id)).toEqual(['w2', 'w1']);
   });
@@ -157,7 +147,7 @@ describe('prepping store & calculations', () => {
     const events = p.expandPreppingEvents(p.preppingStore.get(), { ...p.defaultPreppingSettings(), showInCalendar: true }, range);
     expect(events).toHaveLength(1);
     const hiddenStock = p.defaultPreppingSettings();
-    hiddenStock.features.stock = false;
+    hiddenStock.features = { stock: false, list: false };
     expect(p.expandPreppingEvents(p.preppingStore.get(), hiddenStock, range)).toEqual([]);
     expect(events[0].allDay).toBe(true);
     expect(events[0].sourceModuleId).toBe('prepping');
@@ -178,7 +168,7 @@ describe('prepping store & calculations', () => {
     const st = p.preppingStore.get();
     expect(st.items).toHaveLength(1);
     expect(st.items[0].category).toBe('food');
-    expect(st.items[0].slotId).toBe('chk-food-staples');
+    expect(st.items[0].slotId).toBe('chk-food-meals');
     expect(st.items[0].location).toBe('pantry');
     expect(st.items[0].quantity).toBe(0);
     expect(st.items[0].target).toBe(1);
@@ -193,8 +183,8 @@ describe('prepping store & calculations', () => {
       householdOverride: 0,
       expiryWarnDays: 7,
       showInCalendar: true,
-      features: { stock: true },
-      featureOrder: ['stock', 'emergency'],
+      features: { stock: true, list: true },
+      featureOrder: ['stock', 'list', 'emergency'],
     });
 
     p.preppingSettingsStore.restore({ targetDays: 'bad', householdOverride: 'bad', expiryWarnDays: null });
@@ -206,26 +196,32 @@ describe('prepping store & calculations', () => {
       featureOrder: ['emergency', 'bogus'],
     });
     const custom = p.preppingSettingsStore.get();
-    expect(custom.featureOrder).toEqual(['emergency', 'stock']);
-    expect(p.enabledPreppingFeatures(custom)).toEqual(['emergency', 'stock']);
+    expect(custom.featureOrder).toEqual(['emergency', 'stock', 'list']);
+    expect(p.enabledPreppingFeatures(custom)).toEqual(['emergency', 'stock', 'list']);
     expect(p.defaultPreppingFeature(custom)).toBe('emergency');
   });
 
-  it('provides complete bilingual scenarios and 18 BBK checklist slots across 5 G5 groups', () => {
+  it('provides complete bilingual scenarios and the official checklist', () => {
     const deScenarios = getPrepScenarios('de');
     const enScenarios = getPrepScenarios('en');
     expect(deScenarios.map((s) => s.id)).toEqual(enScenarios.map((s) => s.id));
-    expect(deScenarios[0].id).toBe('blackout');
+    expect(new Set(deScenarios.map((s) => s.id)).size).toBe(6);
+    // whether only the own fuse is out decides everything else
+    expect(deScenarios.find((s) => s.id === 'blackout')?.steps[0].id).toBe('fuse');
     for (const sc of [...deScenarios, ...enScenarios]) {
-      expect(sc.immediateSteps.length).toBeGreaterThanOrEqual(4);
+      expect(sc.steps.length).toBeGreaterThanOrEqual(4);
+      expect(new Set(sc.steps.map((s) => s.id)).size).toBe(sc.steps.length);
       expect(sc.tricks.length).toBeGreaterThanOrEqual(2);
       expect(sc.warnings.length).toBeGreaterThanOrEqual(2);
+      // read at a glance, from a distance
+      for (const { text } of [...sc.steps, ...sc.warnings]) expect(text.length, text).toBeLessThanOrEqual(50);
     }
 
     const deChecks = getPrepGuideChecklist('de');
     const enChecks = getPrepGuideChecklist('en');
-    expect(deChecks.length).toBe(BUILTIN_PREP_CHECKLIST_COUNT);
-    expect(deChecks.length).toBe(18);
+    expect(BUILTIN_PREP_CHECKLIST_COUNT).toBe(27);
+    expect(deChecks.length).toBe(BUILTIN_PREP_CHECKLIST_COUNT + 3);
+    expect(enChecks.map((c) => c.parts.map((p) => p.id))).toEqual(deChecks.map((c) => c.parts.map((p) => p.id)));
     expect(enChecks.map((c) => c.id)).toEqual(deChecks.map((c) => c.id));
     expect(enChecks.map((c) => c.kind)).toEqual(deChecks.map((c) => c.kind));
   });

@@ -1,8 +1,9 @@
 import { useEffect, useMemo, useState } from 'react';
 import type { CalEvent, CalendarSource, DateRange, Member } from '../types';
-import { addDays, overlaps } from './dates';
+import { addDays, dayKey, overlaps } from './dates';
 import { parseIcs, icsCalendarName } from './ics';
-import { demoEvents } from './demo';
+import { demoEvents, isDemoSchool } from './demo';
+import { useHolidayMarks } from './holidays';
 import { configStore } from './config';
 import { expandLocalEvents, localEvents } from './localEvents';
 import '../modules/registerCalendarProviders';
@@ -309,7 +310,15 @@ export function useEvents(
     };
   }, [slabHit, state, members, range, startMs, endMs, refreshNonce]);
 
+  // The demo family stays at home on holidays, like everybody else. Without demo people nothing is loaded.
+  const demoRegion = members.some((m) => m.demo) ? cfgSettings.holidays.region : '';
+  const { marks: demoFree } = useHolidayMarks(
+    range,
+    useMemo(() => ({ region: demoRegion, showPublic: true, showSchool: true }), [demoRegion]),
+  );
+
   const events = useMemo(() => {
+    const base = demoFree.size ? baseState.events.filter((e) => !isDemoSchool(e) || !demoFree.has(dayKey(e.start))) : baseState.events;
     const extras: CalEvent[][] = [];
     if (localEnabled && local.length > 0) {
       const validIds = new Set(members.map((m) => m.id));
@@ -319,8 +328,8 @@ export function useEvents(
     if (miniAppEvents.length > 0) {
       extras.push(miniAppEvents);
     }
-    return extras.length ? merge([baseState.events, ...extras]) : baseState.events;
-  }, [baseState.events, localEnabled, local, miniAppEvents, members, range]);
+    return extras.length ? merge([base, ...extras]) : base;
+  }, [baseState.events, demoFree, localEnabled, local, miniAppEvents, members, range]);
 
   return { ...baseState, events };
 }

@@ -1,4 +1,6 @@
-import { beforeEach, describe, expect, it } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { fakeStorage } from '../test/fakeStorage';
+import { storage } from './persisted';
 import {
   collectionsInRange,
   defaultWasteSettings,
@@ -18,6 +20,7 @@ import {
   recentPastCollectionDays,
   sanitizeWasteSettings,
   sanitizeWasteState,
+  settleWasteCalendarDefault,
   WASTE_DARK_BODY,
   WASTE_GREY_BODY,
   wasteBinBodyColor,
@@ -84,8 +87,14 @@ describe('waste day review', () => {
     const again = moveWaste(moved, { ...undo, to: '2026-08-05' })!;
     expect(moveWaste(again, undo)).toBeNull();
     expect(moveWaste(moved, undo)).toEqual(state);
-    expect(defaultWasteSettings().showInCalendar).toBe(false);
-    expect(expandWasteEvents(moved, defaultWasteSettings(), { start: new Date(2026, 7, 2), end: new Date(2026, 7, 4) })).toHaveLength(0);
+    expect(defaultWasteSettings().showInCalendar).toBe(true);
+    expect(
+      expandWasteEvents(
+        moved,
+        { ...defaultWasteSettings(), showInCalendar: false },
+        { start: new Date(2026, 7, 2), end: new Date(2026, 7, 4) },
+      ),
+    ).toHaveLength(0);
     expect(
       expandWasteEvents(
         moved,
@@ -583,5 +592,41 @@ describe('dates withdrawn from the subscription', () => {
     expect(wasteSettingsStore.get().icsDates).toBeUndefined();
     sync('2026-07-06', '2026-07-27');
     expect(dates()).toContain('2026-07-13');
+  });
+});
+
+describe('collections in the calendar by default', () => {
+  const stored = () => storage.read('fc.waste.settings') as { showInCalendar: boolean } | undefined;
+  const bin = {
+    id: 'p',
+    kind: 'paper',
+    active: true,
+    name: 'Paper',
+    color: 'blue',
+    schedule: { kind: 'dates', customDates: ['2026-06-11'] },
+  };
+
+  beforeEach(() => {
+    vi.stubGlobal('localStorage', fakeStorage());
+  });
+  afterEach(() => {
+    vi.unstubAllGlobals();
+  });
+
+  it('is on for a new household and stays off where bins already existed', () => {
+    settleWasteCalendarDefault();
+    expect(stored()?.showInCalendar).toBe(true);
+
+    vi.stubGlobal('localStorage', fakeStorage());
+    storage.write('fc.waste', { bins: [bin], putOut: {} });
+    settleWasteCalendarDefault();
+    expect(stored()?.showInCalendar).toBe(false);
+  });
+
+  it('never changes a stored choice', () => {
+    storage.write('fc.waste.settings', { showInCalendar: false });
+    settleWasteCalendarDefault();
+    expect(stored()?.showInCalendar).toBe(false);
+    expect(sanitizeWasteSettings({ remindTime: '18:00' }).showInCalendar).toBe(false);
   });
 });

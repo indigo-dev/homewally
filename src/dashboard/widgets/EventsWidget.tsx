@@ -11,6 +11,9 @@ import { CalendarPreview } from './CalendarPreview';
 
 /** Tomorrow is only an outlook. */
 const TOMORROW_ROWS = 4;
+/** The days after fill what is left of a tall widget. */
+const LATER_DAYS = 5;
+const LATER_ROWS = 3;
 
 function Title({ e }: { e: CalEvent }) {
   return (
@@ -99,6 +102,10 @@ export function EventsWidget({ size }: WidgetProps) {
       {list.length ? list.map(row) : <div className="dw-none">{none}</div>}
     </div>
   );
+  const later = Array.from({ length: LATER_DAYS }, (_, i) => addDays(tomorrow, i + 1)).flatMap((day) => {
+    const { rows } = agendaDay(events.filter((e) => e.start < addDays(day, 1) && e.end > day));
+    return rows.length ? [{ day, rows }] : [];
+  });
   const moreTomorrow = Math.max(0, outlook.rows.length - TOMORROW_ROWS);
 
   return (
@@ -149,6 +156,15 @@ export function EventsWidget({ size }: WidgetProps) {
                 openAll,
               )}
             </div>
+            {later.map(({ day, rows }) => (
+              <div key={day.getTime()} className="dw-group dw-outlook dw-later">
+                <div className="dw-group-label">
+                  {fmt(day, { weekday: 'long' })}
+                  {rows.length > LATER_ROWS && ` · ${t('dashboard.moreEvents', { n: rows.length - LATER_ROWS })}`}
+                </div>
+                {rows.slice(0, LATER_ROWS).map(row)}
+              </div>
+            ))}
           </>
         )}
       </CalendarPreview>

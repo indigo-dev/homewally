@@ -835,9 +835,6 @@
   .art-things .a-th-bg {
     fill: #faf4e8;
   }
-  .art-things .a-th-sil {
-    fill: rgba(120, 113, 108, 0.14);
-  }
   .art-things .a-th-lens {
     fill: rgba(255, 255, 255, 0.55);
     stroke: #334155;
@@ -851,14 +848,8 @@
   .art-things[data-game-theme='linen'] .a-th-bg {
     fill: #ece0cc;
   }
-  .art-things[data-game-theme='linen'] .a-th-sil {
-    fill: rgba(120, 53, 15, 0.12);
-  }
   .art-things[data-game-theme='midnight'] .a-th-bg {
     fill: #0f172a;
-  }
-  .art-things[data-game-theme='midnight'] .a-th-sil {
-    fill: rgba(148, 163, 184, 0.18);
   }
   .art-things[data-game-theme='midnight'] .a-th-lens,
   .art-things[data-game-theme='midnight'] .a-th-handle {
@@ -867,39 +858,62 @@
   .art-things[data-game-theme='pastel'] .a-th-bg {
     fill: #fdf2f8;
   }
-  .art-things[data-game-theme='pastel'] .a-th-sil {
-    fill: rgba(168, 85, 247, 0.12);
-  }
 
   /* Little Things search list & stage */
   .things-targets {
     flex: none;
+    display: grid;
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    gap: 8px;
+    width: min(100%, 760px);
+    min-height: 50px;
+    margin-inline: auto;
+  }
+  .things-target-chip {
+    position: relative;
     display: flex;
-    flex-wrap: wrap;
     align-items: center;
     justify-content: center;
     gap: 8px;
-    padding: 2px 4px 4px;
-  }
-  .things-target-chip {
-    display: inline-flex;
-    align-items: center;
-    gap: 8px;
-    padding: 5px 12px 5px 8px;
-    border-radius: 999px;
+    min-width: 0;
+    padding: 6px 10px;
+    border-radius: 16px;
     background: var(--surface);
     border: 1.5px solid var(--line-strong);
-    box-shadow: var(--shadow);
-    font-size: 0.9rem;
+    font-size: 0.95rem;
     font-weight: 700;
     color: var(--text);
+  }
+  @media (max-width: 720px) {
+    .things-targets {
+      gap: 6px;
+      min-height: 66px;
+    }
+    .things-target-chip {
+      flex-direction: column;
+      gap: 0;
+      padding: 4px 2px;
+      font-size: 0.7rem;
+      letter-spacing: -0.01em;
+    }
+    .things .things-hint {
+      margin-left: auto;
+    }
+    .things-target-chip .things-target-count {
+      position: absolute;
+      top: 3px;
+      right: 4px;
+    }
   }
   .things-badge-canvas {
     display: block;
     flex: none;
   }
   .things-target-name {
+    max-width: 100%;
+    overflow: hidden;
     white-space: nowrap;
+    text-overflow: ellipsis;
   }
   .things-target-count {
     padding: 1px 7px;
@@ -921,8 +935,8 @@
   }
   .things-flight > span {
     position: absolute;
-    left: -15px;
-    top: -15px;
+    left: -17px;
+    top: -17px;
     animation: things-fly-y 0.52s cubic-bezier(0.55, -0.35, 0.7, 0.7) both;
   }
   @keyframes things-fly-x {
@@ -956,10 +970,10 @@
     user-select: none;
     cursor: pointer;
   }
-  .things-stage.is-zoomed {
+  .things-stage.is-dig {
     cursor: grab;
   }
-  .things-stage.is-zoomed:active {
+  .things-stage.is-dig:active {
     cursor: grabbing;
   }
 
@@ -1953,6 +1967,9 @@
   .games-view .game-bar {
     gap: 6px;
   }
+  .games-view .game-bar .game-leave {
+    order: -1;
+  }
   .games-hs-podium {
     display: grid;
     grid-template-columns: repeat(auto-fit, minmax(min(100%, 260px), 1fr));
@@ -2072,6 +2089,12 @@
     }
     .games-view .game-bar > * {
       flex-shrink: 0;
+    }
+    .games-view .game-bar .game-leave {
+      position: sticky;
+      left: 0;
+      background: var(--sheet, var(--surface));
+      z-index: 2;
     }
     .games-view .game-bar .game-pause {
       position: sticky;

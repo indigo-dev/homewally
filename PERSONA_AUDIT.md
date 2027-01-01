@@ -233,7 +233,7 @@ Wand-Tablet (feste Seiten-Matrix mit Feder-Swipe und pro Rastergröße gespeiche
 
 **Kern-Erwartungen:**
 - **Eindeutige Personenzuordnung auf einen Blick:** `Trifft` — Harmonisierte Personenfarben (`stripe`, `tint`, `AvatarStack`), integrierte Personenleiste (`MemberScopeBar` mit Einzel- und Mehrfachwahl) sowie automatische Zusammenführung gleicher Termine mehrerer Personen (`merge()` in `events.ts`).
-- **Passende Zeithorizonte ohne Reibung:** `Trifft` — 1–6 Tage (per Stepper oder Pinch), Woche (am Smartphone sinnvoll als Agenda), fortlaufender Monat, Jahresübersicht und Agenda inkl. Feiertags- und Schulferien-Markierungen.
+- **Passende Zeithorizonte ohne Reibung:** `Trifft` — Übersicht (Monat mit aufgeklappter Woche, eine Zeile pro Person; am Smartphone kleiner Monat mit Wochenliste), Stunden für 1–7 Tage (per Stepper oder Pinch), Jahr und Agenda inkl. Feiertags- und Schulferien-Markierungen.
 - **Sekundenschnelles Eintragen und Verschieben:** `Trifft` — Schneller Plus-Button oder Long-Press direkt ins Zeitraster mit 15-Minuten-Ziehen (`TimeGridView.tsx`); minimale Pflichtangaben (Titel, Datum, Person). Verschieben erfolgt allerdings über Detail → Bearbeiten (kein Drag & Drop bestehender Termine).
 - **Echter Familienalltag statt Idealwelt:** `Trifft` — Ganz- und mehrtägige Einträge, wöchentliche/monatliche/jährliche Serien inkl. Enddatum (`until`), Auslasstage (`exdates`) und Einzel-Overrides (`occurrenceDraft`/`saveOccurrence` in `localEvents.ts`).
 - **Sichtbare Konflikte:** `Trifft` — `layoutDay()` in `TimeGridView.tsx` platziert überlappende Termine und Schulbänder kollisionsfrei nebeneinander und fasst erst bei extremer Enge (`< 100 px`) in einen antippbaren Parallel-Block zusammen.
@@ -847,6 +847,8 @@ Auf dem Wand-Tablet ist die 4-Fächer-Box mit großem Bestätigen-Button ergonom
 ---
 
 ### Gesundheit (`health`)
+
+> Erstbefund vor dem Umbau vom 31. Dezember 2026. Seitdem geschlossen: Startseite mit Figuren und freigegebenen Einträgen, Impf- und Besuchsverlauf (auch nur mit Jahr), Termine schreiben verknüpfte Vorsorgen und Impfungen fort, Telefon der Praxis, Notizen direkt am Termin, Freigabe pro Eintrag, Notfallkarte und freiwillige PIN pro Gerät. Offen: Ein verbundenes Gerät ohne PIN zeigt die Einträge weiterhin, die PIN verschlüsselt nichts.
 
 **Gesamturteil:** `Gut mit gezielten Lücken` — „Gesundheit“ punktet mit herausragender Diskretion gegenüber Dashboard, Kalender und Sprachsteuerung sowie einem praxistauglichen Notfall-Gesundheitspass. Im Detail bremsen jedoch starre Datumszwänge bei historischen Impfungen, fehlende Bestätigungsdialoge beim Löschen, versteckte Termin-Notizen und die fehlende Verknüpfung zwischen Terminen und wiederkehrenden Vorsorgen den Alltag.
 

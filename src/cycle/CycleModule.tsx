@@ -24,7 +24,9 @@ import {
   type CycleSymptom,
   type FlowLevel,
 } from '../lib/cycle';
-import { PIN_IDLE_MS, cyclePinStore, hasPin, type PinResult } from '../lib/cyclePin';
+import { cyclePinStore, hasPin } from '../lib/cyclePin';
+import type { PinResult } from '../lib/pins';
+import { usePinIdle } from '../components/PinAccess';
 import { RING_HISTORY, cycleRings, nextStartRange, ringScale, startRanges, symptomsIn } from '../lib/cycleRings';
 import { addDays, dayKey, fmt, startOfWeek } from '../lib/dates';
 import { haptic } from '../lib/haptics';
@@ -90,31 +92,13 @@ function CycleProfiles({ profiles, onSettings }: { profiles: Member[]; onSetting
     return () => window.clearTimeout(id);
   }, [notice]);
 
-  // A protected profile closes when nobody touches it, the screen goes dark or the app is left.
-  useEffect(() => {
-    if (!locked) return;
-    const close = () => {
-      setEditing(null);
-      setNotice(null);
-      setFocus(undefined);
-      select(null);
-      setAsking(null);
-    };
-    let id = window.setTimeout(close, PIN_IDLE_MS);
-    const touched = () => {
-      window.clearTimeout(id);
-      id = window.setTimeout(close, PIN_IDLE_MS);
-    };
-    const hidden = () => document.visibilityState === 'hidden' && close();
-    const events = ['pointerdown', 'pointermove', 'keydown', 'wheel'] as const;
-    events.forEach((e) => window.addEventListener(e, touched, { passive: true }));
-    document.addEventListener('visibilitychange', hidden);
-    return () => {
-      window.clearTimeout(id);
-      events.forEach((e) => window.removeEventListener(e, touched));
-      document.removeEventListener('visibilitychange', hidden);
-    };
-  }, [locked]);
+  usePinIdle(locked, () => {
+    setEditing(null);
+    setNotice(null);
+    setFocus(undefined);
+    select(null);
+    setAsking(null);
+  });
 
   function opened(id: string, result: PinResult) {
     setAsking(null);

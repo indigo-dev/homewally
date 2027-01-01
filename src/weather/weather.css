@@ -630,7 +630,6 @@
   }
   .wx-mill {
     width: 40px;
-    overflow: visible;
     fill: var(--tile-c);
   }
   .wx-mill-pole {
@@ -638,9 +637,15 @@
     stroke-width: 2.5;
     stroke-linecap: round;
   }
+  .wx-mill svg {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    overflow: visible;
+  }
   .wx-mill-rotor {
-    transform-origin: 24px 24px;
-    rotate: var(--turn);
+    will-change: transform;
   }
   .wx-gauge {
     width: 22px;
@@ -684,14 +689,6 @@
     opacity: 0.35;
   }
   @media (prefers-reduced-motion: no-preference) {
-    .wx-mill-rotor {
-      transition: rotate 2.6s cubic-bezier(0.12, 0.6, 0.2, 1);
-    }
-    @starting-style {
-      .wx-mill-rotor {
-        rotate: calc(var(--turn) - var(--gust));
-      }
-    }
     .wx-gauge i {
       transition: transform 0.7s ease;
     }

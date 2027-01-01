@@ -303,21 +303,6 @@ export function readDesignEntries(_lang?: string): DesignEntry[] {
   }));
 }
 
-export function filterDesignEntries(
-  entries: readonly DesignEntry[],
-  query: string,
-  installed?: ReadonlySet<UiStyle>,
-  status: 'all' | 'installed' | 'notInstalled' = 'all',
-): DesignEntry[] {
-  const q = query.trim().toLowerCase();
-  return entries.filter((entry) => {
-    if (installed && status === 'installed' && !installed.has(entry.id)) return false;
-    if (installed && status === 'notInstalled' && installed.has(entry.id)) return false;
-    if (!q) return true;
-    return [entry.id, entry.name, entry.note, entry.description].some((part) => part.toLowerCase().includes(q));
-  });
-}
-
 export function installDesign(id: UiStyle): void {
   configStore.set((cfg) => {
     const installedStyles = normalizeInstalledStyles([...cfg.settings.installedStyles, id]);

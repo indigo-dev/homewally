@@ -1,0 +1,520 @@
+@layer modules {
+  .overview {
+    --ov-gutter: 60px;
+    --ov-solid: var(--tint-base, var(--sheet, var(--surface)));
+  }
+  .overview .month-head,
+  .overview .month-row {
+    grid-template-columns: var(--ov-gutter) repeat(7, minmax(0, 1fr));
+  }
+  .ov-tape {
+    position: relative;
+    flex: 1;
+    min-height: 0;
+    overflow-y: auto;
+    overflow-anchor: none;
+    overscroll-behavior: contain;
+    /* the band has no end that a bar could show, and the columns stay in line with their names */
+    scrollbar-width: none;
+    touch-action: pan-y;
+    /* a layer of its own: scrolling moves the finished picture */
+    will-change: scroll-position;
+    transform: translateZ(0);
+  }
+  .ov-row {
+    position: relative;
+    box-sizing: border-box;
+    /* weeks out of sight cost nothing */
+    content-visibility: auto;
+    contain: layout paint style;
+  }
+  .ov-row > .month-wk {
+    padding: 0;
+    min-width: 44px;
+    display: grid;
+    place-items: center;
+    align-self: stretch;
+  }
+  .ov-row .month-cell.odd:not(.school):not(.holiday):not(.today) {
+    background-color: color-mix(in srgb, var(--surface-2) 45%, transparent);
+  }
+
+  /* moving: closed weeks slide over the open one, so they need a solid ground for that moment */
+  .is-moving > .ov-row {
+    z-index: 1;
+    background: var(--ov-solid);
+    will-change: transform;
+  }
+  .is-moving > .ov-row.is-open {
+    z-index: 0;
+  }
+  .ov-row.ov-ghost {
+    position: absolute;
+    left: 0;
+    right: 0;
+    z-index: 0;
+    pointer-events: none;
+  }
+
+  /* ---- a slim week */
+  .ov-row.is-line .month-cell {
+    flex-direction: row;
+    align-items: flex-start;
+    gap: 6px;
+    padding: 6px;
+    text-align: left;
+  }
+  .ov-row.is-line .month-dn,
+  .ov-row.is-mini .month-dn {
+    display: grid;
+    place-items: center;
+    flex: none;
+  }
+  .ov-row.is-line .month-first {
+    line-height: 28px;
+  }
+  .ov-dots {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 3px;
+    min-width: 0;
+    padding-top: 10px;
+  }
+  .ov-dots i,
+  .ov-dot {
+    flex: none;
+    width: 8px;
+    height: 8px;
+    border-radius: 50%;
+    background: var(--muted);
+  }
+  .ov-bar {
+    position: absolute;
+    left: 4px;
+    right: 4px;
+    bottom: 3px;
+    height: 16px;
+    padding: 0 7px;
+    border-radius: 6px;
+    font-size: 0.72rem;
+    font-weight: 600;
+    line-height: 16px;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    pointer-events: none;
+  }
+
+  /* ---- the whole month */
+  .ov-row.is-whole .month-cell {
+    position: relative;
+    cursor: pointer;
+  }
+
+  /* ---- the open week */
+  .ov-row.is-open {
+    contain: layout style;
+    content-visibility: visible;
+    border-block: 1px solid var(--line-strong, var(--line));
+  }
+  .ov-gutter {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+  }
+  .ov-kw {
+    height: var(--ov-head);
+    width: 100%;
+    display: grid;
+    place-content: center;
+    justify-items: center;
+    gap: 6px;
+    flex: none;
+    font-size: 0.75rem;
+    font-weight: 650;
+    color: var(--muted);
+  }
+  .ov-kw i {
+    width: 8px;
+    height: 8px;
+    margin-bottom: -4px;
+    border: solid var(--accent-ink);
+    border-width: 2px 0 0 2px;
+    transform: rotate(45deg);
+  }
+  .ov-everyone {
+    height: var(--ov-shared);
+    flex: none;
+    font-size: 0.75rem;
+    font-weight: 650;
+    line-height: 28px;
+    color: var(--muted);
+  }
+  .ov-face {
+    height: var(--ov-lane);
+    flex: none;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 2px;
+    max-width: 100%;
+  }
+  .ov-face small {
+    max-width: 56px;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    font-size: 0.72rem;
+    font-weight: 600;
+    color: var(--muted);
+  }
+  .ov-day.month-cell {
+    position: relative;
+    padding: 0;
+    gap: 0;
+    cursor: pointer;
+  }
+  .is-sliding > .ov-day {
+    z-index: 1;
+    background-color: var(--ov-solid);
+    will-change: transform;
+  }
+  .is-sliding > .ov-day.on {
+    z-index: 0;
+  }
+  .ov-day.on {
+    background-color: color-mix(in srgb, var(--accent) 5%, transparent);
+  }
+  .ov-head {
+    position: relative;
+    flex: none;
+    height: var(--ov-head);
+    box-sizing: border-box;
+    padding: 5px 7px 0;
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    align-content: flex-start;
+    column-gap: 6px;
+    overflow: hidden;
+  }
+  .ov-date {
+    display: flex;
+    align-items: center;
+    gap: 4px;
+    font-weight: 650;
+  }
+  .ov-date::before {
+    /* the whole head is the target */
+    content: '';
+    position: absolute;
+    inset: 0;
+  }
+  .ov-wd {
+    color: var(--muted);
+    text-transform: capitalize;
+  }
+  .ov-day.today .ov-wd {
+    color: var(--accent-ink);
+  }
+  .ov-date .month-dn {
+    display: grid;
+    place-items: center;
+  }
+  .ov-head .tg-wx {
+    flex-basis: auto;
+    font-size: 0.75rem;
+  }
+  .ov-day:not(.on) .tg-wx-min {
+    display: none;
+  }
+  .ov-head .tg-wx .src-icon {
+    font-size: 1.15rem;
+  }
+  .ov-head .hol-label {
+    flex: 1 1 100%;
+    min-width: 0;
+  }
+  .ov-plus {
+    position: absolute;
+    right: 5px;
+    top: 8px;
+    padding: 0 7px;
+    border-radius: 999px;
+    background: var(--surface-2);
+    color: var(--muted);
+    font-size: 0.75rem;
+    font-weight: 650;
+    line-height: 22px;
+  }
+  .ov-hours.btn {
+    position: absolute;
+    right: 6px;
+    top: 6px;
+    min-height: 44px;
+    z-index: 1;
+  }
+  .ov-body {
+    min-width: 0;
+  }
+  .ov-shared {
+    height: var(--ov-shared);
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+    padding: 1px 3px;
+    box-sizing: border-box;
+    overflow: hidden;
+  }
+  .ov-lane {
+    height: var(--ov-lane);
+    box-sizing: border-box;
+    padding: 2px 3px;
+    border-top: 1px solid var(--line);
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+    overflow: hidden;
+  }
+  .ov-chip {
+    flex: 1 1 0;
+    min-height: 0;
+    min-width: 0;
+    padding: 2px 7px;
+    border-radius: 8px;
+    color: var(--text);
+    font-size: 0.82rem;
+    line-height: 1.25;
+    text-align: left;
+    overflow: hidden;
+  }
+  .ov-chip.line {
+    white-space: nowrap;
+    text-overflow: ellipsis;
+  }
+  .ov-chip small {
+    font-size: 0.75rem;
+    font-weight: 500;
+    font-variant-numeric: tabular-nums;
+    white-space: nowrap;
+  }
+  .ov-title {
+    font-weight: 650;
+    overflow-wrap: anywhere;
+  }
+  .ov-title.tight {
+    display: block;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+  .ov-title + small {
+    display: block;
+  }
+  .ov-chip.routine .ov-title {
+    font-weight: 500;
+  }
+  .ov-chip.routine {
+    color: color-mix(in srgb, var(--text) 78%, var(--muted));
+  }
+  .ov-shared-chip {
+    background: var(--surface-2);
+    white-space: nowrap;
+    text-overflow: ellipsis;
+    font-weight: 600;
+  }
+  .ov-shared-chip.birthday {
+    background: color-mix(in srgb, var(--bday, #ec4899) 20%, var(--ov-solid));
+  }
+  .ov-together {
+    display: block;
+    flex: none;
+    width: calc(100% - 6px);
+    margin: 2px 3px;
+  }
+  .ov-more {
+    flex: none;
+    padding-left: 7px;
+    font-size: 0.72rem;
+    font-weight: 650;
+    line-height: 16px;
+    color: var(--muted);
+  }
+
+  /* the other days while one is open */
+  .ov-day.slim .ov-head {
+    justify-content: center;
+    padding-inline: 2px;
+  }
+  .ov-day.slim .ov-lane,
+  .ov-day.slim .ov-shared {
+    flex-direction: row;
+    flex-wrap: wrap;
+    align-items: center;
+    align-content: center;
+    justify-content: center;
+    gap: 3px;
+  }
+  .ov-dot.soft {
+    opacity: 0.4;
+  }
+
+  /* the open day: appointments side by side, everything else next to them */
+  .ov-day.on .ov-lane {
+    flex-direction: row;
+    gap: 6px;
+    padding: 3px 6px;
+  }
+  .ov-day.on .ov-chip {
+    padding: 5px 11px;
+    font-size: 0.95rem;
+    max-width: 340px;
+  }
+  .ov-day.on .ov-chip small {
+    font-size: 0.82rem;
+  }
+  .ov-day.on .ov-together,
+  .ov-day.on .ov-shared-chip {
+    max-width: none;
+  }
+  .ov-day.on:has(> .ov-aside) .ov-body {
+    margin-right: 252px;
+  }
+  .ov-aside {
+    position: absolute;
+    right: 0;
+    top: var(--ov-head);
+    bottom: 0;
+    width: 246px;
+    box-sizing: border-box;
+    padding: 0 8px 8px;
+    overflow-y: auto;
+    border-left: 1px solid var(--line);
+    cursor: default;
+  }
+  .ov-aside h3 {
+    margin: 4px 6px;
+    font-size: 0.82rem;
+    font-weight: 650;
+    color: var(--muted);
+  }
+  .ov-aside-item {
+    width: 100%;
+    min-height: 44px;
+    padding: 4px 6px;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    text-align: left;
+    font-size: 0.88rem;
+    border-radius: 10px;
+  }
+  .ov-aside-item + .ov-aside-item {
+    border-top: 1px solid var(--line);
+  }
+  .ov-aside-item span {
+    min-width: 0;
+    overflow-wrap: anywhere;
+  }
+
+  /* one person: no rows, just the list of the day */
+  .is-solo .ov-lane {
+    gap: 4px;
+  }
+  .is-solo .ov-face {
+    justify-content: flex-start;
+    padding-top: 8px;
+  }
+  .is-solo .ov-day.slim .ov-lane {
+    align-content: flex-start;
+    padding-top: 21px;
+  }
+  .is-solo .ov-chip {
+    flex: 0 1 48px;
+  }
+  .is-solo .ov-day.on .ov-lane {
+    flex-direction: column;
+  }
+  .is-solo .ov-day.on .ov-chip {
+    flex: 0 1 72px;
+    max-width: none;
+  }
+
+  /* ---- narrow screens: the month small, the week as a list */
+  .overview-phone {
+    --ov-gutter: 30px;
+  }
+  .overview-phone .month-head > div {
+    padding: 6px 0;
+    text-align: center;
+  }
+  .overview-phone .ov-tape {
+    flex: none;
+    height: 192px;
+    border-bottom: 1px solid var(--line-strong, var(--line));
+  }
+  .ov-row.is-mini > .month-wk {
+    min-width: 0;
+    padding: 0;
+  }
+  .ov-row.is-mini .month-cell {
+    align-items: center;
+    justify-content: center;
+    gap: 2px;
+    padding: 0;
+    border-left: 0;
+  }
+  .ov-row.is-mini .month-dn {
+    align-self: center;
+  }
+  .ov-row.is-mini .ov-dots {
+    height: 6px;
+    padding: 0;
+    flex-wrap: nowrap;
+  }
+  .ov-row.is-mini .ov-dots i {
+    width: 6px;
+    height: 6px;
+  }
+  .ov-row.is-picked {
+    background: color-mix(in srgb, var(--accent) 9%, transparent);
+  }
+  .ov-row.is-mini .month-cell.at:not(.today) .month-dn {
+    box-shadow: inset 0 0 0 2px var(--accent);
+  }
+  .overview-phone .week-agenda {
+    flex: 1;
+    min-height: 0;
+    height: auto;
+  }
+  @media (max-height: 520px) {
+    .overview-phone .ov-tape {
+      height: 96px;
+    }
+  }
+
+  /* things to do in the agenda */
+  .agenda-aside {
+    min-height: 44px;
+    padding: 6px 10px;
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    text-align: left;
+    font-weight: 600;
+    color: var(--muted);
+  }
+  .agenda-aside span {
+    white-space: nowrap;
+    flex: none;
+  }
+  .agenda-aside small {
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    font-weight: 500;
+  }
+}

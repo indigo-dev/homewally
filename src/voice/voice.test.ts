@@ -863,6 +863,7 @@ describe('provider selection and local actions', () => {
 
   it('opens the prepping module without a spoken answer', () => {
     expect(parseCommand({ show: { module: 'prepping', prepView: 'blackout' } }).show?.prepView).toBe('blackout');
+    expect(parseCommand({ show: { module: 'prepping', prepView: 'checklist' } }).show?.prepView).toBe('checklist');
     expect(parseCommand({ show: { module: 'prepping', prepView: 'drill' } }).show?.prepView).toBe('drill');
     expect(parseCommand({ show: { module: 'prepping', prepView: 'inventory' } }).show?.prepView).toBeUndefined();
     expect(parseCommand({ show: { module: 'health', prepView: 'blackout' } }).show?.prepView).toBeUndefined();

@@ -3,6 +3,9 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import type { CalEvent, Member } from '../types';
 import { useStore } from '../store';
 import { useEvents } from '../lib/events';
+import { medReminderEvents, medsStore } from '../lib/meds';
+import { usePersisted } from '../lib/persisted';
+import { isBuiltInMiniAppEnabled, useMiniApps } from '../modules/miniAppsStore';
 import { proxyOf } from '../lib/icsFetch';
 import { addDays, fmtTime, startOfDay } from '../lib/dates';
 import { useMinute, useToday } from '../lib/clock';
@@ -92,7 +95,15 @@ export function EventReminders({ onOpenEvent, covered = false }: { onOpenEvent?:
     // Include short appointments snoozed just before midnight.
     return { start: addDays(start, -1), end: addDays(start, 2) };
   }, [today]);
-  const { events } = useEvents(range, members, calendars, proxyOf(settings), 0);
+  const { events: calendarEvents } = useEvents(range, members, calendars, proxyOf(settings), 0);
+  const medsState = usePersisted(medsStore);
+  const miniApps = useMiniApps();
+  // Doses are announced by their own switch, not by whether the calendar shows them.
+  const events = useMemo(() => {
+    const others = calendarEvents.filter((e) => e.sourceModuleId !== 'meds');
+    if (!isBuiltInMiniAppEnabled('meds', miniApps, true, true)) return others;
+    return [...others, ...medReminderEvents(medsState, range, miniApps.builtInMembers?.meds)];
+  }, [calendarEvents, medsState, miniApps, range]);
   const seenRef = useRef<Set<string> | null>(null);
   const [active, setActive] = useState<CalEvent[]>([]);
   const speechTimer = useRef<number | undefined>(undefined);

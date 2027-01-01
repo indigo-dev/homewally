@@ -178,7 +178,7 @@ export interface TimetableQuestion {
   members: string[];
 }
 
-const PREP_VIEWS = ['days', 'places', 'blackout', 'drill'] as const;
+const PREP_VIEWS = ['days', 'checklist', 'places', 'blackout', 'drill'] as const;
 
 export interface ShowRequest {
   module: ModuleId;
@@ -478,13 +478,13 @@ export const ACTION_ARGUMENTS = {
       prepView: {
         type: 'string',
         enum: [...PREP_VIEWS],
-        description: 'Emergency prep only: days it lasts, supplies by place, guide or practice run',
+        description: 'Emergency prep only: days it lasts, official checklist, supplies by place, guide or practice run',
       },
       petView: { type: 'string', enum: ['care', 'profiles'], description: 'Pets only. Open today’s care or pet records.' },
       studyView: {
         type: 'string',
         enum: ['schedule', 'deadlines', 'focus'],
-        description: 'Study only. Navigate without modifying deadlines or starting a timer.',
+        description: 'Study only. deadlines = outlook over the whole term, schedule = timetable. Navigate only, change nothing.',
       },
       trainingView: {
         type: 'string',
@@ -617,7 +617,7 @@ function germanPrompt(ctx: VoiceContext): string {
     '- show: nur bei ZEIGEN, sonst module "none". module ist der Bereich, members der Personenfilter:',
     '  Wird bei "zeig den Stundenplan / Kalender / die Pinnwand / die Aufgaben von <Name>" eine Person genannt, IMMER members füllen',
     '  ("zeig mir den Stundenplan von Jan" → module "timetable", members ["Jan"]).',
-    '  Studium: show.module "study", studyView "schedule" für Studienplan, "deadlines" für Fristen oder "focus" für Lernfokus. Nur öffnen, nichts abschließen oder starten.',
+    '  Studium: show.module "study", studyView "deadlines" für den Weitblick (ganzes Semester, Klausuren, Abgaben, Fristen), "schedule" für den Stundenplan im Studium oder "focus" für Lernfokus. Nur öffnen, nichts abschließen oder starten.',
     '  Training: show.module "training", trainingView "plan" für Wochenplan, "next" für nächste Einheit. Nur öffnen, keine Messwerte vorlesen oder Einheiten abschließen.',
     '  Schule: show.module "timetable", schoolView "overview" für den Schul-Überblick, "subjects" für Fächer, Lehrer und Noten, "tasks" für Hausaufgabenheft und Arbeiten, "pack" für Ranzen und Packliste, "supplies" für Schulmittel, "timetable" für den Stundenplan der Woche. Nur öffnen, keine Noten vorlesen oder ändern.',
     '  Kalender: view day (Tag), days (mehrere Tage), week (Woche), month (Monat), year (Jahr), agenda (Liste);',
@@ -635,7 +635,7 @@ function germanPrompt(ctx: VoiceContext): string {
     '- openMiniApp: Name einer installierten HomeWally Wally App (Wapp) aus der Liste oben, wenn sie geöffnet werden soll (sonst leer).',
     '- openWappStore: true bei „Öffne den HomeWally Store“ oder „Öffne den Wapps Store“.',
     '  „Zeig das Taschengeld“, „Zeig die Hausarbeiten“ oder „Öffne die Ausgaben“ → show.module "finance", financeTab "allowance", "chores" bzw. "expenses".',
-    '  „Öffne die Notfallvorsorge“ → show.module "prepping". „Wie lange reichen unsere Vorräte?“ → zusätzlich prepView "days", „Was liegt wo?“, „Zeig unsere Vorräte“ → prepView "places", „Starte einen Probealarm“ → prepView "drill", „Was tun bei Stromausfall?“ → prepView "blackout". Nur öffnen.',
+    '  „Öffne die Notfallvorsorge“ → show.module "prepping". „Wie lange reichen unsere Vorräte?“ → zusätzlich prepView "days", „Zeig die Vorsorge-Checkliste“, „Was empfiehlt der Bund?“ → prepView "checklist", „Was liegt wo?“, „Zeig unsere Vorräte“ → prepView "places", „Starte einen Probealarm“ → prepView "drill", „Was tun bei Stromausfall?“ → prepView "blackout". Nur öffnen.',
     '  „Öffne Mein Tag“, „Zeig meinen Tag“, „Zeig Mias Tag“ → show.module "myday" (mit members falls eine Person genannt wird).',
     '  „Zeig den Putzplan“, „Öffne den Putzplan“ → show.module "cleaning", cleaningView "todo". „Zeig, was wir geschafft haben“, „Zeig unsere Putzrekorde“ → cleaningView "work", mit members, wenn eine Person genannt wird.',
     '  „Zeig meine Reminder“, „Öffne die Reminder“, „Zeig Verträge & Fristen“ → show.module "reminders".',
@@ -733,7 +733,7 @@ function englishPrompt(ctx: VoiceContext): string {
     '- show: only for SHOW, otherwise module "none". module is the section, members the person filter:',
     '  Whenever a person is named ("show <Name>\'s timetable / calendar / pinboard / to-dos"), ALWAYS fill members',
     '  ("show me Jan\'s timetable" → module "timetable", members ["Jan"]).',
-    '  Study: show.module "study", studyView "schedule" for study schedule, "deadlines" or "focus". Navigate only, never mark done or start a timer.',
+    '  Study: show.module "study", studyView "deadlines" for the outlook (whole term, exams, assignments), "schedule" for the study timetable or "focus". Navigate only, never mark done or start a timer.',
     '  Training: show.module "training", trainingView "plan" for weekly plan, "next" for next workout. Only navigate, never read measurements or complete workouts.',
     '  School: show.module "timetable", schoolView "overview" for the school overview, "subjects" for subjects, teachers and grades, "tasks" for the homework book and exams, "pack" for the school bag and packing list, "supplies" for school supplies, "timetable" for the weekly timetable. Navigation only, never read out or change grades.',
     '  Calendar: view day, days (several days), week, month, year, agenda (list);',
@@ -751,7 +751,7 @@ function englishPrompt(ctx: VoiceContext): string {
     '- openMiniApp: name of an installed HomeWally Wally App (Wapp) from the list above to open (empty otherwise).',
     '- openWappStore: true for “Open the HomeWally Store” or “Open the Wapps Store”.',
     '  “Show allowance”, “Show chores” or “Open expenses” → show.module "finance", financeTab "allowance", "chores" or "expenses", respectively.',
-    '  “Open emergency prep” → show.module "prepping". “How long do our supplies last?” → also prepView "days", “Show emergency supplies”, “What is where?” → prepView "places", “Start a practice run” → prepView "drill", “What to do in a power outage?” → prepView "blackout". Navigation only.',
+    '  “Open emergency prep” → show.module "prepping". “How long do our supplies last?” → also prepView "days", “Show the preparedness checklist” → prepView "checklist", “Show emergency supplies”, “What is where?” → prepView "places", “Start a practice run” → prepView "drill", “What to do in a power outage?” → prepView "blackout". Navigation only.',
     '  “Open My Day”, “Show my day”, “Show Mia’s day” → show.module "myday" (with members if a person is named).',
     '  “Show the cleaning schedule”, “Open cleaning” → show.module "cleaning", cleaningView "todo". “Show what we have got done”, “Show our cleaning records” → cleaningView "work", with members if a person is named.',
     '  “Show my reminders”, “Open reminders” → show.module "reminders".',

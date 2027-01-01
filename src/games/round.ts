@@ -12,6 +12,8 @@ export interface Round {
   setPhase: (phase: Phase) => void;
   pause: () => void;
   leave: () => void;
+  /** the round was opened from the records, and leaving leads back there */
+  fromRecords: boolean;
   /** who plays, and which records the rail compares with */
   player: string;
   scope: Scope;

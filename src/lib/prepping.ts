@@ -18,7 +18,8 @@ export { parseYmd };
 import { uid } from './id';
 import { isRecord, persisted, usePersisted } from './persisted';
 import { normalizeNinaArs } from './nina';
-import { BUILTIN_PREP_SLOTS, PREP_CATEGORIES, defaultSlotIdForCategory, type PrepCategory, type PrepSlotKind } from './preppingCatalog';
+import { guessFoodSlot, OLD_FOOD_SLOTS } from './prepFood';
+import { PREP_CATEGORIES, defaultSlotIdForCategory, type PrepCategory, type PrepSlotKind } from './preppingCatalog';
 
 export { PREP_CATEGORIES, defaultSlotIdForCategory, type PrepCategory, type PrepSlotKind } from './preppingCatalog';
 
@@ -28,12 +29,17 @@ const SETTINGS_KEY = 'fc.prepping.settings';
 export const PREP_LOCATIONS = ['pantry', 'cellar', 'kitchen', 'backpack', 'garage', 'car'] as const;
 export type PrepLocation = (typeof PREP_LOCATIONS)[number];
 
-/** `stock` = how long the household gets by, `emergency` = what to do and where things are (always on). */
-export type PreppingFeatureId = 'stock' | 'emergency';
-export const PREPPING_FEATURE_ORDER: readonly PreppingFeatureId[] = ['stock', 'emergency'];
+/**
+ * `stock` = how long the household gets by, `list` = the official recommendations next to what is there,
+ * `emergency` = what to do and where things are (always on).
+ * The list is not called `checklist`, because old settings use that name for `stock`.
+ */
+export type PreppingFeatureId = 'stock' | 'list' | 'emergency';
+export const PREPPING_FEATURE_ORDER: readonly PreppingFeatureId[] = ['stock', 'list', 'emergency'];
 
 export interface PreppingFeatures {
   stock: boolean;
+  list: boolean;
 }
 
 export const PREP_CATEGORY_COLORS: Record<PrepCategory, string> = {
@@ -53,7 +59,7 @@ export const PREP_CATEGORY_COLORS: Record<PrepCategory, string> = {
 
 export interface PrepItem {
   id: string;
-  /** Parent checklist slot ID (one of the 18 BBK slots or a custom checklist slot ID) */
+  /** Parent checklist slot ID (a built-in point or a custom one) */
   slotId: string;
   name: string;
   category: PrepCategory;
@@ -62,6 +68,8 @@ export interface PrepItem {
   quantity: number;
   target: number;
   unit: string;
+  /** Food only: grams in one pack, missing = typical size */
+  packGrams?: number;
   location: PrepLocation;
   /** Optional best-before / expiry date (YYYY-MM-DD) */
   expiresAt?: string;
@@ -114,8 +122,10 @@ export interface PrepShoppingLink {
 
 export interface PreppingState {
   items: PrepItem[];
-  /** Built-in checklist IDs manually marked as available/done */
+  /** Built-in checklist points ticked by hand, and their parts as `slot:part` */
   checkedIds: string[];
+  /** Recommendations this household does not need */
+  skippedIds?: string[];
   /** Custom user-added checklist slots */
   customChecklist: PrepChecklistItem[];
   /** Optional quick location/note stored directly on a checklist slot without sub-items */
@@ -191,6 +201,7 @@ export function defaultPreppingSettings(): PreppingSettings {
     showInCalendar: true,
     features: {
       stock: true,
+      list: true,
     },
     featureOrder: [...PREPPING_FEATURE_ORDER],
   };
@@ -200,6 +211,9 @@ export function isPreppingFeatureEnabled(settings: PreppingSettings, id: Preppin
   if (id === 'emergency') return true;
   return settings.features[id];
 }
+
+/** Supplies are kept as long as one of the views that show them is on. */
+export const keepsPrepSupplies = (settings: PreppingSettings) => settings.features.stock || settings.features.list;
 
 export function enabledPreppingFeatures(settings: PreppingSettings): PreppingFeatureId[] {
   return settings.featureOrder.filter((id) => isPreppingFeatureEnabled(settings, id));
@@ -214,16 +228,35 @@ function sanitizeItem(raw: unknown): PrepItem | null {
   const name = typeof raw.name === 'string' ? raw.name.trim() : '';
   if (!name) return null;
   const category: PrepCategory = typeof raw.category === 'string' && CAT_SET.has(raw.category) ? (raw.category as PrepCategory) : 'food';
-  const slotId = typeof raw.slotId === 'string' && raw.slotId.trim() ? raw.slotId.trim() : defaultSlotIdForCategory(category);
+  const slotId =
+    typeof raw.slotId === 'string' && raw.slotId.trim()
+      ? raw.slotId.trim()
+      : (category === 'food' && guessFoodSlot(name)) || defaultSlotIdForCategory(category);
   const color = typeof raw.color === 'string' && HEX_RE.test(raw.color.trim()) ? raw.color.trim() : undefined;
   const quantity = typeof raw.quantity === 'number' && Number.isFinite(raw.quantity) ? Math.max(0, Math.round(raw.quantity * 10) / 10) : 0;
   const target = typeof raw.target === 'number' && Number.isFinite(raw.target) && raw.target > 0 ? Math.round(raw.target * 10) / 10 : 1;
   const unit = typeof raw.unit === 'string' && raw.unit.trim() ? raw.unit.trim() : '×';
+  const packGrams =
+    typeof raw.packGrams === 'number' && raw.packGrams >= 1 && raw.packGrams <= 50_000 ? Math.round(raw.packGrams) : undefined;
   const location: PrepLocation = typeof raw.location === 'string' && LOC_SET.has(raw.location) ? (raw.location as PrepLocation) : 'pantry';
   const expiresAt = typeof raw.expiresAt === 'string' && YMD_RE.test(raw.expiresAt) ? raw.expiresAt : undefined;
   const notes = typeof raw.notes === 'string' && raw.notes.trim() ? raw.notes.trim() : undefined;
   const createdAt = typeof raw.createdAt === 'number' && Number.isFinite(raw.createdAt) ? raw.createdAt : Date.now();
-  return { id: raw.id, slotId, name, category, color, quantity, target, unit, location, expiresAt, notes, createdAt };
+  return {
+    id: raw.id,
+    slotId,
+    name,
+    category,
+    color,
+    quantity,
+    target,
+    unit,
+    ...(packGrams ? { packGrams } : {}),
+    location,
+    expiresAt,
+    notes,
+    createdAt,
+  };
 }
 
 function sanitizeCustomChecklist(raw: unknown): PrepChecklistItem | null {
@@ -276,9 +309,15 @@ function sanitizePlan(raw: unknown): PrepEmergencyPlan {
 export function sanitizePreppingState(raw: unknown): PreppingState {
   if (!isRecord(raw)) return defaultPreppingState();
   const items = Array.isArray(raw.items) ? raw.items.map(sanitizeItem).filter((x): x is PrepItem => Boolean(x)) : [];
-  const checkedIds = Array.isArray(raw.checkedIds)
-    ? [...new Set(raw.checkedIds.filter((x): x is string => typeof x === 'string' && x.length > 0))]
-    : [];
+  const ids = (value: unknown) =>
+    Array.isArray(value) ? [...new Set(value.filter((x): x is string => typeof x === 'string' && x.length > 0))] : [];
+  // A tick on one of the two old food points stands for the groups it covered. Beside a supply it never counted.
+  const checkedIds = ids(
+    ids(raw.checkedIds).flatMap((id) => {
+      const groups = OLD_FOOD_SLOTS[id];
+      return !groups ? id : items.some((i) => i.slotId === id) ? [] : groups;
+    }),
+  );
   const customChecklist = Array.isArray(raw.customChecklist)
     ? raw.customChecklist.map(sanitizeCustomChecklist).filter((x): x is PrepChecklistItem => Boolean(x))
     : [];
@@ -291,9 +330,7 @@ export function sanitizePreppingState(raw: unknown): PreppingState {
       if (location || note) slotNotes[k] = { ...(location ? { location } : {}), ...(note ? { note } : {}) };
     }
   }
-  const scenarioChecked = Array.isArray(raw.scenarioChecked)
-    ? [...new Set(raw.scenarioChecked.filter((x): x is string => typeof x === 'string' && x.length > 0))]
-    : [];
+  const scenarioChecked = ids(raw.scenarioChecked);
   const shoppingLinks: Record<string, PrepShoppingLink> = {};
   if (isRecord(raw.shoppingLinks)) {
     for (const [prepId, val] of Object.entries(raw.shoppingLinks)) {
@@ -315,6 +352,7 @@ export function sanitizePreppingState(raw: unknown): PreppingState {
   return {
     items,
     checkedIds,
+    ...(Array.isArray(raw.skippedIds) ? { skippedIds: ids(raw.skippedIds) } : {}),
     customChecklist,
     ...(Object.keys(slotNotes).length > 0 ? { slotNotes } : {}),
     scenarioChecked,
@@ -344,6 +382,8 @@ export function sanitizePreppingSettings(raw: unknown): PreppingSettings {
   const rawStock = rawFeatures.stock ?? rawFeatures.checklist;
   const features: PreppingFeatures = {
     stock: typeof rawStock === 'boolean' ? rawStock : def.features.stock,
+    // Whoever had switched the supplies off does not get them back through the new list.
+    list: typeof rawFeatures.list === 'boolean' ? rawFeatures.list : rawStock !== false,
   };
   const validOrder = new Set<string>(PREPPING_FEATURE_ORDER);
   const seen = new Set<PreppingFeatureId>();
@@ -357,7 +397,10 @@ export function sanitizePreppingSettings(raw: unknown): PreppingSettings {
     }
   }
   for (const id of PREPPING_FEATURE_ORDER) {
-    if (!seen.has(id)) featureOrder.push(id);
+    if (seen.has(id)) continue;
+    // The list came later and belongs next to the days, wherever the household has put them.
+    if (id === 'list') featureOrder.splice(featureOrder.indexOf('stock') + 1, 0, id);
+    else featureOrder.push(id);
   }
   const ninaEnabled = raw.ninaEnabled === true;
   const ninaArs = normalizeNinaArs(raw.ninaArs);
@@ -429,6 +472,7 @@ export function recommendedWaterLitres(persons: number, targetDays: number): num
 export function waterNeedsReview(item: PrepItem, today: Date) {
   return (
     item.category === 'water' &&
+    item.slotId !== 'chk-water-filter' &&
     item.quantity > 0 &&
     (!['l', 'liter', 'litre', 'litres', 'liters', 'ml'].includes(item.unit.toLowerCase()) || expiryStatusOf(item, today) === 'expired')
   );
@@ -437,7 +481,7 @@ export function waterNeedsReview(item: PrepItem, today: Date) {
 export function stockedWaterLitres(items: readonly PrepItem[], today = new Date()): number {
   let litres = 0;
   for (const item of items) {
-    if (item.category !== 'water' || waterNeedsReview(item, today)) continue;
+    if (item.category !== 'water' || item.slotId === 'chk-water-filter' || waterNeedsReview(item, today)) continue;
     litres += item.unit.toLowerCase() === 'ml' ? item.quantity / 1000 : item.quantity;
   }
   return Math.round(litres * 1000) / 1000;
@@ -519,66 +563,8 @@ export function evaluatePrepSlot(
   };
 }
 
-export interface ReadinessSummary {
-  lowCount: number;
-  expiredCount: number;
-  soonCount: number;
-  waterLitres: number;
-  waterTargetLitres: number;
-  waterDays: number;
-  checklistDone: number;
-  checklistTotal: number;
-}
-
-export function computeReadiness(state: PreppingState, settings: PreppingSettings, persons: number, today = new Date()): ReadinessSummary {
-  const effectivePersons = settings.householdOverride > 0 ? settings.householdOverride : Math.max(1, persons);
-  const waterTargetLitres = recommendedWaterLitres(effectivePersons, settings.targetDays);
-  const waterLitres = stockedWaterLitres(state.items, today);
-  const waterDays = Math.round((waterLitres / (effectivePersons * 2)) * 10) / 10;
-
-  let lowCount = 0;
-  let expiredCount = 0;
-  let soonCount = 0;
-  const bySlot = new Map<string, PrepItem[]>();
-  for (const item of state.items) {
-    if (item.quantity < item.target) lowCount++;
-    const st = expiryStatusOf(item, today, settings.expiryWarnDays);
-    if (st === 'expired') expiredCount++;
-    else if (st === 'soon') soonCount++;
-    const list = bySlot.get(item.slotId);
-    if (list) list.push(item);
-    else bySlot.set(item.slotId, [item]);
-  }
-
-  let checklistDone = 0;
-  const checkedSet = new Set(state.checkedIds);
-  for (const slot of BUILTIN_PREP_SLOTS) {
-    const ev = evaluatePrepSlot(
-      slot,
-      bySlot.get(slot.id) ?? [],
-      checkedSet.has(slot.id),
-      waterTargetLitres,
-      today,
-      settings.expiryWarnDays,
-    );
-    if (ev.ok) checklistDone++;
-  }
-  for (const custom of state.customChecklist) {
-    const ev = evaluatePrepSlot(custom, bySlot.get(custom.id) ?? [], custom.done, waterTargetLitres, today, settings.expiryWarnDays);
-    if (ev.ok) checklistDone++;
-  }
-  const checklistTotal = BUILTIN_PREP_SLOTS.length + state.customChecklist.length;
-  return {
-    lowCount,
-    expiredCount,
-    soonCount,
-    waterLitres,
-    waterTargetLitres,
-    waterDays,
-    checklistDone,
-    checklistTotal,
-  };
-}
+export const prepPersons = (settings: PreppingSettings, memberCount: number) =>
+  settings.householdOverride > 0 ? settings.householdOverride : Math.max(1, memberCount);
 
 /** Returns items with an expiry date sorted ascending by soonest expiration. */
 export function expiringItems(items: readonly PrepItem[], today = new Date(), warnDays = 30): PrepItem[] {
@@ -644,6 +630,14 @@ export function toggleBuiltInCheck(checkId: string): boolean {
     };
   });
   return nextDone;
+}
+
+/** Takes a recommendation out of the list, or back in. */
+export function setPrepSkipped(slotId: string, skipped: boolean): void {
+  preppingStore.set((cur) => {
+    const rest = (cur.skippedIds ?? []).filter((id) => id !== slotId);
+    return { ...cur, skippedIds: skipped ? [...rest, slotId] : rest };
+  });
 }
 
 export function setPrepSlotNote(slotId: string, patch: PrepSlotNote): void {
@@ -754,6 +748,7 @@ export function usePrepping() {
     adjustQty: adjustPrepItemQuantity,
     removeItem: removePrepItem,
     toggleCheck: toggleBuiltInCheck,
+    setSkipped: setPrepSkipped,
     setSlotNote: setPrepSlotNote,
     addCustom: addCustomCheck,
     toggleCustom: toggleCustomCheck,
@@ -870,6 +865,19 @@ export function addPrepItemToShopping(item: PrepItem, qty = suggestedRestockQty(
   return { shoppingItemId, qty: safeQty };
 }
 
+/** Puts the missing things of a kit on the list. They have no supply behind them, so nothing comes back from Shopping. */
+export function addPrepPartsToShopping(names: readonly string[], category: PrepCategory): string[] {
+  return names.flatMap((name) => {
+    const catalogId = resolveShoppingItemId(name);
+    if (catalogId && isItemOnShoppingSink(catalogId)) return [];
+    if (catalogId) return addToShoppingSink(catalogId, 1) ? [catalogId] : [];
+    const id = addNamedToShoppingSink(name, 1, { emoji: PREP_SHOPPING_EMOJI[category], cat: PREP_SHOPPING_CAT[category] });
+    return id ? [id] : [];
+  });
+}
+
+export const removePrepPartsFromShopping = (ids: readonly string[]) => ids.forEach((id) => removeFromShoppingSink(id));
+
 /** Removes a prepping supply item from Shopping and clears its link. */
 export function removePrepItemFromShopping(item: Pick<PrepItem, 'id' | 'name'>, state = preppingStore.get()): boolean {
   const candidates = new Set<string>();
@@ -953,7 +961,7 @@ subscribeShoppingItemRestored((shoppingItemId) => {
 });
 
 export function expandPreppingEvents(state: PreppingState, settings: PreppingSettings, range: DateRange): CalEvent[] {
-  if (!settings.features.stock || !settings.showInCalendar) return [];
+  if (!keepsPrepSupplies(settings) || !settings.showInCalendar) return [];
   const startKey = dayKey(startOfDay(range.start));
   const endKey = dayKey(startOfDay(range.end));
   const calName = t('titles.prepping');

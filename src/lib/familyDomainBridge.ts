@@ -708,6 +708,7 @@ const createPreppingAdapter = () =>
       readIdList(out, state.customChecklist, { prefix: 'check:', tagKey: 'kind', tagValue: 'check' });
       const hasMeta =
         state.checkedIds.length > 0 ||
+        !!state.skippedIds ||
         !!state.drilledOn ||
         Object.keys(state.slotNotes ?? {}).length > 0 ||
         state.scenarioChecked.length > 0 ||
@@ -717,6 +718,7 @@ const createPreppingAdapter = () =>
         out['state:meta'] = toRecord({
           kind: 'meta',
           checkedIds: state.checkedIds,
+          ...(state.skippedIds ? { skippedIds: state.skippedIds } : {}),
           ...(state.slotNotes && Object.keys(state.slotNotes).length > 0 ? { slotNotes: state.slotNotes } : {}),
           scenarioChecked: state.scenarioChecked,
           plan: state.plan,
@@ -727,6 +729,7 @@ const createPreppingAdapter = () =>
     },
     merge(cur, activeRecords, removedSet) {
       let checkedIds: unknown = cur.checkedIds;
+      let skippedIds: unknown = cur.skippedIds;
       let slotNotes: unknown = cur.slotNotes;
       let scenarioChecked: unknown = cur.scenarioChecked;
       let plan: unknown = cur.plan;
@@ -734,6 +737,7 @@ const createPreppingAdapter = () =>
 
       if (removedSet.has('state:meta')) {
         checkedIds = [];
+        skippedIds = undefined;
         slotNotes = {};
         scenarioChecked = [];
         plan = defaultEmergencyPlan();
@@ -742,6 +746,7 @@ const createPreppingAdapter = () =>
       const meta = asRecord(activeRecords['state:meta']);
       if (meta?.kind === 'meta') {
         if (Array.isArray(meta.checkedIds)) checkedIds = meta.checkedIds;
+        if (Array.isArray(meta.skippedIds)) skippedIds = meta.skippedIds;
         if (asRecord(meta.slotNotes)) slotNotes = meta.slotNotes;
         if (Array.isArray(meta.scenarioChecked)) scenarioChecked = meta.scenarioChecked;
         if (asRecord(meta.plan)) plan = meta.plan;
@@ -755,6 +760,7 @@ const createPreppingAdapter = () =>
           tagValue: 'check',
         }),
         checkedIds,
+        ...(skippedIds ? { skippedIds } : {}),
         slotNotes,
         scenarioChecked,
         plan,

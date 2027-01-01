@@ -673,80 +673,99 @@ export function loadDemo(today = new Date()): { members: Member[]; photos: Promi
 
   // Demo study courses (weekly + sporadic block date), deadline & session
   if (kid1 && !studyStore.get().courses.some((c) => isDemoId(c.id))) {
-    const courseId = demoId();
+    const [aud, ana, sta, dat, eth] = Array.from({ length: 5 }, () => demoId());
     const weekMon = startOfWeek(todayStart, 1);
-    const thuDate = dayKey(addDays(weekMon, 3));
+    const day = (n: number) => dayKey(addDays(weekMon, n));
+    const weekly = { kind: 'lecture', scheduleMode: 'weekly', memberId: kid1.id } as const;
+    // Two things soon and a tight fortnight later on: that is what the outlook is for.
+    const due = (title: string, kind: 'exam' | 'paper' | 'project', courseId: string, date: string, time: string, more = {}) => ({
+      id: demoId(),
+      title,
+      kind,
+      courseId,
+      date,
+      time,
+      progress: 0,
+      done: false,
+      memberId: kid1.id,
+      ...more,
+    });
     studyStore.set((cur) => ({
       ...cur,
       courses: [
         ...cur.courses,
         {
-          id: courseId,
+          ...weekly,
+          id: aud,
           title: isDe ? 'Algorithmen & Datenstrukturen' : 'Algorithms & Data Structures',
           short: 'AuD',
-          kind: 'lecture',
           color: '#2563eb',
-          scheduleMode: 'weekly',
           weekday: Math.min(5, Math.max(1, todayStart.getDay())),
           start: '10:00',
           end: '11:30',
           room: 'H14',
-          credits: 6,
-          memberId: kid1.id,
         },
         {
-          id: demoId(),
+          ...weekly,
+          id: ana,
+          title: isDe ? 'Analysis II' : 'Calculus II',
+          short: 'Ana',
+          color: '#7c3aed',
+          weekday: 1,
+          start: '08:15',
+          end: '09:45',
+          room: 'H2',
+        },
+        {
+          ...weekly,
+          id: sta,
+          title: isDe ? 'Statistik' : 'Statistics',
+          short: 'Stat',
+          color: '#ea580c',
+          weekday: 3,
+          start: '12:15',
+          end: '13:45',
+          room: 'H7',
+        },
+        {
+          ...weekly,
+          id: dat,
+          title: isDe ? 'Datenbanken' : 'Databases',
+          short: 'DB',
+          kind: 'exercise',
+          color: '#db2777',
+          weekday: 5,
+          start: '12:15',
+          end: '13:45',
+          room: 'Lab 3',
+        },
+        {
+          id: eth,
           title: isDe ? 'Blockseminar KI-Ethik' : 'AI Ethics Block Seminar',
           short: 'KI',
           kind: 'seminar',
-          color: '#7c3aed',
+          color: '#0d9488',
           scheduleMode: 'dates',
           weekday: 4,
-          dates: [thuDate, dayKey(addDays(weekMon, 17))],
+          dates: [day(3), day(17)],
           start: '14:00',
           end: '16:30',
           room: 'S04',
-          credits: 3,
           memberId: kid1.id,
         },
       ],
       deadlines: [
         ...cur.deadlines,
-        {
-          id: demoId(),
-          title: isDe ? 'Übungsblatt 6' : 'Problem set 6',
-          kind: 'paper',
-          courseId,
-          date: todayStr,
-          time: '16:00',
-          progress: 25,
-          done: false,
-          memberId: kid1.id,
-        },
-        {
-          id: demoId(),
-          title: isDe ? 'Laborbericht' : 'Lab report',
-          kind: 'paper',
-          courseId,
-          date: dayKey(addDays(weekMon, 8)),
-          time: '18:00',
-          progress: 0,
-          done: false,
-          memberId: kid1.id,
-        },
-        {
-          id: demoId(),
-          title: isDe ? 'Klausur Analysis II' : 'Calculus II Exam',
-          kind: 'exam',
-          courseId,
-          date: dayKey(addDays(weekMon, 9)),
-          time: '12:00',
-          progress: 50,
-          done: false,
-          memberId: kid1.id,
-        },
+        due(isDe ? 'Übungsblatt 6' : 'Problem set 6', 'paper', aud, todayStr, '16:00', { progress: 25 }),
+        due(isDe ? 'Laborbericht' : 'Lab report', 'paper', dat, day(8), '18:00'),
+        due(isDe ? 'Klausur Algorithmen' : 'Algorithms Exam', 'exam', aud, day(45), '09:00'),
+        due(isDe ? 'Projekt Datenbanken' : 'Database Project', 'project', dat, day(46), '23:59'),
+        due(isDe ? 'Klausur Analysis II' : 'Calculus II Exam', 'exam', ana, day(50), '12:00', { startOn: day(16) }),
+        due(isDe ? 'Klausur Statistik' : 'Statistics Exam', 'exam', sta, day(52), '10:00'),
+        due(isDe ? 'Hausarbeit KI-Ethik' : 'AI Ethics Essay', 'paper', eth, day(76), '18:00', { startOn: day(42) }),
+        due(isDe ? 'Übungsblatt 5' : 'Problem set 5', 'paper', aud, day(-3), '16:00', { progress: 100, done: true }),
       ],
-      sessions: [...cur.sessions, { id: demoId(), date: todayStr, minutes: 50, courseId, memberId: kid1.id }],
+      sessions: [...cur.sessions, { id: demoId(), date: todayStr, minutes: 50, courseId: aud, memberId: kid1.id }],
     }));
   }
 
@@ -1008,7 +1027,7 @@ export function loadDemo(today = new Date()): { members: Member[]; photos: Promi
         },
         {
           id: demoId(),
-          slotId: 'chk-food-cold',
+          slotId: 'chk-food-milk',
           name: isDe ? 'H-Milch & Haferdrink' : 'UHT milk & oat drink',
           category: 'food',
           quantity: 6,
@@ -1020,15 +1039,42 @@ export function loadDemo(today = new Date()): { members: Member[]; photos: Promi
         },
         {
           id: demoId(),
-          slotId: 'chk-food-staples',
-          name: isDe ? 'Konserven (Eintöpfe, Bohnen, Gemüse)' : 'Canned meals, beans & veggies',
+          slotId: 'chk-food-veg',
+          name: isDe ? 'Bohnen, Erbsen und Mais' : 'Beans, peas and sweetcorn',
           category: 'food',
-          quantity: 14,
-          target: 16,
+          quantity: 28,
+          target: 32,
           unit: isDe ? 'Dosen' : 'cans',
+          packGrams: 400,
           location: 'pantry',
           expiresAt: dayKey(addDays(todayStart, 420)),
           createdAt: Date.now() + 2,
+        },
+        {
+          id: demoId(),
+          slotId: 'chk-food-grain',
+          name: isDe ? 'Nudeln und Reis' : 'Pasta and rice',
+          category: 'food',
+          quantity: 20,
+          target: 20,
+          unit: isDe ? 'Pack' : 'packs',
+          packGrams: 500,
+          location: 'pantry',
+          expiresAt: dayKey(addDays(todayStart, 500)),
+          createdAt: Date.now() + 6,
+        },
+        {
+          id: demoId(),
+          slotId: 'chk-food-meals',
+          name: isDe ? 'Linseneintopf' : 'Lentil stew',
+          category: 'food',
+          quantity: 10,
+          target: 10,
+          unit: isDe ? 'Dosen' : 'cans',
+          packGrams: 800,
+          location: 'pantry',
+          expiresAt: dayKey(addDays(todayStart, 620)),
+          createdAt: Date.now() + 7,
         },
         {
           id: demoId(),
@@ -1056,7 +1102,7 @@ export function loadDemo(today = new Date()): { members: Member[]; photos: Promi
         {
           id: demoId(),
           slotId: 'chk-firstaid-kit',
-          name: isDe ? 'Erste-Hilfe-Set & Hausapotheke' : 'First-aid kit & essential meds',
+          name: isDe ? 'Erste-Hilfe-Set' : 'First-aid kit',
           category: 'firstAid',
           quantity: 1,
           target: 1,
@@ -1066,7 +1112,17 @@ export function loadDemo(today = new Date()): { members: Member[]; photos: Promi
           createdAt: Date.now() + 5,
         },
       ],
-      checkedIds: cur.checkedIds.length > 0 ? cur.checkedIds : ['chk-radio-apps', 'chk-docs-folder'],
+      checkedIds:
+        cur.checkedIds.length > 0
+          ? cur.checkedIds
+          : [
+              'chk-radio-apps',
+              'chk-docs-folder',
+              'chk-food-fat',
+              'chk-fire-safety:smoke',
+              ...['pain', 'fever', 'thermometer', 'wound', 'plaster', 'tweezers', 'scissors'].map((id) => `chk-firstaid-kit:${id}`),
+              ...['teeth', 'soap', 'bags', 'paper', 'towels'].map((id) => `chk-hygiene-kit:${id}`),
+            ],
       customChecklist: [
         ...cur.customChecklist,
         {
@@ -1326,7 +1382,7 @@ export function loadDemo(today = new Date()): { members: Member[]; photos: Promi
 
   // Demo health (blood type profiles, vaccines, allergies, chronic condition, checkups & doctor appointment)
   if (!healthStore.get().vaccines.some((x) => isDemoId(x.id))) {
-    const healthMemberIds = [parent1, kid1, parent2].filter((m): m is Member => Boolean(m)).map((m) => m.id);
+    const healthMemberIds = [parent1, kid1, parent2, kid2].filter((m): m is Member => Boolean(m)).map((m) => m.id);
     const demoHealth = buildDemoHealth(healthMemberIds, isDe ? 'de' : 'en', todayStart);
     healthStore.set((cur) => ({
       profiles: { ...demoHealth.profiles, ...cur.profiles },

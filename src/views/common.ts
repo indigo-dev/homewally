@@ -8,7 +8,8 @@ export interface ViewProps {
   events: CalEvent[];
   onEvent: (e: CalEvent) => void;
   onOpen: (view: ViewMode, date: Date) => void;
-  onDayList?: (date: Date, schoolIds?: string[]) => void;
+  /** unfolds this day in the overview */
+  onDay?: (date: Date) => void;
   /** public / school holidays per dayKey */
   marks: Map<string, DayMarks>;
   /** called when continuous snap-scrolling settles at a new anchor date */
@@ -272,7 +273,7 @@ export function useLongPressCreate(onCreate?: (date: Date) => void) {
     onPointerDown: (d: Date, e: { clientX: number; clientY: number; button?: number; target: EventTarget | null }) => {
       if (!onCreateRef.current) return;
       if (typeof e.button === 'number' && e.button !== 0) return;
-      if ((e.target as HTMLElement | null)?.closest('.chip-event, .more, .agenda-item')) return;
+      if ((e.target as HTMLElement | null)?.closest('.chip-event, .more, .agenda-item, .ov-chip, .ov-hours, .ov-aside')) return;
       suppressClickRef.current = false;
       startRef.current = { x: e.clientX, y: e.clientY };
       timerRef.current = window.setTimeout(() => {

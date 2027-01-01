@@ -31,7 +31,7 @@ describe('parseConfig', () => {
     expect(cfg.settings.refreshMinutes).toBe(DEFAULT_SETTINGS.refreshMinutes);
     expect(cfg.settings.dayStartHour).toBe(7);
     expect(cfg.settings.style).toBe(DEFAULT_SETTINGS.style);
-    expect(cfg.settings.multiDays).toBe(6);
+    expect(cfg.settings.multiDays).toBe(7);
   });
 
   it('defaults installedStyles to wally only, keeps installed styles, and falls back to wally for uninstalled or unknown styles', () => {
@@ -116,7 +116,7 @@ describe('parseConfig', () => {
 });
 
 describe('helpers', () => {
-  it('clampDays keeps the multi-day view between 2 and 6', () => {
+  it('clampDays keeps the multi-day view between 2 and 7', () => {
     expect(clampDays(1)).toBe(2);
     expect(clampDays(4.4)).toBe(4);
     expect(clampDays(Number.NaN)).toBe(3);

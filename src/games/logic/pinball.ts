@@ -14,7 +14,8 @@ export const PLUNGER_REST_Y = 148;
 
 export const FLIPPER_LEFT_PIVOT = { x: 25.5, y: 143.5 } as const;
 export const FLIPPER_RIGHT_PIVOT = { x: 65, y: 143.5 } as const;
-export const FLIPPER_LEN = 18.2;
+/** The gap between the tips must let a ball through, or it comes to rest there instead of draining. */
+export const FLIPPER_LEN = 17.7;
 export const FLIPPER_R_BASE = 1.95;
 export const FLIPPER_R_TIP = 1.2;
 export const BALL_SAVER_POS = { x: 45.25, y: 150.5 } as const;
@@ -208,15 +209,16 @@ export const TABLE_WALLS: readonly PinballWall[] = (() => {
   walls.push({ x1: 82.5, y1: 105, x2: 82.5, y2: 118.5, restitution: 0.65, kind: 'guide' });
   walls.push({ x1: 82.5, y1: 118.5, x2: 67.5, y2: 129.5, restitution: 0.58, kind: 'guide' });
 
+  // The lower edges run along the inlane rails: the passage must stay clearly wider than the ball everywhere.
   // Left slingshot triangle (active kicker face + two solid backing edges)
   walls.push({ x1: 16.5, y1: 103, x2: 25, y2: 121, restitution: 0.92, kick: 74, kind: 'slingshot' });
-  walls.push({ x1: 16.5, y1: 103, x2: 16.5, y2: 118, restitution: 0.65, kind: 'guide' });
-  walls.push({ x1: 16.5, y1: 118, x2: 25, y2: 121, restitution: 0.65, kind: 'guide' });
+  walls.push({ x1: 16.5, y1: 103, x2: 16.5, y2: 114.2, restitution: 0.65, kind: 'guide' });
+  walls.push({ x1: 16.5, y1: 114.2, x2: 25, y2: 121, restitution: 0.65, kind: 'guide' });
 
   // Right slingshot triangle (active kicker face + two solid backing edges)
   walls.push({ x1: 74.5, y1: 103, x2: 66, y2: 121, restitution: 0.92, kick: 74, kind: 'slingshot' });
-  walls.push({ x1: 74.5, y1: 103, x2: 74.5, y2: 118, restitution: 0.65, kind: 'guide' });
-  walls.push({ x1: 74.5, y1: 118, x2: 66, y2: 121, restitution: 0.65, kind: 'guide' });
+  walls.push({ x1: 74.5, y1: 103, x2: 74.5, y2: 114.2, restitution: 0.65, kind: 'guide' });
+  walls.push({ x1: 74.5, y1: 114.2, x2: 66, y2: 121, restitution: 0.65, kind: 'guide' });
 
   // Upper rollover lane dividers (between the 3 star lanes)
   walls.push({ x1: 39, y1: 13.5, x2: 39, y2: 24.5, restitution: 0.68, kind: 'guide' });

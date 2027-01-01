@@ -1,32 +1,54 @@
-import { useState } from 'react';
+import { useState, type ReactNode } from 'react';
 import { ConfirmDialog } from '../components/ConfirmDialog';
 import { t } from '../i18n';
-import { placeOfSlot } from '../lib/prepAreas';
 import type { PreppingState } from '../lib/prepping';
-import { PREP_STEP_PLACES, type PrepScenario, type PrepScenarioId, type PrepSpotId } from '../lib/preppingCatalog';
+import type { PrepScenarioId } from '../lib/preppingCatalog';
+import { prepStepKey, type PrepScenario, type PrepStep } from '../lib/prepScenarios';
 import { ScenarioIcon } from './PrepIcon';
-import { placeText } from './wording';
+import { homePlace, SpotSign, SpotsHouse } from './SpotsHouse';
+import { StepPicture } from './StepPicture';
 
-/** What cannot wait comes first. */
-const EVENTS: readonly PrepScenarioId[] = ['fireEvac', 'blackout', 'waterOutage', 'flood', 'storm', 'coldWave'];
 const NUMBERS = [
   { number: '112', key: 'numFireRescue' },
   { number: '110', key: 'numPolice' },
   { number: '116 117', key: 'numDoctor' },
 ] as const;
-export const SPOTS: readonly PrepSpotId[] = [
-  'fuseBox',
-  'waterShutoff',
-  'gasShutoff',
-  'fireExtinguisher',
-  'firstAidLocation',
-  'documentsLocation',
-  'meetingPointNear',
-  'meetingPointFar',
-  'radioStation',
-];
 
-/** What to do and where it is. Everything here comes from the device, nothing waits for a connection. */
+/** The sentence is always there, the reason only for those who want it. */
+function Said({ text, more }: { text: ReactNode; more?: string }) {
+  return more ? (
+    <details>
+      <summary>{text}</summary>
+      <p>{more}</p>
+    </details>
+  ) : (
+    <p>{text}</p>
+  );
+}
+
+function Numbers({ phone }: { phone: boolean }) {
+  return (
+    <section className="prep-card prep-numbers" aria-label={t('prepping.emergencyNumbersTitle')}>
+      {NUMBERS.map(({ number, key }) => {
+        const content = (
+          <>
+            <strong>{number}</strong>
+            <span>{t(`prepping.${key}`)}</span>
+          </>
+        );
+        return phone ? (
+          <a key={number} href={`tel:${number.replace(' ', '')}`}>
+            {content}
+          </a>
+        ) : (
+          <div key={number}>{content}</div>
+        );
+      })}
+    </section>
+  );
+}
+
+/** What is going on, then one thing at a time. Everything here comes from the device, nothing waits for a connection. */
 export function EmergencyView({
   scenarios,
   selected,
@@ -38,132 +60,160 @@ export function EmergencyView({
   onEditSpots,
 }: {
   scenarios: readonly PrepScenario[];
-  selected: PrepScenarioId;
+  selected: PrepScenarioId | null;
   state: PreppingState;
   phone: boolean;
-  onSelect: (id: PrepScenarioId) => void;
+  onSelect: (id: PrepScenarioId | null) => void;
   onStep: (key: string) => void;
   onReset: (id: PrepScenarioId) => void;
   onEditSpots: () => void;
 }) {
   const [resetting, setResetting] = useState(false);
-  const scenario = scenarios.find((s) => s.id === selected) ?? scenarios[0];
-  const places = PREP_STEP_PLACES[scenario.id];
-  const started = state.scenarioChecked.some((key) => key.startsWith(`${scenario.id}:`));
-  const placesFor = (index: number) =>
-    (places[index] ?? [])
-      .map((place) =>
-        'spot' in place
-          ? { id: place.spot, spot: true, name: t(`prepping.spots.${place.spot}`), text: state.plan[place.spot] }
-          : {
-              id: place.slot,
-              spot: false,
-              name: t(`prepping.drill.things.${place.slot}`),
-              text: placeText(placeOfSlot(state, place.slot)),
-            },
-      )
-      .filter((place) => place.text || place.spot);
+  /** a step somebody tapped; otherwise the first one that is still open */
+  const [jump, setJump] = useState<string>();
+  const scenario = scenarios.find((s) => s.id === selected);
+  const isDone = (s: PrepScenario, step: PrepStep) => state.scenarioChecked.includes(prepStepKey(s.id, step));
+
+  if (!scenario)
+    return (
+      <div className="prep-emergency">
+        <h2 className="prep-question">{t('prepping.scenariosSectionTitle')}</h2>
+        <div className="prep-events">
+          {scenarios.map((s) => {
+            const done = s.steps.filter((step) => isDone(s, step)).length;
+            return (
+              <button
+                key={s.id}
+                type="button"
+                data-event={s.id}
+                onClick={() => {
+                  setJump(undefined);
+                  onSelect(s.id);
+                }}
+              >
+                <ScenarioIcon scenario={s.id} color={s.color} size={96} />
+                <strong>{t(`prepping.events.${s.id}`)}</strong>
+                {done > 0 && <span>{t('prepping.stepsDone', { n: done, total: s.steps.length })}</span>}
+              </button>
+            );
+          })}
+        </div>
+        <Numbers phone={phone} />
+        <SpotsHouse state={state} needed={[]} onEdit={onEditSpots} />
+      </div>
+    );
+
+  const { steps } = scenario;
+  const step = steps.find((s) => s.id === jump) ?? steps.find((s) => !isDone(scenario, s));
+  const started = steps.some((s) => isDone(scenario, s));
+  const needed = step?.at.map((place) => homePlace(state, place)).filter((p) => p.text || !p.id.startsWith('chk-')) ?? [];
+  const current = step && isDone(scenario, step);
   return (
     <div className="prep-emergency">
-      <div className="prep-events" role="group" aria-label={t('prepping.scenariosSectionTitle')}>
-        {EVENTS.map((id) => {
-          const event = scenarios.find((s) => s.id === id)!;
-          return (
-            <button key={id} type="button" aria-pressed={id === scenario.id} data-event={id} onClick={() => onSelect(id)}>
-              <ScenarioIcon scenario={id} color={event.color} size={36} />
-              <span>{t(`prepping.events.${id}`)}</span>
-            </button>
-          );
-        })}
+      <div className="prep-guide-head">
+        <button type="button" className="btn" onClick={() => onSelect(null)}>
+          ‹ {t('prepping.otherEvent')}
+        </button>
+        <h2>{scenario.title}</h2>
+        {started && (
+          <button type="button" className="btn" onClick={() => setResetting(true)}>
+            {t('prepping.startOver')}
+          </button>
+        )}
       </div>
       <div className="prep-emergency-cols">
-        <section className="prep-card prep-guide" aria-live="polite">
-          <div className="prep-guide-head">
-            <h2>{scenario.title}</h2>
-            {started && (
-              <button type="button" className="btn small" onClick={() => setResetting(true)}>
-                {t('common.reset')}
-              </button>
-            )}
-          </div>
-          <ol className="prep-steps">
-            {scenario.immediateSteps.map((step, i) => {
-              const key = `${scenario.id}:${i}`;
-              const done = state.scenarioChecked.includes(key);
-              return (
-                <li key={key} className={done ? 'done' : ''}>
-                  <button type="button" aria-pressed={done} onClick={() => onStep(key)}>
-                    <b aria-hidden>{done ? '✓' : i + 1}</b>
-                    <span>
-                      {step}
-                      {placesFor(i).map((place) => (
-                        <em key={place.id} className={place.text ? '' : 'unknown'}>
-                          {place.name}: {place.text || t('prepping.notSetYet')}
-                        </em>
-                      ))}
-                    </span>
-                  </button>
-                </li>
-              );
-            })}
-          </ol>
-          {started && <p className="muted small">{t('prepping.savedSteps')}</p>}
-          <h3>{t('prepping.warningsTitle')}</h3>
-          <ul className="prep-warnings">
-            {scenario.warnings.map((text) => (
-              <li key={text}>{text}</li>
-            ))}
-          </ul>
-          <h3>{t('prepping.tricksTitle')}</h3>
-          <ul>
-            {scenario.tricks.map((text) => (
-              <li key={text}>{text}</li>
-            ))}
-          </ul>
-        </section>
-        <div className="prep-emergency-side">
-          <section className="prep-card prep-numbers" aria-label={t('prepping.emergencyNumbersTitle')}>
-            {NUMBERS.map(({ number, key }) => {
-              const content = (
-                <>
-                  <strong>{number}</strong>
-                  <span>{t(`prepping.${key}`)}</span>
-                </>
-              );
-              return phone ? (
-                <a key={number} href={`tel:${number.replace(' ', '')}`}>
-                  {content}
-                </a>
-              ) : (
-                <div key={number}>{content}</div>
-              );
-            })}
-          </section>
-          <section className="prep-card prep-spots">
-            <div className="prep-guide-head">
-              <h2>{t('prepping.houseSectionTitle')}</h2>
-              <button type="button" className="btn small" onClick={onEditSpots}>
-                {t('common.edit')}
-              </button>
-            </div>
-            <dl>
-              {SPOTS.map((id) => (
-                <div key={id}>
-                  <dt>{t(`prepping.spots.${id}`)}</dt>
-                  <dd className={state.plan[id] ? '' : 'unknown'}>{state.plan[id] || t('prepping.notSetYet')}</dd>
+        <div className="prep-emergency-main">
+          <section className="prep-card prep-now" aria-live="polite">
+            {step ? (
+              <>
+                <StepPicture key={step.id} pic={step.pic} className="prep-now-pic" />
+                <div className="prep-now-text">
+                  <span className="muted">{t('prepping.stepOf', { n: steps.indexOf(step) + 1, total: steps.length })}</span>
+                  <h3>{step.text}</h3>
+                  {needed.map((place) => (
+                    <p key={place.id} className={`prep-now-place ${place.text ? '' : 'unknown'}`}>
+                      <SpotSign id={place.id} />
+                      <span>
+                        {place.name}: <strong>{place.text || t('prepping.notSetYet')}</strong>
+                      </span>
+                    </p>
+                  ))}
+                  <Said key={step.id} text={t('prepping.stepMore')} more={step.more} />
+                  <div className="prep-now-actions">
+                    {phone && step.call && (
+                      <a className="btn" href={`tel:${step.call}`}>
+                        {t('prepping.callNumber', { number: step.call })}
+                      </a>
+                    )}
+                    <button
+                      type="button"
+                      className={`btn ${current ? '' : 'primary'}`}
+                      aria-pressed={current}
+                      onClick={() => {
+                        setJump(current ? step.id : undefined);
+                        onStep(prepStepKey(scenario.id, step));
+                      }}
+                    >
+                      ✓ {t('prepping.stepDone')}
+                    </button>
+                  </div>
                 </div>
-              ))}
-            </dl>
+              </>
+            ) : (
+              <div className="prep-now-text">
+                <h3>{t('prepping.allStepsDone')}</h3>
+                <p className="muted">{t('prepping.allStepsHint')}</p>
+              </div>
+            )}
           </section>
+          <ol className="prep-strip" aria-label={scenario.title}>
+            {steps.map((s, i) => (
+              <li key={s.id}>
+                <button
+                  type="button"
+                  className={isDone(scenario, s) ? 'done' : ''}
+                  aria-current={s === step ? 'step' : undefined}
+                  aria-label={`${i + 1}. ${s.text}${isDone(scenario, s) ? `, ${t('prepping.stepDone')}` : ''}`}
+                  onClick={() => setJump(s.id)}
+                >
+                  <StepPicture pic={s.pic} />
+                  <b aria-hidden>{isDone(scenario, s) ? '✓' : i + 1}</b>
+                </button>
+              </li>
+            ))}
+          </ol>
+          <section className="prep-card prep-never">
+            <h3>{t('prepping.warningsTitle')}</h3>
+            <ul>
+              {scenario.warnings.map((w) => (
+                <li key={w.text}>
+                  <Said {...w} />
+                </li>
+              ))}
+            </ul>
+          </section>
+          <details className="prep-card prep-tricks">
+            <summary>{t('prepping.tricksTitle')}</summary>
+            <ul>
+              {scenario.tricks.map((text) => (
+                <li key={text}>{text}</li>
+              ))}
+            </ul>
+          </details>
+        </div>
+        <div className="prep-emergency-side">
+          <Numbers phone={phone} />
+          <SpotsHouse key={step?.id} state={state} needed={needed} onEdit={onEditSpots} />
         </div>
       </div>
       {resetting && (
         <ConfirmDialog
           title={scenario.title}
-          confirmLabel={t('common.reset')}
+          confirmLabel={t('prepping.startOver')}
           onClose={() => setResetting(false)}
           onConfirm={() => {
             onReset(scenario.id);
+            setJump(undefined);
             setResetting(false);
           }}
         >

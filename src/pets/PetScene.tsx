@@ -1,7 +1,7 @@
 import { useEffect, useLayoutEffect, useRef, type CSSProperties, type PointerEvent } from 'react';
 import { calm } from '../lib/flight';
 import type { PetCoat, PetSpecies } from '../lib/pets';
-import { coatOf, PetFigure } from './PetArt';
+import { coatOf, mateCoat, PetFigure } from './PetArt';
 
 export type PetLife = 'blink' | 'lick' | 'ears';
 
@@ -12,6 +12,72 @@ const SACK = { x: 298, y: 152 };
 const POUR_MS = 900;
 const SLOP = 6;
 const HABITATS: readonly PetSpecies[] = ['bird', 'fish', 'reptile'];
+/** x, y, size and the side it looks to, by how many there are; more than five only crowd the picture */
+type Spot = readonly [number, number, number, 1 | -1];
+const PERCH: readonly (readonly Spot[])[] = [
+  [[126, 82, 0.82, 1]],
+  [
+    [74, 82, 0.82, 1],
+    [196, 82, 0.82, -1],
+  ],
+  [
+    [54, 86, 0.72, 1],
+    [126, 86, 0.72, 1],
+    [200, 86, 0.72, -1],
+  ],
+  [
+    [72, 94, 0.56, 1],
+    [180, 94, 0.56, -1],
+    [92, 38, 0.5, 1],
+    [162, 38, 0.5, -1],
+  ],
+  [
+    [52, 94, 0.56, 1],
+    [126, 94, 0.56, 1],
+    [202, 94, 0.56, -1],
+    [92, 38, 0.5, 1],
+    [162, 38, 0.5, -1],
+  ],
+];
+const SWIM: readonly Spot[] = [
+  [132, 112, 0.92, 1],
+  [70, 146, 0.6, 1],
+  [188, 156, 0.62, -1],
+  [190, 92, 0.46, -1],
+  [64, 96, 0.44, 1],
+];
+const CRAWL: readonly Spot[] = [
+  [150, 146, 1, 1],
+  [72, 100, 0.66, 1],
+  [196, 88, 0.6, -1],
+  [132, 78, 0.5, 1],
+  [66, 156, 0.5, 1],
+];
+const SIT: readonly (readonly Spot[])[] = [
+  [[128, 100, 1.22, 1]],
+  [
+    [76, 122, 0.86, 1],
+    [180, 122, 0.86, -1],
+  ],
+  [
+    [56, 134, 0.66, 1],
+    [200, 134, 0.66, -1],
+    [128, 120, 0.72, 1],
+  ],
+  [
+    [46, 142, 0.54, 1],
+    [210, 142, 0.54, -1],
+    [100, 126, 0.56, 1],
+    [158, 126, 0.56, -1],
+  ],
+  [
+    [42, 146, 0.5, 1],
+    [214, 146, 0.5, -1],
+    [84, 128, 0.5, 1],
+    [172, 128, 0.5, -1],
+    [128, 118, 0.52, 1],
+  ],
+];
 
 /** Same crumbs for the same pet on every draw. */
 function crumbs(seed: string) {
@@ -24,8 +90,8 @@ function crumbs(seed: string) {
 interface PetSceneProps {
   petId: string;
   species: PetSpecies;
-  coat?: PetCoat;
-  heads: number;
+  /** one for every animal that lives here */
+  coats: readonly (PetCoat | undefined)[];
   /** without a feeding task there is neither pack nor bowl */
   food?: { full: boolean };
   water?: { full: boolean };
@@ -176,29 +242,9 @@ export function PetScene(p: PetSceneProps) {
     width: `${(w / W) * 100}%`,
     height: `${(h / H) * 100}%`,
   });
-  const heads = habitat ? p.heads : 1;
+  const count = Math.min(5, p.coats.length);
   const places =
-    species === 'bird'
-      ? [
-          [126, 82, 0.82, 1],
-          [74, 82, 0.82, 1],
-          [214, 82, 0.82, -1],
-        ]
-          .slice(0, heads)
-          .map((x, _, all) => (all.length === 1 ? x : all.length === 2 && x[0] === 126 ? [196, 82, 0.82, -1] : x))
-      : tank
-        ? [
-            [132, 112, 0.92, 1],
-            [70, 146, 0.6, 1],
-            [188, 156, 0.62, -1],
-          ].slice(0, heads)
-        : species === 'reptile'
-          ? [
-              [150, 146, 1, 1],
-              [72, 100, 0.66, 1],
-              [196, 88, 0.6, -1],
-            ].slice(0, heads)
-          : [[128, 100, 1.22, 1]];
+    species === 'bird' ? PERCH[count - 1] : tank ? SWIM.slice(0, count) : species === 'reptile' ? CRAWL.slice(0, count) : SIT[count - 1];
   const specks = dirt === undefined || (!habitat && species !== 'small') ? [] : crumbs(p.petId);
   const floor =
     species === 'reptile'
@@ -213,7 +259,7 @@ export function PetScene(p: PetSceneProps) {
     <div className="pet-scene">
       <svg
         ref={svg}
-        className={`pet-art coat-${coatOf(species, p.coat)} ${p.life ? `life-${p.life}` : ''} ${food?.full ? 'fed' : ''}`}
+        className={`pet-art coat-${coatOf(species, p.coats[0])} ${p.life ? `life-${p.life}` : ''} ${food?.full ? 'fed' : ''}`}
         viewBox={`0 0 ${W} ${H}`}
         aria-hidden
       >
@@ -222,7 +268,7 @@ export function PetScene(p: PetSceneProps) {
           <>
             <path className="cage-back" d="M14 206V74C14 24 66 8 126 8s112 16 112 66v132Z" />
             <path className="cage-wire" d="M44 30v176M85 14v192M126 8v198M167 14v192M208 30v176" />
-            <path className="perch" d="M16 124h220" />
+            <path className="perch" d={count > 3 ? 'M16 124h220M54 66h144' : 'M16 124h220'} />
           </>
         )}
         {tank && (
@@ -242,15 +288,17 @@ export function PetScene(p: PetSceneProps) {
             <path className="tank-sand" d="M12 190q50-9 110-2t118-4v20H12Z" />
           </>
         )}
-        {!habitat && <path className="fur-body" d="M76 194c-4-38 14-62 52-62s56 24 52 62Z" />}
 
         <g ref={animal} className="pet-animal">
           {places.map(([x, y, scale, side], i) => (
             <g
               key={i}
               transform={`translate(${x} ${y}) scale(${scale * side} ${scale})`}
-              className={i ? `coat-${coatOf(species, i === 1 ? secondCoat(species, p.coat) : undefined)}` : undefined}
+              className={i ? `coat-${mateCoat(species, p.coats, i)}` : undefined}
             >
+              {!habitat && (
+                <path className="fur-body" d={`M-43 ${(194 - y) / scale}V77c0-31 14-51 43-51s43 20 43 51V${(194 - y) / scale}Z`} />
+              )}
               <PetFigure species={species} />
             </g>
           ))}
@@ -398,10 +446,4 @@ export function PetScene(p: PetSceneProps) {
       )}
     </div>
   );
-}
-
-/** The second animal of a pair looks different, so that both can be told apart. */
-function secondCoat(species: PetSpecies, coat?: PetCoat): PetCoat {
-  const first = coatOf(species, coat);
-  return first === 'blue' ? 'green' : species === 'reptile' ? 'brown' : 'blue';
 }

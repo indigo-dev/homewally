@@ -458,9 +458,11 @@
         const retry = document.getElementById('hw-boot-retry');
         const skip = document.getElementById('hw-boot-skip');
         const messages = __BOOT_MESSAGES__;
+        // the demo leaves no trace on the device
+        const demo = document.querySelector('meta[name="homewally-demo"]') || /\/demo\/?(?:index\.html)?$/.test(location.pathname);
         let language;
         try {
-          if (!document.querySelector('meta[name="homewally-demo"]') && !/\/demo\/?$/.test(location.pathname)) {
+          if (!demo) {
             language = JSON.parse(localStorage.getItem('fc.config.v1'))?.settings?.language;
           }
         } catch (error) {
@@ -484,7 +486,7 @@
           if (lines.length > 1 && idx === prev) idx = (idx + 1 + Math.floor(Math.random() * (lines.length - 1))) % lines.length;
           starting = lines[idx] || text.starting;
           try {
-            localStorage.setItem('hw.boot.line', String(idx));
+            if (!demo) localStorage.setItem('hw.boot.line', String(idx));
           } catch {
             // ignore storage errors in private mode
           }

@@ -1,24 +1,22 @@
-import { useCallback, useLayoutEffect, useMemo, useState } from 'react';
-import { ConfirmDialog } from '../components/ConfirmDialog';
-import { Avatar } from '../components/Avatar';
+import { useEffect, useLayoutEffect, useMemo, useState } from 'react';
 import { ModuleHeader } from '../components/Header';
 import { OverlayToast } from '../components/OverlayToast';
+import { usePinIdle } from '../components/PinAccess';
 import { WappToolbar } from '../components/ViewTabs';
 import { t, useLanguage } from '../i18n';
 import { useToday } from '../lib/clock';
-import { addDays, dayKey, fmt, startOfDay } from '../lib/dates';
+import { addDays, dayKey } from '../lib/dates';
 import { haptic } from '../lib/haptics';
-import { useSessionTab } from '../lib/hooks';
 import {
-  SPECIALTY_ICON,
-  addHealthMonths,
-  boosterDraft,
-  formatHealthRemaining,
-  healthDaysUntil,
+  CHECKUP_PRESETS,
+  boostHealthVaccine,
+  completeHealthCheckup,
   healthMembers,
-  parseHealthYmd,
+  healthOf,
+  removeHealthAppointment,
+  setHealthShared,
+  toggleHealthAppointmentDone,
   useHealth,
-  vaccineStatus,
   visibleHealthFeatures,
   type HealthAllergy,
   type HealthAppointment,
@@ -27,31 +25,26 @@ import {
   type HealthFeatureId,
   type HealthVaccine,
 } from '../lib/health';
+import { careItems, type CareItem } from '../lib/healthCare';
+import { healthPins, healthPinStore } from '../lib/healthPin';
+import { useSessionTab } from '../lib/hooks';
+import { usePersisted } from '../lib/persisted';
+import type { PinResult } from '../lib/pins';
 import { playSound } from '../lib/sounds';
+import { softly } from '../lib/transition';
 import { useCheckOff } from '../lib/useCheckOff';
 import { useMiniApps } from '../modules/miniAppsStore';
 import { useStore } from '../store';
 import type { Member } from '../types';
+import type { CareHandlers } from './CareActions';
+import { HealthArea } from './HealthArea';
+import { AddDialog, BookDialog, EmergencyDialog, VisitDialog, type Booking, type HealthAdd } from './HealthDialogs';
 import { AllergyEditor, AppointmentEditor, CheckupEditor, ConditionEditor, HealthProfileEditor, VaccineEditor } from './HealthEditors';
+import { HealthHome } from './HealthHome';
+import { HealthPinGate, HealthPinLine } from './HealthPin';
+import { AppointmentRecords, VaccineRecords } from './HealthRecords';
+import { appointmentLabel } from './wording';
 import './health.css';
-
-function Contact({ label, value }: { label: string; value: string }) {
-  const number = value.match(/(?:^|[ ·,:])(\+?\d[\d ()./-]*\d)$/)?.[1]?.replace(/[\s()./-]/g, '');
-  return (
-    <div className="hlth-contact">
-      <span>
-        <strong>{label}</strong>
-        <br />
-        {value}
-      </span>
-      {number && /^\+?\d{3,15}$/.test(number) && (
-        <a className="btn" href={`tel:${number}`}>
-          {t('health.call')}
-        </a>
-      )}
-    </div>
-  );
-}
 
 type HealthProps = { onSettings: () => void; onProfile: (id: string | null) => void };
 
@@ -61,217 +54,184 @@ export function HealthModule(props: HealthProps) {
   const { settings } = useHealth();
   const scopedMembers = useMemo(() => healthMembers(members, miniApps.builtInMembers?.health), [members, miniApps.builtInMembers?.health]);
   return (
-    <HealthRecord
+    <HealthPages
       key={JSON.stringify([scopedMembers.map((m) => m.id), visibleHealthFeatures(settings)])}
       {...props}
-      scopedMembers={scopedMembers}
+      members={scopedMembers}
     />
   );
 }
 
-function HealthRecord({ onSettings, onProfile, scopedMembers }: HealthProps & { scopedMembers: Member[] }) {
-  useLanguage();
+type Draft<T> = Omit<T, 'id' | 'createdAt'> & { id?: string; createdAt?: number };
+type Dialog =
+  | { type: 'add' }
+  | { type: 'profile' }
+  | { type: 'vaccine'; item: Draft<HealthVaccine> }
+  | { type: 'allergy'; item: Draft<HealthAllergy> }
+  | { type: 'condition'; item: Draft<HealthCondition> }
+  | { type: 'checkup'; item: Draft<HealthCheckup> }
+  | { type: 'appointment'; item: Draft<HealthAppointment> }
+  | { type: 'book' | 'visit'; item: CareItem }
+  | { type: 'emergency'; memberId: string };
+
+function HealthPages({ onSettings, onProfile, members }: HealthProps & { members: Member[] }) {
+  const lang = useLanguage();
   const today = useToday();
-  const { memberById } = useStore();
-  const {
-    state,
-    settings,
-    upsertProfile,
-    upsertVaccine,
-    removeVaccine,
-    upsertAllergy,
-    removeAllergy,
-    upsertCondition,
-    removeCondition,
-    upsertCheckup,
-    completeCheckup,
-    removeCheckup,
-    upsertAppointment,
-    toggleAppointmentDone,
-    removeAppointment,
-  } = useHealth();
+  const health = useHealth();
+  const { state, settings } = health;
+  const pins = usePersisted(healthPinStore);
+  const tabs = useMemo(() => visibleHealthFeatures(settings), [settings]);
+  const [tab, setTab] = useSessionTab<HealthFeatureId>('health', tabs[0], tabs);
+  const { trigger, isCompleting } = useCheckOff();
+  const [selected, select] = useState<string | null>(null);
+  /** a protected record that waits for its PIN */
+  const [asking, setAsking] = useState<string | null>(null);
+  const [dialog, setDialog] = useState<Dialog | null>(null);
+  const [notice, setNotice] = useState<{ text: string; undo?: () => void } | null>(null);
+  const member = members.find((m) => m.id === selected);
+  const door = member ? undefined : members.find((m) => m.id === asking);
+  const activeId = member?.id ?? null;
+  const locked = Boolean(activeId && pins[activeId]);
 
-  const scopedIds = useMemo(() => new Set(scopedMembers.map((m) => m.id)), [scopedMembers]);
-  const scopedMemberIds = useMemo(() => scopedMembers.map((m) => m.id), [scopedMembers]);
-  const visibleTabs = useMemo(() => visibleHealthFeatures(settings), [settings]);
-
-  const [activeTab, setTab] = useSessionTab<HealthFeatureId>('health', visibleTabs[0], visibleTabs);
-  const { trigger: triggerCheckOff, isCompleting } = useCheckOff();
-
-  // Confidential records (DESIGN_SYSTEM §2): always start discrete ("Alle") — never auto-open the first profile.
-  const [selectedMemberId, setSelectedMemberId] = useState<string | null>(null);
-  const activeMemberId = selectedMemberId && scopedIds.has(selectedMemberId) ? selectedMemberId : null;
-  const activeMember = activeMemberId ? (memberById.get(activeMemberId) ?? null) : null;
-  const profile = activeMemberId ? state.profiles[activeMemberId] : undefined;
+  // Voice answers only know the record that is open right now.
   useLayoutEffect(() => {
-    onProfile(activeMemberId);
+    onProfile(activeId);
     return () => onProfile(null);
-  }, [activeMemberId, onProfile]);
-  const selectedPrivateSet = useMemo(() => (activeMemberId ? new Set([activeMemberId]) : new Set<string>()), [activeMemberId]);
-  const defaultEditorMemberId = activeMemberId ?? scopedMembers[0]?.id ?? '';
+  }, [activeId, onProfile]);
 
-  const [editingProfileMember, setEditingProfileMember] = useState<Member | null>(null);
-  const [editingVaccine, setEditingVaccine] = useState<{
-    previous?: HealthVaccine;
-    item: Omit<HealthVaccine, 'id' | 'createdAt'> & { id?: string; createdAt?: number };
-    isNew: boolean;
-  } | null>(null);
-  const [editingAllergy, setEditingAllergy] = useState<{
-    item: Omit<HealthAllergy, 'id' | 'createdAt'> & { id?: string; createdAt?: number };
-    isNew: boolean;
-  } | null>(null);
-  const [editingCondition, setEditingCondition] = useState<{
-    item: Omit<HealthCondition, 'id' | 'createdAt'> & { id?: string; createdAt?: number };
-    isNew: boolean;
-  } | null>(null);
-  const [editingCheckup, setEditingCheckup] = useState<{
-    item: Omit<HealthCheckup, 'id' | 'createdAt'> & { id?: string; createdAt?: number };
-    isNew: boolean;
-  } | null>(null);
-  const [editingAppointment, setEditingAppointment] = useState<{
-    item: Omit<HealthAppointment, 'id' | 'createdAt'> & { id?: string; createdAt?: number };
-    isNew: boolean;
-  } | null>(null);
-  const [completion, setCompletion] = useState<HealthCheckup | null>(null);
-  const [toast, setToast] = useState<{ memberId: string | null; msg: string } | null>(null);
+  useEffect(() => {
+    if (!notice) return;
+    const id = window.setTimeout(() => setNotice(null), notice.undo || notice.text.length > 40 ? 6000 : 2800);
+    return () => window.clearTimeout(id);
+  }, [notice]);
 
-  const showToast = (msg: string) => {
-    const notice = { memberId: activeMemberId, msg };
-    setToast(notice);
-    window.setTimeout(() => setToast((cur) => (cur === notice ? null : cur)), 3200);
-  };
-
-  const matchMember = useCallback(
-    (id: string) => Boolean(activeMemberId) && scopedIds.has(id) && id === activeMemberId,
-    [scopedIds, activeMemberId],
-  );
-
-  const displayedMembers = useMemo(() => (activeMember ? [activeMember] : []), [activeMember]);
-
-  const vaccines = useMemo(() => {
-    const rank = { expired: 0, soon: 1, valid: 2, unscheduled: 3 };
-    return state.vaccines
-      .filter((v) => matchMember(v.memberId))
-      .map((v) => ({ v, info: vaccineStatus(v, today) }))
-      .sort((a, b) => rank[a.info.status] - rank[b.info.status] || (a.info.daysLeft ?? 99999) - (b.info.daysLeft ?? 99999));
-  }, [state.vaccines, today, matchMember]);
-
-  const allergies = useMemo(() => {
-    const sevRank = { severe: 0, moderate: 1, mild: 2 };
-    return state.allergies
-      .filter((a) => matchMember(a.memberId))
-      .sort((a, b) => sevRank[a.severity] - sevRank[b.severity] || a.name.localeCompare(b.name));
-  }, [state.allergies, matchMember]);
-
-  const conditions = useMemo(
-    () => state.conditions.filter((c) => matchMember(c.memberId)).sort((a, b) => a.name.localeCompare(b.name)),
-    [state.conditions, matchMember],
-  );
-
-  const checkups = useMemo(
-    () =>
-      state.checkups
-        .filter((c) => matchMember(c.memberId))
-        .map((c) => ({ c, days: healthDaysUntil(c.dueDate, today) }))
-        .sort((a, b) => a.days - b.days),
-    [state.checkups, today, matchMember],
-  );
-
-  const appointments = useMemo(() => {
-    const list = state.appointments.filter((a) => matchMember(a.memberId)).map((a) => ({ a, days: healthDaysUntil(a.date, today) }));
-    const open = list
-      .filter((x) => !x.a.done)
-      .sort((a, b) => Number(a.days < 0) - Number(b.days < 0) || a.days - b.days || (a.a.time ?? '').localeCompare(b.a.time ?? ''));
-    const done = list.filter((x) => x.a.done).sort((a, b) => b.days - a.days);
-    return { open, done };
-  }, [state.appointments, today, matchMember]);
-
-  const urgentVaccines = useMemo(() => vaccines.filter((x) => x.info.status === 'expired' || x.info.status === 'soon'), [vaccines]);
-  const dueCheckups = useMemo(() => checkups.filter((x) => x.days <= 45), [checkups]);
-
-  const tabOptions = useMemo(
-    () =>
-      visibleTabs.map((id) => ({
-        id,
-        label:
-          id === 'overview' ? t('health.tabs.overview') : id === 'vaccines' ? t('health.tabs.vaccines') : t('health.tabs.appointments'),
-      })),
-    [visibleTabs],
-  );
-
-  const openNewVaccine = () => {
-    if (!defaultEditorMemberId) return;
-    setEditingVaccine({
-      isNew: true,
-      item: {
-        memberId: defaultEditorMemberId,
-        name: '',
-        lastDate: dayKey(startOfDay(today)),
-      },
+  function choose(id: string | null) {
+    const ask = id !== null && healthPins.hasPin(id);
+    setDialog(null);
+    setNotice(null);
+    softly(() => {
+      setAsking(ask ? id : null);
+      select(ask ? null : id);
     });
-  };
+  }
+  usePinIdle(locked, () => {
+    setDialog(null);
+    setNotice(null);
+    setAsking(null);
+    select(null);
+  });
+  function opened(id: string, result: PinResult) {
+    setAsking(null);
+    select(id);
+    if (result === 'stopped-wipe') setNotice({ text: t('health.pin.resetStopped') });
+  }
 
-  const openNewAppointment = () => {
-    if (!defaultEditorMemberId) return;
-    setEditingAppointment({
-      isNew: true,
-      item: {
-        memberId: defaultEditorMemberId,
-        title: '',
-        specialty: 'gp',
-        date: dayKey(addDays(startOfDay(today), 7)),
-      },
+  const own = useMemo(() => (activeId ? healthOf(state, (id) => id === activeId) : undefined), [state, activeId]);
+  const items = useMemo(() => (own ? careItems(own, settings, today) : []), [own, settings, today]);
+  const close = () => setDialog(null);
+  const saved = (text: string, undo?: () => void) =>
+    setNotice({
+      text,
+      undo: undo && (() => (undo(), setNotice(null))),
     });
+
+  const handlers: CareHandlers = {
+    isCompleting,
+    onBook: (item) => setDialog({ type: 'book', item }),
+    onVisited: (item) => setDialog({ type: 'visit', item }),
+    onDone: (item) => {
+      const apt = item.appointment;
+      if (!apt) return;
+      trigger(item.id, () => {
+        toggleHealthAppointmentDone(apt.id);
+        saved(t('health.doneToast', { title: apt.title }), () => toggleHealthAppointmentDone(apt.id));
+      });
+    },
   };
 
-  const openNewCheckup = () => {
-    if (!defaultEditorMemberId) return;
-    setEditingCheckup({
-      isNew: true,
-      item: {
-        memberId: defaultEditorMemberId,
-        title: '',
-        specialty: 'dentist',
-        dueDate: dayKey(addHealthMonths(startOfDay(today), 6)),
-        intervalMonths: 6,
-      },
+  function book(item: CareItem, booking: Booking) {
+    close();
+    const known = item.appointment;
+    playSound('eventSaved');
+    haptic('match');
+    if (known) {
+      health.upsertAppointment({ ...known, date: booking.date, time: booking.time, doctor: booking.doctor });
+      saved(`${t('health.step.booked')} · ${appointmentLabel(booking)}`, () => health.upsertAppointment(known));
+      return;
+    }
+    const apt = health.upsertAppointment({
+      memberId: item.memberId,
+      title: item.title,
+      specialty: item.icon === 'vaccine' ? 'gp' : item.icon,
+      ...booking,
+      ...(item.checkup?.phone ? { phone: item.checkup.phone } : {}),
+      shared: item.shared,
     });
-  };
+    saved(`${t('health.step.booked')} · ${appointmentLabel(booking)}`, () => removeHealthAppointment(apt.id));
+  }
 
-  const openNewAllergy = () => {
-    if (!defaultEditorMemberId) return;
-    setEditingAllergy({
-      isNew: true,
-      item: {
-        memberId: defaultEditorMemberId,
-        name: '',
-        kind: 'allergy',
-        severity: 'moderate',
-      },
+  function visited(item: CareItem, date: Date, precision?: 'year') {
+    close();
+    trigger(item.id, () => {
+      const undo = item.vaccine ? boostHealthVaccine(item.id, date, precision) : completeHealthCheckup(item.id, date, precision);
+      saved(t('health.doneToast', { title: item.title }), undo);
     });
-  };
+  }
 
-  const openNewCondition = () => {
-    if (!defaultEditorMemberId) return;
-    setEditingCondition({
-      isNew: true,
-      item: {
-        memberId: defaultEditorMemberId,
-        name: '',
-      },
-    });
-  };
+  function add(kind: HealthAdd, preset?: string) {
+    if (!activeId) return;
+    const memberId = activeId;
+    const day = dayKey(today);
+    if (kind === 'profile') setDialog({ type: 'profile' });
+    if (kind === 'vaccine') setDialog({ type: 'vaccine', item: { memberId, name: '', lastDate: day } });
+    if (kind === 'allergy') setDialog({ type: 'allergy', item: { memberId, name: '', kind: 'allergy', severity: 'moderate' } });
+    if (kind === 'condition') setDialog({ type: 'condition', item: { memberId, name: '' } });
+    if (kind === 'appointment')
+      setDialog({ type: 'appointment', item: { memberId, title: '', specialty: 'gp', date: dayKey(addDays(today, 7)) } });
+    if (kind === 'checkup') {
+      const p = CHECKUP_PRESETS.find((x) => x.id === preset);
+      setDialog({
+        type: 'checkup',
+        item: {
+          memberId,
+          title: p?.[lang === 'de' ? 'de' : 'en'] ?? '',
+          specialty: p?.specialty ?? 'dentist',
+          dueDate: day,
+          intervalMonths: p?.intervalMonths ?? 6,
+        },
+      });
+    }
+  }
 
-  const primaryAction = activeMember
-    ? activeTab === 'vaccines' || !visibleTabs.includes('appointments')
-      ? { label: t('health.addVaccineBtn'), ariaLabel: t('health.addVaccineTitle'), icon: 'wappPlus' as const, onClick: openNewVaccine }
-      : {
-          label: t('health.addAppointmentBtn'),
-          ariaLabel: t('health.addAppointmentTitle'),
-          icon: 'wappPlus' as const,
-          onClick: openNewAppointment,
-        }
-    : null;
+  function edit(item: CareItem) {
+    if (item.checkup) setDialog({ type: 'checkup', item: item.checkup });
+    else if (item.vaccine) setDialog({ type: 'vaccine', item: item.vaccine });
+    else if (item.appointment) setDialog({ type: 'appointment', item: item.appointment });
+  }
+
+  const kinds: HealthAdd[] = [
+    ...(tabs.includes('appointments') ? (['checkup', 'appointment'] as const) : []),
+    ...(tabs.includes('vaccines') ? (['vaccine'] as const) : []),
+    'allergy',
+    'condition',
+    'profile',
+  ];
+  const primary =
+    tab === 'vaccines'
+      ? { label: t('health.add.vaccine'), onClick: () => add('vaccine') }
+      : { label: t('health.add.title'), onClick: () => setDialog({ type: 'add' }) };
+  const people = member ? [member] : [];
+  const bookingFor = dialog?.type === 'book' ? members.find((m) => m.id === dialog.item.memberId) : undefined;
+  const emergencyFor = dialog?.type === 'emergency' ? members.find((m) => m.id === dialog.memberId) : undefined;
+  const emergencyProfile = emergencyFor && state.profiles[emergencyFor.id];
+  const alongFor = (item: CareItem) =>
+    careItems(
+      healthOf(state, (id) => id === item.memberId),
+      settings,
+      today,
+    ).filter(
+      (o) => o.id !== item.id && !o.appointment && o.icon === item.icon && o.icon !== 'vaccine' && (member !== undefined || o.shared),
+    );
 
   return (
     <>
@@ -279,46 +239,54 @@ function HealthRecord({ onSettings, onProfile, scopedMembers }: HealthProps & { 
         title={t('titles.health')}
         onSettings={onSettings}
         memberScope={
-          scopedMembers.length > 0
+          members.length > 0
             ? {
                 mode: 'private',
-                allowedIds: scopedMemberIds,
+                allowedIds: members.map((m) => m.id),
                 strictParticipants: true,
-                selectedIds: selectedPrivateSet,
-                onSelectOnly: (id) => setSelectedMemberId((cur) => (cur === id ? null : id)),
-                onShowAll: () => setSelectedMemberId(null),
+                selectedIds: new Set(activeId ? [activeId] : []),
+                onSelectOnly: (id) => choose(activeId === id ? null : id),
+                onShowAll: () => choose(null),
                 multiSelect: false,
               }
             : undefined
         }
       />
+      {member && (
+        <WappToolbar
+          tabs={
+            tabs.length > 1
+              ? tabs.map((id) => ({ id, label: id === 'overview' ? t('health.tabs.overview') : t(`health.tabs.${id}`) }))
+              : undefined
+          }
+          value={tab}
+          ariaLabel={t('titles.health')}
+          onChange={(next) => softly(() => setTab(next), { dir: tabs.indexOf(next) > tabs.indexOf(tab) ? 1 : -1, axis: 'x' })}
+          secondary={
+            <button type="button" className="btn" onClick={() => choose(null)}>
+              {locked ? t('pin.lock') : t('health.closeRecord')}
+            </button>
+          }
+          primary={{ ...primary, ariaLabel: primary.label, icon: 'wappPlus' }}
+        />
+      )}
+      {notice && (
+        <OverlayToast
+          tone="ok"
+          action={
+            notice.undo && (
+              <button type="button" className="btn" onClick={notice.undo}>
+                {t('dashboard.undo')}
+              </button>
+            )
+          }
+        >
+          {notice.text}
+        </OverlayToast>
+      )}
       <div className="hlth-mod">
-        {activeMember && (
-          <WappToolbar
-            tabs={tabOptions.length > 1 ? tabOptions : undefined}
-            value={activeTab}
-            ariaLabel={t('titles.health')}
-            onChange={setTab}
-            secondary={
-              <>
-                {activeTab === 'appointments' && (
-                  <button type="button" className="btn" onClick={openNewCheckup}>
-                    {t('health.addCheckupBtn')}
-                  </button>
-                )}
-                <button type="button" className="btn" onClick={() => setSelectedMemberId(null)}>
-                  {t('health.closeRecord')}
-                </button>
-              </>
-            }
-            primary={primaryAction}
-          />
-        )}
-
-        {activeMember && toast?.memberId === activeMember.id && <OverlayToast tone="ok">{toast.msg}</OverlayToast>}
-
-        <div className="hlth-scroll" key={activeMemberId}>
-          {scopedMembers.length === 0 ? (
+        <div className="hlth-scroll" key={activeId ?? asking ?? 'home'} data-vt-section>
+          {members.length === 0 ? (
             <div className="hlth-empty">
               <span className="hlth-empty-orb" aria-hidden>
                 🩺
@@ -326,556 +294,140 @@ function HealthRecord({ onSettings, onProfile, scopedMembers }: HealthProps & { 
               <h3>{t('health.noMembersTitle')}</h3>
               <p className="muted">{t('health.noMembersHint')}</p>
             </div>
-          ) : !activeMember ? (
-            <div className="hlth-private-gate">
-              <span className="hlth-empty-orb" aria-hidden>
-                🩺
-              </span>
-              <h2>{t('health.privateTitle')}</h2>
-              <p className="muted">{t('health.privateHint')}</p>
-              <div className="hlth-private-grid">
-                {scopedMembers.map((m) => (
-                  <button
-                    key={m.id}
-                    type="button"
-                    className="hlth-private-card"
-                    onClick={() => {
-                      haptic('tap');
-                      setSelectedMemberId(m.id);
-                    }}
-                  >
-                    <Avatar member={m} size={52} ring={false} />
-                    <strong>{m.name}</strong>
-                    <span className="muted small">{t('health.privateOpenProfile')}</span>
-                  </button>
-                ))}
-              </div>
-            </div>
-          ) : activeTab === 'overview' ? (
-            <div className="hlth-split">
-              <div className="hlth-main-col">
-                {(profile?.gpPhone || profile?.gpName || profile?.emergencyContact) && (
-                  <section className="hlth-side-card">
-                    {(profile.gpName || profile.gpPhone) && (
-                      <Contact label={profile.gpName || t('health.gpNameLabel')} value={profile.gpPhone ?? ''} />
-                    )}
-                    {profile.emergencyContact && <Contact label={t('health.emergencyContactLabel')} value={profile.emergencyContact} />}
-                  </section>
-                )}
-                {/* Person Health Cards (Blood Type, GP, Insurance, Emergency) */}
-                <section className="hlth-sec">
-                  <div className="hlth-sec-head">
-                    <h3>🪪 {t('health.profilesTitle')}</h3>
-                  </div>
-                  <div className="hlth-profile-grid">
-                    {displayedMembers.map((m) => {
-                      const p = state.profiles[m.id];
-                      return (
-                        <article key={m.id} className="hlth-id-card">
-                          <div className="hlth-id-head">
-                            <Avatar member={m} size={38} ring={false} />
-                            <div className="hlth-id-name">
-                              <strong>{m.name}</strong>
-                              {p?.insurance && (
-                                <span className="muted small">
-                                  {p.insurance}
-                                  {p.insuranceNumber ? ` · ${p.insuranceNumber}` : ''}
-                                </span>
-                              )}
-                            </div>
-                            <span className={`hlth-blood-badge ${p?.bloodType ? 'set' : ''}`} title={t('health.bloodTypeLabel')}>
-                              {p?.bloodType ?? '–'}
-                            </span>
-                            <button
-                              type="button"
-                              className="icon-btn"
-                              aria-label={t('common.edit')}
-                              onClick={() => {
-                                haptic('tap');
-                                setEditingProfileMember(m);
-                              }}
-                            >
-                              ✎
-                            </button>
-                          </div>
-                          <div className="hlth-id-meta">
-                            {p?.organDonor && p.organDonor !== 'unset' && (
-                              <span className="hlth-meta-pill">
-                                ❤️ {t('health.organDonorLabel')}: {t(`health.organDonor.${p.organDonor}`)}
-                              </span>
-                            )}
-                            {!p?.bloodType && !p?.gpName && !p?.insurance && (
-                              <button type="button" className="link small" onClick={() => setEditingProfileMember(m)}>
-                                {t('health.fillProfileHint')}
-                              </button>
-                            )}
-                          </div>
-                        </article>
-                      );
-                    })}
-                  </div>
-                </section>
-
-                {/* Allergies & Intolerances */}
-                <section className="hlth-sec">
-                  <div className="hlth-sec-head">
-                    <h3>⚠️ {t('health.allergiesTitle')}</h3>
-                    <button type="button" className="btn small" onClick={openNewAllergy}>
-                      {t('common.add')}
-                    </button>
-                  </div>
-                  {allergies.length === 0 ? (
-                    <p className="muted small hlth-inline-empty">{t('health.allergiesEmpty')}</p>
-                  ) : (
-                    <div className="hlth-chip-cards">
-                      {allergies
-                        .filter((a) => a.severity !== 'severe')
-                        .map((a) => (
-                          <button
-                            key={a.id}
-                            type="button"
-                            className={`hlth-allergy-card sev-${a.severity}`}
-                            onClick={() => setEditingAllergy({ item: a, isNew: false })}
-                          >
-                            <div className="hlth-allergy-top">
-                              <strong>{a.name}</strong>
-                              <span className={`hlth-sev-pill sev-${a.severity}`}>{t(`health.severities.${a.severity}`)}</span>
-                            </div>
-                            <div className="hlth-allergy-sub muted small">
-                              <span>{a.kind === 'allergy' ? t('health.kindAllergy') : t('health.kindIntolerance')}</span>
-                              {a.reaction && <span>· {a.reaction}</span>}
-                            </div>
-                          </button>
-                        ))}
-                    </div>
-                  )}
-                </section>
-
-                {/* Chronic Conditions */}
-                <section className="hlth-sec">
-                  <div className="hlth-sec-head">
-                    <h3>📋 {t('health.conditionsTitle')}</h3>
-                    <button type="button" className="btn small" onClick={openNewCondition}>
-                      {t('common.add')}
-                    </button>
-                  </div>
-                  {conditions.length === 0 ? (
-                    <p className="muted small hlth-inline-empty">{t('health.conditionsEmpty')}</p>
-                  ) : (
-                    <div className="hlth-chip-cards">
-                      {conditions.map((c) => (
-                        <button
-                          key={c.id}
-                          type="button"
-                          className="hlth-cond-card"
-                          onClick={() => setEditingCondition({ item: c, isNew: false })}
-                        >
-                          <strong>{c.name}</strong>
-                          <span className="muted small">
-                            {[c.sinceYear ? `${t('health.sinceShort')} ${c.sinceYear}` : '', c.doctor].filter(Boolean).join(' · ') ||
-                              c.notes ||
-                              t('health.conditionTag')}
-                          </span>
-                        </button>
-                      ))}
-                    </div>
-                  )}
-                </section>
-              </div>
-
-              <aside className="hlth-side-col">
-                {allergies
-                  .filter((a) => a.severity === 'severe')
-                  .map((a) => (
-                    <button
-                      key={a.id}
-                      type="button"
-                      className="hlth-allergy-card sev-severe"
-                      onClick={() => setEditingAllergy({ item: a, isNew: false })}
-                    >
-                      <strong>
-                        {t(a.kind === 'allergy' ? 'health.kindAllergy' : 'health.kindIntolerance')} · {t('health.severities.severe')}
-                      </strong>
-                      <span>
-                        {a.name}
-                        {a.reaction && ` · ${a.reaction}`}
-                      </span>
-                    </button>
-                  ))}
-                {visibleTabs.includes('appointments') && (
-                  <section className="hlth-side-card">
-                    <div className="hlth-side-head">
-                      <h4>📅 {t('health.upcomingTitle')}</h4>
-                      <button type="button" className="link small" onClick={() => setTab('appointments')}>
-                        {t('common.all')}
-                      </button>
-                    </div>
-                    {appointments.open.length === 0 && dueCheckups.length === 0 ? (
-                      <p className="muted small hlth-inline-empty">{t('health.noUpcomingHint')}</p>
-                    ) : (
-                      <ul className="hlth-side-list">
-                        {appointments.open.slice(0, 4).map(({ a, days }) => {
-                          return (
-                            <li key={a.id} className="hlth-side-row">
-                              <span className="hlth-side-ico">{SPECIALTY_ICON[a.specialty]}</span>
-                              <div className="hlth-side-text">
-                                <strong>{a.title}</strong>
-                                <span className="muted small">
-                                  {fmt(parseHealthYmd(a.date), { day: 'numeric', month: 'short' })}
-                                  {a.time ? ` · ${a.time}` : ''}
-                                </span>
-                              </div>
-                              <span className={`hlth-pill ${days <= 3 ? 'warn' : ''}`}>
-                                {days < 0 ? t('health.reviewStatus') : formatHealthRemaining(days)}
-                              </span>
-                            </li>
-                          );
-                        })}
-                        {dueCheckups.slice(0, 3).map(({ c, days }) => {
-                          return (
-                            <li key={c.id} className="hlth-side-row">
-                              <span className="hlth-side-ico">{SPECIALTY_ICON[c.specialty]}</span>
-                              <div className="hlth-side-text">
-                                <strong>{c.title}</strong>
-                                <span className="muted small">{t('health.checkupBadge')}</span>
-                              </div>
-                              <span className={`hlth-pill ${days < 0 ? 'danger' : 'warn'}`}>{formatHealthRemaining(days)}</span>
-                            </li>
-                          );
-                        })}
-                      </ul>
-                    )}
-                  </section>
-                )}
-
-                {visibleTabs.includes('vaccines') && (
-                  <section className="hlth-side-card">
-                    <div className="hlth-side-head">
-                      <h4>💉 {t('health.tabs.vaccines')}</h4>
-                      <button type="button" className="link small" onClick={() => setTab('vaccines')}>
-                        {t('common.all')}
-                      </button>
-                    </div>
-                    {urgentVaccines.length === 0 ? (
-                      <p className="muted small hlth-inline-empty">
-                        {vaccines.length > 0 ? t('health.allVaccinesValid', { n: vaccines.length }) : t('health.vaccinesEmpty')}
-                      </p>
-                    ) : (
-                      <ul className="hlth-side-list">
-                        {urgentVaccines.slice(0, 5).map(({ v, info }) => {
-                          return (
-                            <li key={v.id} className="hlth-side-row">
-                              <div className="hlth-side-text">
-                                <strong>{v.name}</strong>
-                                <span className="muted small">
-                                  {v.validUntil
-                                    ? fmt(parseHealthYmd(v.validUntil), { day: 'numeric', month: 'short', year: 'numeric' })
-                                    : ''}
-                                </span>
-                              </div>
-                              <span className={`hlth-pill ${info.status === 'expired' ? 'danger' : 'warn'}`}>
-                                {info.daysLeft !== undefined ? formatHealthRemaining(info.daysLeft) : t('health.noReminder')}
-                              </span>
-                            </li>
-                          );
-                        })}
-                      </ul>
-                    )}
-                  </section>
-                )}
-              </aside>
-            </div>
-          ) : activeTab === 'vaccines' ? (
-            vaccines.length === 0 ? (
-              <div className="hlth-empty">
-                <span className="hlth-empty-orb" aria-hidden>
-                  💉
-                </span>
-                <h3>{t('health.vaccinesEmptyTitle')}</h3>
-                <p className="muted">{t('health.vaccinesEmptyHint')}</p>
-              </div>
-            ) : (
-              <div className="hlth-vac-grid">
-                {vaccines.map(({ v, info }) => {
-                  const m = memberById.get(v.memberId);
-                  return (
-                    <article key={v.id} className={`hlth-vac-card st-${info.status}`}>
-                      <div className="hlth-vac-top">
-                        <button type="button" className="hlth-vac-title" onClick={() => setEditingVaccine({ item: v, isNew: false })}>
-                          {v.name}
-                        </button>
-                        {m && <Avatar member={m} size={26} ring={false} />}
-                      </div>
-                      <div className="hlth-vac-meta">
-                        <span className={`hlth-pill st-${info.status}`}>
-                          {info.status === 'unscheduled'
-                            ? t('health.noFollowUp')
-                            : info.status === 'expired'
-                              ? t('health.vaccineExpired')
-                              : t('health.vaccineValidFor', { span: formatHealthRemaining(info.daysLeft ?? 0) })}
-                        </span>
-                        <span className="muted small">
-                          {t('health.lastLabel')}:{' '}
-                          {v.datePrecision === 'year'
-                            ? v.lastDate.slice(0, 4)
-                            : fmt(parseHealthYmd(v.lastDate), { day: 'numeric', month: 'short', year: 'numeric' })}
-                        </span>
-                        {v.validUntil && (
-                          <span className="muted small">
-                            · {t('health.untilLabel')}:{' '}
-                            {fmt(parseHealthYmd(v.validUntil), { day: 'numeric', month: 'short', year: 'numeric' })}
-                          </span>
-                        )}
-                      </div>
-                      {v.notes && <p className="muted small hlth-vac-note">{v.notes}</p>}
-                      <div className="hlth-vac-actions">
-                        <button
-                          type="button"
-                          className={`btn small ${info.status === 'expired' || info.status === 'soon' ? 'primary' : ''}`}
-                          onClick={() => setEditingVaccine({ item: boosterDraft(v, today), previous: v, isNew: false })}
-                        >
-                          ✓ {t('health.logBoosterBtn')}
-                        </button>
-                        <button type="button" className="btn small" onClick={() => setEditingVaccine({ item: v, isNew: false })}>
-                          {t('common.edit')}
-                        </button>
-                      </div>
-                    </article>
-                  );
-                })}
-              </div>
-            )
+          ) : door ? (
+            <HealthPinGate
+              key={door.id}
+              member={door}
+              onOpen={(result) => opened(door.id, result)}
+              onBack={() => choose(null)}
+              onEmergency={state.profiles[door.id]?.emergencyOpen ? () => setDialog({ type: 'emergency', memberId: door.id }) : undefined}
+            />
+          ) : !member || !own ? (
+            <HealthHome
+              members={members}
+              state={state}
+              settings={settings}
+              today={today}
+              handlers={handlers}
+              onOpen={choose}
+              onEmergency={(memberId) => setDialog({ type: 'emergency', memberId })}
+            />
+          ) : tab === 'overview' ? (
+            <HealthArea
+              member={member}
+              state={own}
+              items={items}
+              today={today}
+              lang={lang === 'de' ? 'de' : 'en'}
+              handlers={handlers}
+              onAdd={add}
+              onEditItem={edit}
+              onAllergy={(item) => setDialog({ type: 'allergy', item })}
+              onCondition={(item) => setDialog({ type: 'condition', item })}
+              onProfile={(patch) =>
+                patch ? health.upsertProfile({ ...own.profiles[member.id], ...patch, memberId: member.id }) : setDialog({ type: 'profile' })
+              }
+              onShare={setHealthShared}
+              onAll={tabs.includes('appointments') ? () => setTab('appointments') : undefined}
+              footer={<HealthPinLine member={member} onDone={(text) => setNotice({ text })} />}
+            />
+          ) : tab === 'vaccines' ? (
+            <VaccineRecords items={items} today={today} onEdit={edit} onVisited={handlers.onVisited} />
           ) : (
-            <div className="hlth-apt-split">
-              {/* Sporadic Doctor Appointments */}
-              <section className="hlth-sec">
-                <div className="hlth-sec-head">
-                  <h3>📅 {t('health.appointmentsTitle')}</h3>
-                  <span className="hlth-count">{appointments.open.length}</span>
-                </div>
-                {appointments.open.length === 0 && appointments.done.length === 0 ? (
-                  <div className="hlth-empty compact">
-                    <span aria-hidden>📅</span>
-                    <p className="muted small">{t('health.appointmentsEmpty')}</p>
-                  </div>
-                ) : (
-                  <div className="hlth-apt-list">
-                    {appointments.open.map(({ a, days }) => {
-                      const completing = isCompleting(a.id);
-                      return (
-                        <article key={a.id} className={`hlth-apt-card ${completing ? 'hw-completing' : ''}`}>
-                          <span className="hlth-apt-ico">{SPECIALTY_ICON[a.specialty]}</span>
-                          <button type="button" className="hlth-apt-main" onClick={() => setEditingAppointment({ item: a, isNew: false })}>
-                            <strong>{a.title}</strong>
-                            <span className="muted small">
-                              {fmt(parseHealthYmd(a.date), { weekday: 'short', day: 'numeric', month: 'short', year: 'numeric' })}
-                              {a.time ? ` · ${a.time}` : ''}
-                              {a.doctor ? ` · ${a.doctor}` : ''}
-                            </span>
-                            {a.location && <span className="muted small">📍 {a.location}</span>}
-                            {a.notes && <span className="muted small">📝 {a.notes}</span>}
-                          </button>
-                          <span className={`hlth-pill ${days < 0 ? 'danger' : days <= 3 ? 'warn' : ''}`}>
-                            {days < 0 ? t('health.reviewStatus') : formatHealthRemaining(days)}
-                          </span>
-                          <button
-                            type="button"
-                            className="btn small"
-                            disabled={completing}
-                            title={t('health.markDoneBtn')}
-                            aria-label={t('health.markDoneBtn')}
-                            onClick={() => triggerCheckOff(a.id, () => toggleAppointmentDone(a.id))}
-                          >
-                            ✓
-                          </button>
-                        </article>
-                      );
-                    })}
-                    {appointments.done.length > 0 && (
-                      <details>
-                        <summary>
-                          {t('health.history')} · {appointments.done.length}
-                        </summary>
-                        {appointments.done.map(({ a }) => {
-                          return (
-                            <article key={a.id} className="hlth-apt-card done">
-                              <span className="hlth-apt-ico">{SPECIALTY_ICON[a.specialty]}</span>
-                              <button
-                                type="button"
-                                className="hlth-apt-main"
-                                onClick={() => setEditingAppointment({ item: a, isNew: false })}
-                              >
-                                <strong>{a.title}</strong>
-                                <span className="muted small">
-                                  {fmt(parseHealthYmd(a.date), { day: 'numeric', month: 'short', year: 'numeric' })}
-                                  {a.doctor ? ` · ${a.doctor}` : ''}
-                                </span>
-                                {a.notes && <span className="muted small">📝 {a.notes}</span>}
-                              </button>
-                              <button
-                                type="button"
-                                className="icon-btn small"
-                                title={t('dashboard.undo')}
-                                aria-label={t('dashboard.undo')}
-                                onClick={() => {
-                                  toggleAppointmentDone(a.id);
-                                  playSound('shopPop');
-                                  haptic('tap');
-                                }}
-                              >
-                                ↩
-                              </button>
-                            </article>
-                          );
-                        })}
-                      </details>
-                    )}
-                  </div>
-                )}
-              </section>
-
-              {/* Preventive Checkups */}
-              <section className="hlth-sec">
-                <div className="hlth-sec-head">
-                  <h3>🛡️ {t('health.checkupsTitle')}</h3>
-                  <span className="hlth-count">{checkups.length}</span>
-                </div>
-                {checkups.length === 0 ? (
-                  <div className="hlth-empty compact">
-                    <span aria-hidden>🛡️</span>
-                    <p className="muted small">{t('health.checkupsEmpty')}</p>
-                  </div>
-                ) : (
-                  <div className="hlth-apt-list">
-                    {checkups.map(({ c, days }) => {
-                      return (
-                        <article key={c.id} className={`hlth-apt-card ${days < 0 ? 'overdue' : ''}`}>
-                          <span className="hlth-apt-ico">{SPECIALTY_ICON[c.specialty]}</span>
-                          <button type="button" className="hlth-apt-main" onClick={() => setEditingCheckup({ item: c, isNew: false })}>
-                            <strong>{c.title}</strong>
-                            <span className="muted small">
-                              {fmt(parseHealthYmd(c.dueDate), { day: 'numeric', month: 'short', year: 'numeric' })} ·{' '}
-                              {t('health.everyMonths', { n: c.intervalMonths })}
-                              {c.doctor ? ` · ${c.doctor}` : ''}
-                            </span>
-                          </button>
-                          <span className={`hlth-pill ${days < 0 ? 'danger' : days <= 30 ? 'warn' : ''}`}>
-                            {formatHealthRemaining(days)}
-                          </span>
-                          <button
-                            type="button"
-                            className={`btn small ${days <= 30 ? 'primary' : ''}`}
-                            aria-label={`${t('health.markDoneBtn')}: ${c.title}`}
-                            onClick={() => setCompletion(c)}
-                          >
-                            ✓
-                          </button>
-                        </article>
-                      );
-                    })}
-                  </div>
-                )}
-              </section>
-            </div>
+            <AppointmentRecords
+              items={items}
+              state={own}
+              today={today}
+              onEdit={edit}
+              onVisited={handlers.onVisited}
+              onAppointment={(item) => setDialog({ type: 'appointment', item })}
+            />
           )}
         </div>
-
-        {completion && (
-          <ConfirmDialog
-            title={completion.title}
-            confirmLabel={t('health.markDoneBtn')}
-            onClose={() => setCompletion(null)}
-            confirmDisabled={!state.checkups.includes(completion)}
-            onConfirm={() => {
-              completeCheckup(completion.id, today);
-              setCompletion(null);
-              playSound('todoDone');
-              haptic('match');
-              showToast(t('health.checkupDoneToast', { title: completion.title }));
-            }}
-          >
-            {state.checkups.includes(completion) ? (
-              <>
-                <p>
-                  {activeMember?.name} · {t('health.markDoneBtn')}: {fmt(today, { dateStyle: 'medium' })}
-                </p>
-                <p>
-                  {t('health.dueDateLabel')}: {fmt(addHealthMonths(today, completion.intervalMonths), { dateStyle: 'medium' })} ·{' '}
-                  {t('health.everyMonths', { n: completion.intervalMonths })}
-                </p>
-              </>
-            ) : (
-              t('health.changed')
-            )}
-          </ConfirmDialog>
-        )}
-        {editingProfileMember && (
-          <HealthProfileEditor
-            member={editingProfileMember}
-            initial={state.profiles[editingProfileMember.id]}
-            onSave={upsertProfile}
-            onClose={() => setEditingProfileMember(null)}
-          />
-        )}
-
-        {editingVaccine && (
-          <VaccineEditor
-            previous={editingVaccine.previous}
-            changed={!!editingVaccine.previous && !state.vaccines.includes(editingVaccine.previous)}
-            initial={editingVaccine.item}
-            isNew={editingVaccine.isNew}
-            members={scopedMembers}
-            today={today}
-            onSave={upsertVaccine}
-            onDelete={removeVaccine}
-            onClose={() => setEditingVaccine(null)}
-          />
-        )}
-
-        {editingAllergy && (
-          <AllergyEditor
-            initial={editingAllergy.item}
-            isNew={editingAllergy.isNew}
-            members={scopedMembers}
-            onSave={upsertAllergy}
-            onDelete={removeAllergy}
-            onClose={() => setEditingAllergy(null)}
-          />
-        )}
-
-        {editingCondition && (
-          <ConditionEditor
-            initial={editingCondition.item}
-            isNew={editingCondition.isNew}
-            members={scopedMembers}
-            onSave={upsertCondition}
-            onDelete={removeCondition}
-            onClose={() => setEditingCondition(null)}
-          />
-        )}
-
-        {editingCheckup && (
-          <CheckupEditor
-            initial={editingCheckup.item}
-            isNew={editingCheckup.isNew}
-            members={scopedMembers}
-            onSave={upsertCheckup}
-            onDelete={removeCheckup}
-            onClose={() => setEditingCheckup(null)}
-          />
-        )}
-
-        {editingAppointment && (
-          <AppointmentEditor
-            initial={editingAppointment.item}
-            isNew={editingAppointment.isNew}
-            members={scopedMembers}
-            onSave={upsertAppointment}
-            onDelete={removeAppointment}
-            onClose={() => setEditingAppointment(null)}
-          />
-        )}
       </div>
+
+      {dialog?.type === 'book' && bookingFor && (
+        <BookDialog
+          item={dialog.item}
+          member={bookingFor}
+          others={alongFor(dialog.item)}
+          today={today}
+          onSave={(booking) => book(dialog.item, booking)}
+          onClose={close}
+        />
+      )}
+      {dialog?.type === 'visit' && (
+        <VisitDialog item={dialog.item} today={today} onSave={(date, precision) => visited(dialog.item, date, precision)} onClose={close} />
+      )}
+      {emergencyFor && emergencyProfile?.emergencyOpen && (
+        <EmergencyDialog
+          member={emergencyFor}
+          profile={emergencyProfile}
+          allergies={state.allergies.filter((a) => a.memberId === emergencyFor.id)}
+          onClose={close}
+        />
+      )}
+      {member && dialog?.type === 'add' && <AddDialog kinds={kinds} onPick={add} onClose={close} />}
+      {member && dialog?.type === 'profile' && (
+        <HealthProfileEditor member={member} initial={state.profiles[member.id]} onSave={health.upsertProfile} onClose={close} />
+      )}
+      {member && dialog?.type === 'vaccine' && (
+        <VaccineEditor
+          initial={dialog.item}
+          isNew={!dialog.item.id}
+          members={people}
+          today={today}
+          onSave={health.upsertVaccine}
+          onDelete={health.removeVaccine}
+          onClose={close}
+        />
+      )}
+      {member && dialog?.type === 'allergy' && (
+        <AllergyEditor
+          initial={dialog.item}
+          isNew={!dialog.item.id}
+          members={people}
+          onSave={health.upsertAllergy}
+          onDelete={health.removeAllergy}
+          onClose={close}
+        />
+      )}
+      {member && dialog?.type === 'condition' && (
+        <ConditionEditor
+          initial={dialog.item}
+          isNew={!dialog.item.id}
+          members={people}
+          onSave={health.upsertCondition}
+          onDelete={health.removeCondition}
+          onClose={close}
+        />
+      )}
+      {member && dialog?.type === 'checkup' && (
+        <CheckupEditor
+          initial={dialog.item}
+          isNew={!dialog.item.id}
+          members={people}
+          today={today}
+          onSave={health.upsertCheckup}
+          onDelete={health.removeCheckup}
+          onClose={close}
+        />
+      )}
+      {member && dialog?.type === 'appointment' && (
+        <AppointmentEditor
+          initial={dialog.item}
+          isNew={!dialog.item.id}
+          members={people}
+          care={items.filter((i) => i.checkup || i.vaccine)}
+          onSave={health.upsertAppointment}
+          onDelete={health.removeAppointment}
+          onReopen={() => {
+            if (dialog.item.id) toggleHealthAppointmentDone(dialog.item.id);
+            close();
+          }}
+          onClose={close}
+        />
+      )}
     </>
   );
 }

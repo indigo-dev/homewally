@@ -4,8 +4,12 @@ import { ConfirmDialog } from '../components/ConfirmDialog';
 import { Modal } from '../components/Modal';
 import { OptionGroup } from '../components/OptionGroup';
 import { t, useLanguage } from '../i18n';
-import { dayKey, fmt, startOfDay } from '../lib/dates';
+import { dayKey, startOfDay } from '../lib/dates';
 import { haptic } from '../lib/haptics';
+import { uid } from '../lib/id';
+import type { CareItem } from '../lib/healthCare';
+import { Row, Switch } from '../settings/controls';
+import { careIcon } from './wording';
 import {
   ALLERGY_SEVERITIES,
   BLOOD_TYPES,
@@ -15,6 +19,8 @@ import {
   VACCINE_PRESETS,
   addHealthMonths,
   parseHealthYmd,
+  startsShared,
+  vaccineStartsShared,
   type AllergySeverity,
   type BloodType,
   type DoctorSpecialty,
@@ -22,6 +28,7 @@ import {
   type HealthAppointment,
   type HealthCheckup,
   type HealthCondition,
+  type HealthDatePrecision,
   type HealthProfile,
   type HealthVaccine,
 } from '../lib/health';
@@ -50,6 +57,17 @@ function MemberPickerField({ members, value, onChange }: { members: readonly Mem
           );
         })}
       </div>
+    </div>
+  );
+}
+
+/** Follows the usual choice for this kind of entry until the person decides. */
+function SharedRow({ checked, onChange }: { checked: boolean; onChange: (on: boolean) => void }) {
+  return (
+    <div className="hlth-shared">
+      <Row label={t('health.sharedLabel')} hint={checked ? t('health.sharedOn') : t('health.sharedOff')}>
+        <Switch checked={checked} onChange={onChange} label={t('health.sharedLabel')} />
+      </Row>
     </div>
   );
 }
@@ -86,6 +104,7 @@ export function HealthProfileEditor({
       ...(emergencyContact.trim() ? { emergencyContact: emergencyContact.trim() } : {}),
       ...(organDonor !== 'unset' ? { organDonor } : {}),
       ...(notes.trim() ? { notes: notes.trim() } : {}),
+      ...(initial?.emergencyOpen ? { emergencyOpen: true } : {}),
     });
     playSound('eventSaved');
     haptic('tap');
@@ -199,8 +218,6 @@ export function HealthProfileEditor({
 }
 
 export function VaccineEditor({
-  previous,
-  changed,
   initial,
   isNew,
   members,
@@ -210,8 +227,6 @@ export function VaccineEditor({
   onClose,
 }: {
   initial: Omit<HealthVaccine, 'id' | 'createdAt'> & { id?: string; createdAt?: number };
-  previous?: HealthVaccine;
-  changed: boolean;
   isNew: boolean;
   members: readonly Member[];
   today: Date;
@@ -229,6 +244,8 @@ export function VaccineEditor({
   const [boosterYears, setBoosterYears] = useState(initial.boosterYears ?? 0);
   const [validUntil, setValidUntil] = useState(initial.validUntil ?? '');
   const [notes, setNotes] = useState(initial.notes ?? '');
+  const [shared, setShared] = useState(initial.shared);
+  const isShared = shared ?? (isNew && vaccineStartsShared(name.trim()));
   const [confirmDelete, setConfirmDelete] = useState(false);
 
   const applyPreset = (p: (typeof VACCINE_PRESETS)[number]) => {
@@ -255,13 +272,14 @@ export function VaccineEditor({
 
   const submit = (e: React.FormEvent) => {
     e.preventDefault();
-    if (changed || !name.trim() || !memberId || !effectiveLastDate) return;
+    if (!name.trim() || !memberId || !effectiveLastDate) return;
     onSave({
       id: initial.id,
       createdAt: initial.createdAt,
       memberId,
       name: name.trim(),
       lastDate: effectiveLastDate,
+      ...(isNew || shared !== undefined ? { shared: isShared } : {}),
       ...(datePrecision === 'year' ? { datePrecision: 'year' as const } : {}),
       ...(scheduled && validUntil ? { validUntil, ...(boosterYears ? { boosterYears } : {}) } : {}),
       ...(notes.trim() ? { notes: notes.trim() } : {}),
@@ -271,7 +289,7 @@ export function VaccineEditor({
     onClose();
   };
 
-  const title = previous ? t('health.logBoosterBtn') : isNew ? t('health.addVaccineTitle') : t('health.editVaccineTitle');
+  const title = isNew ? t('health.addVaccineTitle') : t('health.editVaccineTitle');
   if (confirmDelete && initial.id) {
     return (
       <ConfirmDialog
@@ -300,18 +318,7 @@ export function VaccineEditor({
         </div>
 
         <div className="event-editor-body">
-          {previous ? (
-            <div>
-              <strong>
-                {members.find((m) => m.id === memberId)?.name} · {name}
-              </strong>
-              <p>
-                {t('health.vaccineLastDateLabel')}: {fmt(parseHealthYmd(previous.lastDate), { dateStyle: 'medium' })}
-              </p>
-            </div>
-          ) : (
-            <MemberPickerField members={members} value={memberId} onChange={setMemberId} />
-          )}
+          <MemberPickerField members={members} value={memberId} onChange={setMemberId} />
 
           {isNew && (
             <div className="event-field">
@@ -334,29 +341,25 @@ export function VaccineEditor({
             </div>
           )}
 
-          {!previous && (
-            <label className="event-field">
-              <span>{t('health.vaccineNameLabel')}</span>
-              <input type="text" value={name} onChange={(e) => setName(e.target.value)} required autoFocus={isNew} />
-            </label>
-          )}
+          <label className="event-field">
+            <span>{t('health.vaccineNameLabel')}</span>
+            <input type="text" value={name} onChange={(e) => setName(e.target.value)} required autoFocus={isNew} />
+          </label>
 
           <div className="field-row">
             <div className="event-field">
-              <span>{previous ? t('health.boosterDate') : t('health.vaccineLastDateLabel')}</span>
-              {!previous && (
-                <OptionGroup<'day' | 'year'>
-                  size="small"
-                  label={t('health.vaccineLastDateLabel')}
-                  value={datePrecision}
-                  onChange={setDatePrecision}
-                  options={[
-                    { value: 'day', label: t('health.dateExact') },
-                    { value: 'year', label: t('health.dateYearOnly') },
-                  ]}
-                />
-              )}
-              {datePrecision === 'year' && !previous ? (
+              <span>{t('health.vaccineLastDateLabel')}</span>
+              <OptionGroup<'day' | 'year'>
+                size="small"
+                label={t('health.vaccineLastDateLabel')}
+                value={datePrecision}
+                onChange={setDatePrecision}
+                options={[
+                  { value: 'day', label: t('health.dateExact') },
+                  { value: 'year', label: t('health.dateYearOnly') },
+                ]}
+              />
+              {datePrecision === 'year' ? (
                 <input
                   type="number"
                   min={1930}
@@ -372,14 +375,7 @@ export function VaccineEditor({
                   required
                 />
               ) : (
-                <input
-                  type="date"
-                  min={previous?.lastDate}
-                  max={dayKey(today)}
-                  value={lastDate}
-                  onChange={(e) => handleLastDateChange(e.target.value)}
-                  required
-                />
+                <input type="date" max={dayKey(today)} value={lastDate} onChange={(e) => handleLastDateChange(e.target.value)} required />
               )}
             </div>
             <div className="event-field">
@@ -420,11 +416,11 @@ export function VaccineEditor({
             <span>{t('calendar.local.notesLabel')}</span>
             <input type="text" value={notes} onChange={(e) => setNotes(e.target.value)} placeholder={t('health.vaccineNotePlaceholder')} />
           </label>
+          <SharedRow checked={isShared} onChange={setShared} />
         </div>
 
         <div className="event-editor-foot">
-          {changed && <span role="alert">{t('health.changed')}</span>}
-          {!previous && !isNew && initial.id && (
+          {!isNew && initial.id && (
             <button type="button" className="btn danger" onClick={() => setConfirmDelete(true)}>
               {t('common.delete')}
             </button>
@@ -433,7 +429,7 @@ export function VaccineEditor({
           <button type="button" className="btn" onClick={onClose}>
             {t('common.cancel')}
           </button>
-          <button type="submit" className="btn primary" disabled={changed || !name.trim()}>
+          <button type="submit" className="btn primary" disabled={!name.trim()}>
             {t('common.save')}
           </button>
         </div>
@@ -701,6 +697,7 @@ export function CheckupEditor({
   initial,
   isNew,
   members,
+  today,
   onSave,
   onDelete,
   onClose,
@@ -708,6 +705,7 @@ export function CheckupEditor({
   initial: Omit<HealthCheckup, 'id' | 'createdAt'> & { id?: string; createdAt?: number };
   isNew: boolean;
   members: readonly Member[];
+  today: Date;
   onSave: (draft: Omit<HealthCheckup, 'id' | 'createdAt'> & { id?: string; createdAt?: number }) => void;
   onDelete: (id: string) => void;
   onClose: () => void;
@@ -719,8 +717,25 @@ export function CheckupEditor({
   const [dueDate, setDueDate] = useState(initial.dueDate);
   const [intervalMonths, setIntervalMonths] = useState(initial.intervalMonths);
   const [doctor, setDoctor] = useState(initial.doctor ?? '');
+  const [phone, setPhone] = useState(initial.phone ?? '');
+  const [shared, setShared] = useState(initial.shared);
+  const isShared = shared ?? (isNew && startsShared(specialty));
+  const [lastKind, setLastKind] = useState<HealthDatePrecision | 'unknown'>('unknown');
+  const [lastDay, setLastDay] = useState('');
+  const [lastYear, setLastYear] = useState(String(today.getFullYear() - 1));
+  const lastDate =
+    lastKind === 'day'
+      ? lastDay
+      : lastKind === 'year' && /^\d{4}$/.test(lastYear) && Number(lastYear) <= today.getFullYear()
+        ? `${lastYear}-01-01`
+        : '';
   const [notes, setNotes] = useState(initial.notes ?? '');
   const [confirmDelete, setConfirmDelete] = useState(false);
+
+  /** The next date counts on from the last visit, as long as nobody chose another one. */
+  const follow = (last: string, months: number) => {
+    if (last) setDueDate(dayKey(addHealthMonths(parseHealthYmd(last), months)));
+  };
 
   const submit = (e: React.FormEvent) => {
     e.preventDefault();
@@ -733,6 +748,11 @@ export function CheckupEditor({
       specialty,
       dueDate,
       intervalMonths,
+      ...(isNew || shared !== undefined ? { shared: isShared } : {}),
+      ...(isNew && lastDate
+        ? { visits: [{ id: uid(), date: lastDate, ...(lastKind === 'year' ? { precision: 'year' as const } : {}) }] }
+        : {}),
+      ...(phone.trim() ? { phone: phone.trim() } : {}),
       ...(doctor.trim() ? { doctor: doctor.trim() } : {}),
       ...(notes.trim() ? { notes: notes.trim() } : {}),
     });
@@ -788,6 +808,7 @@ export function CheckupEditor({
                         setTitle(label);
                         setSpecialty(p.specialty);
                         setIntervalMonths(p.intervalMonths);
+                        follow(lastDate, p.intervalMonths);
                       }}
                     >
                       {SPECIALTY_ICON[p.specialty]} {label}
@@ -819,6 +840,52 @@ export function CheckupEditor({
             </div>
           </div>
 
+          {isNew && (
+            <div className="event-field">
+              <span>{t('health.whenVisited')}</span>
+              <OptionGroup<HealthDatePrecision | 'unknown'>
+                size="default"
+                label={t('health.whenVisited')}
+                value={lastKind}
+                onChange={(kind) => {
+                  setLastKind(kind);
+                  if (kind === 'year') follow(`${lastYear}-01-01`, intervalMonths);
+                  if (kind === 'day') follow(lastDay, intervalMonths);
+                }}
+                options={[
+                  { value: 'unknown', label: t('health.lastDontKnow') },
+                  { value: 'day', label: t('health.dateExact') },
+                  { value: 'year', label: t('health.dateYearOnly') },
+                ]}
+              />
+              {lastKind === 'day' && (
+                <input
+                  type="date"
+                  aria-label={t('health.dateExact')}
+                  max={dayKey(today)}
+                  value={lastDay}
+                  onChange={(e) => {
+                    setLastDay(e.target.value);
+                    follow(e.target.value, intervalMonths);
+                  }}
+                />
+              )}
+              {lastKind === 'year' && (
+                <input
+                  type="number"
+                  aria-label={t('health.dateYearOnly')}
+                  min={1920}
+                  max={today.getFullYear()}
+                  value={lastYear}
+                  onChange={(e) => {
+                    setLastYear(e.target.value);
+                    if (/^\d{4}$/.test(e.target.value)) follow(`${e.target.value}-01-01`, intervalMonths);
+                  }}
+                />
+              )}
+            </div>
+          )}
+
           <div className="field-row">
             <label className="event-field">
               <span>{t('health.dueDateLabel')}</span>
@@ -826,25 +893,40 @@ export function CheckupEditor({
             </label>
             <label className="event-field">
               <span>{t('health.intervalMonthsLabel')}</span>
-              <select value={intervalMonths} onChange={(e) => setIntervalMonths(Number(e.target.value))}>
-                {[6, 12, 24, 36].map((m) => (
-                  <option key={m} value={m}>
-                    {t('health.everyMonths', { n: m })}
-                  </option>
-                ))}
+              <select
+                value={intervalMonths}
+                onChange={(e) => {
+                  setIntervalMonths(Number(e.target.value));
+                  follow(isNew ? lastDate : '', Number(e.target.value));
+                }}
+              >
+                {[...new Set([3, 6, 12, 24, 36, 60, initial.intervalMonths])]
+                  .sort((a, b) => a - b)
+                  .map((m) => (
+                    <option key={m} value={m}>
+                      {t('health.everyMonths', { n: m })}
+                    </option>
+                  ))}
               </select>
             </label>
           </div>
 
-          <label className="event-field">
-            <span>{t('health.doctorLabel')}</span>
-            <input type="text" value={doctor} onChange={(e) => setDoctor(e.target.value)} />
-          </label>
+          <div className="field-row">
+            <label className="event-field">
+              <span>{t('health.doctorLabel')}</span>
+              <input type="text" value={doctor} onChange={(e) => setDoctor(e.target.value)} />
+            </label>
+            <label className="event-field">
+              <span>{t('health.gpPhoneLabel')}</span>
+              <input type="tel" value={phone} maxLength={50} onChange={(e) => setPhone(e.target.value)} />
+            </label>
+          </div>
 
           <label className="event-field">
             <span>{t('calendar.local.notesLabel')}</span>
             <input type="text" value={notes} onChange={(e) => setNotes(e.target.value)} />
           </label>
+          <SharedRow checked={isShared} onChange={setShared} />
         </div>
 
         <div className="event-editor-foot">
@@ -870,13 +952,18 @@ export function AppointmentEditor({
   initial,
   isNew,
   members,
+  care,
   onSave,
   onDelete,
+  onReopen,
   onClose,
 }: {
   initial: Omit<HealthAppointment, 'id' | 'createdAt'> & { id?: string; createdAt?: number };
   isNew: boolean;
   members: readonly Member[];
+  /** checkups and vaccines of this person the visit can be for */
+  care: readonly CareItem[];
+  onReopen: () => void;
   onSave: (draft: Omit<HealthAppointment, 'id' | 'createdAt'> & { id?: string; createdAt?: number }) => void;
   onDelete: (id: string) => void;
   onClose: () => void;
@@ -888,8 +975,25 @@ export function AppointmentEditor({
   const [time, setTime] = useState(initial.time ?? '');
   const [doctor, setDoctor] = useState(initial.doctor ?? '');
   const [location, setLocation] = useState(initial.location ?? '');
+  const [phone, setPhone] = useState(initial.phone ?? '');
+  const [careIds, setCareIds] = useState<readonly string[]>(initial.careIds ?? []);
+  const [shared, setShared] = useState(initial.shared);
+  const isShared = shared ?? (isNew && startsShared(specialty));
   const [notes, setNotes] = useState(initial.notes ?? '');
   const [confirmDelete, setConfirmDelete] = useState(false);
+
+  /** The first thing chosen also fills in what is still empty. */
+  const toggleCare = (item: CareItem) => {
+    haptic('tap');
+    if (careIds.includes(item.id)) return setCareIds(careIds.filter((id) => id !== item.id));
+    setCareIds([...careIds, item.id]);
+    if (title.trim()) return;
+    setTitle(item.title);
+    if (item.icon !== 'vaccine') setSpecialty(item.icon);
+    if (!doctor) setDoctor(item.checkup?.doctor ?? '');
+    if (!phone) setPhone(item.checkup?.phone ?? '');
+    if (shared === undefined && !item.shared) setShared(false);
+  };
 
   const submit = (e: React.FormEvent) => {
     e.preventDefault();
@@ -902,6 +1006,9 @@ export function AppointmentEditor({
       specialty,
       date,
       ...(time ? { time } : {}),
+      ...(careIds.length ? { careIds: [...careIds] } : {}),
+      ...(isNew || shared !== undefined ? { shared: isShared } : {}),
+      ...(phone.trim() ? { phone: phone.trim() } : {}),
       ...(doctor.trim() ? { doctor: doctor.trim() } : {}),
       ...(location.trim() ? { location: location.trim() } : {}),
       ...(notes.trim() ? { notes: notes.trim() } : {}),
@@ -942,6 +1049,25 @@ export function AppointmentEditor({
 
         <div className="event-editor-body">
           <MemberPickerField members={members} value={memberId} onChange={setMemberId} />
+
+          {care.length > 0 && !initial.done && (
+            <div className="event-field">
+              <span>{t('health.belongsTo')}</span>
+              <div className="chip-row">
+                {care.map((item) => (
+                  <button
+                    key={item.id}
+                    type="button"
+                    className={`chip small ${careIds.includes(item.id) ? 'on tinted' : 'off'}`}
+                    aria-pressed={careIds.includes(item.id)}
+                    onClick={() => toggleCare(item)}
+                  >
+                    {careIcon(item)} {item.title}
+                  </button>
+                ))}
+              </div>
+            </div>
+          )}
 
           <label className="event-field">
             <span>{t('health.appointmentTitleLabel')}</span>
@@ -988,21 +1114,31 @@ export function AppointmentEditor({
               <input type="text" value={doctor} onChange={(e) => setDoctor(e.target.value)} />
             </label>
             <label className="event-field">
-              <span>{t('calendar.local.locationLabel')}</span>
-              <input type="text" value={location} onChange={(e) => setLocation(e.target.value)} />
+              <span>{t('health.gpPhoneLabel')}</span>
+              <input type="tel" value={phone} maxLength={50} onChange={(e) => setPhone(e.target.value)} />
             </label>
           </div>
+          <label className="event-field">
+            <span>{t('calendar.local.locationLabel')}</span>
+            <input type="text" value={location} onChange={(e) => setLocation(e.target.value)} />
+          </label>
 
           <label className="event-field">
-            <span>{t('calendar.local.notesLabel')}</span>
-            <textarea rows={2} value={notes} onChange={(e) => setNotes(e.target.value)} />
+            <span>{t('health.visitNotes')}</span>
+            <textarea rows={3} value={notes} maxLength={280} onChange={(e) => setNotes(e.target.value)} />
           </label>
+          <SharedRow checked={isShared} onChange={setShared} />
         </div>
 
         <div className="event-editor-foot">
           {!isNew && initial.id && (
             <button type="button" className="btn danger" onClick={() => setConfirmDelete(true)}>
               {t('common.delete')}
+            </button>
+          )}
+          {initial.done && (
+            <button type="button" className="btn" onClick={onReopen}>
+              {t('health.reopen')}
             </button>
           )}
           <div style={{ flex: 1 }} />

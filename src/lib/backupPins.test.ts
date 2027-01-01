@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, it } from 'vitest';
-import { applyBackup, buildBackup, parseBackup, protectedCycleMembers } from './backup';
+import { applyBackup, buildBackup, parseBackup, protectedEntries } from './backup';
 import { cycleSettingsStore, cycleStore, defaultCycleSettings } from './cycle';
 import { cyclePinStore, setPin } from './cyclePin';
 import { configStore } from './config';
@@ -22,10 +22,10 @@ beforeEach(() => {
 describe('backup with protected cycle data', () => {
   it('leaves protected people out unless their PIN was entered, and never contains a PIN', () => {
     setPin('mia', '2580');
-    expect(protectedCycleMembers(cfg()).map((m) => m.id)).toEqual(['mia']);
+    expect(protectedEntries(cfg()).map((e) => e.member.id)).toEqual(['mia']);
     expect(buildBackup(cfg()).data.cycle.logs.map((l) => l.memberId)).toEqual(['lena']);
-    expect(buildBackup(cfg(), new Set(['mia'])).data.cycle.logs).toHaveLength(2);
-    expect(JSON.stringify(buildBackup(cfg(), new Set(['mia'])))).not.toContain(cyclePinStore.get().mia.hash);
+    expect(buildBackup(cfg(), new Set(['cycle:mia'])).data.cycle.logs).toHaveLength(2);
+    expect(JSON.stringify(buildBackup(cfg(), new Set(['cycle:mia'])))).not.toContain(cyclePinStore.get().mia.hash);
   });
 
   it('keeps protected data on this device when the file does not know them', () => {
@@ -40,7 +40,7 @@ describe('backup with protected cycle data', () => {
 
   it('replaces them when the file does contain them', () => {
     setPin('mia', '2580');
-    const complete = file(new Set(['mia']));
+    const complete = file(new Set(['cycle:mia']));
     cycleStore.set({ logs: [log('mia', '2026-07-01')] });
     applyBackup(complete, () => {});
     expect(

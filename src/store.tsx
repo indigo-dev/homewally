@@ -28,6 +28,7 @@ import { pruneMiniAppsMember } from './modules/miniAppsStore';
 import { GUEST, pruneGamesRecordsMember, setPlayer } from './games/store';
 import { colorScheme, painter, stylePalette, type Paint } from './lib/colors';
 import { arrayOf, isString, persisted, storage, usePersisted, withStorageBatch } from './lib/persisted';
+import { useTryLook, withTryLook } from './lib/tryLook';
 import { clearSessionState } from './lib/hooks';
 import { resolveLanguage, setLanguage, t } from './i18n';
 
@@ -225,7 +226,9 @@ export function StoreProvider({ children }: { children: ReactNode }) {
   const selected = usePersisted(selectedStore);
   const rawDeviceMember = usePersisted(deviceMemberStore);
 
-  const paint = useMemo(() => painter(colorScheme(stylePalette(config.settings.style))), [config.settings.style]);
+  const trying = useTryLook();
+  const settings = useMemo(() => withTryLook(config.settings, trying), [config.settings, trying]);
+  const paint = useMemo(() => painter(colorScheme(stylePalette(settings.style))), [settings.style]);
   const members = useMemo(() => config.members.map((m) => ({ ...m, color: paint(m.color) })), [config.members, paint]);
   const deviceMemberId = useMemo(
     () => (rawDeviceMember && config.members.some((m) => m.id === rawDeviceMember) ? rawDeviceMember : null),
@@ -243,14 +246,14 @@ export function StoreProvider({ children }: { children: ReactNode }) {
       config,
       members,
       calendars: config.calendars,
-      settings: config.settings,
+      settings,
       memberById: new Map(members.map((m) => [m.id, m])),
       paint,
       school: config.school,
       selectedIds,
       deviceMemberId,
     }),
-    [config, members, paint, selectedIds, deviceMemberId],
+    [config, settings, members, paint, selectedIds, deviceMemberId],
   );
 
   return <Ctx.Provider value={value}>{children}</Ctx.Provider>;

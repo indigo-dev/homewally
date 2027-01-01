@@ -32,8 +32,18 @@ self.addEventListener('fetch', (event) => {
   if (req.method !== 'GET') return;
   const url = new URL(req.url);
   if (url.origin !== self.location.origin || url.pathname === '/__family_project') return;
-  // Never substitute the live family app for a demo navigation, or cache a demo URL.
-  if (url.pathname.startsWith(new URL('demo/', self.registration.scope).pathname)) return;
+  // Never substitute the live family app for a demo navigation. Without a connection the installed demo page answers.
+  if (url.pathname.startsWith(new URL('demo/', self.registration.scope).pathname)) {
+    event.respondWith(
+      fetch(req).catch(() =>
+        caches
+          .open(CACHE)
+          .then((cache) => cache.match('./demo/index.html'))
+          .then((hit) => hit || Response.error()),
+      ),
+    );
+    return;
+  }
   // Content-hashed Vite bundles (/assets/*) are immutable per build id -> serve cache-first.
   if (url.pathname.includes('/assets/')) {
     event.respondWith(

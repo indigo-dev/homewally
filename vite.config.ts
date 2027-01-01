@@ -1,5 +1,5 @@
 import { createHash } from 'node:crypto';
-import { readFileSync, writeFileSync } from 'node:fs';
+import { existsSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { defineConfig, type Plugin } from 'vite';
 import react from '@vitejs/plugin-react';
@@ -28,6 +28,7 @@ function serviceWorkerVersion(): Plugin {
       localWappFiles = [
         './',
         './icon.svg',
+        './demo/index.html',
         ...files.filter((file) => file.startsWith('assets/') && /\.(?:js|css|woff2)$/.test(file)).map((file) => `./${file}`),
         ...previews.map((file) => `./${file}`),
       ];
@@ -49,7 +50,9 @@ function serviceWorkerVersion(): Plugin {
       }
       const src = readFileSync(file, 'utf8');
       if (!src.includes('__BUILD_ID__')) throw new Error('sw.js: Platzhalter __BUILD_ID__ fehlt');
-      writeFileSync(file, src.replaceAll('__BUILD_ID__', buildId).replace("['__WAPP_FILES__']", JSON.stringify(localWappFiles)));
+      // Vite drops chunks that only carry CSS after the bundle was listed. A single missing file keeps the worker from installing.
+      const files = localWappFiles.filter((name) => existsSync(join(outDir, name)));
+      writeFileSync(file, src.replaceAll('__BUILD_ID__', buildId).replace("['__WAPP_FILES__']", JSON.stringify(files)));
     },
   };
 }

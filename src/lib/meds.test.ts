@@ -21,6 +21,7 @@ import {
   medColorOf,
   medIconOf,
   medShoppingItemId,
+  medReminderEvents,
   medsStore,
   moveMedFeatureToIndex,
   pillUsesSecondColor,
@@ -42,7 +43,7 @@ describe('medications Mini-App logic', () => {
   beforeEach(() => {
     vi.stubGlobal('localStorage', fakeStorage());
     miniAppsStore.restore({});
-    medsStore.set({ medications: [], logs: [], settings: { showInCalendar: true, calendarMode: 'grouped' } });
+    medsStore.set({ medications: [], logs: [], settings: { showInCalendar: true, remind: true, calendarMode: 'grouped' } });
   });
 
   const daily: Medication = {
@@ -247,7 +248,10 @@ describe('medications Mini-App logic', () => {
     ];
     const range = { start: new Date(2026, 4, 10, 0, 0), end: new Date(2026, 4, 11, 0, 0) };
 
-    const grouped = expandMedEvents({ medications: meds, logs: [], settings: { showInCalendar: true, calendarMode: 'grouped' } }, range);
+    const grouped = expandMedEvents(
+      { medications: meds, logs: [], settings: { showInCalendar: true, remind: true, calendarMode: 'grouped' } },
+      range,
+    );
     expect(grouped).toHaveLength(1);
     expect(grouped[0].memberIds).toEqual(['oma']);
     expect(grouped[0].allDay).toBe(false);
@@ -255,20 +259,47 @@ describe('medications Mini-App logic', () => {
 
     const later = { ...meds[1], schedule: { ...meds[1].schedule, times: { morning: '10:00' } } };
     const separate = expandMedEvents(
-      { medications: [meds[0], later], logs: [], settings: { showInCalendar: true, calendarMode: 'grouped' } },
+      { medications: [meds[0], later], logs: [], settings: { showInCalendar: true, remind: true, calendarMode: 'grouped' } },
       range,
     );
     expect(separate.map((event) => event.start.getHours())).toEqual([8, 10]);
     expect(new Set(separate.map((event) => event.key)).size).toBe(2);
 
     const individual = expandMedEvents(
-      { medications: meds, logs: [], settings: { showInCalendar: true, calendarMode: 'individual' } },
+      { medications: meds, logs: [], settings: { showInCalendar: true, remind: true, calendarMode: 'individual' } },
       range,
     );
     expect(individual).toHaveLength(2);
 
-    const hidden = expandMedEvents({ medications: meds, logs: [], settings: { showInCalendar: false, calendarMode: 'grouped' } }, range);
+    const hidden = expandMedEvents(
+      { medications: meds, logs: [], settings: { showInCalendar: false, remind: true, calendarMode: 'grouped' } },
+      range,
+    );
     expect(hidden).toHaveLength(0);
+  });
+
+  it('reminds of doses without showing them in the calendar', () => {
+    const range = { start: new Date(2026, 8, 7), end: new Date(2026, 8, 8) };
+    const state = medsStore.get();
+    const quiet = { ...state, medications: [daily], settings: { ...state.settings, showInCalendar: false, remind: true } };
+    expect(expandMedEvents(quiet, range)).toHaveLength(0);
+    expect(medReminderEvents(quiet, range).length).toBeGreaterThan(0);
+    expect(medReminderEvents({ ...quiet, settings: { ...quiet.settings, showInCalendar: true, remind: false } }, range)).toHaveLength(0);
+  });
+
+  it('starts out of the calendar but keeps what stored states did before', () => {
+    const load = (raw?: unknown) => {
+      medsStore.restore(raw);
+      const { showInCalendar, remind } = medsStore.get().settings;
+      return { showInCalendar, remind };
+    };
+    expect(load(undefined)).toEqual({ showInCalendar: false, remind: true });
+    expect(load({ medications: [], logs: [] })).toEqual({ showInCalendar: true, remind: true });
+    expect(load({ medications: [], logs: [], settings: { showInCalendar: false } })).toEqual({ showInCalendar: false, remind: false });
+    expect(load({ medications: [], logs: [], settings: { showInCalendar: false, remind: true } })).toEqual({
+      showInCalendar: false,
+      remind: true,
+    });
   });
 
   it('prunes deleted member references and registers standardized calendar & shopping providers', () => {

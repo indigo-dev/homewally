@@ -6,7 +6,7 @@ import { useMeals } from '../../lib/meals';
 import { NINA_REGION_PRESETS, normalizeNinaArs } from '../../lib/nina';
 import { petOrder, usePets } from '../../lib/pets';
 import { usePinboardSettings } from '../../lib/pinboard';
-import { isPreppingFeatureEnabled, usePrepping, type PreppingFeatureId } from '../../lib/prepping';
+import { isPreppingFeatureEnabled, keepsPrepSupplies, usePrepping, type PreppingFeatureId } from '../../lib/prepping';
 import { useReminders } from '../../lib/reminders';
 import { CATEGORIES } from '../../lib/shopping';
 import { useWasteSettings } from '../../lib/waste';
@@ -21,7 +21,7 @@ export function PinboardSettingsPlugin() {
   const { settings, updateSettings } = usePinboardSettings();
   return (
     <div className="form">
-      <Group title={t('pinboard.settingsCalendarTitle')} note={t('pinboard.settingsCalendarNote')}>
+      <Group title={t('pinboard.settingsCalendarTitle')}>
         <div className="set-card">
           <Row label={t('pinboard.settingsShowInCalendar')} hint={t('pinboard.settingsShowInCalendarHint')}>
             <Switch
@@ -102,7 +102,7 @@ export function WasteSettingsPlugin() {
         </div>
       </Group>
 
-      <Group title={t('waste.settingsCalendarTitle')} note={t('waste.settingsCalendarNote')}>
+      <Group title={t('waste.settingsCalendarTitle')}>
         <div className="set-card">
           <Row label={t('waste.settingsShowInCalendar')} hint={t('waste.settingsShowInCalendarHint')}>
             <Switch
@@ -175,11 +175,11 @@ export function PreppingSettingsPlugin() {
     id,
     label: t(`prepping.features.${id}.title`),
     hint: t(`prepping.features.${id}.hint`),
-    icon: id === 'emergency' ? '🛡️' : '🏠',
+    icon: { emergency: '🛡️', list: '✅', stock: '🏠' }[id],
     basic: id === 'emergency',
     enabled: isPreppingFeatureEnabled(settings, id),
   }));
-  const stockEnabled = isPreppingFeatureEnabled(settings, 'stock');
+  const household = Math.max(1, members.length);
 
   return (
     <div className="form">
@@ -196,46 +196,55 @@ export function PreppingSettingsPlugin() {
         />
       </Group>
 
-      <Group title={t('titles.prepping')} note={t('settings.miniAppNotes.prepping')}>
-        <div className="set-card">
-          <Row label={t('prepping.settingsTargetDays')} hint={t('prepping.settingsTargetDaysHint')}>
-            <OptionGroup
-              label={t('prepping.settingsTargetDays')}
-              value={settings.targetDays}
-              onChange={(targetDays) => updateSettings({ targetDays })}
-              options={([3, 7, 10, 14] as const).map((days) => ({ value: days, label: `${days}d` }))}
-            />
-          </Row>
-          <Row label={t('prepping.settingsHousehold')} hint={t('prepping.settingsHouseholdHint', { n: Math.max(1, members.length) })}>
-            <Stepper
-              value={settings.householdOverride}
-              min={0}
-              max={12}
-              unit={settings.householdOverride === 0 ? t('prepping.settingsHouseholdAuto') : ''}
-              onChange={(householdOverride) => updateSettings({ householdOverride })}
-            />
-          </Row>
-          {stockEnabled && (
-            <>
-              <Row label={t('prepping.settingsExpiryWarn')} hint={t('prepping.settingsExpiryWarnHint')}>
-                <OptionGroup
-                  label={t('prepping.settingsExpiryWarn')}
-                  value={settings.expiryWarnDays}
-                  onChange={(expiryWarnDays) => updateSettings({ expiryWarnDays })}
-                  options={([14, 30, 60] as const).map((days) => ({ value: days, label: `${days}d` }))}
+      {keepsPrepSupplies(settings) && (
+        <Group title={t('prepping.settingsSupplies')}>
+          <div className="set-card">
+            <Row label={t('prepping.settingsTargetDays')} hint={t('prepping.settingsTargetDaysHint')}>
+              <OptionGroup
+                label={t('prepping.settingsTargetDays')}
+                value={settings.targetDays}
+                onChange={(targetDays) => updateSettings({ targetDays })}
+                options={([3, 7, 10, 14] as const).map((days) => ({ value: days, label: t('prepping.dayMark', { n: days }) }))}
+              />
+            </Row>
+            <Row label={t('prepping.settingsHousehold')}>
+              <OptionGroup<'auto' | 'own'>
+                label={t('prepping.settingsHousehold')}
+                value={settings.householdOverride > 0 ? 'own' : 'auto'}
+                onChange={(mode) => updateSettings({ householdOverride: mode === 'own' ? household : 0 })}
+                options={[
+                  { value: 'auto', label: t('prepping.settingsHouseholdAuto', { n: household }) },
+                  { value: 'own', label: t('prepping.settingsHouseholdOwn') },
+                ]}
+              />
+              {settings.householdOverride > 0 && (
+                <Stepper
+                  value={settings.householdOverride}
+                  min={1}
+                  max={12}
+                  unit=""
+                  onChange={(householdOverride) => updateSettings({ householdOverride })}
                 />
-              </Row>
-              <Row label={t('prepping.settingsShowInCalendar')} hint={t('prepping.settingsShowInCalendarHint')}>
-                <Switch
-                  checked={settings.showInCalendar}
-                  onChange={(showInCalendar) => updateSettings({ showInCalendar })}
-                  label={t('prepping.settingsShowInCalendar')}
-                />
-              </Row>
-            </>
-          )}
-        </div>
-      </Group>
+              )}
+            </Row>
+            <Row label={t('prepping.settingsExpiryWarn')} hint={t('prepping.settingsExpiryWarnHint')}>
+              <OptionGroup
+                label={t('prepping.settingsExpiryWarn')}
+                value={settings.expiryWarnDays}
+                onChange={(expiryWarnDays) => updateSettings({ expiryWarnDays })}
+                options={([14, 30, 60] as const).map((days) => ({ value: days, label: t('prepping.dayMark', { n: days }) }))}
+              />
+            </Row>
+            <Row label={t('prepping.settingsShowInCalendar')} hint={t('prepping.settingsShowInCalendarHint')}>
+              <Switch
+                checked={settings.showInCalendar}
+                onChange={(showInCalendar) => updateSettings({ showInCalendar })}
+                label={t('prepping.settingsShowInCalendar')}
+              />
+            </Row>
+          </div>
+        </Group>
+      )}
 
       <Group title={t('prepping.ninaSettingsTitle')} note={t('prepping.ninaSettingsNote')}>
         <div className="set-card">
@@ -302,7 +311,7 @@ export function CleaningSettingsPlugin() {
   return (
     <div className="form">
       <MiniAppMembersPicker appId="cleaning" />
-      <Group title={t('titles.cleaning')} note={t('settings.miniAppNotes.cleaning')}>
+      <Group title={t('titles.cleaning')}>
         <div className="set-card">
           <Row label={t('cleaning.settingsShowInCalendar')} hint={t('cleaning.settingsShowInCalendarHint')}>
             <Switch
@@ -322,7 +331,7 @@ export function RemindersSettingsPlugin() {
   return (
     <div className="form">
       <MiniAppMembersPicker appId="reminders" />
-      <Group title={t('titles.reminders')} note={t('settings.miniAppNotes.reminders')}>
+      <Group title={t('titles.reminders')}>
         <div className="set-card">
           <Row label={t('reminders.settingsShowInCalendar')} hint={t('reminders.settingsShowInCalendarHint')}>
             <Switch

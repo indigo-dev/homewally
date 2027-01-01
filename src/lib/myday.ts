@@ -84,6 +84,8 @@ export interface MyDaySettings {
   showContextMeals: boolean;
   showContextBirthdays: boolean;
   memberPrefs: Record<string, MyDayMemberPrefs>;
+  /** People who have swiped once (`all` for the shared view): the gesture is no longer demonstrated to them */
+  swipeKnown: string[];
 }
 
 export function defaultMyDayState(): MyDayState {
@@ -105,6 +107,7 @@ export function defaultMyDaySettings(): MyDaySettings {
     showContextMeals: true,
     showContextBirthdays: true,
     memberPrefs: {},
+    swipeKnown: [],
   };
 }
 
@@ -213,6 +216,9 @@ export function parseMyDaySettings(raw: unknown): MyDaySettings {
     showContextMeals: typeof raw.showContextMeals === 'boolean' ? raw.showContextMeals : def.showContextMeals,
     showContextBirthdays: typeof raw.showContextBirthdays === 'boolean' ? raw.showContextBirthdays : def.showContextBirthdays,
     memberPrefs,
+    swipeKnown: Array.isArray(raw.swipeKnown)
+      ? [...new Set(raw.swipeKnown.filter((x): x is string => typeof x === 'string' && x.length > 0))]
+      : [],
   };
 }
 
@@ -386,28 +392,42 @@ export function recordDayCheckin(scopeKey: string, kind: 'morning' | 'evening', 
   });
 }
 
-export type DayCheckinMode = 'morning' | 'midday' | 'evening';
+/**
+ * "Later" by day lives next to the items hidden for the day, under a key of its own. It ends by itself:
+ * from the evening on nobody reads it any more, so everything is back on the stack.
+ */
+export const laterScopeKey = (scopeKey: string) => `later:${scopeKey}`;
+
+/** This person has swiped. Never show them how again. */
+export function markSwipeKnown(who: string): void {
+  myDaySettingsStore.set((cur) => (cur.swipeKnown.includes(who) ? cur : { ...cur, swipeKnown: [...cur.swipeKnown, who] }));
+}
+
+export type DayPart = 'morning' | 'day' | 'evening';
 
 function hmToMinutes(hm: string): number {
   const [h, m] = hm.split(':').map(Number);
   return (Number.isFinite(h) ? h : 0) * 60 + (Number.isFinite(m) ? m : 0);
 }
 
-/**
- * Determines which check-in ritual fits the current wall-clock time and today's check-in history.
- */
-export function suggestedCheckinMode(settings: MyDaySettings, record: MyDayCheckinRecord | undefined, now = new Date()): DayCheckinMode {
+/** Which part of the day it is, by the times this household chose. */
+export function dayPartOf(settings: MyDaySettings, now = new Date()): DayPart {
   const mins = now.getHours() * 60 + now.getMinutes();
-  const morningEnd = hmToMinutes(settings.morningUntil);
-  const eveningStart = hmToMinutes(settings.eveningFrom);
+  if (mins >= hmToMinutes(settings.eveningFrom)) return 'evening';
+  return mins < hmToMinutes(settings.morningUntil) ? 'morning' : 'day';
+}
 
-  if (settings.eveningCheckEnabled && mins >= eveningStart) {
-    return 'evening';
-  }
-  if (settings.morningBriefingEnabled && mins < morningEnd && !record?.morningAt) {
-    return 'morning';
-  }
-  return 'midday';
+/** The card that opens or closes the day, if it is time for it and it has not been put away yet. */
+export function dayCardOf(
+  settings: MyDaySettings,
+  record: MyDayCheckinRecord | undefined,
+  tasksLeft: number,
+  now = new Date(),
+): 'morning' | 'evening' | null {
+  const part = dayPartOf(settings, now);
+  if (part === 'morning' && settings.morningBriefingEnabled && !record?.morningAt) return 'morning';
+  if (part === 'evening' && settings.eveningCheckEnabled && !record?.eveningAt && tasksLeft === 0) return 'evening';
+  return null;
 }
 
 /* ----------------------------------------------------- Internal Task CRUD */
@@ -540,10 +560,10 @@ export function pruneMyDayMember(memberId: string): void {
     ),
   }));
   myDaySettingsStore.set((cur) => {
-    if (!cur.memberPrefs[memberId]) return cur;
+    if (!cur.memberPrefs[memberId] && !cur.swipeKnown.includes(memberId)) return cur;
     const memberPrefs = { ...cur.memberPrefs };
     delete memberPrefs[memberId];
-    return { ...cur, memberPrefs };
+    return { ...cur, memberPrefs, swipeKnown: cur.swipeKnown.filter((id) => id !== memberId) };
   });
 }
 

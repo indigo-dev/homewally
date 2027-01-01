@@ -200,18 +200,45 @@ export function GameArt({ id }: { id: GameId }) {
     return (
       <svg viewBox="0 0 120 80">
         <rect x="2" y="2" width="116" height="76" rx="10" className="a-th-bg" />
-        {/* Heart silhouette made of colorful tiny things */}
-        <path d="M60,68 C34,54 24,33 34,20 C42,10 54,14 60,24 C66,14 78,10 86,20 C96,33 86,54 60,68 Z" className="a-th-sil" />
-        <circle cx="42" cy="24" r="6" className="a-dot d0" />
-        <circle cx="53" cy="31" r="5.2" className="a-dot d1" />
-        <circle cx="77" cy="24" r="6" className="a-dot d2" />
-        <circle cx="67" cy="33" r="5.5" className="a-dot d3" />
-        <circle cx="38" cy="38" r="5.4" className="a-dot d4" />
-        <circle cx="49" cy="46" r="5.6" className="a-dot d2" />
-        <circle cx="60" cy="44" r="5" className="a-dot d0" />
-        <circle cx="71" cy="46" r="5.6" className="a-dot d1" />
-        <circle cx="82" cy="37" r="5.2" className="a-dot d4" />
-        <circle cx="60" cy="57" r="5.5" className="a-dot d3" />
+        {/* A pile of colorful tiny things, edge to edge */}
+        {[
+          [12, 14, 6.4, 0],
+          [25, 10, 5.4, 2],
+          [37, 15, 6.6, 3],
+          [50, 11, 5.6, 1],
+          [62, 15, 6.4, 4],
+          [75, 10, 5.6, 0],
+          [87, 15, 6.6, 2],
+          [100, 11, 5.6, 3],
+          [109, 18, 5.8, 1],
+          [16, 28, 5.8, 3],
+          [30, 27, 6.4, 1],
+          [44, 28, 5.6, 4],
+          [56, 28, 6.6, 0],
+          [70, 26, 5.8, 3],
+          [83, 29, 5.8, 1],
+          [97, 26, 6.6, 4],
+          [11, 42, 6.4, 1],
+          [24, 42, 5.6, 4],
+          [36, 40, 6.4, 0],
+          [49, 42, 5.8, 2],
+          [62, 41, 5.6, 1],
+          [74, 42, 6.6, 2],
+          [108, 38, 5.8, 0],
+          [17, 56, 5.8, 2],
+          [30, 55, 6.6, 3],
+          [43, 56, 5.6, 1],
+          [55, 54, 6.4, 4],
+          [68, 56, 5.8, 0],
+          [12, 69, 5.4, 0],
+          [25, 68, 6, 1],
+          [38, 69, 5.6, 2],
+          [50, 68, 6, 3],
+          [63, 69, 5.6, 2],
+          [77, 68, 5.8, 4],
+        ].map(([cx, cy, r, c], i) => (
+          <circle key={i} cx={cx} cy={cy} r={r} className={`a-dot d${c}`} />
+        ))}
         {/* Magnifying glass */}
         <circle cx="88" cy="53" r="10.5" className="a-th-lens" />
         <line x1="95.5" y1="60.5" x2="104" y2="69" className="a-th-handle" />
