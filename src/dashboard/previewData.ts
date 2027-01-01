@@ -684,7 +684,7 @@ export function buildPreviewDashData(members: Member[], lang: string): DashData 
         },
         {
           id: 'p-pr2',
-          slotId: 'chk-food-cold',
+          slotId: 'chk-food-milk',
           name: isDe ? 'H-Milch & Haferdrink' : 'UHT milk & oat drink',
           category: 'food',
           quantity: 6,
@@ -707,10 +707,11 @@ export function buildPreviewDashData(members: Member[], lang: string): DashData 
         },
         {
           id: 'p-pr4',
-          slotId: 'chk-food-staples',
+          slotId: 'chk-food-meals',
           name: isDe ? 'Konserven & Eintöpfe' : 'Canned meals & stews',
           category: 'food',
-          quantity: 10,
+          packGrams: 800,
+          quantity: 30,
           target: 16,
           unit: isDe ? 'Dosen' : 'cans',
           location: 'pantry',

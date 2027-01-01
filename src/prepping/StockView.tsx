@@ -24,7 +24,7 @@ function Lane({ area, day, targetDays, onOpen }: { area: PrepArea; day: number; 
         <strong>{t(`prepping.areas.${area.id}.title`)}</strong>
         <span className="prep-dots" aria-hidden>
           {area.slots
-            .filter((s) => !s.custom)
+            .filter((s) => s.official)
             .map((s) => (
               <i key={s.id} className={s.state} />
             ))}
@@ -49,6 +49,7 @@ export function StockView({
   onStep,
   onItem,
   onAllExpiring,
+  onList,
 }: {
   outlook: PrepOutlook;
   expiring: readonly PrepItem[];
@@ -59,6 +60,8 @@ export function StockView({
   onStep: () => void;
   onItem: (item: PrepItem) => void;
   onAllExpiring: () => void;
+  /** missing while the checklist is switched off */
+  onList?: () => void;
 }) {
   const [picked, setDay] = useState(0);
   const day = Math.min(picked, outlook.targetDays);
@@ -117,6 +120,11 @@ export function StockView({
             {t('prepping.coverage', { have: outlook.have, total: outlook.total })}
             {outlook.part > 0 && ` ${t('prepping.coveragePart', { n: outlook.part })}`}
           </p>
+          {onList && (
+            <button type="button" className="btn" onClick={onList}>
+              {t('prepping.tabs.list')}
+            </button>
+          )}
           {step && (
             <button type="button" className={`btn ${stepDone ? '' : 'primary'}`} onClick={onStep}>
               {stepDone ? `✓ ${t('prepping.onShoppingList')}` : stepText(outlook)}

@@ -4,7 +4,7 @@ import { Avatar } from '../components/Avatar';
 import { t } from '../i18n';
 import { useMinute } from '../lib/clock';
 import { dayKey, fmtTime } from '../lib/dates';
-import { lastOf, petBowl, petDirt, petFoodDays, petHeads, petSupplyLow, type PetBowl } from '../lib/petPlace';
+import { lastOf, petBowl, petDirt, petFoodDays, petSupplyLow, type PetBowl } from '../lib/petPlace';
 import {
   formatPetCountdown,
   petCareRows,
@@ -15,9 +15,12 @@ import {
   type PetSlot,
   type PetsState,
   type PetSupply,
+  joinPetNames,
+  petMates,
 } from '../lib/pets';
 import type { Member } from '../types';
 import { grams, whenDone } from './format';
+import { homeCoats } from './PetArt';
 import { PetScene, type PetLife } from './PetScene';
 
 export type PetRow = ReturnType<typeof petCareRows>[number];
@@ -150,18 +153,20 @@ export function PetPlace(p: PetPlaceProps) {
     );
   }
 
+  const together = joinPetNames(petMates(pet).map((m) => m.name));
+  const names = together !== pet.name && together;
   return (
     <section className="pet-place" aria-label={pet.name}>
       <div className="pet-stage">
         <button type="button" className="pet-name" onClick={p.onRecord}>
           <h3>{pet.name}</h3>
+          {names && <small>{names}</small>}
           <span>{t('pets.record')} ›</span>
         </button>
         <PetScene
           petId={pet.id}
           species={pet.species}
-          coat={pet.coat}
-          heads={petHeads(pet.name)}
+          coats={homeCoats(pet)}
           food={food.tracked ? { full: foodFull } : undefined}
           water={water.tracked ? { full: waterFull } : undefined}
           dirt={dirt && (busy(dirt.task.id) ? 0 : dirt.level)}

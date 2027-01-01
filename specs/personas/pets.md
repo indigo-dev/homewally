@@ -33,7 +33,7 @@ Die Haustiere-Wapp koordiniert Fütterung, Auslauf, Pflege und Gesundheit der ti
 - **Vorrat grob im Blick (optional):** Futter, Stangen und Snacks mit einer ehrlichen Schätzung, wie lange sie reichen. Ohne Angaben funktioniert alles andere genauso.
 - **Gassirunden (optional):** Beliebig viele am Tag, jede mit Uhrzeit und Person.
 - **Gesundheit und Papiere an einem Ort:** Operationen und Befunde mit Datum, Versicherung sowie Fotos von Impf- oder Hundeausweis. Wo die Fotos gespeichert sind, steht dabei.
-- **Wenige Tiere sind der Normalfall:** Meist ein Hund oder eine Katze, manchmal zwei, selten mehr. Mit ein oder zwei Tieren ist ohne Auswählen alles zu sehen. Tiere, die zusammen in einem Käfig oder Becken leben, dürfen ein gemeinsames Profil haben.
+- **Wenige Tiere sind der Normalfall:** Meist ein Hund oder eine Katze, manchmal zwei, selten mehr. Mit ein oder zwei Tieren ist ohne Auswählen alles zu sehen. Tiere, die zusammen in einem Käfig oder Becken leben, teilen sich ein Zuhause: Futter, Wasser, Reinigung und Vorrat sind gemeinsam. Name, Farbe, Alter, Ringnummer, Gewicht und Gesundheit gehören trotzdem zum einzelnen Tier. Bei einem Fischschwarm muss niemand jeden Fisch einzeln anlegen.
 - **Kompakte Sitter-Übersicht:** Alle wesentlichen Infos für eine Vertretung (Routinen, Futtermengen, Tabus, Notfallkontakt) sind schnell verständlich zusammengefasst.
 - **Einfache Bedienung für alle Altersgruppen:** Auch Kinder oder Großeltern können eine erledigte Fütterung ohne Hürde dokumentieren.
 
@@ -59,3 +59,4 @@ Die Haustiere-Wapp koordiniert Fütterung, Auslauf, Pflege und Gesundheit der ti
 4. **Urlaubsvertretung einweisen:** Ein Nachbar übernimmt für ein Wochenende die Betreuung von zwei Tieren mit unterschiedlichem Futter. **Erfolg:** Der Nachbar findet für jedes Tier klar getrennt Futtermenge, Routinen, Unverträglichkeiten und Tierarztkontakt und kann seine Fütterungen direkt vermerken.
 5. **Letzte Käfigreinigung nachsehen:** Jemand möchte wissen, wann der Vogelkäfig zuletzt gereinigt wurde. **Erfolg:** Das ist ohne Öffnen eines Dialogs zu sehen, und eine Reinigung ist mit wenigen Berührungen eingetragen und umkehrbar.
 6. **Drei Gassirunden an einem Tag:** Morgens, mittags und abends geht jeweils eine andere Person. **Erfolg:** Alle drei Runden stehen mit Uhrzeit da, ein versehentlicher Doppeltipp erzeugt keine vierte.
+7. **Zwei Vögel, ein Käfig:** Kiwi war beim Tierarzt, Koko nicht. **Erfolg:** Gewicht und Befund stehen nur bei Kiwi, gefüttert wird weiterhin einmal für beide.

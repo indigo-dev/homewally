@@ -5,6 +5,8 @@ import { dayKey } from '../lib/dates';
 import { uid } from '../lib/id';
 import {
   formatPetCountdown,
+  joinPetNames,
+  petMates,
   petTaskKind,
   setPetHistory,
   validPetDate,
@@ -12,9 +14,10 @@ import {
   type PetHealthEntry,
   type PetProfile,
 } from '../lib/pets';
+import { OptionGroup } from '../components/OptionGroup';
 import type { Member } from '../types';
 import { dateLabel, petAge, telHref } from './format';
-import { PetFace } from './PetArt';
+import { homeCoats, PetFace } from './PetArt';
 import { PetDocs } from './PetDocs';
 import type { PetRow } from './PetPlace';
 
@@ -39,16 +42,19 @@ function Health({ pet, logs, today }: { pet: PetProfile; logs: readonly PetCareL
   const [date, setDate] = useState(() => dayKey(today));
   const [remove, setRemove] = useState<PetHealthEntry>();
   const [all, setAll] = useState(false);
+  const [who, setWho] = useState('');
+  const mates = petMates(pet);
+  const nameOf = (id?: string) => mates.find((m) => m.id === id)?.name;
   const list = [
     ...(pet.history ?? []).map((x) => ({ ...x, own: x as PetHealthEntry | undefined })),
     ...logs
       .filter((l) => l.petId === pet.id && ['med', 'vet'].includes(petTaskKind(l)))
-      .map((l) => ({ id: l.id, date: l.date, title: l.title, own: undefined })),
+      .map((l) => ({ id: l.id, date: l.date, title: l.title, who: undefined, own: undefined })),
   ].sort((a, b) => b.date.localeCompare(a.date));
   function add(e: FormEvent) {
     e.preventDefault();
     if (!title.trim() || !validPetDate(date)) return;
-    setPetHistory(pet.id, (cur) => [...cur, { id: uid(), date, title: title.trim().slice(0, 160) }]);
+    setPetHistory(pet.id, (cur) => [...cur, { id: uid(), date, title: title.trim().slice(0, 160), ...(nameOf(who) ? { who } : {}) }]);
     setTitle('');
     setAdding(false);
   }
@@ -60,7 +66,9 @@ function Health({ pet, logs, today }: { pet: PetProfile; logs: readonly PetCareL
           {(all ? list : list.slice(0, HISTORY_SHOWN)).map((x) => (
             <li key={x.id}>
               <span className="muted">{dateLabel(x.date)}</span>
-              <strong>{x.title}</strong>
+              <strong>
+                {nameOf(x.who) && <span className="pet-who-name">{nameOf(x.who)}</span>} {x.title}
+              </strong>
               {x.own && (
                 <button
                   type="button"
@@ -82,6 +90,14 @@ function Health({ pet, logs, today }: { pet: PetProfile; logs: readonly PetCareL
       )}
       {adding ? (
         <form onSubmit={add} className="pet-history-form">
+          {mates.length > 1 && (
+            <OptionGroup
+              label={t('pets.mates.about')}
+              value={who}
+              options={[{ value: '', label: t('pets.mates.all') }, ...mates.map((m) => ({ value: m.id, label: m.name }))]}
+              onChange={setWho}
+            />
+          )}
           <input
             autoFocus
             aria-label={t('pets.health.what')}
@@ -129,17 +145,23 @@ function Health({ pet, logs, today }: { pet: PetProfile; logs: readonly PetCareL
 }
 
 function Facts({ pet: p }: { pet: PetProfile }) {
-  const facts = [
+  const rows: [string, string | false | undefined][] = [
     [t('pets.sitterNotes'), p.sitterNotes],
     [t('pets.livingLabel'), p.livingMode && t(`pets.livingModes.${p.livingMode}`)],
     [t('pets.weights'), p.weightHistory?.map((x) => (x.date ? dateLabel(x.date) : t('pets.undated')) + ' · ' + x.weight).join(' / ')],
+    ...petMates(p).map((m): [string, string | false] => [
+      `${t('pets.weights')} · ${m.name}`,
+      (m.weightHistory?.length ?? 0) > 1 &&
+        m.weightHistory!.map((x) => (x.date ? dateLabel(x.date) : t('pets.undated')) + ' · ' + x.weight).join(' / '),
+    ]),
     [t('pets.birthDateLabel'), p.birthDate && dateLabel(p.birthDate)],
     [t('pets.tankLitersLabel'), p.tankLiters],
     [t('pets.climateLabel'), p.habitatClimate],
     [t('pets.uvLampLabel'), p.uvLampType],
     [t('pets.foodNotesLabel'), p.foodNotes],
     [t('calendar.local.notesLabel'), p.notes],
-  ].filter(([, value]) => value);
+  ];
+  const facts = rows.filter(([, value]) => value);
   return facts.length ? (
     <details>
       <summary>{t('pets.moreDetails')}</summary>
@@ -184,15 +206,22 @@ export function PetRecord({ pet: p, rows, logs, today, memberById, focusRef, onE
     [t('pets.insuranceLabel'), [p.insuranceProvider, p.insurancePolicy].filter(Boolean).join(' · ')],
   ].filter(([, value]) => value);
   const age = p.birthDate ? petAge(p.birthDate, today) : '';
+  const mates = petMates(p);
+  const coats = homeCoats(p);
+  const names = joinPetNames(mates.map((m) => m.name));
   return (
     <section className="pet-dossier" tabIndex={-1} ref={focusRef} aria-label={p.name}>
       <div className="pet-dossier-head">
-        <span className="pet-face">
-          <PetFace species={p.species} coat={p.coat} size={76} />
-        </span>
+        {mates.length === 0 && (
+          <span className="pet-face">
+            <PetFace species={p.species} coat={p.coat} size={76} />
+          </span>
+        )}
         <div className="pet-dossier-title">
           <h3>{p.name}</h3>
-          <span className="muted">{[p.breed || t(`pets.species.${p.species}`), age].filter(Boolean).join(' · ')}</span>
+          <span className="muted">
+            {[names !== p.name && names, p.breed || t(`pets.species.${p.species}`), age].filter(Boolean).join(' · ')}
+          </span>
         </div>
         <button type="button" className="icon-btn" aria-label={`${t('common.edit')}: ${p.name}`} onClick={onEdit}>
           ✎
@@ -202,6 +231,35 @@ export function PetRecord({ pet: p, rows, logs, today, memberById, focusRef, onE
         <p className="pet-allergy">
           <strong>{t('pets.allergies')}</strong> {p.allergies}
         </p>
+      )}
+      {mates.length > 0 && (
+        <ul className="pet-mates">
+          {mates.map((m, i) => {
+            const last = m.weightHistory?.at(-1)?.date;
+            return (
+              <li key={m.id}>
+                <span className="pet-face small">
+                  <PetFace species={p.species} coat={coats[i]} size={44} />
+                </span>
+                <span>
+                  <strong>{m.name}</strong>
+                  {m.birthDate && <span className="muted">{petAge(m.birthDate, today)}</span>}
+                  {m.ringNumber && (
+                    <span>
+                      {t('pets.mates.ring')}: <b>{m.ringNumber}</b>
+                    </span>
+                  )}
+                  {m.weight && (
+                    <span>
+                      {m.weight}
+                      {last && <span className="muted"> · {dateLabel(last)}</span>}
+                    </span>
+                  )}
+                </span>
+              </li>
+            );
+          })}
+        </ul>
       )}
       {key.length > 0 && (
         <dl className="pet-key">

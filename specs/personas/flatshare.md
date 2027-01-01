@@ -27,6 +27,7 @@ In einer WG führt jede Person ihr eigenes Leben, geteilt werden nur die Räume.
 - **Was gilt gerade, was kommt:** Der erste Blick beantwortet, ob es gerade ruhig sein soll, ob es später laut wird und wer das angesagt hat.
 - **Ansagen in Sekunden:** Leiser oder lauter, wann und warum. Eine vorbei gegangene Ansage verschwindet von selbst.
 - **Antworten ohne Chat:** „Passt“, „Bin dabei“ oder „Lass uns reden“ – sichtbar mit Person und jederzeit änderbar.
+- **Alle Ansagen zählen gleich:** Stehen mehrere an, ist zu jeder ohne Tippen zu sehen, wer sie macht, ob es laut oder leise wird und von wann bis wann. Beantworten lässt sich jede.
 - **Ruhezeiten gelten sichtbar mit:** Eine Abmachung mit Uhrzeit erscheint dort, wo auch die Ansagen stehen.
 - **„Ich kümmere mich“:** Bei Vorräten und Zetteln kann eine Person zusagen, damit nicht zwei dasselbe besorgen.
 - **Sofortiger Anwesenheits-Überblick:** Jede Mitbewohnerin kann ihren Status (z. B. Zuhause, Uni/Arbeit, Fokus, Weg, Gäste) mit einem Tipp melden – klar erkennbar am Wand-Tablet und im Dashboard-Widget.

@@ -1,4 +1,4 @@
-import type { PetCoat, PetSpecies } from '../lib/pets';
+import { petMates, type PetCoat, type PetProfile, type PetSpecies } from '../lib/pets';
 import './petArt.css';
 
 /** Coats that suit a species; the first one is drawn until someone picks another. */
@@ -13,6 +13,25 @@ export const COATS: Record<PetSpecies, readonly PetCoat[]> = {
   custom: ['ginger', 'brown', 'sand', 'grey', 'black', 'white'],
 };
 export const coatOf = (species: PetSpecies, coat?: PetCoat): PetCoat => (coat && COATS[species].includes(coat) ? coat : COATS[species][0]);
+
+/** Whoever has no colour yet looks different from the one before, so that all can be told apart. */
+export function mateCoat(species: PetSpecies, coats: readonly (PetCoat | undefined)[], i: number): PetCoat {
+  const own = (c: PetCoat | undefined, n: number) => c ?? (n ? undefined : coatOf(species));
+  const set = own(coats[i], i);
+  if (set) return coatOf(species, set);
+  const taken = new Set(coats.map((c, n) => own(c, n) && coatOf(species, own(c, n))));
+  const free = COATS[species].filter((c) => !taken.has(c));
+  const before = coats.slice(0, i).filter((c, n) => !own(c, n)).length;
+  return free[before] ?? COATS[species][i % COATS[species].length];
+}
+/** The colours of everyone who lives in this home. */
+export function homeCoats(pet: PetProfile): PetCoat[] {
+  const mates = petMates(pet);
+  const coats = mates.map((m) => m.coat);
+  return mates.length
+    ? coats.map((_, i) => (i ? mateCoat(pet.species, coats, i) : coatOf(pet.species, coats[0] ?? pet.coat)))
+    : [coatOf(pet.species, pet.coat)];
+}
 
 const Eye = ({ x, y, r = 5 }: { x: number; y: number; r?: number }) => (
   <g className="pet-eye">

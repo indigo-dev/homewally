@@ -12,9 +12,11 @@ import {
   type PrepItem,
   type PrepLocation,
 } from '../lib/prepping';
+import { typicalPackGrams, unitHasWeight } from '../lib/prepFood';
 import { PrepIcon } from './PrepIcon';
+import { number } from './wording';
 
-const UNIT_PRESETS = ['L', 'kg', 'Dosen', 'Pack', 'Set', '×'];
+const unitPresets = () => ['L', 'kg', t('prepping.units.cans'), t('prepping.units.jars'), 'Pack', 'Set', '×'];
 
 export interface PrepSlotOption {
   id: string;
@@ -26,6 +28,7 @@ export function PrepItemEditor({
   initial,
   isNew,
   slotOptions,
+  guessSlot,
   onSave,
   onDelete,
   onClose,
@@ -33,12 +36,18 @@ export function PrepItemEditor({
   initial: PrepItem;
   isNew: boolean;
   slotOptions?: readonly PrepSlotOption[];
+  /** sorts a new supply by its name until somebody picks a point */
+  guessSlot?: (name: string) => string | undefined;
   onSave: (item: PrepItem) => void;
   onDelete?: () => void;
   onClose: () => void;
 }) {
   const [name, setName] = useState(initial.name);
   const [slotId, setSlotId] = useState(initial.slotId);
+  const [slotPicked, setSlotPicked] = useState(!guessSlot);
+  // What is there now is what should stay there, until somebody says otherwise.
+  const [targetPicked, setTargetPicked] = useState(!isNew || initial.category !== 'food');
+  const [packGrams, setPackGrams] = useState(initial.packGrams ? String(initial.packGrams) : '');
   const [category, setCategory] = useState<PrepCategory>(initial.category);
   const [quantity, setQuantity] = useState(String(initial.quantity));
   const [target, setTarget] = useState(String(initial.target));
@@ -60,11 +69,19 @@ export function PrepItemEditor({
 
   const pickSlot = (nextSlotId: string) => {
     setSlotId(nextSlotId);
+    setSlotPicked(true);
     const opt = slotOptions?.find((s) => s.id === nextSlotId);
     if (opt) {
       setCategory(opt.category);
       if (opt.category === 'water' && unit === '×') setUnit('L');
     }
+  };
+
+  const weighs = category === 'food' && !unitHasWeight(unit);
+  const grams = Math.round(Number(packGrams));
+  const pickQuantity = (value: string) => {
+    setQuantity(value);
+    if (!targetPicked && Number(value) >= 0.5) setTarget(value);
   };
 
   const canSave = name.trim().length > 0 && quantity !== '' && Number(quantity) >= 0 && Number(target) >= 0.5 && unit.trim().length > 0;
@@ -80,6 +97,7 @@ export function PrepItemEditor({
       quantity: Math.max(0, Math.round((Number(quantity) || 0) * 10) / 10),
       target: Math.max(0.5, Math.round((Number(target) || 1) * 10) / 10),
       unit: unit.trim() || '×',
+      packGrams: weighs && grams >= 1 ? Math.min(50_000, grams) : undefined,
       location,
       expiresAt: expiresAt.trim() || undefined,
       notes: notes.trim() || undefined,
@@ -107,7 +125,11 @@ export function PrepItemEditor({
             <input
               type="text"
               value={name}
-              onChange={(e) => setName(e.target.value)}
+              onChange={(e) => {
+                setName(e.target.value);
+                const guess = !slotPicked && guessSlot?.(e.target.value);
+                if (guess) setSlotId(guess);
+              }}
               placeholder={t('prepping.itemNamePlaceholder')}
               autoFocus={isNew}
             />
@@ -153,11 +175,20 @@ export function PrepItemEditor({
           <div className="event-editor-grid prep-qty-grid">
             <label className="event-field">
               <span>{t('prepping.quantityLabel')}</span>
-              <input type="number" min={0} step={0.1} value={quantity} onChange={(e) => setQuantity(e.target.value)} />
+              <input type="number" min={0} step={0.1} value={quantity} onChange={(e) => pickQuantity(e.target.value)} />
             </label>
             <label className="event-field">
               <span>{t('prepping.targetLabel')}</span>
-              <input type="number" min={0.5} step={0.5} value={target} onChange={(e) => setTarget(e.target.value)} />
+              <input
+                type="number"
+                min={0.5}
+                step={0.5}
+                value={target}
+                onChange={(e) => {
+                  setTarget(e.target.value);
+                  setTargetPicked(true);
+                }}
+              />
             </label>
             <label className="event-field">
               <span>{t('prepping.unitLabel')}</span>
@@ -166,12 +197,32 @@ export function PrepItemEditor({
           </div>
 
           <div className="prep-unit-pills">
-            {UNIT_PRESETS.map((u) => (
+            {unitPresets().map((u) => (
               <button key={u} type="button" className={`chip small ${unit === u ? 'on' : ''}`} onClick={() => setUnit(u)}>
                 {u}
               </button>
             ))}
           </div>
+
+          {weighs && (
+            <label className="event-field">
+              <span>{t('prepping.packLabel')}</span>
+              <input
+                type="number"
+                inputMode="numeric"
+                min={1}
+                step={1}
+                value={packGrams}
+                placeholder={String(typicalPackGrams(unit))}
+                onChange={(e) => setPackGrams(e.target.value)}
+              />
+              <small className="muted">
+                {t('prepping.packHint', {
+                  kg: number(((Number(quantity) || 0) * (grams >= 1 ? grams : typicalPackGrams(unit))) / 1000),
+                })}
+              </small>
+            </label>
+          )}
 
           <div className="event-field">
             <span>{t('prepping.locationLabel')}</span>

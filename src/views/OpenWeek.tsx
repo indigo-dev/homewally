@@ -169,7 +169,7 @@ export const OpenWeek = memo(function OpenWeek({
                     onOpen('day', date);
                   }}
                 >
-                  {t('calendar.views.hours')}
+                  {t('calendar.views.day')}
                 </button>
               )}
             </div>

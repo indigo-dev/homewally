@@ -406,12 +406,36 @@ async function checkFrame(cdp, sessionId, cfg, mod) {
       await click('.prep-area-modal .event-editor-head .icon-btn');
       await wait(()=>!document.querySelector('.prep-area-modal'));
       document.querySelectorAll('.prep-mod [role=tab]')[1].click();
+      await wait(()=>document.querySelector('.prep-checklist'));
+      fits();
+      const smallList=[...document.querySelectorAll('.prep-checklist button,.prep-checklist input,.prep-checklist a')].filter(b=>b.offsetWidth<44||b.offsetHeight<44);
+      if(smallList.length) throw new Error('Small checklist touch target: '+smallList[0].className);
+      const amount=find('.prep-checklist [data-slot=chk-food-grain] .prep-slot-amount').textContent;
+      if(amount!=='4,5 von 6,6 kg') throw new Error('Wrong official amount: '+amount);
+      await click('.prep-checklist [data-slot=chk-fire-safety] .prep-slot-main');
+      await wait(()=>document.querySelector('[data-part="chk-fire-safety:smoke"]'));
+      await click('[data-part="chk-fire-safety:smoke"]');
+      await wait(()=>store().checkedIds.includes('chk-fire-safety:smoke'));
+      fits();
+      document.querySelectorAll('.prep-mod [role=tab]')[2].click();
       await wait(()=>document.querySelector('.prep-emergency'));
       fits();
       const numbers=find('.prep-numbers').getBoundingClientRect();
       if(numbers.bottom>innerHeight) throw new Error('Emergency numbers need scrolling');
+      if(document.querySelector('.prep-now')) throw new Error('An emergency is chosen before anybody said so');
       await click('.prep-events [data-event=blackout]');
-      if(!find('.prep-guide').textContent.includes('Flur EG')) throw new Error('The guide does not say where the fuse box is');
+      await wait(()=>document.querySelector('.prep-now'));
+      if(!find('.prep-now').textContent.includes('Flur EG')) throw new Error('The guide does not say where the fuse box is');
+      fits();
+      const title=()=>find('.prep-now h3').textContent;
+      const firstStep=title();
+      await click('.prep-now-actions .btn.primary');
+      await wait(()=>title()!==firstStep);
+      if(!store().scenarioChecked.includes('blackout:fuse')) throw new Error('The step was not ticked');
+      await click('.prep-strip button');
+      await wait(()=>title()===firstStep);
+      await click('.prep-now-actions [aria-pressed=true]');
+      if(store().scenarioChecked.length) throw new Error('The tick cannot be taken back');
       document.querySelectorAll('.prep-mod [role=tab]')[0].click();
       await wait(()=>document.querySelector('.prep-stock'));
     `);
@@ -1102,8 +1126,8 @@ async function main() {
         prepping: {
           items: [
             { slotId: 'chk-water-store', category: 'water', name: 'Wasser', quantity: 20, target: 40, unit: 'L', location: 'cellar' },
-            { slotId: 'chk-food-cold', category: 'food', name: 'Dosen', quantity: 9, target: 10, unit: '×', location: 'pantry' },
-            { slotId: 'chk-food-staples', category: 'food', name: 'Nudeln', quantity: 9, target: 10, unit: '×', location: 'pantry' },
+            { slotId: 'chk-food-cold', category: 'food', name: 'Eintopf', quantity: 25, target: 25, unit: 'kg', location: 'pantry' },
+            { slotId: 'chk-food-staples', category: 'food', name: 'Nudeln', quantity: 9, target: 10, unit: 'Pack', location: 'pantry' },
           ].map((item) => ({ ...item, id: item.slotId, createdAt: 1 })),
           plan: { fuseBox: 'Flur EG' },
         },

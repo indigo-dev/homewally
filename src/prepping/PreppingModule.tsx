@@ -7,13 +7,14 @@ import { locale, t, useLanguage } from '../i18n';
 import { useToday } from '../lib/clock';
 import { fmt } from '../lib/dates';
 import { haptic } from '../lib/haptics';
-import { useIsPhone, useSessionScroll, useSessionState, useSessionTab } from '../lib/hooks';
+import { useIsPhone, useSessionScroll, useSessionTab } from '../lib/hooks';
 import { useNinaAlerts } from '../lib/nina';
 import { lookupOpenFoodFacts } from '../lib/openFoodFacts';
 import { nextPrepStep, prepOutlook, type PrepAreaSlot } from '../lib/prepAreas';
 import { onPrepRequest, pendingPrepTarget, type PrepTarget } from '../lib/prepNav';
 import {
   addPrepItemToShopping,
+  addPrepPartsToShopping,
   applyBoughtRestock,
   defaultPreppingFeature,
   defaultSlotIdForCategory,
@@ -24,28 +25,28 @@ import {
   itemsNeedingRestock,
   markPrepDrill,
   newPrepItem,
+  removePrepItem,
   removePrepItemFromShopping,
+  removePrepPartsFromShopping,
   suggestedRestockQty,
   usePrepping,
   type PrepItem,
   type PreppingFeatureId,
 } from '../lib/prepping';
-import {
-  getPrepGuideChecklist,
-  getPrepScenarios,
-  PREP_AREA_CATEGORIES,
-  type PrepAreaId,
-  type PrepScenarioId,
-} from '../lib/preppingCatalog';
+import { getPrepGuideChecklist, PREP_AREA_CATEGORIES, type PrepAreaId, type PrepScenarioId } from '../lib/preppingCatalog';
+import { foodNeedGrams, guessFoodSlot, isPrepFoodGroup, parsePackGrams } from '../lib/prepFood';
+import { getPrepScenarios } from '../lib/prepScenarios';
 import { playSound } from '../lib/sounds';
 import { useHasShoppingSink, useShoppingSinkVersion } from '../modules/shoppingProviders';
 import { useStore } from '../store';
 import type { DrillQuestion } from './drill';
+import { ChecklistView } from './ChecklistView';
 import { DrillDialog } from './DrillDialog';
 import { EmergencyView } from './EmergencyView';
 import { PrepItemEditor, type PrepSlotOption } from './PrepItemEditor';
 import { HouseLocationsDialog, RestockShoppingModal } from './PreppingDialogs';
-import { AreaDialog, PlacesDialog, type ItemActions } from './StockDialogs';
+import type { SlotActions } from './SlotList';
+import { AreaDialog, PlacesDialog } from './StockDialogs';
 import { StockView } from './StockView';
 import './prepping.css';
 
@@ -55,8 +56,16 @@ interface Toast {
   action?: { label: string; run: () => void };
 }
 
-const tabOf = (target: PrepTarget | undefined): PreppingFeatureId | undefined =>
-  target && (target === 'emergency' || target === 'blackout' ? 'emergency' : target === 'drill' ? undefined : 'stock');
+const tabOf = (target: PrepTarget | undefined, on: readonly PreppingFeatureId[]): PreppingFeatureId | undefined => {
+  if (!target || target === 'drill') return undefined;
+  if (target === 'emergency' || target === 'blackout') return 'emergency';
+  // Days and checklist show the same supplies. If one of them is switched off, the other one answers.
+  const order: PreppingFeatureId[] = target === 'checklist' ? ['list', 'stock'] : ['stock', 'list'];
+  return order.find((id) => on.includes(id));
+};
+/** For the first purchase of a food group. Nobody buys forty cans at once, and three days already help a lot. */
+const FIRST_PACKS = 6;
+
 const panelOf = (target: PrepTarget | undefined): Panel | null =>
   target === 'water' ? { kind: 'area', area: 'water' } : target === 'places' || target === 'drill' ? { kind: target } : null;
 
@@ -74,6 +83,7 @@ export function PreppingModule({ onSettings }: { onSettings: () => void }) {
     adjustQty,
     removeItem,
     toggleCheck,
+    setSkipped,
     setSlotNote,
     addCustom,
     toggleCustom,
@@ -84,14 +94,15 @@ export function PreppingModule({ onSettings }: { onSettings: () => void }) {
   } = usePrepping();
 
   const features = useMemo(() => enabledPreppingFeatures(settings), [settings]);
-  const stockOn = features.includes('stock');
+  const suppliesOn = features.includes('stock') || features.includes('list');
   const [target] = useState(pendingPrepTarget);
-  const [tab, setTab] = useSessionTab<PreppingFeatureId>('prepping', defaultPreppingFeature(settings), features, tabOf(target));
-  const [event, setEvent] = useSessionState<PrepScenarioId>('prepping:event', 'blackout', target === 'blackout' ? 'blackout' : undefined);
+  const [tab, setTab] = useSessionTab<PreppingFeatureId>('prepping', defaultPreppingFeature(settings), features, tabOf(target, features));
+  // Nobody knows beforehand what will happen, so every visit starts with the question.
+  const [event, setEvent] = useState<PrepScenarioId | null>(target === 'blackout' ? 'blackout' : null);
   const scrollRef = useSessionScroll<HTMLDivElement>(`prepping:scroll:${tab}`);
   // One dialog at a time: the editor and the scanner take the place of the panel and give it back.
-  const [panel, setPanel] = useState<Panel | null>(() => (target === 'drill' || stockOn ? panelOf(target) : null));
-  const [editing, setEditing] = useState<{ item: PrepItem; isNew: boolean } | null>(null);
+  const [panel, setPanel] = useState<Panel | null>(() => (target === 'drill' || suppliesOn ? panelOf(target) : null));
+  const [editing, setEditing] = useState<{ item: PrepItem; isNew: boolean; guess?: boolean } | null>(null);
   const [scan, setScan] = useState<{ slot: PrepAreaSlot; busy?: boolean; error?: string } | null>(null);
   const [sheet, setSheet] = useState<HTMLDivElement | null>(null);
   const [toast, setToast] = useState<Toast | null>(null);
@@ -100,26 +111,26 @@ export function PreppingModule({ onSettings }: { onSettings: () => void }) {
 
   const open = useCallback(
     (next: PrepTarget) => {
-      const nextTab = tabOf(next);
-      if (nextTab === 'stock' && !stockOn) return;
+      const nextTab = tabOf(next, features);
+      if (!nextTab && next !== 'drill') return;
       if (nextTab) setTab(nextTab);
       if (next === 'blackout') setEvent('blackout');
       setEditing(null);
       setScan(null);
       setPanel(panelOf(next));
     },
-    [setEvent, setTab, stockOn],
+    [setTab, features],
   );
   useEffect(() => onPrepRequest(open), [open]);
 
   const nina = useNinaAlerts(Boolean(settings.ninaEnabled), settings.ninaArs, lang);
   const scenarios = useMemo(() => getPrepScenarios(lang), [lang]);
-  const titles = useMemo(() => new Map(getPrepGuideChecklist(lang).map((g) => [g.id, { title: g.title, tip: g.tip }])), [lang]);
+  const guide = useMemo(() => new Map(getPrepGuideChecklist(lang).map((g) => [g.id, g])), [lang]);
   const outlook = useMemo(() => prepOutlook(state, settings, members.length, today), [state, settings, members.length, today]);
   const slots = useMemo(() => outlook.areas.flatMap((a) => a.slots), [outlook]);
   const slotOptions = useMemo<PrepSlotOption[]>(
-    () => slots.map((s) => ({ id: s.id, title: s.title ?? titles.get(s.id)?.title ?? '', category: s.category })),
-    [slots, titles],
+    () => slots.map((s) => ({ id: s.id, title: s.title ?? guide.get(s.id)?.title ?? '', category: s.category })),
+    [slots, guide],
   );
   const expiring = useMemo(() => expiringItems(state.items, today, settings.expiryWarnDays), [state.items, today, settings.expiryWarnDays]);
   const gaps = useMemo(
@@ -186,11 +197,55 @@ export function PreppingModule({ onSettings }: { onSettings: () => void }) {
 
   const draftFor = (slot: Pick<PrepAreaSlot, 'id' | 'category'>): PrepItem => {
     const draft = newPrepItem(slot.category, slot.id);
-    return slot.id === 'chk-water-store' ? { ...draft, unit: 'L', target: outlook.persons * 2 * outlook.targetDays } : draft;
+    if (slot.id === 'chk-water-store') return { ...draft, unit: 'L', target: outlook.persons * 2 * outlook.targetDays };
+    return slot.category === 'food' ? { ...draft, unit: t('prepping.units.cans'), target: 1 } : draft;
   };
-  const add = (slot: Pick<PrepAreaSlot, 'id' | 'category'>) => {
+  const add: SlotActions['onAdd'] = (slot, pack) => {
     haptic('tap');
-    setEditing({ item: draftFor(slot), isNew: true });
+    const draft = draftFor(slot);
+    setEditing({
+      item: pack ? { ...draft, name: pack.name, unit: pack.unit, ...(pack.unit === 'L' ? {} : { packGrams: pack.grams }) } : draft,
+      isNew: true,
+    });
+  };
+  /** Nothing of it is there yet: it becomes a supply with an empty shelf, so that buying it fills the checklist. */
+  const shopSlot = (slot: PrepAreaSlot) => {
+    const info = guide.get(slot.id);
+    if (slot.parts.length) {
+      const names = slot.parts.flatMap((p, i) => (p.done || !info ? [] : [info.parts[i].title]));
+      const ids = addPrepPartsToShopping(names, slot.category);
+      if (ids.length) playSound('eventSaved');
+      return showToast(
+        t(ids.length ? 'prepping.partsToShopping' : 'prepping.alreadyOnList', { n: ids.length }),
+        ids.length ? undo(() => removePrepPartsFromShopping(ids)) : undefined,
+      );
+    }
+    const draft = draftFor(slot);
+    const pack = info?.packs[0];
+    const grams = pack?.grams ?? 400;
+    const target = isPrepFoodGroup(slot.id)
+      ? Math.min(FIRST_PACKS, Math.ceil(foodNeedGrams(slot.id, outlook.persons, outlook.targetDays) / grams))
+      : slot.id === 'chk-water-store'
+        ? draft.target
+        : 1;
+    const item: PrepItem = {
+      ...draft,
+      name: slot.title ?? info?.product ?? info?.title ?? '',
+      quantity: 0,
+      target,
+      ...(pack ? { unit: pack.unit, ...(pack.unit === 'L' ? {} : { packGrams: grams }) } : {}),
+    };
+    upsertItem(item);
+    if (!addPrepItemToShopping(item)) return removePrepItem(item.id);
+    playSound('eventSaved');
+    haptic('tap');
+    showToast(
+      t('prepping.addedToShopping', { name: `${target > 1 ? `${target} × ` : ''}${item.name}` }),
+      undo(() => {
+        removePrepItemFromShopping(item);
+        removePrepItem(item.id);
+      }),
+    );
   };
 
   const step = nextPrepStep(outlook);
@@ -215,8 +270,9 @@ export function PreppingModule({ onSettings }: { onSettings: () => void }) {
       setEditing({
         item: {
           ...draftFor(slot),
+          ...(slot.category === 'food' ? { packGrams: parsePackGrams(product.quantityText) } : {}),
           name: product.brand ? `${product.brand} ${product.name}` : product.name,
-          unit: product.prepUnit,
+          unit: slot.category === 'food' ? '×' : product.prepUnit,
           notes: [product.quantityText, `EAN ${product.barcode}`].filter(Boolean).join(' · '),
         },
         isNew: true,
@@ -237,7 +293,9 @@ export function PreppingModule({ onSettings }: { onSettings: () => void }) {
     } else if (area) setPanel({ kind: 'area', area: area.id });
   };
 
-  const actions: ItemActions = {
+  const actions: SlotActions = {
+    guide,
+    notes: state.slotNotes ?? {},
     today,
     warnDays: settings.expiryWarnDays,
     onListIds,
@@ -247,6 +305,37 @@ export function PreppingModule({ onSettings }: { onSettings: () => void }) {
     },
     onShop: (item) => shop(item),
     onEdit: (item) => setEditing({ item, isNew: false }),
+    onTick: (slot) => {
+      const done = slot.custom ? toggleCustom(slot.id) : toggleCheck(slot.id);
+      playSound(done ? 'todoDone' : 'shopPop');
+      haptic(done ? 'match' : 'tap');
+    },
+    onPart: (key) => {
+      const done = toggleCheck(key);
+      playSound(done ? 'todoDone' : 'shopPop');
+      haptic('tap');
+    },
+    onAdd: add,
+    onScan: (slot) => setScan({ slot }),
+    onShopSlot: shopSlot,
+    onSkip: (slot, skipped) => {
+      setSkipped(slot.id, skipped);
+      haptic('tap');
+      if (skipped)
+        showToast(
+          t('prepping.skippedToast', { name: guide.get(slot.id)?.title ?? '' }),
+          undo(() => setSkipped(slot.id, false)),
+        );
+    },
+    onNote: setSlotNote,
+    onAddCustom: (title, area) => {
+      addCustom(title, PREP_AREA_CATEGORIES[area][0]);
+      haptic('tap');
+    },
+    onRemoveCustom: (id) => {
+      removeCustom(id);
+      playSound('shopPop');
+    },
   };
   const openArea = panel?.kind === 'area' ? outlook.areas.find((a) => a.id === panel.area) : undefined;
   const free = !editing && !scan;
@@ -263,7 +352,7 @@ export function PreppingModule({ onSettings }: { onSettings: () => void }) {
           onChange={setTab}
           secondary={
             <>
-              {tab === 'stock' && (
+              {tab !== 'emergency' && (
                 <button type="button" className="btn" onClick={() => setPanel({ kind: 'places' })}>
                   {t('prepping.placesTitle')}
                 </button>
@@ -271,7 +360,7 @@ export function PreppingModule({ onSettings }: { onSettings: () => void }) {
               <button type="button" className="btn" onClick={() => setPanel({ kind: 'drill' })}>
                 {t('prepping.drill.title')}
               </button>
-              {tab === 'stock' && hasShopping && gaps.length > 0 && (
+              {tab !== 'emergency' && hasShopping && gaps.length > 0 && (
                 <button type="button" className="btn" onClick={() => setPanel({ kind: 'restock' })}>
                   {t('prepping.shopGapsBtn')} ({gaps.length})
                 </button>
@@ -279,11 +368,14 @@ export function PreppingModule({ onSettings }: { onSettings: () => void }) {
             </>
           }
           primary={
-            tab === 'stock'
+            tab !== 'emergency'
               ? {
                   label: t('prepping.addStock'),
                   icon: 'wappPlus',
-                  onClick: () => add({ id: defaultSlotIdForCategory('food'), category: 'food' }),
+                  onClick: () => {
+                    haptic('tap');
+                    setEditing({ item: draftFor({ id: defaultSlotIdForCategory('food'), category: 'food' }), isNew: true, guess: true });
+                  },
                 }
               : null
           }
@@ -338,7 +430,7 @@ export function PreppingModule({ onSettings }: { onSettings: () => void }) {
             </section>
           )}
 
-          {tab === 'stock' && bought.length > 0 && (
+          {tab !== 'emergency' && bought.length > 0 && (
             <section className="prep-bought-banner" aria-label={t('prepping.boughtBannerTitle')}>
               <div className="prep-bought-head">
                 <strong>{t('prepping.boughtBannerTitle')}</strong>
@@ -377,7 +469,9 @@ export function PreppingModule({ onSettings }: { onSettings: () => void }) {
             </section>
           )}
 
-          {tab === 'stock' ? (
+          {tab === 'list' ? (
+            <ChecklistView outlook={outlook} actions={actions} />
+          ) : tab === 'stock' ? (
             <StockView
               outlook={outlook}
               expiring={expiring}
@@ -390,6 +484,7 @@ export function PreppingModule({ onSettings }: { onSettings: () => void }) {
               onStep={takeStep}
               onItem={(item) => setEditing({ item, isNew: false })}
               onAllExpiring={() => setPanel({ kind: 'places' })}
+              onList={features.includes('list') ? () => setTab('list') : undefined}
             />
           ) : (
             <EmergencyView
@@ -400,6 +495,7 @@ export function PreppingModule({ onSettings }: { onSettings: () => void }) {
               onSelect={(id) => {
                 haptic('tap');
                 setEvent(id);
+                scrollRef.current?.scrollTo({ top: 0 });
               }}
               onStep={(key) => {
                 playSound(toggleScenario(key) ? 'todoDone' : 'shopPop');
@@ -411,39 +507,13 @@ export function PreppingModule({ onSettings }: { onSettings: () => void }) {
           )}
         </div>
 
-        {free && openArea && (
-          <AreaDialog
-            sheetRef={setSheet}
-            area={openArea}
-            outlook={outlook}
-            titles={titles}
-            notes={state.slotNotes ?? {}}
-            actions={actions}
-            onTick={(slot) => {
-              const done = slot.custom ? toggleCustom(slot.id) : toggleCheck(slot.id);
-              playSound(done ? 'todoDone' : 'shopPop');
-              haptic(done ? 'match' : 'tap');
-            }}
-            onAdd={add}
-            onScan={(slot) => setScan({ slot })}
-            onNote={setSlotNote}
-            onAddCustom={(title) => {
-              addCustom(title, PREP_AREA_CATEGORIES[openArea.id][0]);
-              haptic('tap');
-            }}
-            onRemoveCustom={(id) => {
-              removeCustom(id);
-              playSound('shopPop');
-            }}
-            onClose={close}
-          />
-        )}
+        {free && openArea && <AreaDialog sheetRef={setSheet} area={openArea} outlook={outlook} actions={actions} onClose={close} />}
         {free && panel?.kind === 'places' && (
           <PlacesDialog
             sheetRef={setSheet}
             state={state}
             outlook={outlook}
-            titles={titles}
+            guide={guide}
             expiring={expiring}
             actions={actions}
             onClose={close}
@@ -499,6 +569,7 @@ export function PreppingModule({ onSettings }: { onSettings: () => void }) {
         {editing && (
           <PrepItemEditor
             initial={editing.item}
+            guessSlot={editing.guess ? guessFoodSlot : undefined}
             isNew={editing.isNew}
             slotOptions={slotOptions}
             onSave={(item) => {

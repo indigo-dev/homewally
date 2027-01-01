@@ -1,7 +1,9 @@
-import { t } from '../i18n';
+import { locale, t } from '../i18n';
 import { fmt } from '../lib/dates';
 import { nextPrepStep, prepAfter, type PrepArea, type PrepOutlook } from '../lib/prepAreas';
 import { daysUntilExpiry, parseYmd, type PrepItem, type PrepLocation } from '../lib/prepping';
+
+export const number = (n: number) => n.toLocaleString(locale(), { maximumFractionDigits: 1 });
 
 const list = (parts: (string | false)[]) => parts.filter(Boolean).join(', ');
 

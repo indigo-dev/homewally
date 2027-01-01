@@ -1,5 +1,5 @@
-/** `days` = how long it lasts, `places` = everything with its place, `drill` = practice run. */
-export type PrepTarget = 'days' | 'emergency' | 'blackout' | 'places' | 'water' | 'drill';
+/** `days` = how long it lasts, `checklist` = official recommendations, `places` = everything with its place, `drill` = practice run. */
+export type PrepTarget = 'days' | 'checklist' | 'emergency' | 'blackout' | 'places' | 'water' | 'drill';
 
 let target: PrepTarget | undefined;
 let show: ((target: PrepTarget) => void) | undefined;

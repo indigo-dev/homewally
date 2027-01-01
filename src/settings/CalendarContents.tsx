@@ -12,7 +12,7 @@ import { useMeds } from '../lib/meds';
 import { useMyDaySettings } from '../lib/myday';
 import { usePets } from '../lib/pets';
 import { usePinboardSettings } from '../lib/pinboard';
-import { isPreppingFeatureEnabled, usePrepping } from '../lib/prepping';
+import { keepsPrepSupplies, usePrepping } from '../lib/prepping';
 import { useReminders } from '../lib/reminders';
 import { useSchoolSettings } from '../lib/schoolExtras';
 import { isStudyFeatureEnabled, useStudy } from '../lib/study';
@@ -130,7 +130,7 @@ export function CalendarContents() {
       label: 'settings.calendarContents.prepping',
       on: prepping.settings.showInCalendar,
       set: patch(prepping.updateSettings),
-      available: isPreppingFeatureEnabled(prepping.settings, 'stock'),
+      available: keepsPrepSupplies(prepping.settings),
     },
     {
       wapp: 'cycle',

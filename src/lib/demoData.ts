@@ -1027,7 +1027,7 @@ export function loadDemo(today = new Date()): { members: Member[]; photos: Promi
         },
         {
           id: demoId(),
-          slotId: 'chk-food-cold',
+          slotId: 'chk-food-milk',
           name: isDe ? 'H-Milch & Haferdrink' : 'UHT milk & oat drink',
           category: 'food',
           quantity: 6,
@@ -1039,15 +1039,42 @@ export function loadDemo(today = new Date()): { members: Member[]; photos: Promi
         },
         {
           id: demoId(),
-          slotId: 'chk-food-staples',
-          name: isDe ? 'Konserven (Eintöpfe, Bohnen, Gemüse)' : 'Canned meals, beans & veggies',
+          slotId: 'chk-food-veg',
+          name: isDe ? 'Bohnen, Erbsen und Mais' : 'Beans, peas and sweetcorn',
           category: 'food',
-          quantity: 14,
-          target: 16,
+          quantity: 28,
+          target: 32,
           unit: isDe ? 'Dosen' : 'cans',
+          packGrams: 400,
           location: 'pantry',
           expiresAt: dayKey(addDays(todayStart, 420)),
           createdAt: Date.now() + 2,
+        },
+        {
+          id: demoId(),
+          slotId: 'chk-food-grain',
+          name: isDe ? 'Nudeln und Reis' : 'Pasta and rice',
+          category: 'food',
+          quantity: 20,
+          target: 20,
+          unit: isDe ? 'Pack' : 'packs',
+          packGrams: 500,
+          location: 'pantry',
+          expiresAt: dayKey(addDays(todayStart, 500)),
+          createdAt: Date.now() + 6,
+        },
+        {
+          id: demoId(),
+          slotId: 'chk-food-meals',
+          name: isDe ? 'Linseneintopf' : 'Lentil stew',
+          category: 'food',
+          quantity: 10,
+          target: 10,
+          unit: isDe ? 'Dosen' : 'cans',
+          packGrams: 800,
+          location: 'pantry',
+          expiresAt: dayKey(addDays(todayStart, 620)),
+          createdAt: Date.now() + 7,
         },
         {
           id: demoId(),
@@ -1075,7 +1102,7 @@ export function loadDemo(today = new Date()): { members: Member[]; photos: Promi
         {
           id: demoId(),
           slotId: 'chk-firstaid-kit',
-          name: isDe ? 'Erste-Hilfe-Set & Hausapotheke' : 'First-aid kit & essential meds',
+          name: isDe ? 'Erste-Hilfe-Set' : 'First-aid kit',
           category: 'firstAid',
           quantity: 1,
           target: 1,
@@ -1085,7 +1112,17 @@ export function loadDemo(today = new Date()): { members: Member[]; photos: Promi
           createdAt: Date.now() + 5,
         },
       ],
-      checkedIds: cur.checkedIds.length > 0 ? cur.checkedIds : ['chk-radio-apps', 'chk-docs-folder'],
+      checkedIds:
+        cur.checkedIds.length > 0
+          ? cur.checkedIds
+          : [
+              'chk-radio-apps',
+              'chk-docs-folder',
+              'chk-food-fat',
+              'chk-fire-safety:smoke',
+              ...['pain', 'fever', 'thermometer', 'wound', 'plaster', 'tweezers', 'scissors'].map((id) => `chk-firstaid-kit:${id}`),
+              ...['teeth', 'soap', 'bags', 'paper', 'towels'].map((id) => `chk-hygiene-kit:${id}`),
+            ],
       customChecklist: [
         ...cur.customChecklist,
         {

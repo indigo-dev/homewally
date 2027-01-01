@@ -178,7 +178,7 @@ export interface TimetableQuestion {
   members: string[];
 }
 
-const PREP_VIEWS = ['days', 'places', 'blackout', 'drill'] as const;
+const PREP_VIEWS = ['days', 'checklist', 'places', 'blackout', 'drill'] as const;
 
 export interface ShowRequest {
   module: ModuleId;
@@ -478,7 +478,7 @@ export const ACTION_ARGUMENTS = {
       prepView: {
         type: 'string',
         enum: [...PREP_VIEWS],
-        description: 'Emergency prep only: days it lasts, supplies by place, guide or practice run',
+        description: 'Emergency prep only: days it lasts, official checklist, supplies by place, guide or practice run',
       },
       petView: { type: 'string', enum: ['care', 'profiles'], description: 'Pets only. Open today’s care or pet records.' },
       studyView: {
@@ -635,7 +635,7 @@ function germanPrompt(ctx: VoiceContext): string {
     '- openMiniApp: Name einer installierten HomeWally Wally App (Wapp) aus der Liste oben, wenn sie geöffnet werden soll (sonst leer).',
     '- openWappStore: true bei „Öffne den HomeWally Store“ oder „Öffne den Wapps Store“.',
     '  „Zeig das Taschengeld“, „Zeig die Hausarbeiten“ oder „Öffne die Ausgaben“ → show.module "finance", financeTab "allowance", "chores" bzw. "expenses".',
-    '  „Öffne die Notfallvorsorge“ → show.module "prepping". „Wie lange reichen unsere Vorräte?“ → zusätzlich prepView "days", „Was liegt wo?“, „Zeig unsere Vorräte“ → prepView "places", „Starte einen Probealarm“ → prepView "drill", „Was tun bei Stromausfall?“ → prepView "blackout". Nur öffnen.',
+    '  „Öffne die Notfallvorsorge“ → show.module "prepping". „Wie lange reichen unsere Vorräte?“ → zusätzlich prepView "days", „Zeig die Vorsorge-Checkliste“, „Was empfiehlt der Bund?“ → prepView "checklist", „Was liegt wo?“, „Zeig unsere Vorräte“ → prepView "places", „Starte einen Probealarm“ → prepView "drill", „Was tun bei Stromausfall?“ → prepView "blackout". Nur öffnen.',
     '  „Öffne Mein Tag“, „Zeig meinen Tag“, „Zeig Mias Tag“ → show.module "myday" (mit members falls eine Person genannt wird).',
     '  „Zeig den Putzplan“, „Öffne den Putzplan“ → show.module "cleaning", cleaningView "todo". „Zeig, was wir geschafft haben“, „Zeig unsere Putzrekorde“ → cleaningView "work", mit members, wenn eine Person genannt wird.',
     '  „Zeig meine Reminder“, „Öffne die Reminder“, „Zeig Verträge & Fristen“ → show.module "reminders".',
@@ -751,7 +751,7 @@ function englishPrompt(ctx: VoiceContext): string {
     '- openMiniApp: name of an installed HomeWally Wally App (Wapp) from the list above to open (empty otherwise).',
     '- openWappStore: true for “Open the HomeWally Store” or “Open the Wapps Store”.',
     '  “Show allowance”, “Show chores” or “Open expenses” → show.module "finance", financeTab "allowance", "chores" or "expenses", respectively.',
-    '  “Open emergency prep” → show.module "prepping". “How long do our supplies last?” → also prepView "days", “Show emergency supplies”, “What is where?” → prepView "places", “Start a practice run” → prepView "drill", “What to do in a power outage?” → prepView "blackout". Navigation only.',
+    '  “Open emergency prep” → show.module "prepping". “How long do our supplies last?” → also prepView "days", “Show the preparedness checklist” → prepView "checklist", “Show emergency supplies”, “What is where?” → prepView "places", “Start a practice run” → prepView "drill", “What to do in a power outage?” → prepView "blackout". Navigation only.',
     '  “Open My Day”, “Show my day”, “Show Mia’s day” → show.module "myday" (with members if a person is named).',
     '  “Show the cleaning schedule”, “Open cleaning” → show.module "cleaning", cleaningView "todo". “Show what we have got done”, “Show our cleaning records” → cleaningView "work", with members if a person is named.',
     '  “Show my reminders”, “Open reminders” → show.module "reminders".',

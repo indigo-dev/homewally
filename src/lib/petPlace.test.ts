@@ -1,7 +1,7 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { fakeStorage } from '../test/fakeStorage';
 import { createDomainStoreAdapters } from './familyDomainBridge';
-import { petBowl, petDirt, petFoodDays, petHeads, petSupplyLow } from './petPlace';
+import { petBowl, petDirt, petFoodDays, petSupplyLow } from './petPlace';
 import {
   changePetSupply,
   completePetCareTask,
@@ -150,8 +150,5 @@ describe('the cage', () => {
     const kept = trimPetLogs(logs);
     expect(kept).toHaveLength(300);
     expect(kept.some((l) => l.taskId === 'cage')).toBe(true);
-  });
-  it('draws a pair for a shared profile', () => {
-    expect([petHeads('Balu'), petHeads('Kiwi & Koko'), petHeads('Tim und Struppi')]).toEqual([1, 2, 2]);
   });
 });

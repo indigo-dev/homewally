@@ -24,10 +24,16 @@ import {
   type PetLivingMode,
   type PetProfile,
   type PetSpecies,
+  firstMateId,
+  joinPetNames,
+  petMates,
+  PET_TOGETHER,
+  type PetMate,
 } from '../lib/pets';
+import { uid } from '../lib/id';
 import { playSound } from '../lib/sounds';
 import type { Member } from '../types';
-import { COATS, coatOf, PetFace } from './PetArt';
+import { COATS, coatOf, mateCoat, PetFace } from './PetArt';
 import { PetIcon } from './PetIcon';
 
 interface PresetRow {
@@ -95,6 +101,95 @@ function CoatPicker({ species, value, onChange }: { species: PetSpecies; value?:
     </div>
   );
 }
+/** Everyone in the same cage, tank or hutch: what belongs to one animal stays with it. */
+function MatesFields({
+  species,
+  value,
+  onChange,
+}: {
+  species: PetSpecies;
+  value: readonly PetMate[];
+  onChange: (mates: readonly PetMate[]) => void;
+}) {
+  const fields = speciesFields(species);
+  const patch = (id: string, change: Partial<PetMate>) => onChange(value.map((m) => (m.id === id ? { ...m, ...change } : m)));
+  const coats = value.map((m) => m.coat);
+  return (
+    <section className="pet-mates-edit" aria-label={t('pets.mates.title')}>
+      <h3>{t('pets.mates.title')}</h3>
+      <p className="muted small">{t('pets.mates.shared')}</p>
+      {value.map((m, i) => (
+        <fieldset key={m.id} className="pet-mate">
+          <legend className="visually-hidden">{m.name || t('pets.mates.nth', { n: i + 1 })}</legend>
+          <div className="pet-mate-head">
+            <label className="event-field">
+              <span>{t('pets.mates.name')}</span>
+              <input
+                type="text"
+                required
+                maxLength={40}
+                autoFocus={i > 0 && !m.name}
+                value={m.name}
+                onChange={(e) => patch(m.id, { name: e.target.value })}
+              />
+            </label>
+            {value.length > 1 && (
+              <button
+                type="button"
+                className="icon-btn"
+                aria-label={t('pets.mates.remove', { name: m.name || t('pets.mates.nth', { n: i + 1 }) })}
+                onClick={() => onChange(value.filter((x) => x.id !== m.id))}
+              >
+                ✕
+              </button>
+            )}
+          </div>
+          <CoatPicker species={species} value={m.coat ?? mateCoat(species, coats, i)} onChange={(coat) => patch(m.id, { coat })} />
+          <div className="field-row">
+            <label className="event-field">
+              <span>{t('pets.birthDateLabel')}</span>
+              <input type="date" value={m.birthDate ?? ''} onChange={(e) => patch(m.id, { birthDate: e.target.value || undefined })} />
+            </label>
+            {fields.ring && (
+              <label className="event-field">
+                <span>{t('pets.ringLabel')}</span>
+                <input type="text" value={m.ringNumber ?? ''} onChange={(e) => patch(m.id, { ringNumber: e.target.value || undefined })} />
+              </label>
+            )}
+            {species !== 'fish' && (
+              <label className="event-field">
+                <span>{t('pets.weightLabel')}</span>
+                <input type="text" value={m.weight ?? ''} onChange={(e) => patch(m.id, { weight: e.target.value || undefined })} />
+              </label>
+            )}
+          </div>
+        </fieldset>
+      ))}
+      {value.length < 12 && (
+        <button type="button" className="btn" onClick={() => onChange([...value, { id: uid(), name: '' }])}>
+          {t('pets.mates.more')}
+        </button>
+      )}
+    </section>
+  );
+}
+const namedMates = (species: PetSpecies, mates: readonly PetMate[]): PetMate[] =>
+  mates.map((m, i) => ({
+    ...m,
+    name: m.name.trim(),
+    coat: mateCoat(
+      species,
+      mates.map((x) => x.coat),
+      i,
+    ),
+    ringNumber: m.ringNumber?.trim() || undefined,
+    weight: m.weight?.trim() || undefined,
+  }));
+const MoveIn = ({ onClick }: { onClick: () => void }) => (
+  <button type="button" className="btn pet-move-in" onClick={onClick}>
+    {t('pets.mates.start')}
+  </button>
+);
 const WalksSwitch = ({ value, onChange }: { value: boolean; onChange: (on: boolean) => void }) => (
   <div className="pet-switch-row">
     <span>
@@ -140,6 +235,25 @@ export function PetWizard({
   const [health, setHealth] = useState<HealthFields>({});
   const [coat, setCoat] = useState<PetCoat>();
   const [walks, setWalks] = useState(false);
+  const [mates, setMates] = useState<readonly PetMate[]>([]);
+  const group = mates.length > 0;
+  const moveIn = () => {
+    setMates([
+      {
+        id: uid(),
+        name,
+        ...(coat ? { coat } : {}),
+        ...(birthDate ? { birthDate } : {}),
+        ...(ringNumber ? { ringNumber } : {}),
+        ...(weight ? { weight } : {}),
+      },
+      { id: uid(), name: '' },
+    ]);
+    setName('');
+    setBirthDate('');
+    setRingNumber('');
+    setWeight('');
+  };
   const [showMore, setShowMore] = useState(false);
   const [presets, setPresets] = useState<PresetRow[]>(() => defaultPresetsFor('dog', lang, today));
 
@@ -152,6 +266,7 @@ export function PetWizard({
       return;
     }
     setSpecies(next);
+    setMates([]);
     setPresets(defaultPresetsFor(next, lang, today));
     setStep(2);
   };
@@ -163,7 +278,7 @@ export function PetWizard({
   const validPreset = (row: PresetRow) => !!row.title.trim() && validPetDate(row.dueDate);
   const canSave =
     step === 2 &&
-    !!name.trim() &&
+    (group ? mates.every((m) => m.name.trim()) : !!name.trim()) &&
     presets.every((row) => !row.selected || validPreset(row)) &&
     (!memberId || members.some((m) => m.id === memberId));
   const submit = (e: React.FormEvent) => {
@@ -191,6 +306,7 @@ export function PetWizard({
       ...(coat ? { coat: coatOf(species, coat) } : {}),
       ...(species === 'dog' && walks ? { walks } : {}),
       ...(memberId ? { memberId } : {}),
+      ...(group ? { mates: namedMates(species, mates) } : {}),
     };
     const taskDrafts = presets
       .filter((r) => r.selected)
@@ -249,13 +365,13 @@ export function PetWizard({
 
               <div className="field-row">
                 <label className="event-field">
-                  <span>{t('pets.nameLabel')}</span>
+                  <span>{t(group ? 'pets.mates.home' : 'pets.nameLabel')}</span>
                   <input
                     type="text"
                     value={name}
                     onChange={(e) => setName(e.target.value)}
-                    placeholder={t(`pets.namePlaceholders.${species}`)}
-                    required
+                    placeholder={group ? joinPetNames(mates.map((m) => m.name).filter(Boolean)) : t(`pets.namePlaceholders.${species}`)}
+                    required={!group}
                     autoFocus
                   />
                 </label>
@@ -270,11 +386,18 @@ export function PetWizard({
                 </label>
               </div>
 
-              <CoatPicker species={species} value={coat} onChange={setCoat} />
+              {group ? (
+                <MatesFields species={species} value={mates} onChange={setMates} />
+              ) : (
+                <>
+                  <CoatPicker species={species} value={coat} onChange={setCoat} />
+                  {PET_TOGETHER.includes(species) && <MoveIn onClick={moveIn} />}
+                </>
+              )}
               {species === 'dog' && <WalksSwitch value={walks} onChange={setWalks} />}
 
               {/* Primary species-specific highlights directly visible */}
-              {(fields.chip || fields.ring || fields.tank || fields.uvLamp) && (
+              {(fields.chip || (fields.ring && !group) || fields.tank || fields.uvLamp) && (
                 <div className="field-row">
                   {fields.chip && (
                     <label className="event-field">
@@ -282,7 +405,7 @@ export function PetWizard({
                       <input type="text" value={chipNumber} onChange={(e) => setChipNumber(e.target.value)} placeholder="27609810…" />
                     </label>
                   )}
-                  {fields.ring && (
+                  {fields.ring && (!group || ringNumber) && (
                     <label className="event-field">
                       <span>{species === 'horse' ? t('pets.equineIdLabel') : t('pets.ringLabel')}</span>
                       <input
@@ -367,11 +490,13 @@ export function PetWizard({
               {showMore && (
                 <div className="pet-details-box">
                   <div className="field-row">
-                    <label className="event-field">
-                      <span>{t('pets.birthDateLabel')}</span>
-                      <input type="date" value={birthDate} onChange={(e) => setBirthDate(e.target.value)} />
-                    </label>
-                    {fields.weight && (
+                    {!group && (
+                      <label className="event-field">
+                        <span>{t('pets.birthDateLabel')}</span>
+                        <input type="date" value={birthDate} onChange={(e) => setBirthDate(e.target.value)} />
+                      </label>
+                    )}
+                    {fields.weight && (!group || weight) && (
                       <label className="event-field">
                         <span>{t('pets.weightLabel')}</span>
                         <input type="text" value={weight} onChange={(e) => setWeight(e.target.value)} placeholder="4,5 kg" />
@@ -497,7 +622,10 @@ export function PetProfileEditor({
   onDelete: (id: string) => void;
   onClose: () => void;
 }) {
-  const [name, setName] = useState(pet.name);
+  // the names of everyone together are only the name of the home as long as it has none of its own
+  const [name, setName] = useState(() =>
+    petMates(pet).length && (!pet.mates || joinPetNames(pet.mates.map((m) => m.name)) === pet.name) ? '' : pet.name,
+  );
   const [species, setSpecies] = useState<PetSpecies>(pet.species);
   const [breed, setBreed] = useState(pet.breed ?? '');
   const [birthDate, setBirthDate] = useState(pet.birthDate ?? '');
@@ -523,13 +651,33 @@ export function PetProfileEditor({
   const [memberId, setMemberId] = useState(pet.memberId ?? '');
   const [coat, setCoat] = useState(pet.coat);
   const [walks, setWalks] = useState(pet.walks ?? false);
+  const [mates, setMates] = useState<readonly PetMate[]>(() => petMates(pet));
+  const group = mates.length > 0;
+  const moveIn = () => {
+    setMates([
+      {
+        id: firstMateId(pet.id),
+        name,
+        ...(coat ? { coat } : {}),
+        ...(birthDate ? { birthDate } : {}),
+        ...(ringNumber ? { ringNumber } : {}),
+        ...(weight ? { weight } : {}),
+      },
+      { id: uid(), name: '' },
+    ]);
+    setName('');
+    setBirthDate('');
+    setRingNumber('');
+    setWeight('');
+  };
   const [confirmDelete, setConfirmDelete] = useState(false);
 
   const fields = speciesFields(species);
 
+  const ready = group ? mates.every((m) => m.name.trim()) : !!name.trim();
   const submit = (e: React.FormEvent) => {
     e.preventDefault();
-    if (!name.trim()) return;
+    if (!ready) return;
     onSave({
       ...health,
       id: pet.id,
@@ -555,6 +703,7 @@ export function PetProfileEditor({
       ...(coat ? { coat: coatOf(species, coat) } : {}),
       ...(walks ? { walks } : {}),
       ...(memberId ? { memberId } : {}),
+      ...(group ? { mates: namedMates(species, mates) } : {}),
     });
     playSound('eventSaved');
     haptic('tap');
@@ -587,8 +736,14 @@ export function PetProfileEditor({
             <div className="event-editor-body">
               <div className="field-row">
                 <label className="event-field">
-                  <span>{t('pets.nameLabel')}</span>
-                  <input type="text" value={name} onChange={(e) => setName(e.target.value)} required />
+                  <span>{t(group ? 'pets.mates.home' : 'pets.nameLabel')}</span>
+                  <input
+                    type="text"
+                    value={name}
+                    onChange={(e) => setName(e.target.value)}
+                    placeholder={group ? joinPetNames(mates.map((m) => m.name).filter(Boolean)) : undefined}
+                    required={!group}
+                  />
                 </label>
                 <label className="event-field">
                   <span>{t('pets.breedLabel')}</span>
@@ -613,15 +768,24 @@ export function PetProfileEditor({
                 </div>
               </div>
 
-              <CoatPicker species={species} value={coat} onChange={setCoat} />
+              {group ? (
+                <MatesFields species={species} value={mates} onChange={setMates} />
+              ) : (
+                <>
+                  <CoatPicker species={species} value={coat} onChange={setCoat} />
+                  {PET_TOGETHER.includes(species) && <MoveIn onClick={moveIn} />}
+                </>
+              )}
               {(species === 'dog' || walks) && <WalksSwitch value={walks} onChange={setWalks} />}
 
               <div className="field-row">
-                <label className="event-field">
-                  <span>{t('pets.birthDateLabel')}</span>
-                  <input type="date" value={birthDate} onChange={(e) => setBirthDate(e.target.value)} />
-                </label>
-                {fields.weight && (
+                {(!group || birthDate) && (
+                  <label className="event-field">
+                    <span>{t('pets.birthDateLabel')}</span>
+                    <input type="date" value={birthDate} onChange={(e) => setBirthDate(e.target.value)} />
+                  </label>
+                )}
+                {fields.weight && (!group || weight) && (
                   <label className="event-field">
                     <span>{t('pets.weightLabel')}</span>
                     <input type="text" value={weight} onChange={(e) => setWeight(e.target.value)} />
@@ -633,7 +797,7 @@ export function PetProfileEditor({
                     <input type="text" value={chipNumber} onChange={(e) => setChipNumber(e.target.value)} />
                   </label>
                 )}
-                {fields.ring && (
+                {fields.ring && (!group || ringNumber) && (
                   <label className="event-field">
                     <span>{species === 'horse' ? t('pets.equineIdLabel') : t('pets.ringLabel')}</span>
                     <input type="text" value={ringNumber} onChange={(e) => setRingNumber(e.target.value)} />
@@ -735,7 +899,7 @@ export function PetProfileEditor({
               <button type="button" className="btn" onClick={onClose}>
                 {t('common.cancel')}
               </button>
-              <button type="submit" className="btn primary" disabled={!name.trim()}>
+              <button type="submit" className="btn primary" disabled={!ready}>
                 {t('common.save')}
               </button>
             </div>

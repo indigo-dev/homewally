@@ -6,7 +6,7 @@ import { useMeals } from '../../lib/meals';
 import { NINA_REGION_PRESETS, normalizeNinaArs } from '../../lib/nina';
 import { petOrder, usePets } from '../../lib/pets';
 import { usePinboardSettings } from '../../lib/pinboard';
-import { isPreppingFeatureEnabled, usePrepping, type PreppingFeatureId } from '../../lib/prepping';
+import { isPreppingFeatureEnabled, keepsPrepSupplies, usePrepping, type PreppingFeatureId } from '../../lib/prepping';
 import { useReminders } from '../../lib/reminders';
 import { CATEGORIES } from '../../lib/shopping';
 import { useWasteSettings } from '../../lib/waste';
@@ -175,12 +175,11 @@ export function PreppingSettingsPlugin() {
     id,
     label: t(`prepping.features.${id}.title`),
     hint: t(`prepping.features.${id}.hint`),
-    icon: id === 'emergency' ? '🛡️' : '🏠',
+    icon: { emergency: '🛡️', list: '✅', stock: '🏠' }[id],
     basic: id === 'emergency',
     enabled: isPreppingFeatureEnabled(settings, id),
   }));
   const household = Math.max(1, members.length);
-  const stockEnabled = isPreppingFeatureEnabled(settings, 'stock');
 
   return (
     <div className="form">
@@ -197,8 +196,8 @@ export function PreppingSettingsPlugin() {
         />
       </Group>
 
-      {stockEnabled && (
-        <Group title={t('prepping.features.stock.title')}>
+      {keepsPrepSupplies(settings) && (
+        <Group title={t('prepping.settingsSupplies')}>
           <div className="set-card">
             <Row label={t('prepping.settingsTargetDays')} hint={t('prepping.settingsTargetDaysHint')}>
               <OptionGroup
