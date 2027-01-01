@@ -97,7 +97,7 @@ function RemindersView({ size, state, members, today }: WidgetProps & { state: R
               >
                 <span className="w-rm-pit" aria-hidden>
                   <span>
-                    <ReminderIcon kind={entity.kind} size={22} />
+                    <ReminderIcon kind={entity.kind} title={item.title} symbol={item.symbol} size={22} />
                   </span>
                 </span>
                 <span className="w-rm-when" aria-hidden>

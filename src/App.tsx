@@ -1,3 +1,4 @@
+import { setSymbolChoice } from './lib/symbolChoice';
 import { demoEmbed, demoWapp, publicDemo } from './lib/publicDemo';
 import { getTryLook, setTryLook, useTryLook } from './lib/tryLook';
 import { activateDesign } from './wapps/designs';
@@ -554,6 +555,7 @@ export function App() {
   // style + resolved light/dark (the styles only need one dark selector: [data-mode='dark'])
   useEffect(() => {
     const root = document.documentElement;
+    setSymbolChoice(settings.symbols);
     root.setAttribute('data-style', settings.style);
     const mq = window.matchMedia('(prefers-color-scheme: dark)');
     let raf = 0;
@@ -595,7 +597,7 @@ export function App() {
       cancelAnimationFrame(raf);
       mq.removeEventListener('change', apply);
     };
-  }, [settings.style, settings.theme, settings.hideStatusBar, bootActive, frame]);
+  }, [settings.style, settings.theme, settings.hideStatusBar, bootActive, frame, settings.symbols]);
 
   // after inactivity go back to the dashboard (wall display mode)
   useEffect(() => {

@@ -182,9 +182,9 @@ The [HomeWally design guidelines](DESIGN_SYSTEM.md) govern new and revised scree
   indigo or daylight, crisp cards, unified style accent and Plus Jakarta Sans. Seven additional designs (**Simple**, **Frosty**, **Concept**, **Aurora**,
   **Retro**, **Robot**, **Digital** — with configurable accent colour for **Concept**, **Robot** & **Digital**) can be previewed and installed directly from **HomeWally Store → Designs**. Light/dark follows the device or is set by hand.
 - **Colours follow the style:** a single style accent drives navigation, headers, widgets and primary actions; people, subjects and shopping departments keep the colour they were given, harmonized into each style's palette.
-- **Local Wapp settings & symbols:** shopping symbols (OpenMoji by default, other colour and one-colour sets) and
-  weather icons (Meteocons, Material, Fluent) are bundled with the app and configured directly inside **Shopping** and
-  **Weather**; timetable bell times/subjects live in **Timetable**, and game limits live in **Games**.
+- **One symbol set for everything:** things look the same in every Wapp and on every device. Choose between OpenMoji
+  (default), Noto, Fluent and Twemoji under **Settings → Design**; all sets are bundled with the app.
+- **Local Wapp settings:** weather icons (Meteocons, Material, Fluent) are configured inside **Weather**; timetable bell times/subjects live in **Timetable**, and game limits live in **Games**.
 - All fonts are bundled locally (no Google Fonts).
 
 ## Try it & start over

@@ -323,9 +323,8 @@
     flex: none;
     display: grid;
     place-items: center;
-    background: var(--tile-mono-bg);
-    border: 1px solid var(--tile-mono-border);
-    color: var(--accent-ink, var(--accent));
+    background: var(--tile-obj-bg);
+    border: 1px solid var(--tile-obj-border);
   }
   .pet-dossier-title {
     flex: 1;
@@ -465,9 +464,8 @@
     flex: none;
     display: grid;
     place-items: center;
-    background: var(--tile-mono-bg);
-    border: 1px solid var(--tile-mono-border);
-    color: var(--accent-ink, var(--accent));
+    background: var(--tile-obj-bg);
+    border: 1px solid var(--tile-obj-border);
   }
   .pet-species-tile strong {
     font-size: 0.88rem;
@@ -568,9 +566,8 @@
     border-radius: 12px;
     display: grid;
     place-items: center;
-    background: var(--tile-mono-bg);
-    border: 1px solid var(--tile-mono-border);
-    color: var(--accent-ink, var(--accent));
+    background: var(--tile-obj-bg);
+    border: 1px solid var(--tile-obj-border);
   }
 
   .pet-pupil {

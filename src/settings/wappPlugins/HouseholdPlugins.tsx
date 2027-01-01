@@ -12,9 +12,8 @@ import { useReminders } from '../../lib/reminders';
 import { CATEGORIES } from '../../lib/shopping';
 import { useWasteSettings } from '../../lib/waste';
 import { useShoppingCategoryExtras } from '../../modules/shoppingProviders';
-import { SymbolPicker } from '../../shopping/SymbolPicker';
 import { useStore } from '../../store';
-import { CalendarGroup, Fold, Group, OptionGroup, Row, Stepper, Switch } from '../controls';
+import { CalendarGroup, Group, OptionGroup, Row, Stepper, Switch } from '../controls';
 import { FeatureOrderList, type FeatureOrderItem } from '../FeatureOrderList';
 import { MiniAppMembersPicker, useReminderHint } from './shared';
 
@@ -75,9 +74,6 @@ export function ShoppingSettingsPlugin() {
           </button>
         )}
       </Group>
-      <Fold title={t('settings.design.shoppingTitle')}>
-        <SymbolPicker value={settings.symbols} onChange={(symbols) => updateSettings({ symbols })} />
-      </Fold>
     </div>
   );
 }

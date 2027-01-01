@@ -133,10 +133,7 @@ export function CleaningTaskEditor({
         <form className="modal event-editor cl-editor" onSubmit={submit}>
           <div className="event-editor-head">
             <h2 className="cl-editor-title">
-              <span
-                className="cl-editor-ico"
-                style={{ background: 'color-mix(in srgb, var(--accent) 14%, var(--surface-2))', color: 'var(--accent-ink, var(--accent))' }}
-              >
+              <span className="cl-editor-ico" style={{ background: 'var(--tile-obj-bg)' }}>
                 <CleaningIcon icon={icon} size={22} />
               </span>
               {isNew ? t('cleaning.newTaskTitle') : t('cleaning.editTaskTitle')}

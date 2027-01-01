@@ -90,6 +90,7 @@ export const SETTINGS_INDEX: readonly SettingEntry[] = [
     ['settings.design.lightDark'],
     ['settings.design.style'],
     ['settings.design.accent', undefined, { under: 'settings.design.style' }],
+    ['settings.design.symbols', 'settings.design.symbolsNote'],
     ['settings.device.surprises', 'settings.device.surprisesHint'],
   ]),
   ...page('sounds', [
@@ -149,7 +150,7 @@ export const SETTINGS_INDEX: readonly SettingEntry[] = [
     ['pinboard.settingsRemindMorning', 'pinboard.settingsRemindMorningHint'],
     ['pinboard.settingsRemindTime', undefined, { under: 'pinboard.settingsRemindMorning' }],
   ]),
-  ...page('miniapp:shopping', [['shopping.pantryOrder', 'shopping.pantryOrderNote'], ['settings.design.shoppingTitle']]),
+  ...page('miniapp:shopping', [['shopping.pantryOrder', 'shopping.pantryOrderNote']]),
   ...page('miniapp:birthdays', [
     ['birthdays.viewYear', 'birthdays.featureHints.year'],
     ['birthdays.settingsShowInCalendar', 'birthdays.settingsShowInCalendarHint'],

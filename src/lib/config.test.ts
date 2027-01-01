@@ -68,11 +68,11 @@ describe('parseConfig', () => {
     expect(order(['drinks', 3, 'drinks', 'ext:school'])).toEqual(['drinks', 'ext:school']);
   });
 
-  it('migrates legacy phosphor-duotone symbol set to phosphor', () => {
+  it('keeps a colour symbol set and replaces the former one-colour sets', () => {
     const sym = (s: string) => parseConfig({ ...base, settings: { symbols: s } }).settings.symbols;
-    expect(sym('phosphor')).toBe('phosphor');
-    expect(sym('phosphor-duotone')).toBe('phosphor');
-    expect(sym('unknown-set')).toBe(DEFAULT_SETTINGS.symbols);
+    expect(sym('fluent-3d')).toBe('fluent-3d');
+    for (const old of ['phosphor', 'phosphor-duotone', 'tabler', 'lucide', 'openmoji-line', 'fluent-mono', 'unknown-set'])
+      expect(sym(old)).toBe('openmoji');
   });
 
   it('has the school area on unless it was switched off', () => {

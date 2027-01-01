@@ -4,6 +4,8 @@ import { describe, expect, it } from 'vitest';
 import { ALL_SYNC_DOMAINS, EXCLUDED_DOMAINS, EXTENDED_DOMAINS } from '../backends/firebase/domain-sync.mjs';
 import { EXCLUDED_LOCAL_DOMAINS, EXTENDED_SYNC_DOMAINS, SYNC_DOMAINS } from '../src/lib/familyDomains';
 import { BUILTIN_MINI_APP_DEFS } from '../src/modules/registry';
+import manifest from '../src/lib/symbol-manifest.json';
+import { emojiKey, usedEmoji } from './used-emoji.mjs';
 
 function listTsxFiles(dir, relBase = 'src') {
   const out = [];
@@ -450,6 +452,9 @@ describe('HomeWally design & native bridge guardrails (AGENTS.md)', () => {
       ['src/departures/departures.css', ['.dep-empty-orb', '.dep-route-orb']],
       ['src/meds/meds.css', ['.med-empty-orb']],
       ['src/pinboard/pinboard.css', ['.todo-empty-orb']],
+      ['src/cleaning/cleaning.css', ['.cl-row-ico', '.cl-editor-ico']],
+      ['src/pets/pets.css', ['.pet-dossier-badge', '.pet-species-ico', '.pet-editor-ico']],
+      ['src/reminders/reminders.css', ['.rm-card-ico', '.rm-kind-ico', '.rm-ent-badge', '.rm-editor-ico']],
     ];
     for (const [rel, selectors] of objectTileChecks) {
       const css = readFileSync(join(process.cwd(), rel), 'utf8');
@@ -464,9 +469,6 @@ describe('HomeWally design & native bridge guardrails (AGENTS.md)', () => {
 
     // Monochrome vector icon tile classes must use --tile-mono-bg + --accent-ink
     const monoTileChecks = [
-      ['src/cleaning/cleaning.css', ['.cl-row-ico', '.cl-editor-ico']],
-      ['src/pets/pets.css', ['.pet-dossier-badge', '.pet-species-ico', '.pet-editor-ico']],
-      ['src/reminders/reminders.css', ['.rm-card-ico', '.rm-kind-ico', '.rm-ent-badge', '.rm-editor-ico']],
       ['src/myday/myday.css', ['.myday-empty-orb']],
       ['src/finance/finance.css', ['.finance-orb']],
     ];
@@ -531,5 +533,10 @@ describe('HomeWally design & native bridge guardrails (AGENTS.md)', () => {
       if (/\.d?w-/.test(name) && /font-weight:(?!\s*var\(--fw-)/.test(body) && !allowed.has(name)) violations.push(name);
     }
     expect(violations).toEqual([]);
+  });
+
+  it('has a picture in the default set for every emoji the app shows; run npm run symbols after adding one', () => {
+    const have = new Set(manifest.openmoji);
+    expect([...usedEmoji()].filter((e) => !have.has(emojiKey(e)))).toEqual([]);
   });
 });

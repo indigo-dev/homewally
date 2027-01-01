@@ -62,7 +62,7 @@ export function ReminderProfile({
     <>
       <div className="rm-profile-head">
         <span className="rm-ent-badge">
-          <ReminderIcon kind={entity.kind} size={28} />
+          <ReminderIcon kind={entity.kind} title={item.title} symbol={item.symbol} size={32} />
         </span>
         <div>
           <span className="muted small">{entity.name}</span>

@@ -776,6 +776,8 @@ export const en: Messages = {
     contractNoLabel: 'Contract / customer number',
     locationLabel: 'Where are the papers?',
     locationPlaceholder: 'e.g. contracts folder, glove box …',
+    symbolLabel: 'Picture',
+    symbolAuto: 'Automatic',
     otherwiseLabel: 'What happens otherwise?',
     otherwisePlaceholder: 'e.g. Renews for another year',
     showNumber: 'Show number',
@@ -3160,8 +3162,8 @@ export const en: Messages = {
         darkNote: 'always dark',
       },
       weatherNote: 'Applies wherever weather appears.',
-      shoppingTitle: 'Shopping list symbols',
-      symbolsOf: 'Symbols: {group}',
+      symbols: 'Symbols',
+      symbolsNote: 'For all Wapps, including shopping. Weather has its own symbols.',
       andOthers: 'et al.',
     },
     voice: {
@@ -3380,10 +3382,6 @@ export const en: Messages = {
     robot: { label: 'Robot', note: 'Matte white, lime green' },
     minimum: { label: 'Digital', note: 'Dot matrix, red accent' },
   },
-  symbolGroups: {
-    color: 'Colour',
-    mono: 'One colour',
-  },
   symbolSets: {
     'fluent-3d': { label: 'Fluent 3D', note: 'Three-dimensional' },
     'fluent-flat': { label: 'Fluent Flat', note: 'Flat colours' },
@@ -3391,11 +3389,6 @@ export const en: Messages = {
     noto: { label: 'Noto', note: 'Round and friendly' },
     twemoji: { label: 'Twemoji', note: 'Flat and bold' },
     openmoji: { label: 'OpenMoji', note: 'Hand-drawn, outlined' },
-    'fluent-mono': { label: 'Fluent One Colour', note: 'In the department’s colour' },
-    'openmoji-line': { label: 'OpenMoji Outline', note: 'In the department’s colour' },
-    tabler: { label: 'Tabler', note: 'Even lines' },
-    phosphor: { label: 'Phosphor', note: 'Soft lines' },
-    lucide: { label: 'Lucide', note: 'Simple, lots of food' },
   },
   weatherSets: {
     'mc-fill': { label: 'Meteocons Colour', note: 'Three-dimensional, animated' },

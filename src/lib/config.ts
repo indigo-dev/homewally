@@ -299,7 +299,7 @@ export function parseConfig(raw: unknown): AppConfig {
   settings.minimumAccent = normalizeHexColor(settings.minimumAccent) ?? DEFAULT_SETTINGS.minimumAccent;
   // backups from before the language setting: 'auto' (= device language)
   if (!isLanguageSetting(settings.language)) settings.language = DEFAULT_SETTINGS.language;
-  if ((s.symbols as unknown) === 'phosphor-duotone') settings.symbols = 'phosphor';
+  // the one-colour sets of earlier versions end up here too
   if (!isSymbolSet(settings.symbols)) settings.symbols = DEFAULT_SETTINGS.symbols;
   settings.pantryOrder = [...new Set(arrayOf(s.pantryOrder, isString))];
   if (!isWeatherIconSet(settings.weatherIcons)) settings.weatherIcons = DEFAULT_SETTINGS.weatherIcons;

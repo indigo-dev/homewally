@@ -1543,7 +1543,7 @@ registerCalendarProvider({
   expand: (range) => expandPetEvents(petsStore.get(), petsSettingsStore.get(), range),
 });
 
-const PET_LOOKUP_EMOJI: Record<PetSpecies, string> = {
+export const PET_EMOJI: Record<PetSpecies, string> = {
   dog: '🐶',
   cat: '🐱',
   bird: '🦜',
@@ -1565,7 +1565,7 @@ function getPetLookupSnapshot(): readonly PetLookupEntry[] {
         id,
         name,
         species: p.species,
-        icon: PET_LOOKUP_EMOJI[p.species] ?? '🐾',
+        icon: PET_EMOJI[p.species] ?? '🐾',
         ...(birthDate ? { birthDate } : {}),
       });
       // whoever moved in later is still known by the earlier id, so that birthdays keep their animal

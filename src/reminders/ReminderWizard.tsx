@@ -186,7 +186,7 @@ export function ReminderWizard({
                           onAttachToExisting(ent);
                         }}
                       >
-                        <span className="rm-chip-ico" style={{ color: 'var(--accent-ink, var(--accent))' }}>
+                        <span className="rm-chip-ico">
                           <ReminderIcon kind={ent.kind} size={16} />
                         </span>
                         {ent.name}
@@ -224,8 +224,7 @@ export function ReminderWizard({
                 <span
                   className="rm-ent-badge"
                   style={{
-                    background: 'color-mix(in srgb, var(--accent) 12%, var(--surface-2))',
-                    color: 'var(--accent-ink, var(--accent))',
+                    background: 'var(--tile-obj-bg)',
                   }}
                 >
                   <ReminderIcon kind={kind} size={26} />

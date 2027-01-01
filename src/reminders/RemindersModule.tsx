@@ -302,7 +302,7 @@ export function RemindersModule({ onSettings }: { onSettings: () => void }) {
               <ul className="rm-recent-list rm-log-full">
                 {logs.map((l) => (
                   <li key={l.id} className="rm-log-row">
-                    <ReminderIcon kind={l.entityKind} size={20} />
+                    <ReminderIcon kind={l.entityKind} title={l.title} size={20} />
                     <div className="rm-recent-text">
                       <strong>{l.title}</strong>
                       <span className="muted small">
@@ -557,7 +557,8 @@ export function RemindersModule({ onSettings }: { onSettings: () => void }) {
                                     className="rm-ent-item"
                                     onClick={() => setPanel({ kind: 'profile', id: row.item.id })}
                                   >
-                                    <span>
+                                    <ReminderIcon kind={entity.kind} title={row.item.title} symbol={row.item.symbol} size={28} />
+                                    <span className="rm-ent-text">
                                       <strong>{row.item.title}</strong>
                                       <span>
                                         {[row.item.provider ?? row.item.location, costOf(row.item)].filter(Boolean).join(' · ') ||

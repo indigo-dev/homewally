@@ -13,6 +13,7 @@ import {
 } from '../lib/colors';
 import { normalizeInstalledStyles, UI_STYLES } from '../lib/config';
 import { Group, Row, Switch } from './controls';
+import { SymbolPicker } from './SymbolPicker';
 
 /** Core app design settings: light/dark appearance, installed UI styles and style-specific accent colour. */
 export function DesignTab({ onOpenDesignStore }: { onOpenDesignStore?: () => void }) {
@@ -149,6 +150,10 @@ export function DesignTab({ onOpenDesignStore }: { onOpenDesignStore?: () => voi
           </div>
         </Group>
       )}
+
+      <Group title={t('settings.design.symbols')} note={t('settings.design.symbolsNote')}>
+        <SymbolPicker value={settings.symbols} onChange={(symbols) => updateSettings({ symbols })} />
+      </Group>
 
       <Group>
         <div className="set-card">

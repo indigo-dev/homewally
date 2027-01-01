@@ -2,47 +2,27 @@ import manifest from './symbol-manifest.json';
 import { t } from '../i18n';
 
 /**
- * Symbol styles for emoji (shopping catalogue, departments, ...). The files live in
- * public/symbols/<set>/ and are fetched by scripts/fetch-symbols.mjs – nothing is loaded from the internet.
+ * Symbol sets for everything that stands for a thing (shopping, recipes, reminders, chores, ...). One choice for the
+ * whole app, see DESIGN_SYSTEM.md DS-23. The files live in public/symbols/<set>/ and are fetched by
+ * scripts/fetch-symbols.mjs – nothing is loaded from the internet.
  */
-export type SymbolSet =
-  | 'fluent-3d'
-  | 'fluent-flat'
-  | 'noto'
-  | 'noto-3d'
-  | 'twemoji'
-  | 'openmoji'
-  | 'fluent-mono'
-  | 'openmoji-line'
-  | 'tabler'
-  | 'phosphor'
-  | 'lucide';
-
-/** 'image' = coloured picture, 'mask' = one-colour shape tinted via CSS (department colour) */
-type Mode = 'native' | 'image' | 'mask';
+export type SymbolSet = 'openmoji' | 'noto-3d' | 'fluent-3d' | 'noto' | 'fluent-flat' | 'twemoji';
 
 export interface SymbolSetInfo {
   id: SymbolSet;
   /** name and note in the active language */
   label: string;
-  group: 'color' | 'mono';
-  mode: Mode;
-  ext?: 'svg' | 'png';
-  note?: string;
+  ext: 'svg' | 'webp';
+  note: string;
 }
 
 const SETS: Omit<SymbolSetInfo, 'label' | 'note'>[] = [
-  { id: 'fluent-3d', group: 'color', mode: 'image', ext: 'png' },
-  { id: 'fluent-flat', group: 'color', mode: 'image', ext: 'svg' },
-  { id: 'noto-3d', group: 'color', mode: 'image', ext: 'png' },
-  { id: 'noto', group: 'color', mode: 'image', ext: 'svg' },
-  { id: 'twemoji', group: 'color', mode: 'image', ext: 'svg' },
-  { id: 'openmoji', group: 'color', mode: 'image', ext: 'svg' },
-  { id: 'fluent-mono', group: 'mono', mode: 'mask', ext: 'svg' },
-  { id: 'openmoji-line', group: 'mono', mode: 'mask', ext: 'svg' },
-  { id: 'tabler', group: 'mono', mode: 'mask', ext: 'svg' },
-  { id: 'phosphor', group: 'mono', mode: 'mask', ext: 'svg' },
-  { id: 'lucide', group: 'mono', mode: 'mask', ext: 'svg' },
+  { id: 'openmoji', ext: 'svg' },
+  { id: 'noto-3d', ext: 'webp' },
+  { id: 'fluent-3d', ext: 'webp' },
+  { id: 'noto', ext: 'svg' },
+  { id: 'fluent-flat', ext: 'svg' },
+  { id: 'twemoji', ext: 'svg' },
 ];
 
 export const SYMBOL_SETS: SymbolSetInfo[] = SETS.map((s) => ({
@@ -75,16 +55,47 @@ export function emojiKey(e: string): string {
     .join('-');
 }
 
-export type Resolved = { mode: 'native'; text: string } | { mode: 'image' | 'mask'; src: string };
+export type Resolved = { mode: 'native'; text: string } | { mode: 'image'; src: string };
 
 /** Picks the file for an emoji in a set; falls back to `fallback` (e.g. the department), then to the device emoji. */
 export function resolveSymbol(set: SymbolSet, emoji: string, fallback?: string): Resolved {
   const info = infoById.get(set);
-  if (info && info.mode !== 'native') {
-    for (const e of fallback ? [emoji, fallback] : [emoji]) {
-      const key = emojiKey(e);
-      if (available.get(set)?.has(key)) return { mode: info.mode, src: `symbols/${set}/${key}.${info.ext}` };
-    }
+  for (const e of fallback ? [emoji, fallback] : [emoji]) {
+    const key = emojiKey(e);
+    if (info && available.get(set)?.has(key)) return { mode: 'image', src: `symbols/${set}/${key}.${info.ext}` };
   }
+  // a few pictures are missing in single sets; better another set than a different look on every device
+  const key = emojiKey(emoji);
+  if (available.get(DEFAULT_SYMBOL_SET)?.has(key)) return { mode: 'image', src: `symbols/${DEFAULT_SYMBOL_SET}/${key}.svg` };
   return { mode: 'native', text: emoji };
+}
+
+const MAYBE = /[\u2300-\u2bff\ud83c-\ud83e]/;
+/** Every symbol the app has files for; longer sequences first. A joined or skin-toned emoji is never cut apart. */
+const KNOWN = new RegExp(
+  `(?<!\\u200d)(?:${[...new Set(Object.values(manifest as Record<string, string[]>).flat())]
+    .sort((a, b) => b.length - a.length)
+    .map((key) =>
+      key
+        .split('-')
+        .map((cp) => `\\u{${cp}}\\ufe0f?`)
+        .join(''),
+    )
+    .join('|')})(?![\\u200d\\ufe0e\\u{1f3fb}-\\u{1f3ff}])`,
+  'gu',
+);
+
+/** Splits text into words and symbols; null if there is no known symbol in it. */
+export function splitSymbols(text: string): { text: string; symbol: boolean }[] | null {
+  if (!MAYBE.test(text)) return null;
+  const parts: { text: string; symbol: boolean }[] = [];
+  let at = 0;
+  for (const m of text.matchAll(KNOWN)) {
+    if (m.index > at) parts.push({ text: text.slice(at, m.index), symbol: false });
+    parts.push({ text: m[0], symbol: true });
+    at = m.index + m[0].length;
+  }
+  if (!parts.length) return null;
+  if (at < text.length) parts.push({ text: text.slice(at), symbol: false });
+  return parts;
 }

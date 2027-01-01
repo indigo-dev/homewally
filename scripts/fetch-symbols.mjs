@@ -5,8 +5,13 @@
 //   node scripts/fetch-symbols.mjs           -> fetch what is missing
 //   node scripts/fetch-symbols.mjs --force   -> fetch everything again
 //
-// Run it again after adding new emoji to src/lib/shopping.ts (and map them in scripts/line-icons.json).
-import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
+// Run it again after using a new emoji anywhere in src/. The large 3D pictures are scaled to 128 px WebP with an installed
+// Chromium browser (CHROME_BIN or Edge/Chrome).
+import { execFileSync } from 'node:child_process';
+import { existsSync, mkdirSync, mkdtempSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { pathToFileURL } from 'node:url';
 import { emojiKey, usedEmoji } from './used-emoji.mjs';
 
 // pinned sources
@@ -15,14 +20,9 @@ const FLUENT_TREE = 'https://api.github.com/repos/microsoft/fluentui-emoji/git/t
 const NOTO = 'https://raw.githubusercontent.com/googlefonts/noto-emoji/99701e07d3d1fe1bdbcdb14964547f0fd592966f';
 const TWEMOJI = 'https://cdn.jsdelivr.net/gh/jdecked/twemoji@v17.0.3/assets/svg';
 const OPENMOJI = 'https://cdn.jsdelivr.net/npm/openmoji@17.0.0';
-const TABLER = 'https://cdn.jsdelivr.net/npm/@tabler/icons@3.52.0/icons/outline';
-const PHOSPHOR = 'https://cdn.jsdelivr.net/npm/@phosphor-icons/core@2.1.1/assets';
-const LUCIDE = 'https://cdn.jsdelivr.net/npm/lucide-static@1.77.0/icons';
 const EMOJIBASE = 'https://cdn.jsdelivr.net/npm/emojibase-data@18.0.0/en/data.json';
 
 const force = process.argv.includes('--force');
-const lineIcons = JSON.parse(readFileSync('scripts/line-icons.json', 'utf8'));
-const line = (i) => (e) => lineIcons[e]?.[i] ?? null;
 
 async function get(url) {
   const res = await fetch(url);
@@ -32,18 +32,19 @@ async function get(url) {
 
 // ---- Fluent: files are named after the emoji's English name, found through the repo tree
 let fluentIndex;
+async function loadFluent() {
+  const [tree, base] = await Promise.all([get(FLUENT_TREE).then((r) => r.json()), get(EMOJIBASE).then((r) => r.json())]);
+  const label = new Map(base.map((b) => [emojiKey(b.emoji), b.label]));
+  const files = tree.tree.map((t) => t.path).filter((p) => p.startsWith('assets/'));
+  return { label, files };
+}
 async function fluentPath(emoji, style) {
-  if (!fluentIndex) {
-    const [tree, base] = await Promise.all([get(FLUENT_TREE).then((r) => r.json()), get(EMOJIBASE).then((r) => r.json())]);
-    const label = new Map(base.map((b) => [emojiKey(b.emoji), b.label]));
-    const files = tree.tree.map((t) => t.path).filter((p) => p.startsWith('assets/'));
-    fluentIndex = { label, files };
-  }
-  const name = fluentIndex.label.get(emojiKey(emoji));
+  const { label, files } = await (fluentIndex ??= loadFluent());
+  const name = label.get(emojiKey(emoji));
   if (!name) return null;
   const dir = `assets/${name.toLowerCase()}/`;
   const ext = style === '3D' ? '.png' : '.svg';
-  const candidates = fluentIndex.files.filter((p) => p.toLowerCase().startsWith(dir) && p.includes(`/${style}/`) && p.endsWith(ext));
+  const candidates = files.filter((p) => p.toLowerCase().startsWith(dir) && p.includes(`/${style}/`) && p.endsWith(ext));
   // emoji with skin tones have one folder per tone: take "Default"
   return candidates.find((p) => p.includes('/Default/')) ?? candidates[0] ?? null;
 }
@@ -53,17 +54,12 @@ const fluent = (style) => async (e) => {
 };
 
 export const SETS = [
-  { id: 'fluent-3d', ext: 'png', url: fluent('3D') },
+  { id: 'fluent-3d', ext: 'webp', url: fluent('3D') },
   { id: 'fluent-flat', ext: 'svg', url: fluent('Flat') },
-  { id: 'fluent-mono', ext: 'svg', url: fluent('High Contrast') },
   { id: 'noto', ext: 'svg', url: (e) => `${NOTO}/2D/svg/emoji_u${emojiKey(e).replace(/-/g, '_')}.svg` },
-  { id: 'noto-3d', ext: 'png', url: (e) => `${NOTO}/3D/png/128/emoji_u${emojiKey(e).replace(/-/g, '_')}.png` },
+  { id: 'noto-3d', ext: 'webp', url: (e) => `${NOTO}/3D/png/128/emoji_u${emojiKey(e).replace(/-/g, '_')}.png` },
   { id: 'twemoji', ext: 'svg', url: (e) => `${TWEMOJI}/${emojiKey(e)}.svg` },
   { id: 'openmoji', ext: 'svg', url: (e) => `${OPENMOJI}/color/svg/${emojiKey(e).toUpperCase()}.svg` },
-  { id: 'openmoji-line', ext: 'svg', url: (e) => `${OPENMOJI}/black/svg/${emojiKey(e).toUpperCase()}.svg` },
-  { id: 'tabler', ext: 'svg', url: (e) => line(0)(e) && `${TABLER}/${line(0)(e)}.svg` },
-  { id: 'phosphor', ext: 'svg', url: (e) => line(1)(e) && `${PHOSPHOR}/regular/${line(1)(e)}.svg` },
-  { id: 'lucide', ext: 'svg', url: (e) => line(2)(e) && `${LUCIDE}/${line(2)(e)}.svg` },
 ];
 
 async function pool(tasks, n) {
@@ -75,39 +71,96 @@ async function pool(tasks, n) {
   );
 }
 
+const browser = [
+  process.env.CHROME_BIN,
+  'C:\\Program Files (x86)\\Microsoft\\Edge\\Application\\msedge.exe',
+  'C:\\Program Files\\Google\\Chrome\\Application\\chrome.exe',
+  '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome',
+  '/usr/bin/chromium',
+  '/usr/bin/google-chrome',
+].find((p) => p && existsSync(p));
+
+/** PNG buffers -> 128 px WebP buffers */
+function toWebp(pngs) {
+  if (!pngs.length) return [];
+  if (!browser) throw new Error('A Chromium browser is needed to scale the 3D pictures (set CHROME_BIN).');
+  const dir = mkdtempSync(join(tmpdir(), 'symbols-'));
+  try {
+    const out = [];
+    for (let i = 0; i < pngs.length; i += 60) {
+      const page = join(dir, `${i}.html`);
+      const urls = pngs.slice(i, i + 60).map((b) => `data:image/png;base64,${b.toString('base64')}`);
+      writeFileSync(
+        page,
+        `<body><script>Promise.all(${JSON.stringify(urls)}.map(async (u) => {
+          const img = new Image(); img.src = u; await img.decode();
+          const c = document.createElement('canvas'); c.width = c.height = 128;
+          const x = c.getContext('2d'); x.imageSmoothingQuality = 'high'; x.drawImage(img, 0, 0, 128, 128);
+          return c.toDataURL('image/webp', 0.86).split(',')[1];
+        })).then((r) => { document.body.textContent = '[[' + r.join(',') + ']]'; })</script></body>`,
+      );
+      const html = execFileSync(
+        browser,
+        [
+          '--headless=new',
+          '--disable-gpu',
+          `--user-data-dir=${join(dir, 'profile')}`,
+          '--virtual-time-budget=20000',
+          '--dump-dom',
+          pathToFileURL(page).href,
+        ],
+        { encoding: 'utf8', maxBuffer: 1 << 28, stdio: ['ignore', 'pipe', 'ignore'] },
+      );
+      const list = /\[\[([^\]]*)\]\]/.exec(html)?.[1].split(',');
+      if (list?.length !== urls.length) throw new Error('Scaling the 3D pictures failed.');
+      out.push(...list.map((b) => Buffer.from(b, 'base64')));
+    }
+    return out;
+  } finally {
+    rmSync(dir, { recursive: true, force: true, maxRetries: 5, retryDelay: 300 });
+  }
+}
+
 const emoji = usedEmoji();
+const wanted = new Set(emoji.map(emojiKey));
 const manifest = {};
 const missing = [];
 let fetched = 0;
 
-for (const set of SETS) {
-  const dir = `public/symbols/${set.id}`;
-  mkdirSync(dir, { recursive: true });
-  manifest[set.id] = [];
-  await pool(
-    emoji.map((e) => async () => {
-      const key = emojiKey(e);
-      const file = `${dir}/${key}.${set.ext}`;
-      if (!force && existsSync(file)) return void manifest[set.id].push(key);
-      try {
-        const url = await set.url(e);
-        if (!url) throw new Error('no source');
-        let body = Buffer.from(await (await get(url)).arrayBuffer());
-        // line icons draw with currentColor; the app colours them via CSS mask, so only the shape matters
-        if (set.ext === 'svg' && /<script|on\w+=/i.test(body.toString('utf8'))) throw new Error('unexpected script in svg');
-        writeFileSync(file, body);
-        manifest[set.id].push(key);
-        fetched++;
-      } catch (err) {
-        missing.push(`${set.id} ${e} ${err.message}`);
-      }
-    }),
-    8,
-  );
-  manifest[set.id].sort();
-}
+await Promise.all(
+  SETS.map(async (set) => {
+    const dir = `public/symbols/${set.id}`;
+    mkdirSync(dir, { recursive: true });
+    for (const file of readdirSync(dir)) if (!wanted.has(file.split('.')[0]) || !file.endsWith(set.ext)) rmSync(join(dir, file));
+    const keys = [];
+    const large = [];
+    await pool(
+      emoji.map((e) => async () => {
+        const key = emojiKey(e);
+        const file = `${dir}/${key}.${set.ext}`;
+        if (!force && existsSync(file)) return void keys.push(key);
+        try {
+          const url = await set.url(e);
+          if (!url) throw new Error('no source');
+          const body = Buffer.from(await (await get(url)).arrayBuffer());
+          if (set.ext === 'svg' && /<script|\son[a-z]+\s*=/i.test(body.toString('utf8'))) throw new Error('unexpected script in svg');
+          if (set.ext === 'webp') large.push([file, body]);
+          else writeFileSync(file, body);
+          keys.push(key);
+          fetched++;
+        } catch (err) {
+          missing.push(`${set.id} ${e} ${err.message}`);
+        }
+      }),
+      6,
+    );
+    toWebp(large.map(([, body]) => body)).forEach((body, i) => writeFileSync(large[i][0], body));
+    manifest[set.id] = keys.sort();
+  }),
+);
 
-writeFileSync('src/lib/symbol-manifest.json', JSON.stringify(manifest, null, 0).replace(/\],/g, '],\n') + '\n');
+const sorted = Object.fromEntries(SETS.map((s) => [s.id, manifest[s.id]]));
+writeFileSync('src/lib/symbol-manifest.json', JSON.stringify(sorted, null, 0).replace(/\],/g, '],\n') + '\n');
 console.log(`${emoji.length} emoji, ${fetched} files fetched`);
 for (const s of SETS) console.log(`  ${s.id.padEnd(17)} ${manifest[s.id].length}/${emoji.length}`);
 if (missing.length) console.log(`missing:\n  ${missing.join('\n  ')}`);

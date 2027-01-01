@@ -1,3 +1,4 @@
+import { parseReminderSymbol } from './reminderSymbols';
 import { getLanguage, t } from '../i18n';
 import { registerCalendarProvider } from '../modules/calendarProviders';
 import { miniAppsStore } from '../modules/miniAppsStore';
@@ -92,6 +93,8 @@ export interface ReminderItem {
   otherwise?: string;
   /** Contract, customer or document number. Hidden on shared devices until tapped, never spoken or sent to notifications. */
   contractNo?: string;
+  /** Picture chosen by hand (see reminderSymbols.ts); without it the title decides */
+  symbol?: string;
   /** Where the papers are kept */
   location?: string;
   /** YYYY-MM-DD end of the current term. If set, `dueDate` is the last day to give notice. */
@@ -746,6 +749,7 @@ function itemDetails(raw: Partial<Record<keyof ReminderItem, unknown>>): Partial
     otherwise: asText(raw.otherwise),
     contractNo: asText(raw.contractNo),
     location: asText(raw.location),
+    symbol: parseReminderSymbol(raw.symbol) && (raw.symbol as string),
     termEnd,
     notice: termEnd && typeof raw.notice === 'string' && NOTICE_SET.has(raw.notice) ? (raw.notice as ReminderNotice) : undefined,
     appointment,

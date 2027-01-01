@@ -1,14 +1,7 @@
 import { useState } from 'react';
 import { Modal } from '../components/Modal';
 import { t } from '../i18n';
-import {
-  PREP_CATEGORY_COLORS,
-  daysUntilExpiry,
-  expiryStatusOf,
-  suggestedRestockQty,
-  type PrepEmergencyPlan,
-  type PrepItem,
-} from '../lib/prepping';
+import { daysUntilExpiry, expiryStatusOf, suggestedRestockQty, type PrepEmergencyPlan, type PrepItem } from '../lib/prepping';
 import { PrepIcon } from './PrepIcon';
 
 export function expiryText(days: number) {
@@ -203,7 +196,6 @@ export function RestockShoppingModal({
                 const onList = onListIds.has(item.id);
                 const qty = qtys[item.id] ?? suggestedRestockQty(item);
                 const exp = expiryStatusOf(item, today, warnDays);
-                const color = item.color ?? PREP_CATEGORY_COLORS[item.category];
                 return (
                   <div key={item.id} className={`prep-restock-row ${isSelected ? 'selected' : ''}`}>
                     <label className="prep-restock-check">
@@ -214,7 +206,7 @@ export function RestockShoppingModal({
                       />
                       <span className="prep-restock-info">
                         <span className="prep-restock-name">
-                          <PrepIcon category={item.category} color={color} size={20} />
+                          <PrepIcon category={item.category} size={20} />
                           <strong>{item.name}</strong>
                         </span>
                         <span className="prep-restock-meta muted small">

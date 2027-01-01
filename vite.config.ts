@@ -65,7 +65,8 @@ export default defineConfig(({ mode }) => {
     ...(family ? { build: { outDir: 'node_modules/.cache/' + mode + '-dist', emptyOutDir: true } } : {}),
     base: './',
     plugins: [
-      react(),
+      // draws emoji in text with the chosen symbol set, see src/jsx/symbolText.ts
+      react({ jsxImportSource: '#hw' }),
       {
         name: 'boot-messages',
         transformIndexHtml(html) {

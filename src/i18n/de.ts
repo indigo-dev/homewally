@@ -786,6 +786,8 @@ export const de = {
     contractNoLabel: 'Vertrags- / Kundennummer',
     locationLabel: 'Wo liegen die Unterlagen?',
     locationPlaceholder: 'z. B. Ordner Verträge, Handschuhfach …',
+    symbolLabel: 'Bild',
+    symbolAuto: 'Automatisch',
     otherwiseLabel: 'Was passiert sonst?',
     otherwisePlaceholder: 'z. B. Verlängert sich um ein Jahr',
     showNumber: 'Nummer anzeigen',
@@ -3195,8 +3197,8 @@ export const de = {
         darkNote: 'immer dunkel',
       },
       weatherNote: 'Gilt überall, wo Wetter erscheint.',
-      shoppingTitle: 'Symbole der Einkaufsliste',
-      symbolsOf: 'Symbole: {group}',
+      symbols: 'Symbole',
+      symbolsNote: 'Gilt in allen Wapps, auch im Einkauf. Das Wetter hat eigene Symbole.',
       andOthers: 'u. a.',
     },
     voice: {
@@ -3427,10 +3429,6 @@ export const de = {
     robot: { label: 'Robot', note: 'Mattweiß, Limettengrün' },
     minimum: { label: 'Digital', note: 'Punktmatrix, roter Akzent' },
   },
-  symbolGroups: {
-    color: 'Farbig',
-    mono: 'Einfarbig',
-  },
   symbolSets: {
     'fluent-3d': { label: 'Fluent 3D', note: 'Plastisch, 3D' },
     'fluent-flat': { label: 'Fluent Flach', note: 'Flache Farben' },
@@ -3438,11 +3436,6 @@ export const de = {
     noto: { label: 'Noto', note: 'Rund und freundlich' },
     twemoji: { label: 'Twemoji', note: 'Flach und kräftig' },
     openmoji: { label: 'OpenMoji', note: 'Gezeichnet, mit Umriss' },
-    'fluent-mono': { label: 'Fluent Einfarbig', note: 'In der Farbe der Abteilung' },
-    'openmoji-line': { label: 'OpenMoji Umriss', note: 'In der Farbe der Abteilung' },
-    tabler: { label: 'Tabler', note: 'Gleichmäßige Linien' },
-    phosphor: { label: 'Phosphor', note: 'Weiche Linien' },
-    lucide: { label: 'Lucide', note: 'Schlicht, viele Lebensmittel' },
   },
   weatherSets: {
     'mc-fill': { label: 'Meteocons Farbig', note: 'Plastisch, animiert' },

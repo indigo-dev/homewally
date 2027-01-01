@@ -22,6 +22,7 @@ import {
 import { haptic } from '../lib/haptics';
 import { playSound } from '../lib/sounds';
 import type { Member } from '../types';
+import { REMINDER_SYMBOLS, reminderSymbolId } from '../lib/reminderSymbols';
 import { ReminderIcon } from './ReminderIcon';
 import { dateLabel } from './wording';
 
@@ -63,6 +64,7 @@ export function ReminderItemEditor({
   const [otherwise, setOtherwise] = useState(initial.otherwise ?? '');
   const [contractNo, setContractNo] = useState(initial.contractNo ?? '');
   const [location, setLocation] = useState(initial.location ?? '');
+  const [symbol, setSymbol] = useState(initial.symbol);
   const [showMore, setShowMore] = useState(!isNew || byTerm);
   const [confirmDel, setConfirmDel] = useState(false);
 
@@ -97,6 +99,7 @@ export function ReminderItemEditor({
       otherwise,
       contractNo,
       location,
+      symbol,
       interval,
       leadDays,
       memberId: memberId || undefined,
@@ -122,11 +125,10 @@ export function ReminderItemEditor({
                   <span
                     className="rm-editor-ico"
                     style={{
-                      background: 'color-mix(in srgb, var(--accent) 12%, var(--surface-2))',
-                      color: 'var(--accent-ink, var(--accent))',
+                      background: 'var(--tile-obj-bg)',
                     }}
                   >
-                    <ReminderIcon kind={entity.kind} size={20} />
+                    <ReminderIcon kind={entity.kind} title={title} symbol={symbol} size={20} />
                   </span>
                 )}
                 {isNew ? t('reminders.newItemTitle') : t('reminders.editItemTitle')}
@@ -222,7 +224,7 @@ export function ReminderItemEditor({
                           aria-pressed={on}
                           onClick={() => setEntityId(ent.id)}
                         >
-                          <span className="rm-chip-ico" style={{ color: 'var(--accent-ink, var(--accent))' }}>
+                          <span className="rm-chip-ico">
                             <ReminderIcon kind={ent.kind} size={16} />
                           </span>
                           {ent.name}
@@ -281,6 +283,27 @@ export function ReminderItemEditor({
               {invalidCost && <span role="alert">{t('reminders.invalidCost')}</span>}
               {showMore && (
                 <div className="rm-details-box">
+                  {entity && (
+                    <div className="field">
+                      <span id="rm-symbol-label">{t('reminders.symbolLabel')}</span>
+                      <div className="rm-symbols" role="radiogroup" aria-labelledby="rm-symbol-label">
+                        {[undefined, ...REMINDER_SYMBOLS.map(reminderSymbolId)].map((id) => (
+                          <button
+                            key={id ?? 'auto'}
+                            type="button"
+                            role="radio"
+                            aria-checked={symbol === id}
+                            aria-label={id ?? t('reminders.symbolAuto')}
+                            className={symbol === id ? 'on' : ''}
+                            onClick={() => setSymbol(id)}
+                          >
+                            <ReminderIcon kind={entity.kind} title={title} symbol={id} size={26} />
+                            {!id && t('reminders.symbolAuto')}
+                          </button>
+                        ))}
+                      </div>
+                    </div>
+                  )}
                   <label className="field">
                     <span>{t('reminders.providerLabel')}</span>
                     <input
@@ -429,8 +452,7 @@ export function ReminderEntityEditor({
                 <span
                   className="rm-editor-ico"
                   style={{
-                    background: 'color-mix(in srgb, var(--accent) 12%, var(--surface-2))',
-                    color: 'var(--accent-ink, var(--accent))',
+                    background: 'var(--tile-obj-bg)',
                   }}
                 >
                   <ReminderIcon kind={entity.kind} size={20} />

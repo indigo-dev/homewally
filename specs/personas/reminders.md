@@ -27,6 +27,7 @@ Die seltenen, aber folgenreichen Fristen im Haushalt nicht erst bemerken, wenn e
 - **Vorlaufzeit klar vom Stichtag getrennt:** Jeder Eintrag kann frühzeitig warnen (z. B. 90 Tage bei Ausweisen, 30 Tage vor Kündigungsfrist, 7 Tage vor Wartung) und macht deutlich, wie viel Zeit bis zum harten Stichtag bleibt.
 - **Langfristige, flexible Wiederholungen:** Halbjährlich, jährlich sowie mehrjährige Abstände (2, 5 oder 10 Jahre), wahlweise fest am Stichtag (Vertrag, Steuer) oder ab tatsächlicher Erledigung (Filter, Impfung).
 - **Fokus auf das Aktuelle und schnelles Wiederfinden:** Dringende und bald anstehende Fristen stehen oben; alle übrigen lassen sich bei Bedarf rasch nach Bereich (z. B. Haus, Auto, Verträge, Dokumente) oder Person prüfen.
+- **Auf einen Blick erkennbar:** Rechtsschutz, TÜV oder Reisepass sind schon am Bild zu unterscheiden, ohne dass man eines aussuchen muss.
 - **Der richtige Schritt zur richtigen Zeit:** Bei Verträgen ergibt sich die Frist aus Laufzeit und Kündigungsfrist. Es ist erkennbar, was zu tun ist (Termin machen, kündigen, vergleichen, verlängern) und was sonst passiert.
 - **Hilfreicher Kontext am Eintrag:** Die groben Eckdaten (Anbieter, Vertragsnummer, Laufzeit, Ablageort) und eine knappe Notiz (z. B. Ersatzteil, Ansprechpartner, Zuständigkeit), damit man bei Fälligkeit sofort handlungsfähig ist.
 - **Bewusstes Vertagen und sauberes Abschließen:** Eine Vorwarnung lässt sich gezielt auf das Wochenende verschieben; beim Erledigen wird der nächste Zyklus sauber angelegt oder ein Einmal-Termin archiviert.

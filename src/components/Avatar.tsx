@@ -20,7 +20,9 @@ export function Avatar({ member, size = 32, ring = true }: { member: Member; siz
       ) : member.avatar.type === 'svg' ? (
         <AvatarSvg pack={member.avatar.pack} id={member.avatar.id} size={size} />
       ) : member.avatar.type === 'emoji' ? (
-        <span className="avatar-emoji">{member.avatar.value}</span>
+        <span className="avatar-emoji" data-device-emoji>
+          {member.avatar.value}
+        </span>
       ) : (
         <span className="avatar-initials">{initials(member.name)}</span>
       )}

@@ -762,7 +762,7 @@ export function usePrepping() {
 
 /* ------------------------------------------------------------------ Calendar & Shopping Integration */
 
-const PREP_SHOPPING_EMOJI: Record<PrepCategory, string> = {
+export const PREP_EMOJI: Record<PrepCategory, string> = {
   water: '💧',
   food: '🥫',
   light: '🔦',
@@ -856,7 +856,7 @@ export function addPrepItemToShopping(item: PrepItem, qty = suggestedRestockQty(
     if (addToShoppingSink(extId, safeQty)) shoppingItemId = extId;
   } else {
     shoppingItemId = addNamedToShoppingSink(item.name, safeQty, {
-      emoji: PREP_SHOPPING_EMOJI[item.category],
+      emoji: PREP_EMOJI[item.category],
       cat: PREP_SHOPPING_CAT[item.category],
     });
   }
@@ -871,7 +871,7 @@ export function addPrepPartsToShopping(names: readonly string[], category: PrepC
     const catalogId = resolveShoppingItemId(name);
     if (catalogId && isItemOnShoppingSink(catalogId)) return [];
     if (catalogId) return addToShoppingSink(catalogId, 1) ? [catalogId] : [];
-    const id = addNamedToShoppingSink(name, 1, { emoji: PREP_SHOPPING_EMOJI[category], cat: PREP_SHOPPING_CAT[category] });
+    const id = addNamedToShoppingSink(name, 1, { emoji: PREP_EMOJI[category], cat: PREP_SHOPPING_CAT[category] });
     return id ? [id] : [];
   });
 }
@@ -1020,7 +1020,7 @@ registerShoppingCatalogProvider({
     preppingStore.get().items.map((item) => ({
       id: prepShoppingItemId(item.id),
       name: item.name,
-      emoji: PREP_SHOPPING_EMOJI[item.category],
+      emoji: PREP_EMOJI[item.category],
       cat: PREP_SHOPPING_CAT[item.category],
       sourceModuleId: 'prepping' as const,
     })),

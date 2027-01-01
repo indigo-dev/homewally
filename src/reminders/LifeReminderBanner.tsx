@@ -80,11 +80,8 @@ export function LifeReminderBanner({ onOpenReminders }: { onOpenReminders: () =>
   return (
     <div className="life-reminders deadline-nudge" role="region" aria-label={t('titles.reminders')}>
       <div key={item.id} className="reminder-banner life-nudge-card">
-        <span
-          className="life-nudge-ico"
-          style={{ background: 'color-mix(in srgb, var(--accent) 12%, var(--surface-2))', color: 'var(--accent-ink, var(--accent))' }}
-        >
-          <ReminderIcon kind={entity?.kind ?? 'custom'} size={20} />
+        <span className="life-nudge-ico" style={{ background: 'var(--tile-obj-bg)' }}>
+          <ReminderIcon kind={entity?.kind ?? 'custom'} title={item.title} symbol={item.symbol} size={20} />
         </span>
         <div className="reminder-meta">
           <div className="reminder-lead">

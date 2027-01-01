@@ -43,7 +43,7 @@ export function AwakeCard({
     <article className={`rm-card ${late ? 'late' : ''}`} data-reminder={item.id}>
       <button type="button" className="rm-card-top" onClick={onOpen}>
         <span className="rm-card-ico">
-          <ReminderIcon kind={entity.kind} size={30} />
+          <ReminderIcon kind={entity.kind} title={item.title} symbol={item.symbol} size={42} />
         </span>
         <span className="rm-card-main">
           <span className="rm-card-entity">{entity.name}</span>

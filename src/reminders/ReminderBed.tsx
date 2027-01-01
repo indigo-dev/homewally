@@ -45,7 +45,7 @@ export function ReminderBed({
             >
               <span className="rm-pit" aria-hidden>
                 <span className="rm-sleeper-ico">
-                  <ReminderIcon kind={entity.kind} size={26} />
+                  <ReminderIcon kind={entity.kind} title={item.title} symbol={item.symbol} size={32} />
                   <span className="rm-eyes">
                     <i />
                     <i />
@@ -65,7 +65,7 @@ export function ReminderBed({
               </span>
               <span className="rm-under">
                 <span className="rm-under-ico" aria-hidden>
-                  <ReminderIcon kind={entity.kind} size={22} />
+                  <ReminderIcon kind={entity.kind} title={item.title} symbol={item.symbol} size={28} />
                   <span className="rm-lids">
                     <i />
                     <i />

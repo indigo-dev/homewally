@@ -4,6 +4,9 @@
   "version": "0.34.0",
   "license": "Apache-2.0",
   "type": "module",
+  "imports": {
+    "#hw/*": "./src/jsx/*.ts"
+  },
   "scripts": {
     "dev": "vite --host",
     "build": "tsc -b && vite build",

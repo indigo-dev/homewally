@@ -736,8 +736,7 @@ export function PetProfileEditor({
                 <span
                   className="pet-editor-ico"
                   style={{
-                    background: 'color-mix(in srgb, var(--accent) 12%, var(--surface-2))',
-                    color: 'var(--accent-ink, var(--accent))',
+                    background: 'var(--tile-obj-bg)',
                   }}
                 >
                   <PetIcon species={species} size={22} />
@@ -1105,10 +1104,7 @@ export function PetCareTaskEditor({
         <div className="event-editor-head">
           <h2 className="pet-editor-title">
             {pet && (
-              <span
-                className="pet-editor-ico"
-                style={{ background: 'color-mix(in srgb, var(--accent) 12%, var(--surface-2))', color: 'var(--accent-ink, var(--accent))' }}
-              >
+              <span className="pet-editor-ico" style={{ background: 'var(--tile-obj-bg)' }}>
                 <PetIcon species={pet.species} size={20} />
               </span>
             )}

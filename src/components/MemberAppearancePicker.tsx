@@ -187,6 +187,7 @@ export function AvatarPicker({
                       key={rawEm}
                       type="button"
                       className={value.type === 'emoji' && value.value === em ? 'on' : ''}
+                      data-device-emoji
                       onClick={() => onChange({ type: 'emoji', value: em })}
                     >
                       {em}
