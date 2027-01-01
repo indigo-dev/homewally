@@ -10,6 +10,8 @@ export const publicDemo =
   (!!document.querySelector('meta[name=homewally-demo]') ||
     (isDemoPath(location.pathname) && !document.querySelector('meta[name=homewally-wapps-store]')));
 export const demoWapp = publicDemo ? demoTarget(new URLSearchParams(location.search).get('wapp')) : undefined;
+/** The store shows the demo in a frame of its own: just the Wapp, without navigation and demo bar. */
+export const demoEmbed = !!demoWapp && new URLSearchParams(location.search).has('embed');
 
 export function memoryStorage(): Storage {
   const m = new Map<string, string>();

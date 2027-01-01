@@ -1,4 +1,5 @@
 import { Capacitor } from '@capacitor/core';
+import { publicDemo } from '../lib/publicDemo';
 
 export type Platform = 'web' | 'android' | 'ios' | 'windows';
 
@@ -30,5 +31,6 @@ export function capabilitiesFor(host: Platform) {
   });
 }
 
-export const platform = resolvePlatform(Capacitor.getPlatform(), import.meta.env.MODE);
+// The demo only plays with sample data. It must never reach the device, e.g. replace real notifications.
+export const platform = publicDemo ? 'web' : resolvePlatform(Capacitor.getPlatform(), import.meta.env.MODE);
 export const capabilities = capabilitiesFor(platform);

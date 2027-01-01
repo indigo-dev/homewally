@@ -64,10 +64,17 @@ export function publicDesignUrl(id: string): URL {
   return wappStoreUrl(`designs/${encodeURIComponent(id)}/`, publicBase);
 }
 
-/** Native and family builds do not ship the temporary demo page. */
+/** The demo in a tab of its own, for the public store page. */
 export function wappDemoUrl(id: string, base = publicBase): URL {
   const url = new URL('demo/', base);
   url.searchParams.set('wapp', id);
+  return url;
+}
+
+/** The demo for the frame in the store. The file name matters: the Android app answers folders with the real app. */
+export function wappTryUrl(id: string, mode: string, base = document.baseURI): URL {
+  const url = new URL('demo/index.html', base);
+  url.search = new URLSearchParams({ wapp: id, embed: '1', mode }).toString();
   return url;
 }
 

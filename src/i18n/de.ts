@@ -328,6 +328,155 @@ export const de = {
   },
   wappsStore: {
     discover: 'Entdecken',
+    mine: 'Unsere Wapps',
+    discoverMore: 'Weitere Wapps entdecken',
+    allInstalled: 'Ihr habt schon alle Wapps.',
+    fresh: 'Noch nicht bei euch',
+    more: 'Mehr dazu',
+    nextPick: 'Anderer Vorschlag',
+    tryTitle: '{name} ausprobieren',
+    tryLoading: 'Die Beispielfamilie kommt gleich …',
+    tryFailed: 'Das Ausprobieren hat gerade nicht geklappt. Geh zurück und versuch es noch einmal.',
+    tryNotice: 'Beispielfamilie. Deine Daten bleiben unberührt.',
+    keep: 'Behalten',
+    movedIn: '{name} ist eingezogen.',
+    addTile: 'Auf die Übersicht legen',
+    hasTile: 'Liegt auf der Übersicht',
+    onOverview: '{name} liegt jetzt auf der Übersicht.',
+    useDesign: 'Übernehmen',
+    connection: { none: 'Läuft ohne Internet.', some: 'Läuft ohne Internet. Nur Neues lädt es online.', always: 'Braucht Internet.' },
+    fitting: {
+      title: 'An der eigenen Übersicht anprobieren',
+      text: 'Sieh dir jedes Design mit euren Inhalten an. Es bleibt erst, wenn du „Behalten“ tippst.',
+      start: 'Anprobieren',
+      mode: 'Ansehen in',
+    },
+    stories: {
+      dashboard: {
+        pitch: 'Ein Blick im Vorbeigehen genügt.',
+        benefits: 'Zeigt, was heute für alle wichtig ist.\nDu stellst dir die Kacheln selbst zusammen.\nMehrere Seiten sind möglich.',
+      },
+      calendar: {
+        pitch: 'Wer ist heute wo?',
+        benefits:
+          'Zeigt die Woche aller auf einen Blick, eine Zeile pro Person.\nHolt Termine aus euren vorhandenen Kalendern.\nEigene Termine trägst du direkt ein.',
+      },
+      myday: {
+        pitch: 'Was ist heute noch dran?',
+        benefits:
+          'Sammelt Aufgaben und Erinnerungen aus euren Wapps.\nJede Person hat ihren eigenen Stapel.\nWischen genügt, dann ist es erledigt.',
+      },
+      timetable: {
+        pitch: 'Turnbeutel vergessen war gestern.',
+        benefits:
+          'Zeigt den Schultag mit Fächern, Pausen und Schulschluss.\nMerkt sich Hausaufgaben und Arbeiten.\nErinnert an das, was in den Ranzen muss.',
+      },
+      pinboard: {
+        pitch: 'Der Zettel, der nicht vom Kühlschrank fällt.',
+        benefits:
+          'Hält Notizen für alle sichtbar an der Wand.\nZettel lassen sich frei verschieben und größer ziehen.\nHebt dauerhafte Infos wie Größen und Hausdaten auf.',
+      },
+      shopping: {
+        pitch: 'Nie wieder ohne Milch nach Hause.',
+        benefits:
+          'Ein Tipp im Vorrat setzt den Artikel auf die Liste.\nSortiert nach Abteilungen, damit du nur einmal durchgehst.\nMit Familien-Sync sehen alle dieselbe Liste.',
+      },
+      birthdays: {
+        pitch: 'Kein vergessener Geburtstag mehr.',
+        benefits:
+          'Zeigt, wer als Nächstes feiert und wie alt die Person wird.\nSammelt Geschenkideen rechtzeitig.\nDenkt auch an Jahrestage.',
+      },
+      meds: {
+        pitch: 'Habe ich die Tablette heute schon genommen?',
+        benefits:
+          'Zeigt, welche Einnahme jetzt dran ist.\nSagt rechtzeitig Bescheid, wenn der Vorrat knapp wird.\nHält die letzten 14 Tage fest.',
+      },
+      waste: {
+        pitch: 'Nie wieder die falsche Tonne.',
+        benefits: 'Zeigt, welche Tonne als Nächstes raus muss.\nErinnert am Abend vorher.\nÜbernimmt die Termine aus eurem Abfuhrkalender.',
+      },
+      cycle: {
+        pitch: 'Dein Zyklus, nur für dich.',
+        benefits:
+          'Zeigt, wo du gerade im Zyklus bist.\nStellt deine früheren Einträge daneben.\nBleibt auf diesem Gerät und lässt sich mit einer PIN schützen.',
+      },
+      meals: {
+        pitch: 'Was essen wir heute?',
+        benefits:
+          'Plant die Woche, bevor alle hungrig sind.\nHilft mit Ideen, wenn niemandem etwas einfällt.\nSetzt fehlende Zutaten auf die Einkaufsliste.',
+      },
+      training: {
+        pitch: 'Dranbleiben sieht man.',
+        benefits:
+          'Zeigt, welches Training als Nächstes dran ist.\nHält fest, was du geschafft hast.\nMacht deine letzten zwölf Wochen sichtbar.',
+      },
+      study: {
+        pitch: 'Die Abgabe kommt nicht mehr überraschend.',
+        benefits:
+          'Zeigt Vorlesungen, Klausuren und Abgaben zusammen.\nHilft dir, rechtzeitig anzufangen.\nBringt auf Wunsch einen Fokus-Timer mit.',
+      },
+      timer: {
+        pitch: 'Zeit, die man sehen kann.',
+        benefits:
+          'Aufziehen, loslassen, läuft.\nDie Scheibe wird kleiner, das verstehen auch Kinder.\nMeldet sich, egal welche Wapp gerade offen ist.',
+      },
+      departures: {
+        pitch: 'Wann muss ich los?',
+        benefits:
+          'Zeigt die nächsten Abfahrten an deiner Haltestelle.\nRechnet den Fußweg mit ein.\nKennt auf Wunsch auch deine Pendelstrecke.',
+      },
+      finance: {
+        pitch: 'Wer bekommt noch was?',
+        benefits: 'Teilt gemeinsame Ausgaben fair auf.\nFührt das Taschengeld der Kinder.\nBelohnt Hausarbeit, wenn ihr das möchtet.',
+      },
+      prepping: {
+        pitch: 'Wie lange kämen wir zurecht?',
+        benefits:
+          'Zeigt, wie viele Tage euer Vorrat reicht.\nVergleicht ihn mit der offiziellen Checkliste.\nFührt euch im Ernstfall Schritt für Schritt.',
+      },
+      cleaning: {
+        pitch: 'Wer hat eigentlich zuletzt gesaugt?',
+        benefits: 'Erinnert an das, was mal wieder dran ist.\nZeigt, wer was geschafft hat.\nMacht aus dem Putzen kleine Rekorde.',
+      },
+      reminders: {
+        pitch: 'Der TÜV kommt nicht mehr überraschend.',
+        benefits:
+          'Denkt an Fristen für Auto, Zuhause und Verträge.\nOrdnet alles nach den Dingen, um die es geht.\nMeldet sich öfter, je näher der Termin rückt.',
+      },
+      pets: {
+        pitch: 'Hat die Katze schon gefressen?',
+        benefits:
+          'Zeigt, was für euer Tier heute ansteht.\nHält Chipnummer, Versicherung und Tierarzt bereit.\nPasst sich an die Tierart an.',
+      },
+      health: {
+        pitch: 'Wann war eigentlich die letzte Impfung?',
+        benefits:
+          'Sammelt Impfungen, Allergien und Arzttermine pro Person.\nZeigt, was bald fällig wird.\nLässt sich mit einer PIN schützen.',
+      },
+      flatshare: {
+        pitch: 'Bitte leise, ich habe morgen Prüfung.',
+        benefits:
+          'Sagt an, wenn es ruhig bleiben soll oder lauter wird.\nZeigt, wer gerade da ist.\nHält gemeinsame Vorräte und Abmachungen fest.',
+      },
+      weather: {
+        pitch: 'Schirm mitnehmen oder nicht?',
+        benefits:
+          'Zeigt, ob es in den nächsten zwei Stunden regnet.\nBlickt durch den Tag und eine Woche voraus.\nBringt Regenradar und amtliche Warnungen mit.',
+      },
+      frame: {
+        pitch: 'Wenn niemand tippt, zeigt die Wand eure Bilder.',
+        benefits:
+          'Macht aus dem Tablet einen Bilderrahmen.\nZeigt auf Wunsch eine große Uhr.\nStartet von selbst, wenn niemand das Tablet nutzt.',
+      },
+      games: {
+        pitch: 'Wer liegt heute vorn?',
+        benefits: 'Bringt kleine Spiele für zwischendurch mit.\nMerkt sich die Rekorde der Familie.\nKennt Grenzen für die Spielzeit.',
+      },
+      apps: {
+        pitch: 'Das Tablet bleibt auch ein Tablet.',
+        benefits: 'Zeigt die installierten Apps an einem Ort.\nÖffnet sie direkt aus HomeWally.',
+      },
+    },
     manage: 'Verwalten',
     everyday: 'Für den Alltag',
     showSection: '{name} – alle anzeigen',
@@ -336,7 +485,7 @@ export const de = {
     next: '{name} – weitere Wapps',
     results: 'Suchergebnisse',
     widgetPreview: 'Dashboard-Vorschau mit Beispieldaten',
-    tryDemo: 'Mit Beispieldaten testen',
+    tryDemo: 'Ausprobieren',
     permissionsFailed: 'Berechtigungen konnten nicht gespeichert werden. Bitte erneut versuchen.',
     removePackageNote:
       'Das Paket und sein Widget-Zustand werden entfernt. Bei erneuter Installation musst du die Berechtigungen neu wählen.',
@@ -378,21 +527,11 @@ export const de = {
     coreDesign: 'Standard-Design',
     previewIntro: 'Entdecke, welche Wapps in HomeWally enthalten sind.',
     designsPreviewIntro: 'Entdecke alle HomeWally-Designs für Hell- und Dunkelmodus.',
-    searchDesigns: 'Designs durchsuchen',
-    searchDesignsHint: 'Designs suchen',
     manageDesigns: 'Anpassen',
     designActive: 'Aktiv',
-    activateDesign: 'Aktivieren',
-    previewDesign: 'Live testen',
-    stopPreviewDesign: 'Vorschau beenden',
-    previewDesignBanner: 'Design-Vorschau: {name}',
-    applyPreviewDesign: 'Übernehmen',
     customizeDesign: 'Anpassen',
-    designInstallSuccess: 'Das Design wurde installiert.',
-    designActivated: 'Das Design wurde aktiviert.',
+    designActivated: 'Das Design bleibt.',
     designUninstallSuccess: 'Das Design wurde deinstalliert.',
-    allDesignsInstalled: 'Alle verfügbaren Designs sind bereits installiert.',
-    emptyDesigns: 'Keine passenden Designs gefunden.',
     missingDesign: 'Dieses Design ist hier nicht verfügbar.',
     uninstallDesignTitle: '„{name}“ deinstallieren?',
     uninstallDesignBody: 'Das Design wird aus deinen Design-Einstellungen entfernt. Du kannst es jederzeit wieder installieren.',
@@ -418,12 +557,8 @@ export const de = {
     localPlatforms: 'Web-App und Android',
     androidOnly: 'Android',
     open: 'Wapp öffnen',
-    installStatus: 'Installationsstatus',
-    notInstalled: 'Nicht installiert',
     requiresAndroid: 'Diese Wapp ist in der Android-App immer installiert und aktiv.',
     requiredOnAndroid: 'Auf Android immer installiert und aktiv',
-    allWapps: 'Alle Wapps',
-    allCategories: 'Alle Kategorien',
     installed: 'Installiert',
     noneInstalled: 'Noch keine Wapps installiert',
     install: 'Installieren',
@@ -441,10 +576,8 @@ export const de = {
     preview: 'Web-Vorschau',
     search: 'Wapps durchsuchen',
     searchHint: 'Suchen',
-    category: 'Kategorie',
     empty: 'Keine passenden Wapps gefunden.',
     missing: 'Diese Wapp ist hier nicht verfügbar.',
-    details: 'Details',
     author: 'Autor',
     version: 'Version',
     packageSize: 'Paketgröße',

@@ -2,161 +2,184 @@ import { useLayoutEffect, useRef, useState, type ReactNode } from 'react';
 import { GlyphIcon, Icon, type IconName } from '../components/Icon';
 import type { ModuleId } from '../components/ModuleNav';
 import { t } from '../i18n';
+import { publicDemo } from '../lib/publicDemo';
 import { isMiniAppModuleId } from '../modules/registry';
+import { demoTarget } from './builtInCatalog';
 import { wappStoreUrl, type WappCategory } from './catalog';
-import { everydayPicks, shelves } from './discovery';
-import { filterWappEntries, installedWappsInOrder, type StoreEntry, type WappModuleId } from './entries';
+import { shelves, windowDisplay } from './discovery';
+import { filterWappEntries, installedWappsInOrder, pitchOf, type StoreEntry, type WappModuleId } from './entries';
 
 type PickWapp = (id: string, button: HTMLElement) => void;
-type Filter = WappCategory | '';
-type BrowseTab = 'discover' | 'installed' | 'notInstalled';
+/** Up to this many Wapps stand together; only more of them need shelves. */
+const ONE_SHELF = 8;
+
 type Props = {
   entries: StoreEntry[];
+  /** missing on the public page */
   installed?: ReadonlySet<WappModuleId>;
   order?: readonly ModuleId[];
+  mine: boolean;
+  query: string;
+  onReset: () => void;
+  onDiscover: () => void;
   onManage?: () => void;
   onPick: PickWapp;
+  onTry: PickWapp;
   concealed: boolean;
 };
 
-export function StoreBrowse({ entries, installed, order, onManage, onPick, concealed }: Props) {
-  const [view, setView] = useState<BrowseTab>('discover');
-  const [query, setQuery] = useState('');
-  const [filter, setFilter] = useState<Filter>('');
+export function StoreBrowse({ entries, installed, order, mine, query, onReset, onDiscover, onManage, onPick, onTry, concealed }: Props) {
+  const [filter, setFilter] = useState<WappCategory | ''>('');
+  const [day] = useState(() => Math.floor(Date.now() / 86_400_000));
   const body = useRef<HTMLDivElement>(null);
-  const [picks] = useState(() => (installed ? everydayPicks(entries, installed).map((e) => e.id) : []));
-  const library = view === 'installed';
-  const onlyMissing = view === 'notInstalled';
-  const source = library && installed && order ? installedWappsInOrder(entries, installed, order) : entries;
-  const visible = filterWappEntries(source, query, filter, installed, onlyMissing ? 'notInstalled' : library ? 'installed' : 'all');
-  const grouped = view === 'discover' && !query.trim() && !filter;
-  const highlight = picks.flatMap((id) => visible.filter((e) => e.id === id));
-  const noInstalled = library && !installed?.size;
-  const reset = (nextView: BrowseTab = view, nextFilter: Filter = '') => {
-    setView(nextView);
-    setQuery('');
-    setFilter(nextFilter);
-  };
-  useLayoutEffect(() => {
-    if (body.current) body.current.scrollTop = 0;
-  }, [view, filter, query]);
+  const searching = !!query.trim();
+  const fresh = installed ? windowDisplay(entries, installed, day) : entries;
   const card = (entry: StoreEntry) => (
     <StoreCard key={entry.id} entry={entry} installed={!!installed?.has(entry.module)} external={!installed} onPick={onPick} />
   );
+  useLayoutEffect(() => {
+    if (body.current) body.current.scrollTop = 0;
+  }, [mine, filter, query]);
+
+  let content: ReactNode;
+  if (searching) {
+    const found = filterWappEntries(entries, query, '', installed, 'all');
+    content = (
+      <>
+        <Heading label={t('wappsStore.results')} count={found.length} />
+        {found.length ? (
+          <div className="wapps-store-grid">{found.map(card)}</div>
+        ) : (
+          <Empty text={t('wappsStore.empty')} action={t('common.reset')} onAction={onReset} />
+        )}
+      </>
+    );
+  } else if (mine && installed) {
+    const own = installedWappsInOrder(entries, installed, order ?? []);
+    content = (
+      <>
+        <Heading label={t('wappsStore.mine')} count={own.length}>
+          {onManage && (
+            <button className="ws-text" onClick={onManage}>
+              <GlyphIcon glyph="⚙" name="settings" />
+              {t('wappsStore.manage')}
+            </button>
+          )}
+        </Heading>
+        <div className="wapps-store-grid">{own.map(card)}</div>
+      </>
+    );
+  } else if (filter) {
+    const group = fresh.filter((entry) => entry.category === filter);
+    content = (
+      <>
+        <Heading label={t(`wappsStore.categories.${filter}`)} count={group.length}>
+          <button className="ws-text" onClick={() => setFilter('')}>
+            <GlyphIcon glyph="‹" name="back" />
+            {t('wappsStore.discover')}
+          </button>
+        </Heading>
+        <div className="wapps-store-grid">{group.map(card)}</div>
+      </>
+    );
+  } else if (!fresh.length) {
+    content = <Empty text={t('wappsStore.allInstalled')} />;
+  } else {
+    content = (
+      <div className="ws-shelves">
+        {installed && <Spotlight entries={fresh} onPick={onPick} onTry={onTry} />}
+        {!installed || fresh.length > ONE_SHELF ? (
+          shelves.map((category) => {
+            const group = fresh.filter((entry) => entry.category === category);
+            return group.length ? (
+              <Shelf key={category} heading={t(`wappsStore.categories.${category}`)} onAll={() => setFilter(category)}>
+                {group.map(card)}
+              </Shelf>
+            ) : null;
+          })
+        ) : fresh.length > 1 ? (
+          <section>
+            <Heading label={t('wappsStore.fresh')} count={fresh.length} />
+            <div className="wapps-store-grid">{fresh.map(card)}</div>
+          </section>
+        ) : null}
+      </div>
+    );
+  }
+
   return (
     <div className="ws-library" inert={concealed} aria-hidden={concealed}>
-      <div className="wapps-store-tools">
-        {installed ? (
-          <div role="group" className="wapp-status-filter" aria-label={t('wappsStore.installStatus')}>
-            <button
-              type="button"
-              className={`chip small ${view === 'discover' ? 'on' : ''}`}
-              aria-pressed={view === 'discover'}
-              onClick={() => setView('discover')}
-            >
-              {t('wappsStore.discover')}
-            </button>
-            <button
-              type="button"
-              className={`chip small ${view === 'installed' ? 'on' : ''}`}
-              aria-pressed={view === 'installed'}
-              onClick={() => setView('installed')}
-            >
-              {t('wappsStore.installed')}
-            </button>
-            <button
-              type="button"
-              className={`chip small ${view === 'notInstalled' ? 'on' : ''}`}
-              aria-pressed={view === 'notInstalled'}
-              onClick={() => setView('notInstalled')}
-            >
-              {t('wappsStore.notInstalled')}
-            </button>
-          </div>
-        ) : (
-          <p>{t('wappsStore.previewIntro')}</p>
-        )}
-        <label className="wapps-store-search">
-          <GlyphIcon glyph="⌕" name="wappSearch" />
-          <input
-            className="wapp-store-input"
-            type="search"
-            aria-label={t('wappsStore.search')}
-            placeholder={t('wappsStore.searchHint')}
-            value={query}
-            onChange={(e) => setQuery(e.currentTarget.value)}
-          />
-        </label>
-        <label className="ws-filter" data-active={!!filter}>
-          <span>{filter ? t(`wappsStore.categories.${filter}`) : t('wappsStore.category')}</span>
-          <GlyphIcon glyph="⌄" name="wappDown" />
-          <select aria-label={t('wappsStore.category')} value={filter} onChange={(e) => setFilter(e.currentTarget.value as Filter)}>
-            <option value="">{t('wappsStore.allCategories')}</option>
-            {shelves.map((cat) => (
-              <option key={cat} value={cat}>
-                {t(`wappsStore.categories.${cat}`)}
-              </option>
-            ))}
-          </select>
-        </label>
-      </div>
       <div className="wapp-store-modal-body" ref={body}>
-        {grouped ? (
-          <div className="ws-shelves">
-            {!!highlight.length && (
-              <Shelf heading={t('wappsStore.everyday')} onAll={() => setView('notInstalled')}>
-                {highlight.map(card)}
-              </Shelf>
-            )}
-            {shelves.map((cat) => {
-              const group = visible.filter((e) => e.category === cat);
-              return group.length ? (
-                <Shelf key={cat} heading={t(`wappsStore.categories.${cat}`)} onAll={() => reset('discover', cat)}>
-                  {group.map(card)}
-                </Shelf>
-              ) : null;
-            })}
-          </div>
-        ) : (
-          <>
-            <div className="ws-row-head">
-              <h3 aria-live="polite">
-                {query.trim()
-                  ? t('wappsStore.results')
-                  : onlyMissing
-                    ? t('wappsStore.notInstalled')
-                    : filter
-                      ? t(`wappsStore.categories.${filter}`)
-                      : t('wappsStore.installed')}{' '}
-                <small>{visible.length}</small>
-              </h3>
-              {library && onManage && !noInstalled && (
-                <button className="ws-text" onClick={onManage}>
-                  <GlyphIcon glyph="⚙" name="settings" />
-                  {t('wappsStore.manage')}
-                </button>
-              )}
-              {(query || filter) && visible.length > 0 && (
-                <button className="ws-text" onClick={() => reset()}>
-                  <GlyphIcon glyph="‹" name="back" />
-                  {t('common.reset')}
-                </button>
-              )}
-            </div>
-            {visible.length ? (
-              <div className="wapps-store-grid">{visible.map(card)}</div>
-            ) : (
-              <div className="wapps-store-empty">
-                <GlyphIcon glyph="🛍️" name="wappStore" />
-                <strong>{t(noInstalled ? 'wappsStore.noneInstalled' : 'wappsStore.empty')}</strong>
-                <button className="wapp-action" onClick={() => reset(noInstalled || onlyMissing ? 'discover' : view)}>
-                  {t(noInstalled || onlyMissing ? 'wappsStore.discover' : 'common.reset')}
-                </button>
-              </div>
-            )}
-          </>
+        {!installed && !searching && <p className="ws-intro">{t('wappsStore.previewIntro')}</p>}
+        {content}
+        {mine && !searching && installed && fresh.length > 0 && (
+          <button className="wapp-action ws-more" onClick={onDiscover}>
+            {t('wappsStore.discoverMore')}
+            <GlyphIcon glyph="›" name="forward" />
+          </button>
         )}
       </div>
+    </div>
+  );
+}
+
+/** One Wapp at a time in the shop window. It changes only when somebody asks for the next one. */
+function Spotlight({ entries, onPick, onTry }: { entries: StoreEntry[]; onPick: PickWapp; onTry: PickWapp }) {
+  const [index, setIndex] = useState(0);
+  const entry = entries[index % entries.length];
+  return (
+    <section className="ws-window" aria-label={t('wappsStore.everyday')}>
+      <div className="ws-window-scene" key={entry.id}>
+        <button className="ws-window-cover" aria-label={entry.name} onClick={(e) => onPick(entry.id, e.currentTarget)}>
+          <img alt="" src={wappStoreUrl(entry.preview).href} />
+        </button>
+        <div className="ws-window-copy" aria-live="polite">
+          <h3>{pitchOf(entry)}</h3>
+          <p>
+            <strong>{entry.name}</strong> · {entry.tagline ?? entry.description}
+          </p>
+        </div>
+      </div>
+      <div className="ws-window-actions">
+        {demoTarget(entry.id) && !entry.pack && !publicDemo && (
+          <button className="wapp-action wapp-action--accent" onClick={(e) => onTry(entry.id, e.currentTarget)}>
+            {t('wappsStore.tryDemo')}
+          </button>
+        )}
+        <button className="wapp-action" onClick={(e) => onPick(entry.id, e.currentTarget)}>
+          {t('wappsStore.more')}
+        </button>
+        {entries.length > 1 && (
+          <button className="ws-circle" aria-label={t('wappsStore.nextPick')} onClick={() => setIndex((now) => now + 1)}>
+            <GlyphIcon glyph="›" name="forward" />
+          </button>
+        )}
+      </div>
+    </section>
+  );
+}
+
+function Heading({ label, count, children }: { label: string; count: number; children?: ReactNode }) {
+  return (
+    <div className="ws-row-head">
+      <h3 aria-live="polite">
+        {label} <small>{count}</small>
+      </h3>
+      {children}
+    </div>
+  );
+}
+
+function Empty({ text, action, onAction }: { text: string; action?: string; onAction?: () => void }) {
+  return (
+    <div className="wapps-store-empty">
+      <GlyphIcon glyph="🛍️" name="wappStore" />
+      <strong>{text}</strong>
+      {action && (
+        <button className="wapp-action" onClick={onAction}>
+          {action}
+        </button>
+      )}
     </div>
   );
 }

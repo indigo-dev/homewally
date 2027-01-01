@@ -34,11 +34,8 @@
   .wapp-store-modal-head,
   .wapp-store-modal-head h2,
   .wapps-store-home,
-  .wapps-store-tools,
   .ws-row-head,
   .ws-arrows,
-  .wapp-status-filter,
-  .ws-filter,
   .wapps-store-search,
   .wapps-store-detail-actions,
   .ws-integrations,
@@ -53,7 +50,9 @@
     grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
     align-items: center;
     gap: 10px 14px;
-    padding: 12px var(--right) 8px var(--left);
+    padding: 12px var(--right) 12px var(--left);
+    border-bottom: 1px solid var(--line);
+    grid-area: 1 / 1;
   }
   .wapp-store-modal-head.is-detail {
     grid-template-columns: minmax(0, 1fr) auto;
@@ -154,7 +153,6 @@
   }
   .wapps-store :is(button, a, summary):focus-visible,
   .wapp-action:focus-visible,
-  .ws-filter:focus-within,
   .wapps-store-search:focus-within {
     outline: 2px solid var(--accent);
     outline-offset: 2px;
@@ -169,80 +167,21 @@
     --gap: clamp(12px, 1.55vw, 22px);
     --cols: 5;
     display: grid;
-    grid-template: auto minmax(0, 1fr) / minmax(0, 1fr);
+    grid-template: minmax(0, 1fr) / minmax(0, 1fr);
   }
   .ws-library[aria-hidden='true'] {
     visibility: hidden;
     pointer-events: none;
   }
-  .wapp-action--accent[aria-busy='true'] {
-    position: relative;
-    overflow: hidden;
-    opacity: 1;
-  }
-  .wapp-action--accent[aria-busy='true']::after {
-    content: '';
-    position: absolute;
-    inset: auto 10% 4px;
-    height: 4px;
-    border-radius: 999px;
-    background: currentColor;
-    transform-origin: left;
-    animation: ws-install 800ms cubic-bezier(0.24, 0.65, 0.38, 1) both;
-  }
-  @keyframes ws-install {
-    from {
-      transform: scaleX(0.03);
-    }
-    75% {
-      transform: scaleX(0.87);
-    }
-    to {
-      transform: scaleX(1);
-    }
-  }
-  @media (prefers-reduced-motion: reduce) {
-    .wapp-action--accent[aria-busy='true']::after {
-      animation: none;
-    }
-  }
-  .wapps-store-tools {
-    padding: 6px var(--right) 16px var(--left);
-    border-bottom: 1px solid var(--line);
-    flex-wrap: wrap;
-  }
-  .wapps-store-tools p {
-    margin: 0;
-    max-width: 38ch;
-    line-height: 1.4;
-    color: var(--muted);
-  }
-  .wapp-status-filter {
+  .wapps-store-search {
+    height: 44px;
+    flex: 0 1 220px;
     gap: 8px;
-    max-width: 100%;
-    overflow-x: auto;
-    scrollbar-width: none;
-  }
-  .wapp-status-filter::-webkit-scrollbar {
-    display: none;
-  }
-  .wapp-status-filter .chip {
-    min-height: 44px;
-    min-width: 44px;
-    flex-shrink: 0;
-  }
-  .wapps-store-search,
-  .ws-filter {
-    height: 46px;
     border-radius: 14px;
-    padding: 0 13px;
+    padding: 0 12px;
     background: var(--track);
     color: var(--muted);
-  }
-  .wapps-store-search {
-    margin-left: auto;
-    flex: 0 1 270px;
-    gap: 8px;
+    cursor: text;
   }
   .wapp-store-input {
     width: 100%;
@@ -258,30 +197,6 @@
   }
   .wapp-store-input::placeholder {
     color: var(--muted);
-  }
-  .ws-filter {
-    position: relative;
-    font-size: 0.93rem;
-    color: var(--text);
-    font-weight: 600;
-    justify-content: space-between;
-  }
-  .ws-filter[data-active='true'] {
-    box-shadow: inset 0 0 0 1.5px var(--accent);
-  }
-  .ws-filter span {
-    white-space: nowrap;
-    overflow: hidden;
-    text-overflow: ellipsis;
-  }
-  .ws-filter select {
-    position: absolute;
-    inset: 0;
-    opacity: 0;
-    width: 100%;
-    height: 100%;
-    cursor: pointer;
-    font: inherit;
   }
   .wapp-store-modal-body,
   .wapps-store-detail {
@@ -653,16 +568,6 @@
     .ws-library {
       --cols: 3;
     }
-    .wapps-store-tools p {
-      max-width: none;
-      flex-basis: 100%;
-    }
-    .wapps-store-search {
-      flex: 1 1 160px;
-    }
-    .wapp-status-filter .chip {
-      padding-inline: 12px;
-    }
   }
   @container (max-width:690px) {
     .ws-library {
@@ -678,28 +583,6 @@
       font-size: 0;
       gap: 0;
     }
-    .wapps-store-tools {
-      padding-block: 0 10px;
-      gap: 8px;
-    }
-    .wapp-status-filter {
-      flex-basis: 100%;
-      gap: 6px;
-    }
-    .wapps-store-search,
-    .ws-filter {
-      padding-inline: 10px;
-      height: 44px;
-      gap: 5px;
-    }
-    .wapps-store-search {
-      flex: 1 1 100%;
-      font-size: 1rem;
-    }
-    .ws-filter {
-      max-width: 43%;
-      font-size: 0.87rem;
-    }
     .wapp-store-modal-body,
     .wapps-store-detail {
       padding-top: 7px;
@@ -710,7 +593,7 @@
     }
     .ws-row-head .ws-text {
       font-size: 0.85rem;
-      gap: 1px;
+      gap: 5px;
     }
     .ws-arrows {
       gap: 2px;
@@ -852,6 +735,353 @@
     white-space: nowrap;
   }
 
+  /* ---- the shop window ---- */
+  .ws-window {
+    display: grid;
+    grid-template: 1fr auto / minmax(0, 0.9fr) minmax(0, 1.1fr);
+    border-radius: clamp(18px, 2vw, 26px);
+    background: var(--track);
+    overflow: hidden;
+  }
+  .ws-window-scene {
+    display: contents;
+  }
+  .ws-window-cover {
+    grid-row: 1 / 3;
+    padding: 0;
+    border: 0;
+    background: none;
+    cursor: pointer;
+    min-height: 220px;
+    overflow: hidden;
+  }
+  .ws-window-cover img {
+    display: block;
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+  }
+  .ws-window-copy {
+    align-self: end;
+    padding: clamp(18px, 2.6vw, 34px) clamp(18px, 2.8vw, 36px) 0;
+  }
+  .ws-window-copy h3 {
+    margin: 0 0 10px;
+    font-family: var(--display, inherit);
+    font-size: clamp(1.4rem, 3.1cqw, 2.3rem);
+    line-height: 1.15;
+    letter-spacing: -0.03em;
+    text-wrap: balance;
+  }
+  .ws-window-copy p {
+    margin: 0;
+    color: var(--muted);
+    line-height: 1.5;
+  }
+  .ws-window-copy strong {
+    color: var(--text);
+  }
+  .ws-window-actions {
+    align-self: start;
+    display: flex;
+    flex-wrap: wrap;
+    gap: 10px;
+    padding: 18px clamp(18px, 2.8vw, 36px) clamp(18px, 2.6vw, 34px);
+  }
+  .ws-window-actions .ws-circle {
+    margin-left: auto;
+    background: var(--panel);
+  }
+  .ws-intro {
+    margin: 0 0 14px;
+    color: var(--muted);
+    line-height: 1.5;
+  }
+  .ws-more {
+    margin: 26px auto 0;
+    display: flex;
+  }
+  .ws-fit-call {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    flex-wrap: wrap;
+    gap: 14px 24px;
+    padding: 18px 20px;
+    margin-bottom: 16px;
+    border-radius: clamp(18px, 2vw, 26px);
+    background: var(--track);
+  }
+  .ws-fit-call > div {
+    flex: 1 1 260px;
+  }
+  .ws-fit-call h3 {
+    margin: 0 0 4px;
+    font-size: 1.15rem;
+  }
+  .ws-fit-call p {
+    margin: 0;
+    color: var(--muted);
+    line-height: 1.45;
+  }
+
+  /* ---- what a Wapp takes off your hands ---- */
+  .wapps-store-detail-copy .ws-pitch {
+    font-size: 1.12rem;
+    font-weight: 600;
+    margin-bottom: 12px;
+  }
+  .ws-benefits {
+    display: grid;
+    gap: 8px;
+    margin: 0 0 20px;
+    padding: 0;
+    list-style: none;
+    line-height: 1.45;
+  }
+  .ws-benefits li {
+    display: grid;
+    grid-template-columns: 7px minmax(0, 1fr);
+    gap: 12px;
+  }
+  .ws-benefits li::before {
+    content: '';
+    width: 7px;
+    height: 7px;
+    margin-top: 0.5em;
+    border-radius: 50%;
+    background: var(--accent);
+  }
+  .wapps-store-detail-copy .ws-net {
+    margin: 14px 0 0;
+    font-size: 0.92rem;
+    color: var(--muted);
+  }
+  .wapps-store-detail-copy .ws-moved {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    font-weight: 700;
+    margin-bottom: 12px;
+  }
+  .ws-moved .ui-icon,
+  .ws-there .ui-icon {
+    color: var(--ok);
+  }
+  .ws-there {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    min-height: 44px;
+    color: var(--muted);
+    font-weight: 600;
+  }
+
+  /* ---- moving in: the store steps aside while the cover flies to its place ---- */
+  .wapp-store-layer {
+    transition: background-color 0.3s ease;
+  }
+  .wapp-store-layer .wapp-store-modal {
+    transition: opacity 0.3s ease;
+  }
+  .wapp-store-layer.ws-moving {
+    background: transparent !important;
+    backdrop-filter: none !important;
+  }
+  .wapp-store-layer.ws-moving .wapp-store-modal {
+    opacity: 0;
+  }
+  .ws-ghost {
+    position: fixed;
+    z-index: 5;
+    object-fit: cover;
+    border-radius: 22px;
+    pointer-events: none;
+    will-change: transform, opacity;
+  }
+
+  /* ---- trying a Wapp with the sample family ---- */
+  dialog.wapp-store-layer:has(.ws-try) {
+    padding: 0;
+  }
+  .wapp-store-layer:has(.ws-try) .modal.wapp-store-modal,
+  .wapp-store-layer:has(.ws-try) .wapps-store {
+    width: 100%;
+    height: 100%;
+    max-width: none;
+    max-height: none;
+    border: 0 !important;
+    border-radius: 0 !important;
+  }
+  .ws-try {
+    grid-area: 1 / 1 / 3 / 2;
+    z-index: 3;
+    display: grid;
+    grid-template: minmax(0, 1fr) auto / minmax(0, 1fr);
+    background: var(--panel);
+  }
+  .ws-try-stage {
+    position: relative;
+    min-height: 0;
+  }
+  .ws-try-stage iframe {
+    display: block;
+    width: 100%;
+    height: 100%;
+    border: 0;
+    opacity: 0;
+    transition: opacity 0.3s ease;
+  }
+  .ws-try-stage[data-state='ready'] iframe {
+    opacity: 1;
+  }
+  .ws-try-wait {
+    position: absolute;
+    inset: 0;
+    display: grid;
+    place-content: center;
+    justify-items: center;
+    gap: 18px;
+    padding: 20px;
+    text-align: center;
+    color: var(--muted);
+  }
+  .ws-try-wait img {
+    width: min(300px, 64vw);
+    border-radius: 22px;
+  }
+  .ws-try-wait p {
+    margin: 0;
+    max-width: 40ch;
+    line-height: 1.5;
+  }
+  .ws-try-bar {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    padding: 10px max(16px, env(safe-area-inset-right)) max(10px, env(safe-area-inset-bottom)) max(16px, env(safe-area-inset-left));
+    border-top: 1px solid var(--line);
+  }
+  .ws-try-bar p {
+    margin: 0;
+    text-align: center;
+    color: var(--muted);
+    font-size: 0.92rem;
+    line-height: 1.35;
+  }
+  .ws-try-bar .wapp-action {
+    flex: none;
+  }
+
+  /* ---- designs on the own overview ---- */
+  .ds-fit {
+    position: fixed;
+    z-index: 45;
+    left: calc(50% + 52px);
+    bottom: max(14px, env(safe-area-inset-bottom));
+    transform: translateX(-50%);
+    width: min(1120px, calc(100vw - 136px));
+    display: grid;
+    grid-template-columns: auto minmax(0, 1fr) auto auto;
+    align-items: center;
+    gap: 14px;
+    padding: 12px 14px;
+    border: 1px solid var(--line);
+    border-radius: 22px;
+    background: var(--sheet, var(--surface));
+    color: var(--text);
+    box-shadow: 0 16px 50px rgba(0, 0, 0, 0.28);
+  }
+  .ds-fit .ui-icon {
+    width: 1.2em;
+    height: 1.2em;
+  }
+  .ds-fit-list {
+    display: flex;
+    gap: 8px;
+    overflow-x: auto;
+    overscroll-behavior-x: contain;
+    scrollbar-width: none;
+    padding: 3px;
+  }
+  .ds-fit-list::-webkit-scrollbar {
+    display: none;
+  }
+  .ds-fit-item {
+    flex: 0 0 84px;
+    display: grid;
+    gap: 3px;
+    padding: 4px;
+    border: 0;
+    border-radius: 14px;
+    background: none;
+    color: var(--muted);
+    font: inherit;
+    font-size: 0.8rem;
+    font-weight: 600;
+    cursor: pointer;
+  }
+  .ds-fit-item img {
+    display: block;
+    width: 100%;
+    aspect-ratio: 3 / 2;
+    object-fit: cover;
+    border-radius: 10px;
+  }
+  .ds-fit-item.active {
+    color: var(--text);
+    box-shadow: 0 0 0 2px var(--accent);
+  }
+  .ds-fit-item:focus-visible {
+    outline: 2px solid var(--accent);
+    outline-offset: 2px;
+  }
+  .voice-fab:has(~ .ds-fit),
+  .shell:has(> .ds-fit) .voice-fab {
+    visibility: hidden;
+  }
+  @media (max-width: 700px) {
+    .ds-fit {
+      position: static;
+      order: 1;
+      transform: none;
+      width: auto;
+      flex: none;
+      margin: 0 10px 8px;
+      grid-template-columns: auto minmax(0, 1fr) auto;
+      gap: 8px;
+      padding: 8px 10px;
+      border-radius: 18px;
+      box-shadow: none;
+    }
+    .ds-fit-back span {
+      display: none;
+    }
+    .ds-fit-list {
+      grid-column: 1 / -1;
+      grid-row: 1;
+    }
+    .ds-fit .opt-group {
+      justify-self: center;
+    }
+    .ds-fit .wapp-action {
+      padding: 10px 12px;
+      font-size: 0.93rem;
+    }
+  }
+  .demo-embed-back {
+    position: fixed;
+    z-index: 60;
+    left: 14px;
+    bottom: 14px;
+    box-shadow: 0 8px 24px rgba(0, 0, 0, 0.22);
+  }
+  .demo-embed-back .ui-icon {
+    width: 1.2em;
+    height: 1.2em;
+  }
+
   /* ---- HomeWally Store: Designs section & live previews ---- */
   @container (max-width:720px) {
     .wapp-store-modal-head:not(.is-detail) {
@@ -862,6 +1092,57 @@
       order: 3;
       justify-self: start;
       width: 100%;
+    }
+    .wapp-store-modal-head:not(.is-detail):has(.wapps-store-search:focus-within, .wapps-store-search[data-filled='true']) {
+      grid-template-columns: 0 minmax(0, 1fr);
+      column-gap: 0;
+    }
+    .ws-head-start {
+      overflow: hidden;
+    }
+    .ws-head-start h2 span {
+      white-space: nowrap;
+    }
+    .wapps-store-search {
+      flex: 1 1 auto;
+    }
+    .wapps-store-search:not(:focus-within, [data-filled='true']) {
+      flex: none;
+      width: 44px;
+      padding: 0;
+      justify-content: center;
+      border-radius: 50%;
+      color: var(--text);
+      cursor: pointer;
+    }
+    .wapps-store-search:not(:focus-within, [data-filled='true']) input {
+      position: absolute;
+      width: 1px;
+      opacity: 0;
+    }
+    .ws-window {
+      grid-template: auto auto auto / minmax(0, 1fr);
+    }
+    .ws-window-cover {
+      grid-row: auto;
+      min-height: 0;
+      aspect-ratio: 2 / 1;
+    }
+    .ws-window-copy {
+      padding: 16px 16px 0;
+    }
+    .ws-window-actions {
+      padding: 14px 16px 16px;
+    }
+    .ws-window-actions .wapp-action {
+      padding: 10px 14px;
+    }
+    .ws-try-bar p {
+      font-size: 0.8rem;
+    }
+    .ws-try-bar .wapp-action {
+      padding: 10px 12px;
+      font-size: 0.93rem;
     }
     .ws-head-tabs .vtabs {
       width: fit-content;

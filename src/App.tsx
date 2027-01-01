@@ -1,4 +1,6 @@
-import { demoWapp, publicDemo } from './lib/publicDemo';
+import { demoEmbed, demoWapp, publicDemo } from './lib/publicDemo';
+import { getTryLook, setTryLook, useTryLook } from './lib/tryLook';
+import { activateDesign } from './wapps/designs';
 import { Suspense, useCallback, useEffect, useRef, useState } from 'react';
 import { useGamesSettings } from './games/store';
 import { useStore } from './store';
@@ -31,7 +33,7 @@ import { LifeReminderBanner } from './reminders/LifeReminderBanner';
 import { TrainingNudge } from './training/TrainingNudge';
 import { TimerAlertBanner } from './timer/TimerAlertBanner';
 import { useBatteryMonitor } from './lib/battery';
-import { isQuietTime, soundSettings, useSoundSettings } from './lib/sounds';
+import { isQuietTime, playSound, soundSettings, useSoundSettings } from './lib/sounds';
 import { buildCurrentLocalNotifications, localNotificationSettingsStore } from './lib/localNotifications';
 import { remindersStore } from './lib/reminders';
 import { wasteStore, wasteSettingsStore } from './lib/waste';
@@ -116,6 +118,7 @@ const FlatshareModule = lazyNamed(() => import('./flatshare/FlatshareModule'), '
 const FrameModule = lazyNamed(() => import('./frame/FrameModule'), 'FrameModule');
 const PhotoFrame = lazyNamed(() => import('./frame/PhotoFrame'), 'PhotoFrame');
 const SettingsPanel = lazyNamed(() => import('./settings/SettingsPanel'), 'SettingsPanel');
+const DesignFitting = lazyNamed(() => import('./wapps/DesignFitting'), 'DesignFitting');
 const WappsStoreModal = lazyNamed(() => import('./wapps/WappsStoreModal'), 'WappsStoreModal');
 const AppsModule = lazyNamed(() => import('./apps/AppsModule'), 'AppsModule');
 const GamesModule = lazyNamed(() => import('./games/GamesModule'), 'GamesModule');
@@ -632,6 +635,22 @@ export function App() {
     [settings, isPhone, module, overlayOpen, resetMemberFilter],
   );
 
+  // A design nobody keeps does not stay on the wall.
+  const fitting = useTryLook();
+  useEffect(
+    () =>
+      onMinute(() => {
+        if (getTryLook() && Date.now() - lastInteraction.current >= 3 * 60_000) setTryLook(null);
+      }),
+    [],
+  );
+  const [fitted, setFitted] = useState(false);
+  useEffect(() => {
+    if (!fitted) return;
+    const timer = window.setTimeout(() => setFitted(false), 2400);
+    return () => window.clearTimeout(timer);
+  }, [fitted]);
+
   // screensaver: the photo frame after inactivity
   // (with a clock chosen it also runs without photos: then it is a big clock)
   const canFrame = frameIds.length > 0 || frameCfg.clockFace !== 'none';
@@ -760,6 +779,19 @@ export function App() {
     [],
   );
 
+  const openWappStore = useCallback((target?: { section?: 'wapps' | 'designs'; id?: string; openPermissions?: boolean }) => {
+    setSettingsOpen(false);
+    setTryLook(null);
+    if (target) {
+      wappStoreNonce.current += 1;
+      setWappStoreTarget({ ...target, nonce: wappStoreNonce.current });
+    } else {
+      setWappStoreTarget(undefined);
+    }
+    setWappStoreOpen(true);
+  }, []);
+  const stopFitting = useCallback(() => openWappStore({ section: 'designs' }), [openWappStore]);
+
   const handleBack = useCallback(() => {
     const nav = nativeNavRef.current;
     if (nav.bootActive) {
@@ -772,6 +804,7 @@ export function App() {
     }
     lastInteraction.current = Date.now();
     if (voiceBack.current) return voiceBack.current();
+    if (getTryLook() && !nav.frame) return stopFitting();
     if (dismissFrameOverlay()) return;
     if (nav.frame) setFrame(null);
     else if (nav.wappStoreOpen) {
@@ -784,12 +817,14 @@ export function App() {
     else if (gameNavigation.current) gameNavigation.current.back();
     else if (appsBack.current?.()) return;
     else nav.goBack();
-  }, []);
+  }, [stopFitting]);
   useEffect(() => onAndroidBack(handleBack), [handleBack]);
   // Browser and PWA: the back gesture walks the same steps. The wall display and the store demo keep the plain history.
   const backLevel =
     isPhone && platform === 'web' && !publicDemo
-      ? trail.length + (module === 'dashboard' ? 0 : 1) + [!!frame, wappStoreOpen, settingsOpen, dashEditing].filter(Boolean).length
+      ? trail.length +
+        (module === 'dashboard' ? 0 : 1) +
+        [!!frame, wappStoreOpen, settingsOpen, dashEditing, !!fitting].filter(Boolean).length
       : 0;
   useWebBack(backLevel, () => {
     // Dialogs of a Wapp close first, through their own close handling (unsaved input, inner steps).
@@ -798,16 +833,6 @@ export function App() {
     else handleBack();
   });
 
-  const openWappStore = useCallback((target?: { section?: 'wapps' | 'designs'; id?: string; openPermissions?: boolean }) => {
-    setSettingsOpen(false);
-    if (target) {
-      wappStoreNonce.current += 1;
-      setWappStoreTarget({ ...target, nonce: wappStoreNonce.current });
-    } else {
-      setWappStoreTarget(undefined);
-    }
-    setWappStoreOpen(true);
-  }, []);
   const openWappStoreDefault = useCallback(() => openWappStore(), [openWappStore]);
 
   const openSettings = (tab?: SettingsTab) => {
@@ -816,6 +841,7 @@ export function App() {
       return;
     }
     setWappStoreOpen(false);
+    setTryLook(null);
     setSettingsView((current) => ({ tab, revision: current.revision + 1 }));
     setSettingsOpen(true);
   };
@@ -850,7 +876,17 @@ export function App() {
           {t('common.checkFailed')}
         </OverlayToast>
       )}
-      <ModuleNav active={module} onSelect={goModule} onPreload={preloadModule} onOpenStore={openWappStoreDefault} />
+      {demoEmbed ? (
+        demoWapp &&
+        module !== demoWapp && (
+          <button type="button" className="wapp-action demo-embed-back" onClick={() => demoWapp && goModule(demoWapp)}>
+            <GlyphIcon glyph="‹" name="back" />
+            {t(`nav.${demoWapp}`)}
+          </button>
+        )
+      ) : (
+        <ModuleNav active={module} onSelect={goModule} onPreload={preloadModule} onOpenStore={openWappStoreDefault} />
+      )}
       <div className="app" ref={appRef}>
         <ErrorBoundary label={errorLabel} resetKey={module}>
           <Suspense fallback={<div className="module-loading" aria-busy="true" />}>
@@ -1129,6 +1165,12 @@ export function App() {
             backRef={storeBack}
             onManage={() => openSettings('miniApps')}
             onManageDesigns={() => openSettings('design')}
+            onFitDesign={(style) => {
+              setWappStoreOpen(false);
+              setTryLook({ style });
+              lastInteraction.current = Date.now();
+              goModule('dashboard');
+            }}
             target={wappStoreTarget}
             onOpenModule={(id) => {
               setWappStoreOpen(false);
@@ -1149,6 +1191,21 @@ export function App() {
           />
         </Suspense>
       )}
+      {fitting && !frame && (
+        <Suspense fallback={null}>
+          <DesignFitting
+            look={fitting}
+            onBack={stopFitting}
+            onKeep={() => {
+              activateDesign(fitting.style);
+              setTryLook(null);
+              playSound('eventSaved');
+              setFitted(true);
+            }}
+          />
+        </Suspense>
+      )}
+      {fitted && <OverlayToast onClose={() => setFitted(false)}>{t('wappsStore.designActivated')}</OverlayToast>}
       {storageError && (
         <OverlayToast tone="danger" onClose={() => setStorageError(false)}>
           {t('common.storageFull')}

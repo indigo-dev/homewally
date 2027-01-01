@@ -503,6 +503,44 @@ async function checkFrame(cdp, sessionId, cfg, mod) {
       await click('.wg-manager header .icon-btn:last-child');
     `);
   }
+  if (mod === 'training') {
+    // The store: the real Wapp with the sample family, and a design that nobody keeps.
+    await evaluate(`
+      const until=async(test,what)=>{for(let i=0;i<900&&!test();i++) await paint();if(!test()) throw new Error('Store timeout: '+what)};
+      const named=(text,root=document)=>[...root.querySelectorAll('button')].find(b=>b.offsetWidth&&((b.ariaLabel||'')+b.textContent).includes(text));
+      const before=JSON.stringify(Object.entries(localStorage).sort());
+      const open=async()=>{
+        if(!named('Wapp hinzufügen')) [...document.querySelectorAll('.module-nav button')].at(-1).click();
+        await until(()=>named('Wapp hinzufügen'),'entry');
+        named('Wapp hinzufügen').click();
+        await until(()=>document.querySelector('.ws-head-tabs'),'store');
+      };
+      await open();
+      const store=find('.wapp-store-modal');
+      const small=[...store.querySelectorAll('button')].filter(b=>b.offsetWidth&&!b.closest('.vtabs')&&(b.offsetWidth<44||b.offsetHeight<44));
+      if(small.length) throw new Error('Small store target: '+small[0].outerHTML.slice(0,90));
+      if(document.querySelector('.ws-window')){
+        named('Ausprobieren',store).click();
+        await until(()=>document.querySelector('.ws-try-stage[data-state=ready]'),'sample family');
+        const inside=find('.ws-try iframe').contentDocument;
+        if(inside.querySelector('.module-nav,.demo-bar')) throw new Error('The sample shows more than its Wapp');
+        named('Zurück',find('.ws-try-bar')).click();await paint();
+        named('Zurück',store).click();await paint();
+      }
+      named('Designs',store).click();await paint();
+      named('Anprobieren',store).click();
+      await until(()=>document.querySelector('.ds-fit'),'fitting');
+      const own=document.documentElement.dataset.style;
+      find('.ds-fit-item:not(.active)').click();
+      await until(()=>document.documentElement.dataset.style!==own,'other design');
+      find('.ds-fit-back').click();
+      await until(()=>document.querySelector('.wapp-store-modal')&&document.documentElement.dataset.style===own,'own design');
+      const after=JSON.stringify(Object.entries(localStorage).filter(([k])=>k!=='fc.module').sort());
+      if(after!==JSON.stringify(JSON.parse(before).filter(([k])=>k!=='fc.module'))) throw new Error('Trying changed stored data: '+Object.keys(localStorage).filter(k=>k!=='fc.module'&&!before.includes(JSON.stringify([k,localStorage[k]]))));
+      find('.ws-head-end .ws-circle').click();
+      await until(()=>!document.querySelector('.wapp-store-modal'),'close');
+    `);
+  }
   if (mod === 'dashboard') {
     await evaluate(`
       if(find('.w-pr').classList.contains('is-lit')) throw new Error('Presence was guessed');
@@ -840,6 +878,10 @@ async function checkFrame(cdp, sessionId, cfg, mod) {
 }
 
 async function main() {
+  // One missing file in this list keeps the whole offline worker from installing.
+  const offline = JSON.parse(/WAPP_FILES = (\[.*?\]);/s.exec(readFileSync(join(DIST_DIR, 'sw.js'), 'utf8'))[1]);
+  const missing = offline.filter((file) => !existsSync(join(DIST_DIR, file)));
+  if (missing.length) throw new Error('Offline files missing in the build: ' + missing);
   if (!existsSync(join(DIST_DIR, 'index.html'))) {
     console.error('dist/index.html missing — run `npm run build` before `npm run test:ui`.');
     process.exit(1);

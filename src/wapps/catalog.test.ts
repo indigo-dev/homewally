@@ -61,10 +61,22 @@ import {
   updateBundledWappPermissions,
 } from '../modules/miniAppsStore';
 import { catalogModules, demoTarget, isCoreCatalogModule } from './builtInCatalog';
-import { bundledCatalog, loadBundledWapp, parseWappsCatalog, publicDesignUrl, publicWappUrl, wappDemoUrl, wappStoreUrl } from './catalog';
+import {
+  bundledCatalog,
+  loadBundledWapp,
+  parseWappsCatalog,
+  publicDesignUrl,
+  publicWappUrl,
+  wappDemoUrl,
+  wappTryUrl,
+  wappStoreUrl,
+} from './catalog';
 import { filterWappEntries, installedWappsInOrder, readWappEntries } from './entries';
-import { everydayPicks, integrations, shelves, storeCatalog } from './discovery';
-import { activateDesign, filterDesignEntries, installDesign, isDesignCore, readDesignEntries, uninstallDesign } from './designs';
+import { benefitsOf, pitchOf } from './entries';
+import { hasTile, isOnOverview, putOnOverview } from './homeTile';
+import { dashboardLayout, pagesOf } from '../lib/dashboard';
+import { windowDisplay, connectionOf, integrations, shelves, storeCatalog } from './discovery';
+import { activateDesign, installDesign, isDesignCore, readDesignEntries, uninstallDesign } from './designs';
 import { configStore } from '../lib/config';
 import { externalWappIconName } from '../components/Icon';
 
@@ -163,6 +175,7 @@ describe('included Wapps', () => {
     expect(publicDesignUrl('clear').href).toBe('https://indigo-dev.github.io/homewally/wapps/designs/clear/');
     expect(wappDemoUrl('pinboard').href).toBe('https://indigo-dev.github.io/homewally/demo/?wapp=pinboard');
     expect(wappDemoUrl('timer', 'https://example.test/homewally/').href).toBe('https://example.test/homewally/demo/?wapp=timer');
+    expect(wappTryUrl('timer', 'dark', 'https://localhost/').href).toBe('https://localhost/demo/index.html?wapp=timer&embed=1&mode=dark');
     expect(wappStoreUrl('previews/built-in/timer.jpg', 'https://example.test/homewally/').href).toBe(
       'https://example.test/homewally/wapps/previews/built-in/timer.jpg',
     );
@@ -177,12 +190,37 @@ describe('included Wapps', () => {
     expect(storeCatalog(entries, true, false)).toEqual(entries);
   });
 
-  it('only suggests available everyday Wapps that have not yet been installed', () => {
+  it('shows only missing Wapps in the window, everyday ones first and another one each day', () => {
     const entries = readWappEntries();
-    expect(everydayPicks(entries, new Set()).map((e) => e.id)).toEqual(['shopping', 'pinboard', 'meals', 'weather', 'waste', 'timer']);
-    expect(everydayPicks(entries, new Set(['shopping']))[0].id).toBe('pinboard');
-    expect(everydayPicks(entries, new Set(catalogModules))).toEqual([]);
-    expect(everydayPicks([], new Set())).toEqual([]);
+    const ids = (installed: Parameters<typeof windowDisplay>[1], day = 0) => windowDisplay(entries, installed, day).map((e) => e.id);
+    expect(ids(new Set()).slice(0, 3)).toEqual(['shopping', 'pinboard', 'meals']);
+    expect(ids(new Set(), 1)[0]).toBe('pinboard');
+    expect(ids(new Set(['shopping']))[0]).toBe('pinboard');
+    for (const day of [0, 5, 20_454]) expect([...ids(new Set(), day)].sort()).toEqual(entries.map((e) => e.id).sort());
+    expect(ids(new Set(entries.map((e) => e.module)))).toEqual([]);
+    expect(windowDisplay([], new Set(), 3)).toEqual([]);
+  });
+
+  it('tells for every Wapp what it is good for and whether it needs a connection', () => {
+    for (const entry of readWappEntries()) {
+      expect(pitchOf(entry)).not.toContain('wappsStore');
+      if (!entry.pack) expect(benefitsOf(entry).length).toBeGreaterThan(1);
+    }
+    const net = (id: string) => connectionOf(readWappEntries().find((e) => e.id === id)!);
+    expect([net('weather'), net('waste'), net('timer'), net('sample-wapp')]).toEqual(['always', 'some', 'none', 'none']);
+  });
+
+  it('puts one tile on the overview and never a second one', () => {
+    dashboardLayout.restore([]);
+    const entry = (id: string) => readWappEntries().find((e) => e.id === id)!;
+    const id = putOnOverview(entry('waste'));
+    expect(pagesOf()[0].widgets).toEqual([{ id, type: 'waste', size: 'm' }]);
+    expect(isOnOverview(entry('waste'))).toBe(true);
+    expect(putOnOverview(entry('waste'))).toBeUndefined();
+    putOnOverview(entry('sample-wapp'));
+    expect(pagesOf()[0].widgets[1]).toMatchObject({ type: 'miniapp', miniAppId: 'sample-wapp' });
+    expect(hasTile(entry('dashboard'))).toBe(false);
+    dashboardLayout.restore(undefined);
   });
 
   it('labels integrations and limits temporary demo links to built-in web modules', () => {
@@ -219,12 +257,6 @@ describe('included Wapps', () => {
     // Second click activates it
     activateDesign('clear');
     expect(configStore.get().settings.style).toBe('clear');
-
-    // Filtering installed vs notInstalled vs query
-    const installed = new Set(configStore.get().settings.installedStyles);
-    expect(filterDesignEntries(designs, '', installed, 'installed').map((d) => d.id)).toEqual(['wally', 'clear']);
-    expect(filterDesignEntries(designs, '', installed, 'notInstalled').map((d) => d.id)).not.toContain('clear');
-    expect(filterDesignEntries(designs, 'aurora', installed, 'all').map((d) => d.id)).toEqual(['aurora']);
 
     // Uninstalling active design falls back to wally; core wally cannot be uninstalled
     uninstallDesign('clear');

@@ -1,6 +1,6 @@
 import { dropUnboundJournals } from './lib/familyJournals';
 import { usePilot, pilot, pilotEnabled } from './lib/familyPilot';
-import { demoWapp, publicDemo } from './lib/publicDemo';
+import { demoEmbed, demoWapp, publicDemo } from './lib/publicDemo';
 import { markOnboardingDone } from './lib/onboarding';
 import { OverlayToast } from './components/OverlayToast';
 import { StrictMode, useEffect, useState, Suspense } from 'react';
@@ -76,7 +76,7 @@ function mount() {
           </main>
         ) : (
           <StoreProvider>
-            {publicDemo && <DemoBar />}
+            {publicDemo && !demoEmbed && <DemoBar />}
             <App />
             {pilotEnabled && <PilotNotice />}
           </StoreProvider>
@@ -99,6 +99,10 @@ if (publicDemo) {
         setBuiltInWappInstalled(demoWapp, true);
       }
       document.title = 'HomeWally · ' + t('demoSession.title');
+      if (demoEmbed) {
+        const { startDemoEmbed } = await import('./lib/demoEmbed');
+        startDemoEmbed();
+      }
       mount();
     })
     .catch(() => {

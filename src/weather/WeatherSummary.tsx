@@ -1,4 +1,4 @@
-import type { CSSProperties, ReactNode } from 'react';
+import { useEffect, useRef, type ReactNode } from 'react';
 import { t, locale } from '../i18n';
 import { GlyphIcon } from '../components/Icon';
 import { airAt, aqiLevel, fmtTime, uvLevel, type Day, type Hour, type WeatherData } from '../lib/weather';
@@ -53,24 +53,50 @@ function Trend({ hours, hour, kind }: { hours: Hour[]; hour: Hour; kind: 'wind' 
   );
 }
 
-/** Turns as far as the wind has blown up to this hour: a strong hour spins it on fast, a calm one barely. */
-function Windmill({ data, hour }: { data: WeatherData; hour: Hour }) {
-  const run = data.hours.reduce((sum, h) => (h.time <= hour.time ? sum + h.wind : sum), 0);
+/** One turn a minute per km/h: 5 km/h takes 12 seconds, 30 km/h two. Faster than that only flickers. */
+const MAX_SPIN = 60;
+
+/**
+ * Turns as long as the wind blows, as fast as it blows in the chosen hour.
+ * The rotor is a layer of its own and its speed is the playback rate: nothing is painted again, and a change never jumps.
+ */
+function Windmill({ wind }: { wind: number }) {
+  const rotor = useRef<SVGSVGElement>(null);
+  const spin = useRef<Animation | undefined>(undefined);
+  const rate = wind < 1 ? 0 : Math.min(MAX_SPIN, wind);
+  const current = useRef(rate);
+  useEffect(() => {
+    const calm = window.matchMedia('(prefers-reduced-motion: reduce)');
+    const start = () => {
+      spin.current?.cancel();
+      spin.current = calm.matches
+        ? undefined
+        : rotor.current?.animate({ transform: ['rotate(0deg)', 'rotate(360deg)'] }, { duration: 60_000, iterations: Infinity });
+      spin.current?.updatePlaybackRate(current.current);
+    };
+    start();
+    calm.addEventListener('change', start);
+    return () => {
+      calm.removeEventListener('change', start);
+      spin.current?.cancel();
+    };
+  }, []);
+  useEffect(() => {
+    current.current = rate;
+    spin.current?.updatePlaybackRate(rate);
+  }, [rate]);
   return (
-    <svg
-      className="wx-prop wx-mill"
-      viewBox="0 0 48 48"
-      style={{ '--turn': run * 16 + 'deg', '--gust': hour.wind * 16 + 'deg' } as CSSProperties}
-      aria-hidden
-    >
-      <path className="wx-mill-pole" d="M24 24V47" />
-      <g className="wx-mill-rotor">
+    <span className="wx-prop wx-mill" aria-hidden>
+      <svg viewBox="0 0 48 48">
+        <path className="wx-mill-pole" d="M24 24V47" />
+      </svg>
+      <svg ref={rotor} className="wx-mill-rotor" viewBox="0 0 48 48">
         {[0, 120, 240].map((a) => (
           <path key={a} d="M24 24C20 17 21 9 24 2C26 9 27 17 24 24Z" transform={`rotate(${a} 24 24)`} />
         ))}
         <circle cx="24" cy="24" r="3" />
-      </g>
-    </svg>
+      </svg>
+    </span>
   );
 }
 
@@ -102,7 +128,7 @@ export function WeatherSummary({ kind, data, day, hours, hour, at, onOpen, showH
       );
       note = direction + ' · ' + t('weather.gustsShort', { v: Math.round(hour.gusts) }) + ' km/h';
       graphic = <Trend kind={kind} hours={hours} hour={hour} />;
-      prop = <Windmill data={data} hour={hour} />;
+      prop = <Windmill wind={hour.wind} />;
       break;
     }
     case 'precip':
