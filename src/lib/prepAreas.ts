@@ -213,6 +213,13 @@ export function nextPrepStep(outlook: PrepOutlook): { area: PrepAreaId; litres?:
   return area ? { area } : null;
 }
 
+/** The point where that step starts. */
+export function nextPrepSlot(outlook: PrepOutlook): PrepAreaSlot | null {
+  const step = nextPrepStep(outlook);
+  const area = step && outlook.areas.find((a) => a.id === step.area);
+  return area?.slots.find((s) => s.official && s.state !== 'have') ?? null;
+}
+
 /** Where the thing behind a recommendation is kept, as far as somebody wrote it down. */
 export function placeOfSlot(state: PreppingState, slotId: string): { location?: PrepLocation; note?: string } | null {
   const item = state.items.find((i) => i.slotId === slotId && i.quantity > 0);

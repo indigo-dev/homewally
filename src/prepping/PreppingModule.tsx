@@ -470,7 +470,18 @@ export function PreppingModule({ onSettings }: { onSettings: () => void }) {
           )}
 
           {tab === 'list' ? (
-            <ChecklistView outlook={outlook} actions={actions} />
+            <ChecklistView
+              outlook={outlook}
+              actions={actions}
+              phone={phone}
+              shopStep={Boolean(waterItem && hasShopping)}
+              stepDone={Boolean(waterItem && onListIds?.has(waterItem.id))}
+              onStep={takeStep}
+              onArea={(area) => {
+                haptic('tap');
+                setPanel({ kind: 'area', area });
+              }}
+            />
           ) : tab === 'stock' ? (
             <StockView
               outlook={outlook}

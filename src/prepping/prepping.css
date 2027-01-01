@@ -497,7 +497,7 @@
   .prep-checklist {
     display: flex;
     flex-direction: column;
-    gap: 14px;
+    gap: 12px;
   }
   .prep-list-head {
     display: flex;
@@ -505,6 +505,9 @@
     align-items: center;
     justify-content: space-between;
     gap: 12px 20px;
+  }
+  .prep-card.prep-list-head {
+    padding-block: 12px;
   }
   .prep-list-head h2 {
     margin: 0;
@@ -517,38 +520,143 @@
     margin: 4px 0 0;
     color: var(--muted);
   }
-  .prep-list-head .opt-group button {
-    min-height: 44px;
-  }
-  .prep-columns {
+  /* Rows of cards with one common upper edge, read from left to right. */
+  .prep-overview {
     display: grid;
-    grid-template-columns: repeat(auto-fit, minmax(min(100%, 400px), 1fr));
-    align-items: start;
-    gap: 14px;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 12px;
   }
-  .prep-columns > div {
-    min-width: 0;
-    display: flex;
-    flex-direction: column;
-    gap: 14px;
+  .prep-card.prep-group {
+    position: relative;
+    padding: 4px 18px 10px;
   }
-  .prep-group header {
+  .prep-group h3 {
+    margin: 0;
+    font-size: 1.04rem;
+  }
+  .prep-group h3 button {
+    width: 100%;
+    min-height: 44px;
     display: flex;
     align-items: center;
     gap: 10px;
-    padding-bottom: 8px;
-    border-bottom: 1px solid var(--line);
+    padding: 0;
+    background: none;
+    font: inherit;
+    color: inherit;
+    text-align: left;
   }
-  .prep-group h3 {
+  /* the whole card answers, not only its title */
+  .prep-group h3 button[aria-haspopup]::after {
+    content: '';
+    position: absolute;
+    inset: 0;
+    border-radius: inherit;
+  }
+  .prep-group h3 strong {
     flex: 1;
     min-width: 0;
-    margin: 0;
-    font-size: 1.15rem;
+    font-weight: 750;
+    line-height: 1.2;
   }
-  .prep-group header > span {
+  .prep-group h3 span {
     flex-shrink: 0;
     white-space: nowrap;
+    font-size: 0.92rem;
+    font-weight: 500;
     color: var(--muted);
+  }
+  .prep-group h3 i {
+    flex: none;
+    width: 8px;
+    height: 8px;
+    margin-right: 3px;
+    border: solid var(--muted);
+    border-width: 0 2px 2px 0;
+    transform: rotate(-45deg);
+  }
+  .prep-group h3 [aria-expanded='false'] i {
+    transform: translateY(-2px) rotate(45deg);
+  }
+  .prep-group h3 [aria-expanded='true'] i {
+    transform: translateY(2px) rotate(225deg);
+  }
+  .prep-points {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+    margin: 0;
+    padding: 0;
+    list-style: none;
+  }
+  .prep-points li {
+    display: flex;
+    align-items: baseline;
+    gap: 9px;
+    font-weight: 600;
+    line-height: 1.25;
+  }
+  .prep-points li > span:not(.visually-hidden) {
+    flex: 1;
+    min-width: 0;
+    overflow-wrap: break-word;
+  }
+  .prep-points small {
+    flex-shrink: 0;
+    white-space: nowrap;
+    font-size: 0.82rem;
+    font-weight: 500;
+    color: var(--muted);
+  }
+  .prep-points small.urgent {
+    font-weight: 700;
+    color: var(--text);
+  }
+  .prep-points i {
+    flex: none;
+    align-self: flex-start;
+    width: 18px;
+    height: 18px;
+    margin-top: 1px;
+    display: grid;
+    place-items: center;
+    border: 2px solid var(--muted);
+    border-radius: 50%;
+    font-size: 0.72rem;
+    font-style: normal;
+    font-weight: 800;
+    line-height: 1;
+  }
+  .prep-points .is-part i {
+    border-color: var(--accent);
+    background: linear-gradient(90deg, var(--accent) 50%, transparent 50%);
+  }
+  /* What is there steps back, what is missing stays strong. */
+  .prep-points :is(.is-have, .is-skipped) {
+    font-weight: 450;
+    color: var(--muted);
+  }
+  .prep-points .is-have i {
+    border-color: var(--ok);
+    background: var(--ok);
+    color: var(--sheet, var(--surface));
+  }
+  .prep-points .is-skipped i {
+    border-style: dashed;
+  }
+  .prep-points .is-skipped > span {
+    text-decoration: line-through;
+  }
+  @media (max-width: 1020px) {
+    .prep-overview {
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+  }
+  @media (max-width: 640px) {
+    .prep-overview {
+      grid-template-columns: minmax(0, 1fr);
+      gap: 10px;
+    }
   }
   .prep-source {
     display: flex;
@@ -696,7 +804,7 @@
       padding-left: 4px;
     }
     .prep-card.prep-group {
-      padding-inline: 14px;
+      padding: 4px 14px;
     }
   }
 

@@ -1,6 +1,6 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { buildDrill, DRILL_LENGTH } from '../prepping/drill';
-import { nextPrepStep, placeOfSlot, prepAfter, prepOutlook } from './prepAreas';
+import { nextPrepSlot, nextPrepStep, placeOfSlot, prepAfter, prepOutlook } from './prepAreas';
 import {
   defaultPreppingSettings,
   defaultPreppingState,
@@ -54,6 +54,7 @@ describe('how long the household gets by', () => {
     const outlook = prepOutlook(state, settings, 4, TODAY);
     expect(outlook).toMatchObject({ days: 7, first: 'water', waterDays: 7, foodDays: 8.1, litres: 56, persons: 4 });
     expect(nextPrepStep(outlook)).toEqual({ area: 'water', litres: 24 });
+    expect(nextPrepSlot(outlook)?.id).toBe('chk-water-store');
     expect(prepAfter(outlook, 5)).toEqual({ litresLeft: 16, foodLeft: 3, litresShort: 0, foodShort: 0 });
     expect(prepAfter(outlook, 7)).toEqual({ litresLeft: 0, foodLeft: 1, litresShort: 0, foodShort: 0 });
     expect(prepAfter(outlook, 10)).toEqual({ litresLeft: 0, foodLeft: 0, litresShort: 24, foodShort: 2 });
@@ -125,6 +126,7 @@ describe('how long the household gets by', () => {
     const outlook = prepOutlook(stateWith({ checkedIds: BUILTIN_PREP_SLOTS.map((s) => s.id) }), settings, 2, TODAY);
     expect(outlook.areas.every((a) => a.state === 'have')).toBe(true);
     expect(nextPrepStep(outlook)).toBeNull();
+    expect(nextPrepSlot(outlook)).toBeNull();
   });
 });
 

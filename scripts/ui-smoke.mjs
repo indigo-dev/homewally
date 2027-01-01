@@ -413,13 +413,29 @@ async function checkFrame(cdp, sessionId, cfg, mod) {
       fits();
       const smallList=[...document.querySelectorAll('.prep-checklist button,.prep-checklist input,.prep-checklist a')].filter(b=>b.offsetWidth<44||b.offsetHeight<44);
       if(smallList.length) throw new Error('Small checklist touch target: '+smallList[0].className);
-      const amount=find('.prep-checklist [data-slot=chk-food-grain] .prep-slot-amount').textContent;
+      // Wide screens show every point at once and open an area as a dialog, a phone unfolds it in place.
+      const inPlace=!!document.querySelector('.prep-group h3 [aria-expanded]');
+      const list=inPlace?'.prep-checklist ':'.prep-area-modal ';
+      if(!inPlace){
+        if(document.querySelectorAll('.prep-points li').length<30) throw new Error('The checklist hides recommendations');
+        const tops=[...document.querySelectorAll('.prep-group')].map(c=>Math.round(c.getBoundingClientRect().top));
+        if(tops[0]!==tops[1]) throw new Error('Checklist cards are not aligned');
+      }
+      const area=async id=>{
+        if(!inPlace&&document.querySelector('.prep-area-modal')){await click('.prep-area-modal .event-editor-head .icon-btn');await wait(()=>!document.querySelector('.prep-area-modal'))}
+        if(!document.querySelector('.prep-group.open[data-area='+id+']')) await click('.prep-group[data-area='+id+'] h3 button');
+        await wait(()=>document.querySelector(list+'.prep-slot'));
+      };
+      await area('food');
+      const amount=find(list+'[data-slot=chk-food-grain] .prep-slot-amount').textContent;
       if(amount!=='4,5 von 6,6 kg') throw new Error('Wrong official amount: '+amount);
-      await click('.prep-checklist [data-slot=chk-fire-safety] .prep-slot-main');
+      await area('warmth');
+      await click(list+'[data-slot=chk-fire-safety] .prep-slot-main');
       await wait(()=>document.querySelector('[data-part="chk-fire-safety:smoke"]'));
       await click('[data-part="chk-fire-safety:smoke"]');
       await wait(()=>store().checkedIds.includes('chk-fire-safety:smoke'));
       fits();
+      if(!inPlace){await click('.prep-area-modal .event-editor-head .icon-btn');await wait(()=>!document.querySelector('.prep-area-modal'))}
       document.querySelectorAll('.prep-mod [role=tab]')[2].click();
       await wait(()=>document.querySelector('.prep-emergency'));
       fits();
