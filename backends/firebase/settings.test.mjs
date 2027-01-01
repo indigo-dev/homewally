@@ -93,7 +93,7 @@ test('settings pair two isolated devices and sync shopping', { timeout: 300000 }
   await el(a, 'invite').waitFor();
   console.log('Admin joined');
   await click(a, 'invite');
-  const qr = await a.locator('.family-body img').getAttribute('src');
+  const qr = await a.locator('.family-body img[src^="data:"]').getAttribute('src');
   const b = await device('en-GB');
   await el(b, 'request').setInputFiles({ name: 'invite.png', mimeType: 'image/png', buffer: Buffer.from(qr.split(',')[1], 'base64') });
   const code = await b.locator('.family-body p strong').textContent();
@@ -171,7 +171,7 @@ test('settings pair two isolated devices and sync shopping', { timeout: 300000 }
   assert.equal(await b.evaluate(() => localStorage.getItem('fc.family.pilot.binding')), null);
   console.log('Restart, widget, pantry, backup, restore, disconnect OK');
   await click(a, 'invite');
-  const next = await a.locator('.family-body img').getAttribute('src');
+  const next = await a.locator('.family-body img[src^="data:"]').getAttribute('src');
   const c = await device('en-GB');
   await c.setViewportSize({ width: 360, height: 720 });
   await el(c, 'request').setInputFiles({ name: 'invite.png', mimeType: 'image/png', buffer: Buffer.from(next.split(',')[1], 'base64') });

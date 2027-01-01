@@ -871,37 +871,37 @@ describe('flappy wing (Flatterflug)', () => {
 describe('little things (Kleine Dinge)', () => {
   const shapes = [0.62, 1, 1.75];
 
-  it('fills every picture and shows or hides what is looked for as promised', () => {
-    for (const aspect of shapes)
-      for (let stage = 1; stage <= THINGS_PICTURES; stage++)
-        for (let seed = 1; seed <= 6; seed++) {
-          const g = newThingsGame(aspect, seeded(seed * 100 + stage), stage);
-          expect(g.items.length).toBeGreaterThan(90);
-          // from tiny to huge, side by side: only loose things may lie on others
-          const fixed = g.items.filter((it) => !it.loose);
-          const sizes = fixed.map((it) => it.r);
-          expect(Math.max(...sizes) / Math.min(...sizes)).toBeGreaterThan(4);
-          const bodies = fixed.map(bodyOf);
-          const over = bodies.some((a, i) =>
-            bodies.slice(i + 1).some((b) => a.some(([x, y, r]) => b.some(([u, v, q]) => Math.hypot(x - u, y - v) < r + q - 0.9))),
-          );
-          expect(over).toBe(false);
-          expect(g.w / g.h).toBeCloseTo(aspect);
-          const hidden = g.targets.map((tg) => {
-            const mine = g.items.map((it, i) => ({ it, i })).filter(({ it }) => it.kind === tg.kind);
-            // neither one too few nor one too many
-            expect(mine).toHaveLength(tg.total);
-            for (const { it } of mine) {
-              expect(it.tone).toBe(tg.tone);
-              expect(it.r).toBeGreaterThan(3);
-              expect(it.x > 0 && it.x < g.w && it.y > 0 && it.y < g.h).toBe(true);
-            }
-            return mine.filter(({ i }) => visibleShare(g.items, i) < SEEN).length;
-          });
-          const under = hidden.reduce((a, b) => a + b, 0);
-          if (g.mode === 'dig') expect(under).toBeGreaterThanOrEqual(2);
-          else expect(under).toBe(0);
-        }
+  // one test per shape: together they take too long for a slow build machine
+  it.each(shapes)('fills every picture and shows or hides what is looked for as promised (shape %s)', (aspect) => {
+    for (let stage = 1; stage <= THINGS_PICTURES; stage++)
+      for (let seed = 1; seed <= 6; seed++) {
+        const g = newThingsGame(aspect, seeded(seed * 100 + stage), stage);
+        expect(g.items.length).toBeGreaterThan(90);
+        // from tiny to huge, side by side: only loose things may lie on others
+        const fixed = g.items.filter((it) => !it.loose);
+        const sizes = fixed.map((it) => it.r);
+        expect(Math.max(...sizes) / Math.min(...sizes)).toBeGreaterThan(4);
+        const bodies = fixed.map(bodyOf);
+        const over = bodies.some((a, i) =>
+          bodies.slice(i + 1).some((b) => a.some(([x, y, r]) => b.some(([u, v, q]) => Math.hypot(x - u, y - v) < r + q - 0.9))),
+        );
+        expect(over).toBe(false);
+        expect(g.w / g.h).toBeCloseTo(aspect);
+        const hidden = g.targets.map((tg) => {
+          const mine = g.items.map((it, i) => ({ it, i })).filter(({ it }) => it.kind === tg.kind);
+          // neither one too few nor one too many
+          expect(mine).toHaveLength(tg.total);
+          for (const { it } of mine) {
+            expect(it.tone).toBe(tg.tone);
+            expect(it.r).toBeGreaterThan(3);
+            expect(it.x > 0 && it.x < g.w && it.y > 0 && it.y < g.h).toBe(true);
+          }
+          return mine.filter(({ i }) => visibleShare(g.items, i) < SEEN).length;
+        });
+        const under = hidden.reduce((a, b) => a + b, 0);
+        if (g.mode === 'dig') expect(under).toBeGreaterThanOrEqual(2);
+        else expect(under).toBe(0);
+      }
   });
 
   it('plays a round of three pictures, digging included', () => {
