@@ -1,3 +1,4 @@
+import { useState } from 'react';
 import { Sym } from '../../components/Sym';
 import { t } from '../../i18n';
 import { useCleaning } from '../../lib/cleaning';
@@ -13,46 +14,42 @@ import { useWasteSettings } from '../../lib/waste';
 import { useShoppingCategoryExtras } from '../../modules/shoppingProviders';
 import { SymbolPicker } from '../../shopping/SymbolPicker';
 import { useStore } from '../../store';
-import { Group, OptionGroup, Row, Stepper, Switch } from '../controls';
+import { CalendarGroup, Fold, Group, OptionGroup, Row, Stepper, Switch } from '../controls';
 import { FeatureOrderList, type FeatureOrderItem } from '../FeatureOrderList';
-import { MiniAppMembersPicker } from './shared';
+import { MiniAppMembersPicker, useReminderHint } from './shared';
 
 export function PinboardSettingsPlugin() {
   const { settings, updateSettings } = usePinboardSettings();
+  const remindHint = useReminderHint(t('pinboard.settingsRemindMorningHint'));
   return (
     <div className="form">
-      <Group title={t('pinboard.settingsCalendarTitle')}>
+      <Group title={t('settings.sections.reminders')}>
         <div className="set-card">
-          <Row label={t('pinboard.settingsShowInCalendar')} hint={t('pinboard.settingsShowInCalendarHint')}>
+          <Row label={t('pinboard.settingsRemindMorning')} hint={remindHint}>
             <Switch
-              checked={settings.showInCalendar}
-              onChange={(v) => updateSettings({ showInCalendar: v })}
-              label={t('pinboard.settingsShowInCalendar')}
+              checked={settings.remindMorning}
+              onChange={(v) => updateSettings({ remindMorning: v })}
+              label={t('pinboard.settingsRemindMorning')}
             />
           </Row>
-          {settings.showInCalendar && (
-            <>
-              <Row label={t('pinboard.settingsRemindMorning')} hint={t('pinboard.settingsRemindMorningHint')}>
-                <Switch
-                  checked={settings.remindMorning}
-                  onChange={(v) => updateSettings({ remindMorning: v })}
-                  label={t('pinboard.settingsRemindMorning')}
-                />
-              </Row>
-              {settings.remindMorning && (
-                <Row label={t('pinboard.settingsRemindTime')}>
-                  <input
-                    type="time"
-                    aria-label={t('pinboard.settingsRemindTime')}
-                    value={settings.remindTime}
-                    onChange={(e) => e.target.value && updateSettings({ remindTime: e.target.value })}
-                  />
-                </Row>
-              )}
-            </>
+          {settings.remindMorning && (
+            <Row label={t('pinboard.settingsRemindTime')}>
+              <input
+                type="time"
+                aria-label={t('pinboard.settingsRemindTime')}
+                value={settings.remindTime}
+                onChange={(e) => e.target.value && updateSettings({ remindTime: e.target.value })}
+              />
+            </Row>
           )}
         </div>
       </Group>
+      <CalendarGroup
+        label={t('pinboard.settingsShowInCalendar')}
+        hint={t('pinboard.settingsShowInCalendarHint')}
+        checked={settings.showInCalendar}
+        onChange={(showInCalendar) => updateSettings({ showInCalendar })}
+      />
     </div>
   );
 }
@@ -78,40 +75,21 @@ export function ShoppingSettingsPlugin() {
           </button>
         )}
       </Group>
-      <div className="field">
-        <span>{t('settings.design.shoppingTitle')}</span>
+      <Fold title={t('settings.design.shoppingTitle')}>
         <SymbolPicker value={settings.symbols} onChange={(symbols) => updateSettings({ symbols })} />
-      </div>
+      </Fold>
     </div>
   );
 }
 
 export function WasteSettingsPlugin() {
   const { settings, update } = useWasteSettings();
+  const remindHint = useReminderHint(t('waste.settingsRemindEveningHint'), 'waste');
   return (
     <div className="form">
-      <Group title={t('waste.settingsViewTitle')} note={t('waste.settingsViewNote')}>
+      <Group title={t('settings.sections.reminders')}>
         <div className="set-card">
-          <Row label={t('waste.settingsAssignMembers')} hint={t('waste.settingsAssignMembersHint')}>
-            <Switch
-              checked={settings.assignMembers}
-              onChange={(v) => update({ assignMembers: v })}
-              label={t('waste.settingsAssignMembers')}
-            />
-          </Row>
-        </div>
-      </Group>
-
-      <Group title={t('waste.settingsCalendarTitle')}>
-        <div className="set-card">
-          <Row label={t('waste.settingsShowInCalendar')} hint={t('waste.settingsShowInCalendarHint')}>
-            <Switch
-              checked={settings.showInCalendar}
-              onChange={(v) => update({ showInCalendar: v })}
-              label={t('waste.settingsShowInCalendar')}
-            />
-          </Row>
-          <Row label={t('waste.settingsRemindEvening')} hint={t('waste.settingsRemindEveningHint')}>
+          <Row label={t('waste.settingsRemindEvening')} hint={remindHint}>
             <Switch
               checked={settings.remindEveningBefore}
               onChange={(v) => update({ remindEveningBefore: v })}
@@ -130,6 +108,23 @@ export function WasteSettingsPlugin() {
           )}
         </div>
       </Group>
+      <Group title={t('waste.settingsViewTitle')}>
+        <div className="set-card">
+          <Row label={t('waste.settingsAssignMembers')} hint={t('waste.settingsAssignMembersHint')}>
+            <Switch
+              checked={settings.assignMembers}
+              onChange={(v) => update({ assignMembers: v })}
+              label={t('waste.settingsAssignMembers')}
+            />
+          </Row>
+        </div>
+      </Group>
+      <CalendarGroup
+        label={t('waste.settingsShowInCalendar')}
+        hint={t('waste.settingsShowInCalendarHint')}
+        checked={settings.showInCalendar}
+        onChange={(showInCalendar) => update({ showInCalendar })}
+      />
     </div>
   );
 }
@@ -147,15 +142,14 @@ export function MealsSettingsPlugin() {
               label={t('meals.settingsShowBreakfast')}
             />
           </Row>
-          <Row label={t('meals.settingsShowInCalendar')} hint={t('meals.settingsShowInCalendarHint')}>
-            <Switch
-              checked={settings.showInCalendar}
-              onChange={(v) => updateSettings({ showInCalendar: v })}
-              label={t('meals.settingsShowInCalendar')}
-            />
-          </Row>
         </div>
       </Group>
+      <CalendarGroup
+        label={t('meals.settingsShowInCalendar')}
+        hint={t('meals.settingsShowInCalendarHint')}
+        checked={settings.showInCalendar}
+        onChange={(showInCalendar) => updateSettings({ showInCalendar })}
+      />
     </div>
   );
 }
@@ -180,6 +174,9 @@ export function PreppingSettingsPlugin() {
     enabled: isPreppingFeatureEnabled(settings, id),
   }));
   const household = Math.max(1, members.length);
+  const [ownRegion, setOwnRegion] = useState(false);
+  // The number is only asked for when none of the listed cities fits.
+  const ownArs = ownRegion || !NINA_REGION_PRESETS.some((p) => p.ars === settings.ninaArs);
 
   return (
     <div className="form">
@@ -235,13 +232,6 @@ export function PreppingSettingsPlugin() {
                 options={([14, 30, 60] as const).map((days) => ({ value: days, label: t('prepping.dayMark', { n: days }) }))}
               />
             </Row>
-            <Row label={t('prepping.settingsShowInCalendar')} hint={t('prepping.settingsShowInCalendarHint')}>
-              <Switch
-                checked={settings.showInCalendar}
-                onChange={(showInCalendar) => updateSettings({ showInCalendar })}
-                label={t('prepping.settingsShowInCalendar')}
-              />
-            </Row>
           </div>
         </Group>
       )}
@@ -267,9 +257,10 @@ export function PreppingSettingsPlugin() {
               <Row label={t('prepping.ninaRegionPreset')} hint={t('prepping.ninaRegionPresetHint')}>
                 <select
                   aria-label={t('prepping.ninaRegionPreset')}
-                  value={NINA_REGION_PRESETS.some((p) => p.ars === settings.ninaArs) ? (settings.ninaArs ?? '') : ''}
+                  value={ownArs ? '' : (settings.ninaArs ?? '')}
                   onChange={(e) => {
                     const preset = NINA_REGION_PRESETS.find((p) => p.ars === e.target.value);
+                    setOwnRegion(!preset);
                     if (preset) updateSettings({ ninaArs: preset.ars, ninaRegionName: preset.name });
                   }}
                 >
@@ -281,27 +272,37 @@ export function PreppingSettingsPlugin() {
                   ))}
                 </select>
               </Row>
-              <Row label={t('prepping.ninaArsLabel')} hint={t('prepping.ninaArsHint')}>
-                <input
-                  type="text"
-                  inputMode="numeric"
-                  value={settings.ninaArs ?? ''}
-                  placeholder="053150000000"
-                  aria-label={t('prepping.ninaArsLabel')}
-                  onChange={(e) => {
-                    const norm = normalizeNinaArs(e.target.value);
-                    const preset = norm ? NINA_REGION_PRESETS.find((p) => p.ars === norm) : undefined;
-                    updateSettings({
-                      ninaArs: norm ?? (e.target.value.trim() ? e.target.value.trim() : undefined),
-                      ninaRegionName: preset?.name ?? (norm ? norm.slice(0, 5) : undefined),
-                    });
-                  }}
-                />
-              </Row>
+              {ownArs && (
+                <Row label={t('prepping.ninaArsLabel')} hint={t('prepping.ninaArsHint')}>
+                  <input
+                    type="text"
+                    inputMode="numeric"
+                    value={settings.ninaArs ?? ''}
+                    placeholder="053150000000"
+                    aria-label={t('prepping.ninaArsLabel')}
+                    onChange={(e) => {
+                      const norm = normalizeNinaArs(e.target.value);
+                      const preset = norm ? NINA_REGION_PRESETS.find((p) => p.ars === norm) : undefined;
+                      updateSettings({
+                        ninaArs: norm ?? (e.target.value.trim() ? e.target.value.trim() : undefined),
+                        ninaRegionName: preset?.name ?? (norm ? norm.slice(0, 5) : undefined),
+                      });
+                    }}
+                  />
+                </Row>
+              )}
             </>
           )}
         </div>
       </Group>
+      {keepsPrepSupplies(settings) && (
+        <CalendarGroup
+          label={t('prepping.settingsShowInCalendar')}
+          hint={t('prepping.settingsShowInCalendarHint')}
+          checked={settings.showInCalendar}
+          onChange={(showInCalendar) => updateSettings({ showInCalendar })}
+        />
+      )}
     </div>
   );
 }
@@ -311,17 +312,12 @@ export function CleaningSettingsPlugin() {
   return (
     <div className="form">
       <MiniAppMembersPicker appId="cleaning" />
-      <Group title={t('titles.cleaning')}>
-        <div className="set-card">
-          <Row label={t('cleaning.settingsShowInCalendar')} hint={t('cleaning.settingsShowInCalendarHint')}>
-            <Switch
-              checked={settings.showInCalendar}
-              onChange={(showInCalendar) => updateSettings({ showInCalendar })}
-              label={t('cleaning.settingsShowInCalendar')}
-            />
-          </Row>
-        </div>
-      </Group>
+      <CalendarGroup
+        label={t('cleaning.settingsShowInCalendar')}
+        hint={t('cleaning.settingsShowInCalendarHint')}
+        checked={settings.showInCalendar}
+        onChange={(showInCalendar) => updateSettings({ showInCalendar })}
+      />
     </div>
   );
 }
@@ -331,15 +327,8 @@ export function RemindersSettingsPlugin() {
   return (
     <div className="form">
       <MiniAppMembersPicker appId="reminders" />
-      <Group title={t('titles.reminders')}>
+      <Group title={t('settings.sections.reminders')}>
         <div className="set-card">
-          <Row label={t('reminders.settingsShowInCalendar')} hint={t('reminders.settingsShowInCalendarHint')}>
-            <Switch
-              checked={settings.showInCalendar}
-              onChange={(showInCalendar) => updateSettings({ showInCalendar })}
-              label={t('reminders.settingsShowInCalendar')}
-            />
-          </Row>
           <Row label={t('reminders.settingsNudgesEnabled')} hint={t('reminders.settingsNudgesEnabledHint')}>
             <Switch
               checked={settings.nudgesEnabled}
@@ -357,6 +346,16 @@ export function RemindersSettingsPlugin() {
               />
             </Row>
           )}
+        </div>
+      </Group>
+      <CalendarGroup
+        label={t('reminders.settingsShowInCalendar')}
+        hint={t('reminders.settingsShowInCalendarHint')}
+        checked={settings.showInCalendar}
+        onChange={(showInCalendar) => updateSettings({ showInCalendar })}
+      />
+      <Group title={t('settings.sections.look')}>
+        <div className="set-card">
           <Row label={t('reminders.settingsCostsEnabled')} hint={t('reminders.settingsCostsEnabledHint')}>
             <Switch
               checked={settings.costsEnabled}
@@ -392,17 +391,12 @@ export function PetsSettingsPlugin() {
           }
         />
       </Group>
-      <Group title={t('titles.pets')}>
-        <div className="set-card">
-          <Row label={t('pets.settingsShowInCalendar')} hint={t('pets.settingsShowInCalendarHint')}>
-            <Switch
-              checked={settings.showInCalendar}
-              onChange={(showInCalendar) => updateSettings({ showInCalendar })}
-              label={t('pets.settingsShowInCalendar')}
-            />
-          </Row>
-        </div>
-      </Group>
+      <CalendarGroup
+        label={t('pets.settingsShowInCalendar')}
+        hint={t('pets.settingsShowInCalendarHint')}
+        checked={settings.showInCalendar}
+        onChange={(showInCalendar) => updateSettings({ showInCalendar })}
+      />
     </div>
   );
 }

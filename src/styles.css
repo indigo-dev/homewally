@@ -2358,6 +2358,9 @@
     height: 100%;
     min-width: 0;
   }
+  .settings-data > .form {
+    padding: 4px 0 14px;
+  }
   .settings-data summary {
     min-height: 44px;
     padding: 12px 0;
@@ -3140,6 +3143,14 @@
   .member-list,
   .family .field {
     min-width: 0;
+  }
+  .member-avatar-btn {
+    display: inline-flex;
+    align-items: center;
+    gap: 14px;
+    min-width: 0;
+    padding: 6px 16px 6px 6px;
+    text-align: left;
   }
   .member-preview {
     display: flex;

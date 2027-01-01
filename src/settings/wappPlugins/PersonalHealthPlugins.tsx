@@ -5,18 +5,17 @@ import { isBasicBirthdayFeature, isBirthdayFeatureEnabled, useBirthdaySettings, 
 import { useCycle } from '../../lib/cycle';
 import { healthFeatureOrderOf, isBasicHealthFeature, isHealthFeatureEnabled, useHealth, type HealthFeatureId } from '../../lib/health';
 import { isBasicMedFeature, isMedFeatureEnabled, medFeatureOrderOf, useMeds, type MedFeatureId } from '../../lib/meds';
-import { useSoundSettings } from '../../lib/sounds';
 import { trainingParticipants, useTraining } from '../../lib/training';
 import { useMiniApps } from '../../modules/miniAppsStore';
 import { syncHealthConnectTraining, useHealthConnectSettings } from '../../native/healthConnect';
 import { capabilities } from '../../native/platform';
 import { useStore } from '../../store';
-import { Group, OptionGroup, Row, Stepper, Switch } from '../controls';
+import { CalendarGroup, Group, OptionGroup, Row, Stepper, Switch } from '../controls';
 import { FeatureOrderList, type FeatureOrderItem } from '../FeatureOrderList';
-import { MiniAppMembersPicker } from './shared';
+import { MiniAppMembersPicker, useReminderHint } from './shared';
 
 export function MedsSettingsPlugin() {
-  const { remindersEnabled } = useSoundSettings();
+  const remindHint = useReminderHint(t('meds.settingsRemindHint'), 'meds');
   const { settings, updateSettings, setFeatureEnabled, moveFeatureInOrder, moveFeatureToIndex } = useMeds();
   const featureItems: FeatureOrderItem<MedFeatureId>[] = medFeatureOrderOf(settings).map((id) => ({
     id,
@@ -38,7 +37,34 @@ export function MedsSettingsPlugin() {
           onMoveTo={moveFeatureToIndex}
         />
       </Group>
-      <Group title={t('meds.tabHistory')}>
+      <Group title={t('settings.sections.reminders')}>
+        <div className="set-card">
+          <Row label={t('meds.settingsRemind')} hint={remindHint}>
+            <Switch checked={settings.remind} onChange={(remind) => updateSettings({ remind })} label={t('meds.settingsRemind')} />
+          </Row>
+        </div>
+      </Group>
+      <CalendarGroup
+        label={t('meds.settingsShowInCalendar')}
+        hint={t('meds.settingsShowInCalendarHint')}
+        checked={settings.showInCalendar}
+        onChange={(showInCalendar) => updateSettings({ showInCalendar })}
+      >
+        {settings.showInCalendar && (
+          <Row label={t('meds.settingsCalendarMode')} hint={t('meds.settingsCalendarModeHint')}>
+            <OptionGroup
+              label={t('meds.settingsCalendarMode')}
+              value={settings.calendarMode}
+              onChange={(calendarMode) => updateSettings({ calendarMode })}
+              options={[
+                { value: 'grouped', label: t('meds.calendarModeGrouped') },
+                { value: 'individual', label: t('meds.calendarModeIndividual') },
+              ]}
+            />
+          </Row>
+        )}
+      </CalendarGroup>
+      <Group title={t('settings.sections.look')}>
         <div className="set-card">
           <Row label={t('meds.showHistory')} hint={t('meds.featureHints.history')}>
             <Switch
@@ -47,33 +73,6 @@ export function MedsSettingsPlugin() {
               label={t('meds.showHistory')}
             />
           </Row>
-        </div>
-      </Group>
-      <Group title={t('meds.settingsCalendarTitle')}>
-        <div className="set-card">
-          <Row label={t('meds.settingsRemind')} hint={remindersEnabled ? t('meds.settingsRemindHint') : t('meds.settingsRemindOff')}>
-            <Switch checked={settings.remind} onChange={(remind) => updateSettings({ remind })} label={t('meds.settingsRemind')} />
-          </Row>
-          <Row label={t('meds.settingsShowInCalendar')} hint={t('meds.settingsShowInCalendarHint')}>
-            <Switch
-              checked={settings.showInCalendar}
-              onChange={(v) => updateSettings({ showInCalendar: v })}
-              label={t('meds.settingsShowInCalendar')}
-            />
-          </Row>
-          {settings.showInCalendar && (
-            <Row label={t('meds.settingsCalendarMode')} hint={t('meds.settingsCalendarModeHint')}>
-              <OptionGroup
-                label={t('meds.settingsCalendarMode')}
-                value={settings.calendarMode}
-                onChange={(calendarMode) => updateSettings({ calendarMode })}
-                options={[
-                  { value: 'grouped', label: t('meds.calendarModeGrouped') },
-                  { value: 'individual', label: t('meds.calendarModeIndividual') },
-                ]}
-              />
-            </Row>
-          )}
         </div>
       </Group>
     </div>
@@ -85,33 +84,8 @@ export function CycleSettingsPlugin() {
   return (
     <div className="form">
       <MiniAppMembersPicker appId="cycle" />
-      <Group title={t('cycle.settingsTitle')} note={t('cycle.settingsPrivacyNote')}>
+      <Group title={t('cycle.settingsLengths')}>
         <div className="set-card">
-          <Row label={t('cycle.settingsDiscreet')} hint={t('cycle.settingsDiscreetHint')}>
-            <Switch
-              checked={settings.discreetMode}
-              onChange={(v) => updateSettings({ discreetMode: v })}
-              label={t('cycle.settingsDiscreet')}
-            />
-          </Row>
-          {!settings.discreetMode && (
-            <>
-              <Row label={t('cycle.settingsFertile')} hint={t('cycle.settingsFertileHint')}>
-                <Switch
-                  checked={settings.showFertileWindow}
-                  onChange={(v) => updateSettings({ showFertileWindow: v })}
-                  label={t('cycle.settingsFertile')}
-                />
-              </Row>
-              <Row label={t('cycle.settingsShowInCalendar')} hint={t('cycle.settingsShowInCalendarHint')}>
-                <Switch
-                  checked={settings.showInCalendar}
-                  onChange={(v) => updateSettings({ showInCalendar: v })}
-                  label={t('cycle.settingsShowInCalendar')}
-                />
-              </Row>
-            </>
-          )}
           <Row label={t('cycle.settingsDefaultCycle')}>
             <Stepper
               value={settings.defaultCycleLength}
@@ -132,6 +106,34 @@ export function CycleSettingsPlugin() {
           </Row>
         </div>
       </Group>
+      <Group title={t('cycle.settingsTitle')} note={t('cycle.settingsPrivacyNote')}>
+        <div className="set-card">
+          <Row label={t('cycle.settingsDiscreet')} hint={t('cycle.settingsDiscreetHint')}>
+            <Switch
+              checked={settings.discreetMode}
+              onChange={(v) => updateSettings({ discreetMode: v })}
+              label={t('cycle.settingsDiscreet')}
+            />
+          </Row>
+          {!settings.discreetMode && (
+            <Row label={t('cycle.settingsFertile')} hint={t('cycle.settingsFertileHint')}>
+              <Switch
+                checked={settings.showFertileWindow}
+                onChange={(v) => updateSettings({ showFertileWindow: v })}
+                label={t('cycle.settingsFertile')}
+              />
+            </Row>
+          )}
+        </div>
+      </Group>
+      {!settings.discreetMode && (
+        <CalendarGroup
+          label={t('cycle.settingsShowInCalendar')}
+          hint={t('cycle.settingsShowInCalendarHint')}
+          checked={settings.showInCalendar}
+          onChange={(showInCalendar) => updateSettings({ showInCalendar })}
+        />
+      )}
     </div>
   );
 }
@@ -168,17 +170,13 @@ export function TrainingSettingsPlugin() {
   return (
     <div className="form">
       <MiniAppMembersPicker appId="training" />
-      <Group title={t('training.settingsPlanTitle')} note={t('training.settingsPlanNote')}>
-        <div className="set-card">
-          <Row label={t('training.settingsShowInCalendar')} hint={t('training.settingsShowInCalendarHint')}>
-            <Switch
-              checked={settings.showInCalendar}
-              onChange={(v) => updateSettings({ showInCalendar: v })}
-              label={t('training.settingsShowInCalendar')}
-            />
-          </Row>
-        </div>
-      </Group>
+      <CalendarGroup
+        label={t('training.settingsShowInCalendar')}
+        hint={t('training.settingsShowInCalendarHint')}
+        note={t('training.settingsPlanNote')}
+        checked={settings.showInCalendar}
+        onChange={(showInCalendar) => updateSettings({ showInCalendar })}
+      />
       {capabilities.healthConnect && (
         <Group title={t('training.hcTitle')} note={t('training.hcNote')}>
           <div className="set-card">
@@ -255,30 +253,31 @@ export function BirthdaysSettingsPlugin() {
           onMoveTo={moveFeatureToIndex}
         />
       </Group>
-      <Group title={t('birthdays.settingsTitle')}>
-        <div className="set-card">
-          <Row label={t('birthdays.settingsShowInCalendar')} hint={t('birthdays.settingsShowInCalendarHint')}>
-            <Switch
-              checked={settings.showInCalendar}
-              onChange={(showInCalendar) => update({ showInCalendar })}
-              label={t('birthdays.settingsShowInCalendar')}
-            />
-          </Row>
-          <Row label={t('birthdays.settingsLeadDays')} hint={t('birthdays.settingsLeadDaysHint')}>
-            <OptionGroup<string>
-              label={t('birthdays.settingsLeadDays')}
-              value={String(settings.leadDays ?? 7)}
-              onChange={(v) => update({ leadDays: Number(v) })}
-              options={[
-                { value: '0', label: t('birthdays.leadOptions.d0') },
-                { value: '3', label: t('birthdays.leadOptions.d3') },
-                { value: '7', label: t('birthdays.leadOptions.d7') },
-                { value: '14', label: t('birthdays.leadOptions.d14') },
-              ]}
-            />
-          </Row>
-        </div>
-      </Group>
+      {capabilities.nativeNotifications && (
+        <Group title={t('settings.sections.reminders')}>
+          <div className="set-card">
+            <Row label={t('birthdays.settingsLeadDays')} hint={t('birthdays.settingsLeadDaysHint')}>
+              <OptionGroup<string>
+                label={t('birthdays.settingsLeadDays')}
+                value={String(settings.leadDays ?? 7)}
+                onChange={(v) => update({ leadDays: Number(v) })}
+                options={[
+                  { value: '0', label: t('birthdays.leadOptions.d0') },
+                  { value: '3', label: t('birthdays.leadOptions.d3') },
+                  { value: '7', label: t('birthdays.leadOptions.d7') },
+                  { value: '14', label: t('birthdays.leadOptions.d14') },
+                ]}
+              />
+            </Row>
+          </div>
+        </Group>
+      )}
+      <CalendarGroup
+        label={t('birthdays.settingsShowInCalendar')}
+        hint={t('birthdays.settingsShowInCalendarHint')}
+        checked={settings.showInCalendar}
+        onChange={(showInCalendar) => update({ showInCalendar })}
+      />
     </div>
   );
 }
@@ -307,17 +306,12 @@ export function HealthSettingsPlugin() {
         />
       </Group>
       {(settings.enabledFeatures.appointments || settings.enabledFeatures.vaccines) && (
-        <Group title={t('titles.health')}>
-          <div className="set-card">
-            <Row label={t('health.settingsShowInCalendar')} hint={t('health.settingsShowInCalendarHint')}>
-              <Switch
-                checked={settings.showInCalendar}
-                onChange={(showInCalendar) => updateSettings({ showInCalendar })}
-                label={t('health.settingsShowInCalendar')}
-              />
-            </Row>
-          </div>
-        </Group>
+        <CalendarGroup
+          label={t('health.settingsShowInCalendar')}
+          hint={t('health.settingsShowInCalendarHint')}
+          checked={settings.showInCalendar}
+          onChange={(showInCalendar) => updateSettings({ showInCalendar })}
+        />
       )}
     </div>
   );

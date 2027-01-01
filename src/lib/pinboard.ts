@@ -262,18 +262,19 @@ export function dayKey(d: Date): string {
   return `${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())}`;
 }
 
+const isDueOpen = (x: PinboardNote) => !x.done && Boolean(x.text.trim()) && Boolean(x.due && YMD_RE.test(x.due));
+
 /**
  * Expands open pinboard notes with a due date into all-day calendar events (and an optional grouped morning
  * timed reminder event so HomeWally's EventReminders announces due notes at the chosen time).
  */
 export function expandPinboardEvents(items: PinboardNote[], settings: PinboardSettings, range: DateRange): CalEvent[] {
   if (!settings.showInCalendar) return [];
-  const dueOpen = items.filter((x) => !x.done && x.text.trim() && x.due && YMD_RE.test(x.due));
+  const dueOpen = items.filter(isDueOpen);
   if (dueOpen.length === 0) return [];
 
   const calName = t('nav.pinboard');
   const out: CalEvent[] = [];
-  const byDayAndWho = new Map<string, PinboardNote[]>();
 
   for (const note of dueOpen) {
     const [y, m, d] = note.due!.split('-').map(Number);
@@ -290,36 +291,41 @@ export function expandPinboardEvents(items: PinboardNote[], settings: PinboardSe
       sourceModuleId: 'pinboard',
       memberIds: note.memberIds,
     });
-    if (settings.remindMorning) {
-      const whoKey = [...note.memberIds].sort().join(',');
-      const gKey = `${note.due}|${whoKey}`;
-      const list = byDayAndWho.get(gKey);
-      if (list) list.push(note);
-      else byDayAndWho.set(gKey, [note]);
-    }
   }
 
-  if (settings.remindMorning) {
-    const [hh, mm] = settings.remindTime.split(':').map(Number);
-    for (const [gKey, list] of byDayAndWho) {
-      const [y, m, d] = list[0].due!.split('-').map(Number);
-      const start = new Date(y, m - 1, d, hh, mm);
-      const end = new Date(start.getTime() + 15 * 60_000);
-      if (end <= range.start || start >= range.end) continue;
-      out.push({
-        key: `pinboard-rem:${gKey}`,
-        title: list.length === 1 ? `📌 ${list[0].text.trim()}` : `📌 ${t('pinboard.reminderGrouped', { n: list.length })}`,
-        start,
-        end,
-        allDay: false,
-        notes: list.map((x) => `• ${x.text.trim()}`).join('\n'),
-        calendarName: calName,
-        sourceModuleId: 'pinboard',
-        memberIds: list[0].memberIds,
-      });
-    }
-  }
+  return [...out, ...pinboardReminderEvents(items, settings, range)];
+}
 
+/** One reminder per day and people at the chosen time, independent of what the calendar shows. */
+export function pinboardReminderEvents(items: PinboardNote[], settings: PinboardSettings, range: DateRange): CalEvent[] {
+  if (!settings.remindMorning) return [];
+  const byDayAndWho = new Map<string, PinboardNote[]>();
+  for (const note of items) {
+    if (!isDueOpen(note)) continue;
+    const gKey = `${note.due}|${[...note.memberIds].sort().join(',')}`;
+    const list = byDayAndWho.get(gKey);
+    if (list) list.push(note);
+    else byDayAndWho.set(gKey, [note]);
+  }
+  const [hh, mm] = settings.remindTime.split(':').map(Number);
+  const out: CalEvent[] = [];
+  for (const [gKey, list] of byDayAndWho) {
+    const [y, m, d] = list[0].due!.split('-').map(Number);
+    const start = new Date(y, m - 1, d, hh, mm);
+    const end = new Date(start.getTime() + 15 * 60_000);
+    if (end <= range.start || start >= range.end) continue;
+    out.push({
+      key: `pinboard-rem:${gKey}`,
+      title: list.length === 1 ? `📌 ${list[0].text.trim()}` : `📌 ${t('pinboard.reminderGrouped', { n: list.length })}`,
+      start,
+      end,
+      allDay: false,
+      notes: list.map((x) => `• ${x.text.trim()}`).join('\n'),
+      calendarName: t('nav.pinboard'),
+      sourceModuleId: 'pinboard',
+      memberIds: list[0].memberIds,
+    });
+  }
   return out;
 }
 

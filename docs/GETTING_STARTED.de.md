@@ -35,7 +35,7 @@ Daneben gibt es die Person, der das **Google-Konto** des Firebase-Projekts gehö
 
 ![Drei Schritte: Admin-Handy einrichten, Wand-Tablet koppeln, weitere Handys dazunehmen](images/getting-started-de.png)
 
-> **Du nutzt das Tablet schon?** Der gemeinsame Stand beginnt mit den Daten des Admin-Handys. Tritt das Tablet danach bei, werden seine Einträge ersetzt. Nimm sie deshalb vorher mit: auf dem Tablet unter **Einstellungen → Gerät & Daten → Sicherung & Daten** exportieren und die Datei auf dem Handy importieren, **bevor** du es verbindest. Der Import ersetzt alles, was in HomeWally auf dem Handy steht, und übernimmt auch Einstellungen. Die Datei enthält private Daten. Lösche sie danach von beiden Geräten.
+> **Du nutzt das Tablet schon?** Der gemeinsame Stand beginnt mit den Daten des Admin-Handys. Tritt das Tablet danach bei, werden seine Einträge ersetzt. Nimm sie deshalb vorher mit: auf dem Tablet unter **Einstellungen → Daten → Sicherung & Daten** exportieren und die Datei auf dem Handy importieren, **bevor** du es verbindest. Der Import ersetzt alles, was in HomeWally auf dem Handy steht, und übernimmt auch Einstellungen. Die Datei enthält private Daten. Lösche sie danach von beiden Geräten.
 
 ### 1. Admin-Handy einrichten
 
@@ -45,8 +45,8 @@ Damit alle Geräte denselben Stand zeigen, brauchen sie eine gemeinsame Ablage. 
 
 ### 2. Wand-Tablet koppeln
 
-1. Auf dem Admin-Handy **Einstellungen → Gerät & Daten → Family Sync** öffnen und **Gerät einladen** wählen. Es erscheint ein QR-Code.
-2. Auf dem Tablet in der Einführung **Einer Familie beitreten** wählen und den QR-Code scannen. Läuft HomeWally dort schon, geht das auch unter **Einstellungen → Gerät & Daten → Family Sync**.
+1. Auf dem Admin-Handy **Einstellungen → Daten → Family Sync** öffnen und **Gerät einladen** wählen. Es erscheint ein QR-Code.
+2. Auf dem Tablet in der Einführung **Einer Familie beitreten** wählen und den QR-Code scannen. Läuft HomeWally dort schon, geht das auch unter **Einstellungen → Daten → Family Sync**.
 3. Den angezeigten Prüfwert auf beiden Geräten vergleichen.
 4. Auf dem Admin-Handy **Bearbeiten** wählen und freigeben. Danach auf dem Tablet bestätigen.
 

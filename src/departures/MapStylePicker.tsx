@@ -1,3 +1,4 @@
+import { useState } from 'react';
 import { t } from '../i18n';
 import type { MapStyleId } from '../lib/departures';
 import './map-style-picker.css';
@@ -73,11 +74,13 @@ function StyleSwatch({ id }: { id: MapStyleId }) {
 }
 
 export function MapStylePicker({ value, onChange }: { value: MapStyleId; onChange: (next: MapStyleId) => void }) {
+  const [all, setAll] = useState(false);
+  const shown = all ? GROUPS : [{ key: 'auto' as const, items: [...new Set<MapStyleId>(['auto', 'osm-standard', value])] }];
   return (
     <div className="ms-picker" role="radiogroup" aria-label={t('departures.mapStyleTitle')}>
-      {GROUPS.map((group) => (
+      {shown.map((group) => (
         <div key={group.key} className="ms-group">
-          <div className="ms-group-label">{t(`departures.mapStyleGroups.${group.key}`)}</div>
+          {all && <div className="ms-group-label">{t(`departures.mapStyleGroups.${group.key}`)}</div>}
           <div className="ms-grid">
             {group.items.map((id) => {
               const active = value === id;
@@ -99,6 +102,11 @@ export function MapStylePicker({ value, onChange }: { value: MapStyleId; onChang
           </div>
         </div>
       ))}
+      {!all && (
+        <button type="button" className="btn ms-more" onClick={() => setAll(true)}>
+          {t('departures.mapStyleMore')}
+        </button>
+      )}
     </div>
   );
 }

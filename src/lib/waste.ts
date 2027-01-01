@@ -894,18 +894,10 @@ function parseHm(hm: string): [number, number] {
 
 export function expandWasteEvents(state: WasteState, settings: WasteSettings, range: DateRange): CalEvent[] {
   if (!settings.showInCalendar || state.bins.length === 0) return [];
-  // Fetch +1 day past range end so evening-before reminders for range.end still appear on the last evening
   const cols = collectionsInRange(state, { start: range.start, end: addDays(range.end, 1) });
   const out: CalEvent[] = [];
 
-  // Group by collection date for evening-before reminder
-  const byDate = new Map<string, WasteCollection[]>();
-
   for (const col of cols) {
-    const list = byDate.get(col.date);
-    if (list) list.push(col);
-    else byDate.set(col.date, [col]);
-
     const d = parseYmd(col.date);
     if (d < range.start || d >= range.end) continue;
     out.push({
@@ -921,30 +913,36 @@ export function expandWasteEvents(state: WasteState, settings: WasteSettings, ra
     });
   }
 
-  if (settings.remindEveningBefore) {
-    const [hh, mm] = parseHm(settings.remindTime);
-    for (const [ymd, list] of byDate) {
-      const evDay = addDays(parseYmd(ymd), -1);
-      if (evDay < range.start || evDay >= range.end) continue;
-      const start = new Date(evDay.getFullYear(), evDay.getMonth(), evDay.getDate(), hh, mm, 0, 0);
-      const end = new Date(start.getTime() + 15 * 60_000);
-      const names = list.map((c) => c.bin.name).join(', ');
-      const memberIds = settings.assignMembers
-        ? [...new Set(list.map((c) => c.bin.memberId).filter((id): id is string => Boolean(id)))]
-        : [];
-      out.push({
-        key: `waste-rem:${ymd}`,
-        title: t('waste.eveningReminderTitle', { bins: names }),
-        start,
-        end,
-        allDay: false,
-        memberIds,
-        calendarName: t('titles.waste'),
-        sourceModuleId: 'waste',
-      });
-    }
-  }
+  return [...out, ...wasteReminderEvents(state, settings, range)];
+}
 
+/** The evening before a collection, independent of what the calendar shows. */
+export function wasteReminderEvents(state: WasteState, settings: WasteSettings, range: DateRange): CalEvent[] {
+  if (!settings.remindEveningBefore || state.bins.length === 0) return [];
+  // One day past the end: a collection on range.end is announced on the last evening
+  const byDate = new Map<string, WasteCollection[]>();
+  for (const col of collectionsInRange(state, { start: range.start, end: addDays(range.end, 1) })) {
+    const list = byDate.get(col.date);
+    if (list) list.push(col);
+    else byDate.set(col.date, [col]);
+  }
+  const [hh, mm] = parseHm(settings.remindTime);
+  const out: CalEvent[] = [];
+  for (const [ymd, list] of byDate) {
+    const evDay = addDays(parseYmd(ymd), -1);
+    if (evDay < range.start || evDay >= range.end) continue;
+    const start = new Date(evDay.getFullYear(), evDay.getMonth(), evDay.getDate(), hh, mm, 0, 0);
+    out.push({
+      key: `waste-rem:${ymd}`,
+      title: t('waste.eveningReminderTitle', { bins: list.map((c) => c.bin.name).join(', ') }),
+      start,
+      end: new Date(start.getTime() + 15 * 60_000),
+      allDay: false,
+      memberIds: settings.assignMembers ? [...new Set(list.map((c) => c.bin.memberId).filter((id): id is string => Boolean(id)))] : [],
+      calendarName: t('titles.waste'),
+      sourceModuleId: 'waste',
+    });
+  }
   return out;
 }
 

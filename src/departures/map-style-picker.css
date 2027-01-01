@@ -5,6 +5,9 @@
     gap: 14px;
     padding: 12px 14px;
   }
+  .ms-more {
+    align-self: start;
+  }
   .ms-group {
     display: flex;
     flex-direction: column;

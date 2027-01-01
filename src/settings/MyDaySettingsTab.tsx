@@ -10,13 +10,23 @@ import {
   type MyDayGroupMode,
 } from '../lib/myday';
 import { EXTERNAL_DAY_SOURCE_IDS, type ExternalDaySourceId } from '../modules/dayProviders';
+import { useGamesSettings } from '../games/store';
+import type { ModuleId } from '../components/ModuleNav';
+import { useMiniApps } from '../modules/miniAppsStore';
+import { isAnyModuleEnabled } from '../modules/registry';
 import { PersonPicker } from '../components/PersonPicker';
 import { useStore } from '../store';
-import { Group, OptionGroup, Row, Switch } from './controls';
+import { CalendarGroup, Group, OptionGroup, Row, Switch } from './controls';
 import { FeatureOrderList, type FeatureOrderItem } from './FeatureOrderList';
 
 export function MyDaySettingsTab() {
-  const { members, deviceMemberId } = useStore();
+  const {
+    members,
+    deviceMemberId,
+    settings: { schoolEnabled },
+  } = useStore();
+  const games = useGamesSettings();
+  const miniApps = useMiniApps();
   const { settings, updateSettings, setFeatureEnabled, moveFeatureInOrder, moveFeatureToIndex, setMemberSourcePref, setMemberGroupMeds } =
     useMyDaySettings();
   const [chosen, setChosen] = useState<string | null>(() => deviceMemberId ?? members[0]?.id ?? null);
@@ -37,7 +47,9 @@ export function MyDaySettingsTab() {
     { value: 'source', label: t('myday.groupSource') },
   ];
 
-  const medsEnabledForPerson = person ? isSourceEnabledForMember(settings, person.id, 'meds') : true;
+  const isOn = (id: ModuleId) => isAnyModuleEnabled(id, schoolEnabled, games.enabled, miniApps);
+  const sources = EXTERNAL_DAY_SOURCE_IDS.filter(isOn);
+  const medsEnabledForPerson = isOn('meds') && person ? isSourceEnabledForMember(settings, person.id, 'meds') : false;
   const groupMedsForPerson = person ? settings.memberPrefs[person.id]?.groupMeds !== false : true;
 
   return (
@@ -52,25 +64,42 @@ export function MyDaySettingsTab() {
         />
       </Group>
 
-      <Group title={t('myday.settings.generalTitle')}>
-        <div className="set-card">
-          <Row label={t('myday.settings.defaultGroup')} hint={t('myday.settings.defaultGroupHint')}>
-            <OptionGroup
-              options={groupOptions}
-              value={settings.defaultGroupMode}
-              onChange={(v) => updateSettings({ defaultGroupMode: v })}
-              label={t('myday.settings.defaultGroup')}
-            />
-          </Row>
-          <Row label={t('myday.settings.showInCalendar')} hint={t('myday.settings.showInCalendarHint')}>
-            <Switch
-              checked={settings.showInCalendar}
-              onChange={(v) => updateSettings({ showInCalendar: v })}
-              label={t('myday.settings.showInCalendar')}
-            />
-          </Row>
-        </div>
-      </Group>
+      {person && sources.length > 0 && (
+        <Group title={t('myday.settings.sourcesTitle')} note={t('myday.settings.sourcesNote')}>
+          <div className="set-card">
+            <Row label={t('myday.settings.choosePerson')}>
+              <PersonPicker
+                mode="single"
+                members={members}
+                value={person.id}
+                onChange={setChosen}
+                label={t('myday.settings.choosePerson')}
+              />
+            </Row>
+            {sources.map((src: ExternalDaySourceId) => {
+              const checked = isSourceEnabledForMember(settings, person.id, src);
+              return (
+                <Row
+                  key={src}
+                  label={t(`myday.sources.${src}`)}
+                  hint={src === 'health' ? t('myday.settings.healthPrivacyHint') : undefined}
+                >
+                  <Switch checked={checked} onChange={(v) => setMemberSourcePref(person.id, src, v)} label={t(`myday.sources.${src}`)} />
+                </Row>
+              );
+            })}
+            {medsEnabledForPerson && (
+              <Row label={t('myday.settings.groupMeds')} hint={t('myday.settings.groupMedsHint')}>
+                <Switch
+                  checked={groupMedsForPerson}
+                  onChange={(v) => setMemberGroupMeds(person.id, v)}
+                  label={t('myday.settings.groupMeds')}
+                />
+              </Row>
+            )}
+          </div>
+        </Group>
+      )}
 
       <Group title={t('myday.settings.ritualsTitle')} note={t('myday.settings.ritualsNote')}>
         <div className="set-card">
@@ -120,66 +149,55 @@ export function MyDaySettingsTab() {
               label={t('myday.settings.contextEvents')}
             />
           </Row>
-          <Row label={t('myday.settings.contextWeather')}>
-            <Switch
-              checked={settings.showContextWeather}
-              onChange={(v) => updateSettings({ showContextWeather: v })}
-              label={t('myday.settings.contextWeather')}
-            />
-          </Row>
-          <Row label={t('myday.settings.contextMeals')}>
-            <Switch
-              checked={settings.showContextMeals}
-              onChange={(v) => updateSettings({ showContextMeals: v })}
-              label={t('myday.settings.contextMeals')}
-            />
-          </Row>
-          <Row label={t('myday.settings.contextBirthdays')}>
-            <Switch
-              checked={settings.showContextBirthdays}
-              onChange={(v) => updateSettings({ showContextBirthdays: v })}
-              label={t('myday.settings.contextBirthdays')}
+          {isOn('weather') && (
+            <Row label={t('myday.settings.contextWeather')}>
+              <Switch
+                checked={settings.showContextWeather}
+                onChange={(v) => updateSettings({ showContextWeather: v })}
+                label={t('myday.settings.contextWeather')}
+              />
+            </Row>
+          )}
+          {isOn('meals') && (
+            <Row label={t('myday.settings.contextMeals')}>
+              <Switch
+                checked={settings.showContextMeals}
+                onChange={(v) => updateSettings({ showContextMeals: v })}
+                label={t('myday.settings.contextMeals')}
+              />
+            </Row>
+          )}
+          {isOn('birthdays') && (
+            <Row label={t('myday.settings.contextBirthdays')}>
+              <Switch
+                checked={settings.showContextBirthdays}
+                onChange={(v) => updateSettings({ showContextBirthdays: v })}
+                label={t('myday.settings.contextBirthdays')}
+              />
+            </Row>
+          )}
+        </div>
+      </Group>
+
+      <CalendarGroup
+        label={t('myday.settings.showInCalendar')}
+        hint={t('myday.settings.showInCalendarHint')}
+        checked={settings.showInCalendar}
+        onChange={(v) => updateSettings({ showInCalendar: v })}
+      />
+
+      <Group title={t('settings.sections.look')}>
+        <div className="set-card">
+          <Row label={t('myday.settings.defaultGroup')} hint={t('myday.settings.defaultGroupHint')}>
+            <OptionGroup
+              options={groupOptions}
+              value={settings.defaultGroupMode}
+              onChange={(v) => updateSettings({ defaultGroupMode: v })}
+              label={t('myday.settings.defaultGroup')}
             />
           </Row>
         </div>
       </Group>
-
-      {members.length > 0 && person && (
-        <Group title={t('myday.settings.sourcesTitle')} note={t('myday.settings.sourcesNote')}>
-          <div className="set-card">
-            <Row label={t('myday.settings.choosePerson')}>
-              <PersonPicker
-                mode="single"
-                members={members}
-                value={person.id}
-                onChange={setChosen}
-                label={t('myday.settings.choosePerson')}
-              />
-            </Row>
-            {EXTERNAL_DAY_SOURCE_IDS.map((src: ExternalDaySourceId) => {
-              const checked = isSourceEnabledForMember(settings, person.id, src);
-              return (
-                <Row
-                  key={src}
-                  label={t(`myday.sources.${src}`)}
-                  hint={src === 'health' ? t('myday.settings.healthPrivacyHint') : undefined}
-                >
-                  <Switch checked={checked} onChange={(v) => setMemberSourcePref(person.id, src, v)} label={t(`myday.sources.${src}`)} />
-                </Row>
-              );
-            })}
-            {medsEnabledForPerson && (
-              <Row label={t('myday.settings.groupMeds')} hint={t('myday.settings.groupMedsHint')}>
-                <Switch
-                  checked={groupMedsForPerson}
-                  onChange={(v) => setMemberGroupMeds(person.id, v)}
-                  label={t('myday.settings.groupMeds')}
-                />
-              </Row>
-            )}
-          </div>
-        </Group>
-      )}
     </div>
   );
 }

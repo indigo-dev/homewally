@@ -205,6 +205,10 @@ Eine Ausnahme setzt voraus, dass die Auswertung vergangener Daten selbst die Ker
 
 **Einstellungen zeigen Abhängigkeiten schrittweise.** Allgemeines steht zuerst, danach folgen personenbezogene Einstellungen in Avatar-Tabs. Jede optionale Funktion beginnt mit ihrer Grundentscheidung. Unteroptionen erscheinen erst bei aktivierter Funktion und erfüllten Voraussetzungen. Das gilt auch für weitere Unterebenen. Ein fehlender Zugang wird dort erklärt, wo man ihn einrichten kann.
 
+**Jede Wapp-Seite folgt derselben Reihenfolge (verbindlich).** 1. Wer nutzt sie? 2. Funktionen & Reihenfolge. 3. Das Wichtigste dieser Wapp. 4. Erinnerungen. 5. Kalender (`<CalendarGroup>`). 6. Anzeige und Nebensächliches. 7. Zugeklappt unter „Erweitert“ (`<Fold>`): Technik, Zugangsdaten, Löschen. Was es nicht gibt, entfällt. Lange Auswahlen wie Symbolsätze sind ebenfalls zugeklappt. Ein Eintrag, der auf diesem Gerät, ohne die passende Wapp oder ohne Daten nichts bewirkt, erscheint nicht. Was schon gespeichert ist, lässt sich dagegen immer löschen, auch wenn die Funktion dazu aus ist. Erinnern und „Im Kalender anzeigen“ sind getrennte Entscheidungen.
+
+**Hinweise bleiben bei einer kurzen Zeile** und kommen ohne Technikwörter aus. Was mit Datenschutz oder Datenverlust zu tun hat, wird trotzdem gesagt.
+
 **Einzelne Einstellungen sind auffindbar.** Die Suche nennt nicht nur Bereiche, sondern auch Zeilen und führt direkt dorthin. Jede neue Zeile steht in `src/settings/settingsIndex.ts`; ein Test prüft das. Was mehrere Wapps gleich anbieten, etwa Einträge im Kalender, steht zusätzlich gesammelt an einer Stelle und bedient dort denselben Schalter. Untertitel nennen in wenigen Wörtern, was auf der Seite wirklich steht.
 
 Bei vielen Einstellungsbereichen mobil eine durchsuchbare Übersicht statt einer überlangen horizontalen Leiste anbieten. Der direkte Einstieg aus einer Wapp öffnet ihren Bereich ohne Umweg. Neue Bereiche beginnen oben; bei Rückkehr in die Übersicht bleiben Suche, Position und Fokus erhalten.

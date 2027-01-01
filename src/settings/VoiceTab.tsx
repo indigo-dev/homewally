@@ -1,7 +1,7 @@
 import { useTestResult } from './useTestResult';
 import { useSettingsDraft } from './drafts';
 import { useEffect, useRef, useState } from 'react';
-import { Group, OptionGroup, Row, Switch } from './controls';
+import { Fold, Group, OptionGroup, Row, Switch } from './controls';
 import { liveVoices, activeApiKey, updateVoiceSettings, useVoiceSettings, type VoiceProviderId } from '../voice/settings';
 import { listVoices, speak, stopSpeaking, type SpeechVoice } from '../native/speech';
 import { liveModels } from '../voice/liveTypes';
@@ -550,9 +550,70 @@ export function VoiceTab({ wakeWordTest }: { wakeWordTest: WakeWordTestControls 
   };
 
   const hasSavedKey = Boolean(activeApiKey(voice));
+  // The key comes first until it works. From the next visit on it is folded away at the end.
+  const [settingUp, setSettingUp] = useState(!hasSavedKey || key !== activeApiKey(voice));
+  if (!hasSavedKey && !settingUp) setSettingUp(true);
   const keyLabel = provider === 'openai' ? t('settings.voice.openaiApiKey') : t('settings.voice.apiKey');
   const privacyNote = provider === 'openai' ? t('settings.voice.privacyOpenai') : t('settings.voice.privacy');
   const providerLinks = VOICE_PROVIDER_LINKS[provider];
+
+  const access = (
+    <>
+      <Group note={t('settings.voice.providerNote')}>
+        <div className="set-card">
+          <Row label={t('settings.voice.provider')} hint={liveModels[provider]}>
+            <OptionGroup
+              size="default"
+              label={t('settings.voice.provider')}
+              value={provider}
+              onChange={switchProvider}
+              options={PROVIDERS.map((p) => ({ value: p.id, label: t(p.labelKey) }))}
+            />
+          </Row>
+        </div>
+      </Group>
+
+      <div className="field">
+        <span>{keyLabel}</span>
+        <div className="copy-row">
+          <input
+            className="copy-row-input"
+            type="password"
+            value={key}
+            placeholder={provider === 'openai' ? 'sk-…' : 'AIza…'}
+            aria-label={keyLabel}
+            onChange={(e) => {
+              revision.current++;
+              setTest(null);
+              setKey(e.target.value);
+            }}
+            autoComplete="off"
+            autoCapitalize="off"
+            autoCorrect="off"
+            spellCheck={false}
+          />
+          <button className="btn primary" onClick={save} disabled={test?.busy}>
+            {test?.busy ? t('common.checking') : t('settings.calendars.saveTest')}
+          </button>
+        </div>
+        {key !== activeApiKey(voice) && <small role="status">{t('settings.keyPending')}</small>}
+        {test && !test.busy && <p className={test.ok ? 'success' : 'error'}>{test.text}</p>}
+        <p className="help">
+          {provider === 'openai' ? t('settings.voice.openaiKeyHelp1') : t('settings.voice.keyHelp1')}{' '}
+          <a href={providerLinks.consoleUrl} target="_blank" rel="noopener noreferrer">
+            {providerLinks.consoleLabel} ↗
+          </a>
+          . {provider === 'openai' ? t('settings.voice.openaiKeyHelp2') : t('settings.voice.keyHelp2')}
+        </p>
+        <p className="help">
+          {t('settings.voice.termsNotice')}{' '}
+          <a href={providerLinks.termsUrl} target="_blank" rel="noopener noreferrer">
+            {provider === 'openai' ? t('settings.voice.openaiTermsLink') : t('settings.voice.geminiTermsLink')} ↗
+          </a>
+        </p>
+      </div>
+    </>
+  );
 
   return (
     <div className="form">
@@ -574,59 +635,7 @@ export function VoiceTab({ wakeWordTest }: { wakeWordTest: WakeWordTestControls 
 
       {voice.enabled && (
         <>
-          <Group note={t('settings.voice.providerNote')}>
-            <div className="set-card">
-              <Row label={t('settings.voice.provider')} hint={liveModels[provider]}>
-                <OptionGroup
-                  size="default"
-                  label={t('settings.voice.provider')}
-                  value={provider}
-                  onChange={switchProvider}
-                  options={PROVIDERS.map((p) => ({ value: p.id, label: t(p.labelKey) }))}
-                />
-              </Row>
-            </div>
-          </Group>
-
-          <div className="field">
-            <span>{keyLabel}</span>
-            <div className="copy-row">
-              <input
-                className="copy-row-input"
-                type="password"
-                value={key}
-                placeholder={provider === 'openai' ? 'sk-…' : 'AIza…'}
-                aria-label={keyLabel}
-                onChange={(e) => {
-                  revision.current++;
-                  setTest(null);
-                  setKey(e.target.value);
-                }}
-                autoComplete="off"
-                autoCapitalize="off"
-                autoCorrect="off"
-                spellCheck={false}
-              />
-              <button className="btn primary" onClick={save} disabled={test?.busy}>
-                {test?.busy ? t('common.checking') : t('settings.calendars.saveTest')}
-              </button>
-            </div>
-            {key !== activeApiKey(voice) && <small role="status">{t('settings.keyPending')}</small>}
-            {test && !test.busy && <p className={test.ok ? 'success' : 'error'}>{test.text}</p>}
-            <p className="help">
-              {provider === 'openai' ? t('settings.voice.openaiKeyHelp1') : t('settings.voice.keyHelp1')}{' '}
-              <a href={providerLinks.consoleUrl} target="_blank" rel="noopener noreferrer">
-                {providerLinks.consoleLabel} ↗
-              </a>
-              . {provider === 'openai' ? t('settings.voice.openaiKeyHelp2') : t('settings.voice.keyHelp2')}
-            </p>
-            <p className="help">
-              {t('settings.voice.termsNotice')}{' '}
-              <a href={providerLinks.termsUrl} target="_blank" rel="noopener noreferrer">
-                {provider === 'openai' ? t('settings.voice.openaiTermsLink') : t('settings.voice.geminiTermsLink')} ↗
-              </a>
-            </p>
-          </div>
+          {settingUp && access}
 
           {hasSavedKey && (
             <>
@@ -660,6 +669,29 @@ export function VoiceTab({ wakeWordTest }: { wakeWordTest: WakeWordTestControls 
                   </div>
                 </Group>
               )}
+
+              <Group>
+                <div className="set-card">
+                  <Row label={t('settings.voice.allCommands')} hint={t('settings.voice.allCommandsHint')}>
+                    <button
+                      type="button"
+                      className={`btn voice-cmd-toggle ${showCommands ? 'open' : ''}`}
+                      aria-expanded={showCommands}
+                      onClick={() => setShowCommands((v) => !v)}
+                    >
+                      <span>{showCommands ? t('settings.voice.hideCommands') : t('settings.voice.showCommands')}</span>
+                      <span className="voice-cmd-chev" aria-hidden>
+                        ▾
+                      </span>
+                    </button>
+                  </Row>
+                </div>
+                <div className={`voice-cmd-collapse ${showCommands ? 'open' : ''}`} aria-hidden={!showCommands}>
+                  <div className="voice-cmd-inner">
+                    <VoiceCommandsOverview />
+                  </div>
+                </div>
+              </Group>
 
               <Group title={t('settings.voice.speechTitle')} note={privacyNote}>
                 <div className="set-card">
@@ -730,28 +762,7 @@ export function VoiceTab({ wakeWordTest }: { wakeWordTest: WakeWordTestControls 
                 </div>
               </Group>
 
-              <Group>
-                <div className="set-card">
-                  <Row label={t('settings.voice.allCommands')} hint={t('settings.voice.allCommandsHint')}>
-                    <button
-                      type="button"
-                      className={`btn voice-cmd-toggle ${showCommands ? 'open' : ''}`}
-                      aria-expanded={showCommands}
-                      onClick={() => setShowCommands((v) => !v)}
-                    >
-                      <span>{showCommands ? t('settings.voice.hideCommands') : t('settings.voice.showCommands')}</span>
-                      <span className="voice-cmd-chev" aria-hidden>
-                        ▾
-                      </span>
-                    </button>
-                  </Row>
-                </div>
-                <div className={`voice-cmd-collapse ${showCommands ? 'open' : ''}`} aria-hidden={!showCommands}>
-                  <div className="voice-cmd-inner">
-                    <VoiceCommandsOverview />
-                  </div>
-                </div>
-              </Group>
+              {!settingUp && <Fold title={t('settings.voice.access')}>{access}</Fold>}
             </>
           )}
         </>

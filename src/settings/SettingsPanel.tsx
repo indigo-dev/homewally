@@ -103,7 +103,7 @@ interface TabGroup {
   tabs: { id: CorePanelTab; icon: string }[];
 }
 
-/** Three core groups (content, look & sound, device & data); a 4th dynamic group lists Mini-App settings plugins. */
+/** Three core groups (content, this device, data); a 4th dynamic group lists Mini-App settings plugins. Templates open from Wapps. */
 const GROUPS: TabGroup[] = [
   {
     id: 'content',
@@ -117,17 +117,16 @@ const GROUPS: TabGroup[] = [
   {
     id: 'experience',
     tabs: [
+      { id: 'device', icon: '📱' },
       { id: 'design', icon: '🎨' },
-      { id: 'templates', icon: '✨' },
       { id: 'sounds', icon: '🔔' },
+      { id: 'voice', icon: '🎙️' },
     ],
   },
   {
     id: 'system',
     tabs: [
-      { id: 'device', icon: '📱' },
       { id: 'sync', icon: '🔄' },
-      { id: 'voice', icon: '🎙️' },
       { id: 'backup', icon: '💾' },
     ],
   },
@@ -222,6 +221,9 @@ export function SettingsPanel({
   const activePlugin = isMiniAppSettingsTab(tab) ? miniAppPlugins.find((p) => p.id === tab) : undefined;
   const effectiveTab: PanelTab = isMiniAppSettingsTab(tab) && !activePlugin ? 'miniApps' : tab;
 
+  /** Templates are a step within Wapps, so that entry stays marked. */
+  const navTab: PanelTab = effectiveTab === 'templates' ? 'miniApps' : effectiveTab;
+
   const info = activePlugin
     ? { label: activePlugin.label, note: activePlugin.note }
     : { label: t(`settings.tabs.${effectiveTab as CorePanelTab}`), note: t(`settings.notes.${effectiveTab as CorePanelTab}`) };
@@ -287,6 +289,10 @@ export function SettingsPanel({
   const back = () => {
     if (stepBack.current) {
       stepBack.current();
+      return true;
+    }
+    if (effectiveTab === 'templates') {
+      setTab('miniApps');
       return true;
     }
     if (compact && !showList) {
@@ -378,11 +384,11 @@ export function SettingsPanel({
                     <Fragment key={x.id}>
                       {matchesCore(x.id) && (
                         <button
-                          className={`settings-nav-item ${effectiveTab === x.id ? 'active' : ''}`}
+                          className={`settings-nav-item ${navTab === x.id ? 'active' : ''}`}
                           data-tab={x.id}
                           onPointerEnter={() => void TAB_LOADERS[x.id].preload()}
                           onClick={() => select(x.id)}
-                          aria-current={effectiveTab === x.id}
+                          aria-current={navTab === x.id}
                         >
                           <span className="settings-nav-icon" aria-hidden>
                             <GlyphIcon glyph={x.icon} name={(x.id === 'calendars' ? 'calendar' : x.id) as IconName} />
@@ -467,7 +473,7 @@ export function SettingsPanel({
             </nav>
             <div ref={main} className="settings-main" hidden={showList}>
               <div className="settings-head">
-                {compact && (
+                {(compact || effectiveTab === 'templates') && (
                   <button className="icon-btn" aria-label={t('common.back')} onClick={back}>
                     ‹
                   </button>
@@ -505,6 +511,7 @@ export function SettingsPanel({
                       {effectiveTab === 'miniApps' && (
                         <MiniAppsTab
                           onBrowse={() => guard(() => onOpenWappStore())}
+                          onTemplates={() => setTab('templates')}
                           onOpenPermissions={(wappId) => guard(() => onOpenWappStore({ id: wappId, openPermissions: true }))}
                         />
                       )}

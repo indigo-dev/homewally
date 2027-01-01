@@ -1,4 +1,4 @@
-import { isValidElement, createContext, useContext, useId, type ReactNode } from 'react';
+import { isValidElement, createContext, useContext, useId, type ReactNode, type Ref } from 'react';
 import { t } from '../i18n';
 
 /* Building blocks shared by the settings tabs. */
@@ -104,6 +104,44 @@ export function Stepper({
         +
       </button>
     </div>
+  );
+}
+
+/** "Show in calendar" sits in the same place under the same title on every Wapp page. */
+export function CalendarGroup({
+  label,
+  hint,
+  note,
+  checked,
+  onChange,
+  children,
+}: {
+  label: string;
+  hint?: string;
+  note?: string;
+  checked: boolean;
+  onChange: (on: boolean) => void;
+  children?: ReactNode;
+}) {
+  return (
+    <Group title={t('settings.sections.calendar')} note={note}>
+      <div className="set-card">
+        <Row label={label} hint={hint}>
+          <Switch checked={checked} onChange={onChange} label={label} />
+        </Row>
+        {children}
+      </div>
+    </Group>
+  );
+}
+
+/** Rarely needed things (access data, deleting, long choices): at the end of a page and closed. The search opens it. */
+export function Fold({ title, ref, children }: { title?: string; ref?: Ref<HTMLDetailsElement>; children: ReactNode }) {
+  return (
+    <details ref={ref} className="settings-data">
+      <summary>{title ?? t('settings.sections.advanced')}</summary>
+      <div className="form">{children}</div>
+    </details>
   );
 }
 

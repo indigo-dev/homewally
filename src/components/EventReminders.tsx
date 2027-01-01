@@ -4,6 +4,8 @@ import type { CalEvent, Member } from '../types';
 import { useStore } from '../store';
 import { useEvents } from '../lib/events';
 import { medReminderEvents, medsStore } from '../lib/meds';
+import { pinboardNotes, pinboardReminderEvents, pinboardSettingsStore } from '../lib/pinboard';
+import { wasteReminderEvents, wasteSettingsStore, wasteStore } from '../lib/waste';
 import { usePersisted } from '../lib/persisted';
 import { isBuiltInMiniAppEnabled, useMiniApps } from '../modules/miniAppsStore';
 import { proxyOf } from '../lib/icsFetch';
@@ -38,6 +40,9 @@ function writeSeen(set: Set<string>) {
     /* ignore */
   }
 }
+
+/** Wapps with a reminder switch of their own, which works whether or not the calendar shows them. */
+const OWN_REMINDERS = new Set<string>(['meds', 'pinboard', 'waste']);
 
 /** An explicit snooze takes precedence over both the usual lead window and prior delivery. */
 export function dueReminders(
@@ -98,12 +103,19 @@ export function EventReminders({ onOpenEvent, covered = false }: { onOpenEvent?:
   const { events: calendarEvents } = useEvents(range, members, calendars, proxyOf(settings), 0);
   const medsState = usePersisted(medsStore);
   const miniApps = useMiniApps();
-  // Doses are announced by their own switch, not by whether the calendar shows them.
+  const notes = usePersisted(pinboardNotes);
+  const pinboard = usePersisted(pinboardSettingsStore);
+  const bins = usePersisted(wasteStore);
+  const waste = usePersisted(wasteSettingsStore);
   const events = useMemo(() => {
-    const others = calendarEvents.filter((e) => e.sourceModuleId !== 'meds');
-    if (!isBuiltInMiniAppEnabled('meds', miniApps, true, true)) return others;
-    return [...others, ...medReminderEvents(medsState, range, miniApps.builtInMembers?.meds)];
-  }, [calendarEvents, medsState, miniApps, range]);
+    const on = (id: 'meds' | 'pinboard' | 'waste') => isBuiltInMiniAppEnabled(id, miniApps, true, true);
+    return [
+      ...calendarEvents.filter((e) => !e.sourceModuleId || !OWN_REMINDERS.has(e.sourceModuleId)),
+      ...(on('meds') ? medReminderEvents(medsState, range, miniApps.builtInMembers?.meds) : []),
+      ...(on('pinboard') ? pinboardReminderEvents(notes, pinboard, range) : []),
+      ...(on('waste') ? wasteReminderEvents(bins, waste, range) : []),
+    ];
+  }, [calendarEvents, medsState, notes, pinboard, bins, waste, miniApps, range]);
   const seenRef = useRef<Set<string> | null>(null);
   const [active, setActive] = useState<CalEvent[]>([]);
   const speechTimer = useRef<number | undefined>(undefined);

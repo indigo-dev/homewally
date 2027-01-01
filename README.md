@@ -39,9 +39,9 @@ There is no central HomeWally server in any of these setups.
 
 [Try the demo](https://indigo-dev.github.io/homewally/demo/) with a sample family. Edits and photos live in memory until reload. The demo has no family sync, external accounts, backup or voice controls. Open the regular app to keep your own data.
 
-In regular HTTPS and Android builds, open **Settings → Device & Data → Family sync** to connect [your own private Firebase Spark project](docs/BACKENDS.md) or accept a trusted QR invitation. The guided CLI (`npm run backend:setup`) checks your project before every change, deploys versioned rules (`v1.9`), verifies access denial, exports the safe 3-field web config, and supports rules upgrades, tombstone compaction, admin recovery and controlled teardown. All 23 family domains active on a connected device automatically share the same household state (cycle tracking, photos & photo avatars, app launcher, reminder snoozes, device settings, external calendar links, and API keys stay strictly local). Family members and the project owner can read synced items (no end-to-end encryption). The demo stays disconnected.
+In regular HTTPS and Android builds, open **Settings → Data → Family sync** to connect [your own private Firebase Spark project](docs/BACKENDS.md) or accept a trusted QR invitation. The guided CLI (`npm run backend:setup`) checks your project before every change, deploys versioned rules (`v1.9`), verifies access denial, exports the safe 3-field web config, and supports rules upgrades, tombstone compaction, admin recovery and controlled teardown. All 23 family domains active on a connected device automatically share the same household state (cycle tracking, photos & photo avatars, app launcher, reminder snoozes, device settings, external calendar links, and API keys stay strictly local). Family members and the project owner can read synced items (no end-to-end encryption). The demo stays disconnected.
 
-Developers can [simulate a read-only Firebase inventory check](docs/BACKENDS.md#cloud-bestand-lokal-prüfen) without credentials or [check a dedicated Firebase project](docs/BACKENDS.md#firebase-projekt-lesend-prüfen) with the local Firebase CLI. They can also [prepare and verify the local Firebase template](docs/BACKENDS.md#lokale-vorlage-und-geprüfte-einrichtung) and try the [local family connection](backends/firebase/README.md#familienverbindung-in-den-einstellungen-testen) in Settings → Device & Data → Family sync with two browser profiles and the Firebase emulators. This test mode is excluded from normal builds.
+Developers can [simulate a read-only Firebase inventory check](docs/BACKENDS.md#cloud-bestand-lokal-prüfen) without credentials or [check a dedicated Firebase project](docs/BACKENDS.md#firebase-projekt-lesend-prüfen) with the local Firebase CLI. They can also [prepare and verify the local Firebase template](docs/BACKENDS.md#lokale-vorlage-und-geprüfte-einrichtung) and try the [local family connection](backends/firebase/README.md#familienverbindung-in-den-einstellungen-testen) in Settings → Data → Family sync with two browser profiles and the Firebase emulators. This test mode is excluded from normal builds.
 
 
 ## Android vs. PWA feature overview
@@ -175,7 +175,7 @@ Developers can [simulate a read-only Firebase inventory check](docs/BACKENDS.md#
 
 The [HomeWally design guidelines](DESIGN_SYSTEM.md) govern new and revised screens, Wapps and widgets. They define shared controls, room for distinctive interactions and how colours work across styles. Existing screens may still differ from the guidelines.
 
-- **Persona templates** (Settings → Templates): 8 curated household presets (**Family with kids**, **Focus & Everyday**,
+- **Persona templates** (Settings → Wapps → Templates): 8 curated household presets (**Family with kids**, **Focus & Everyday**,
   **Health & Balance**, **Study & Campus**, **Sport & Fitness**, **Comfort & Seniors**, **Flatshare**, **Minimal / Start clean**) plus **All-In**, configuring
   matching Wapps and a balanced 6×3 dashboard layout in one tap without overwriting your chosen design, light/dark mode, or personal data.
 - **Styles & light/dark mode** (Settings → Design & **HomeWally Store → Designs**): **HomeWally** (`wally`) is the pre-installed default design – night
@@ -271,7 +271,7 @@ to use the worker from the browser – localhost and the local network are alway
 3. Optionally set `ALLOWED_HOSTS` / `ALLOWED_ORIGINS` under Settings → Variables.
 
 Then enter the address (`https://homewally-ics-proxy.<name>.workers.dev`) in the app under
-**Settings → Calendars → Advanced** and click “Save & test”.
+**Settings → Calendars → Advanced** (shown once you tap “Add calendar”) and click “Save & test”.
 
 ### Access key (recommended)
 

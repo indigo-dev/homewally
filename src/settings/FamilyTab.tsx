@@ -114,6 +114,7 @@ function MemberNameInput({ member }: { member: Member }) {
 function MemberEditor({ member, onGoCalendars, onDeleted }: { member: Member; onGoCalendars: () => void; onDeleted: () => void }) {
   const { patchMember, removeMember, moveMember, calendars, config } = useStore();
   const [askRemove, setAskRemove] = useState(false);
+  const [pickAvatar, setPickAvatar] = useState(false);
   // `member` is drawn in the palette of the style; the swatches edit the stored colour
   const rawColor = config.members.find((m) => m.id === member.id)?.color ?? member.color;
   const set = (patch: Partial<Member>) => patchMember(member.id, patch);
@@ -122,7 +123,10 @@ function MemberEditor({ member, onGoCalendars, onDeleted }: { member: Member; on
   return (
     <div className="form">
       <div className="member-preview">
-        <Avatar member={member} size={72} />
+        <button type="button" className="btn ghost member-avatar-btn" aria-expanded={pickAvatar} onClick={() => setPickAvatar((v) => !v)}>
+          <Avatar member={member} size={72} />
+          <span>{t('settings.family.changeAvatar')}</span>
+        </button>
         <div className="row-actions">
           <button className="icon-btn" onClick={() => moveMember(member.id, -1)} aria-label={t('settings.family.up')}>
             ↑
@@ -130,11 +134,10 @@ function MemberEditor({ member, onGoCalendars, onDeleted }: { member: Member; on
           <button className="icon-btn" onClick={() => moveMember(member.id, 1)} aria-label={t('settings.family.down')}>
             ↓
           </button>
-          <button type="button" className="btn danger" onClick={() => setAskRemove(true)}>
-            {t('common.remove')}
-          </button>
         </div>
       </div>
+
+      {pickAvatar && <AvatarPicker value={member.avatar} color={member.color} onChange={(avatar) => set({ avatar })} />}
 
       <label className="field">
         <span>{t('common.name')}</span>
@@ -142,8 +145,6 @@ function MemberEditor({ member, onGoCalendars, onDeleted }: { member: Member; on
       </label>
 
       <MemberColorPicker value={rawColor} resolvedColor={member.color} onChange={(color) => set({ color })} />
-
-      <AvatarPicker value={member.avatar} color={member.color} onChange={(avatar) => set({ avatar })} />
 
       {!publicDemo && (
         <div className="field">
@@ -166,6 +167,11 @@ function MemberEditor({ member, onGoCalendars, onDeleted }: { member: Member; on
           </div>
         </div>
       )}
+      <div className="row-actions">
+        <button type="button" className="btn danger" onClick={() => setAskRemove(true)}>
+          {t('settings.family.removePerson', { name: member.name })}
+        </button>
+      </div>
       {askRemove && (
         <ConfirmDialog
           title={t('common.remove')}

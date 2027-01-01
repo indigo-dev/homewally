@@ -2,7 +2,7 @@ import { memo, useMemo } from 'react';
 import { GlyphIcon } from '../components/Icon';
 import { PersonPicker } from '../components/PersonPicker';
 import { useStore } from '../store';
-import { Group, Row, Stepper, Switch } from './controls';
+import { Fold, Group, Row, Stepper, Switch } from './controls';
 import { LANGUAGES, resolveLanguage, t, withLanguage, type LanguageSetting } from '../i18n';
 import { useMinute } from '../lib/clock';
 import { fmt, fmtTime } from '../lib/dates';
@@ -32,6 +32,42 @@ export function DeviceTab() {
       ...LANGUAGES.map((l) => ({ id: l.id, label: l.label, note: '' })),
     ];
   }, []);
+  const wall = (
+    <div className="set-card">
+      <Row label={t('settings.device.idle')} hint={t('settings.device.idleHint')}>
+        <Stepper
+          value={settings.idleResetMinutes}
+          min={0}
+          max={120}
+          unit={t('common.minutesShort')}
+          onChange={(v) => updateSettings({ idleResetMinutes: v })}
+        />
+      </Row>
+      {isPhone && settings.idleResetMinutes > 0 && (
+        <Row label={t('settings.device.idlePhone')} hint={t('settings.device.idlePhoneHint')}>
+          <Switch
+            checked={settings.idleResetPhone}
+            onChange={(idleResetPhone) => updateSettings({ idleResetPhone })}
+            label={t('settings.device.idlePhone')}
+          />
+        </Row>
+      )}
+      <Row label={t('settings.device.keepAwake')} hint={t('settings.device.keepAwakeHint')}>
+        <Switch
+          checked={settings.keepAwake}
+          onChange={(keepAwake) => updateSettings({ keepAwake })}
+          label={t('settings.device.keepAwake')}
+        />
+      </Row>
+      <Row label={t('settings.device.wallDiscreet')} hint={t('settings.device.wallDiscreetHint')}>
+        <Switch
+          checked={settings.wallDiscreet}
+          onChange={(wallDiscreet) => updateSettings({ wallDiscreet })}
+          label={t('settings.device.wallDiscreet')}
+        />
+      </Row>
+    </div>
+  );
   return (
     <div className="form">
       {members.length > 0 && (
@@ -57,6 +93,7 @@ export function DeviceTab() {
           </div>
         </Group>
       )}
+      {!isPhone && <Group title={t('settings.device.wallTitle')}>{wall}</Group>}
       <Group title={t('settings.device.language')}>
         <div className="pick-grid three" role="radiogroup" aria-label={t('settings.device.language')}>
           {options.map((o) => (
@@ -74,42 +111,7 @@ export function DeviceTab() {
           ))}
         </div>
       </Group>
-      <Group title={t('settings.device.wallTitle')}>
-        <div className="set-card">
-          <Row label={t('settings.device.idle')} hint={t('settings.device.idleHint')}>
-            <Stepper
-              value={settings.idleResetMinutes}
-              min={0}
-              max={120}
-              unit={t('common.minutesShort')}
-              onChange={(v) => updateSettings({ idleResetMinutes: v })}
-            />
-          </Row>
-          {isPhone && settings.idleResetMinutes > 0 && (
-            <Row label={t('settings.device.idlePhone')} hint={t('settings.device.idlePhoneHint')}>
-              <Switch
-                checked={settings.idleResetPhone}
-                onChange={(idleResetPhone) => updateSettings({ idleResetPhone })}
-                label={t('settings.device.idlePhone')}
-              />
-            </Row>
-          )}
-          <Row label={t('settings.device.keepAwake')} hint={t('settings.device.keepAwakeHint')}>
-            <Switch
-              checked={settings.keepAwake}
-              onChange={(keepAwake) => updateSettings({ keepAwake })}
-              label={t('settings.device.keepAwake')}
-            />
-          </Row>
-          <Row label={t('settings.device.wallDiscreet')} hint={t('settings.device.wallDiscreetHint')}>
-            <Switch
-              checked={settings.wallDiscreet}
-              onChange={(wallDiscreet) => updateSettings({ wallDiscreet })}
-              label={t('settings.device.wallDiscreet')}
-            />
-          </Row>
-        </div>
-      </Group>
+      {isPhone && <Fold title={t('settings.device.wallTitle')}>{wall}</Fold>}
     </div>
   );
 }

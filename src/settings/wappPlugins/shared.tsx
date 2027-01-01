@@ -1,8 +1,19 @@
 import { PersonPicker } from '../../components/PersonPicker';
 import { t } from '../../i18n';
+import { useLocalNotificationSettings } from '../../lib/localNotifications';
+import { useSoundSettings } from '../../lib/sounds';
+import { capabilities } from '../../native/platform';
 import { setBuiltInMiniAppMembers, useMiniApps, type ToggleableBuiltInId } from '../../modules/miniAppsStore';
 import { useStore } from '../../store';
 import { Group } from '../controls';
+
+/** Says so when a reminder switch cannot work because reminders are off for this whole device. */
+export function useReminderHint(hint: string, android?: 'meds' | 'waste') {
+  const { remindersEnabled } = useSoundSettings();
+  const { settings } = useLocalNotificationSettings();
+  const notified = android && capabilities.nativeNotifications && settings.enabled && settings[android];
+  return remindersEnabled || notified ? hint : t('settings.sections.remindersOff');
+}
 
 export function MiniAppMembersPicker({ appId }: { appId: ToggleableBuiltInId }) {
   const { members } = useStore();

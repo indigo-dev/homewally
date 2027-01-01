@@ -24,21 +24,31 @@ const page = (tab: PanelTab, lines: Line[]): SettingEntry[] => lines.map(([label
 
 /** `settingsIndex.test.ts` checks that every row of the settings pages is listed here. */
 export const SETTINGS_INDEX: readonly SettingEntry[] = [
-  ...page('family', [['settings.family.addPerson'], ['common.color'], ['settings.family.avatar'], ['settings.family.calendarsField']]),
+  ...page('family', [
+    ['settings.family.addPerson'],
+    ['common.color'],
+    ['settings.family.changeAvatar'],
+    ['settings.family.calendarsField'],
+  ]),
   ...page('calendars', [
+    ['settings.calendars.add'],
     ['settings.calendars.localEnable', 'settings.calendars.localEnableHint'],
-    ['settings.calendars.localStored'],
+    ['settings.calendars.localStored', undefined, { under: 'settings.calendars.localEnable' }],
     ['settings.calendars.subscribed', 'settings.calendars.assignHelp'],
-    ['settings.device.refresh', 'settings.device.refreshHint'],
-    ['settings.calendars.nativeCalEnable', 'settings.calendars.nativeCalEnableHint', { needs: 'nativeCalendar' }],
+    ['settings.device.refresh', 'settings.device.refreshHint', { under: 'settings.calendars.add' }],
+    [
+      'settings.calendars.nativeCalEnable',
+      'settings.calendars.nativeCalEnableHint',
+      { needs: 'nativeCalendar', under: 'settings.calendars.add' },
+    ],
     ['settings.calendars.nativeCalDiscover', undefined, { needs: 'nativeCalendar', under: 'settings.calendars.nativeCalEnable' }],
     [
       'settings.calendars.nativeCalWriteTarget',
       'settings.calendars.nativeCalWriteHint',
       { needs: 'nativeCalendar', under: 'settings.calendars.nativeCalEnable' },
     ],
-    ['settings.calendars.davEnable', 'settings.calendars.davTitle'],
-    ['settings.calendars.proxy', 'settings.calendars.advanced', { unless: 'nativeHttp' }],
+    ['settings.calendars.davEnable', 'settings.calendars.davTitle', { under: 'settings.calendars.add' }],
+    ['settings.calendars.proxy', 'settings.sections.advanced', { unless: 'nativeHttp', under: 'settings.calendars.add' }],
   ]),
   ...page(
     'calendars',
@@ -69,12 +79,13 @@ export const SETTINGS_INDEX: readonly SettingEntry[] = [
     ['myday.settings.eveningCheck', 'myday.settings.eveningCheckHint'],
     ['myday.settings.eveningFrom', undefined, { under: 'myday.settings.eveningCheck' }],
     ['myday.settings.contextEvents'],
-    ['myday.settings.contextWeather'],
-    ['myday.settings.contextMeals'],
-    ['myday.settings.contextBirthdays'],
+    ['myday.settings.contextWeather', undefined, { under: 'myday.settings.contextEvents' }],
+    ['myday.settings.contextMeals', undefined, { under: 'myday.settings.contextEvents' }],
+    ['myday.settings.contextBirthdays', undefined, { under: 'myday.settings.contextEvents' }],
     ['myday.settings.sourcesTitle', 'myday.settings.sourcesNote'],
     ['myday.settings.groupMeds', 'myday.settings.groupMedsHint'],
   ]),
+  ...page('miniApps', [['settings.tabs.templates', 'settings.notes.templates']]),
   ...page('design', [
     ['settings.design.lightDark'],
     ['settings.design.style'],
@@ -135,14 +146,14 @@ export const SETTINGS_INDEX: readonly SettingEntry[] = [
   ]),
   ...page('miniapp:pinboard', [
     ['pinboard.settingsShowInCalendar', 'pinboard.settingsShowInCalendarHint'],
-    ['pinboard.settingsRemindMorning', 'pinboard.settingsRemindMorningHint', { under: 'pinboard.settingsShowInCalendar' }],
+    ['pinboard.settingsRemindMorning', 'pinboard.settingsRemindMorningHint'],
     ['pinboard.settingsRemindTime', undefined, { under: 'pinboard.settingsRemindMorning' }],
   ]),
   ...page('miniapp:shopping', [['shopping.pantryOrder', 'shopping.pantryOrderNote'], ['settings.design.shoppingTitle']]),
   ...page('miniapp:birthdays', [
     ['birthdays.viewYear', 'birthdays.featureHints.year'],
     ['birthdays.settingsShowInCalendar', 'birthdays.settingsShowInCalendarHint'],
-    ['birthdays.settingsLeadDays', 'birthdays.settingsLeadDaysHint'],
+    ['birthdays.settingsLeadDays', 'birthdays.settingsLeadDaysHint', { needs: 'nativeNotifications' }],
   ]),
   ...page('miniapp:meds', [
     ['meds.settingsRemind', 'meds.settingsRemindHint'],
@@ -189,6 +200,7 @@ export const SETTINGS_INDEX: readonly SettingEntry[] = [
     ['departures.trafficTitle', 'departures.trafficIntro', { under: 'departures.commuteToggleLabel' }],
     ['departures.tomtomKeyLabel', undefined, { under: 'departures.trafficTitle' }],
     ['departures.googleKeyLabel', undefined, { under: 'departures.trafficTitle' }],
+    ['departures.homeStored', 'departures.homeHint', { under: 'departures.commuteToggleLabel' }],
     ['departures.mapStyleTitle', 'departures.mapStyleNote', { under: 'departures.commuteToggleLabel' }],
   ]),
   ...page('miniapp:finance', [
@@ -203,7 +215,7 @@ export const SETTINGS_INDEX: readonly SettingEntry[] = [
     ['prepping.settingsShowInCalendar', 'prepping.settingsShowInCalendarHint', { under: 'prepping.features.stock.title' }],
     ['prepping.ninaEnableLabel', 'prepping.ninaSettingsNote'],
     ['prepping.ninaRegionPreset', 'prepping.ninaRegionPresetHint', { under: 'prepping.ninaEnableLabel' }],
-    ['prepping.ninaArsLabel', 'prepping.ninaArsHint', { under: 'prepping.ninaEnableLabel' }],
+    ['prepping.ninaArsLabel', 'prepping.ninaArsHint', { under: 'prepping.ninaRegionPreset' }],
   ]),
   ...page('miniapp:cleaning', [['cleaning.settingsShowInCalendar', 'cleaning.settingsShowInCalendarHint']]),
   ...page('miniapp:reminders', [

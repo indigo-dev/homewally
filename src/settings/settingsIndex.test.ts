@@ -37,7 +37,7 @@ describe('settings search', () => {
     expect(Object.keys(files).length).toBeGreaterThan(10);
     for (const [file, source] of Object.entries(files)) {
       if (file.endsWith('FamilyConnection.tsx')) continue; // its steps depend on the connection
-      for (const [, key] of source.matchAll(/<Row\s+label=\{t\('([^']+)'\)\}/g)) {
+      for (const [, key] of source.matchAll(/<(?:Row|CalendarGroup)\s+label=\{t\('([^']+)'\)\}/g)) {
         if (!indexed.has(key) && !NOT_SEARCHABLE.has(key)) missing.push(key);
       }
     }

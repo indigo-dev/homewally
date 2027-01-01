@@ -1,5 +1,5 @@
 import { useTestResult } from './useTestResult';
-import { useSettingsDraft } from './drafts';
+import { useHasDraft, useSettingsDraft } from './drafts';
 import { useState, useLayoutEffect, useRef } from 'react';
 import type { CalendarSource } from '../types';
 import { useStore } from '../store';
@@ -10,7 +10,7 @@ import { useLocalEvents } from '../lib/localEvents';
 import { ConfirmDialog } from '../components/ConfirmDialog';
 import { PersonPicker } from '../components/PersonPicker';
 import { ViewTabs } from '../components/ViewTabs';
-import { Group, Row, Stepper, Switch } from './controls';
+import { Fold, Group, Row, Stepper, Switch } from './controls';
 import { ViewTab } from './ViewTab';
 import { HolidaysTab } from './HolidaysTab';
 import { capabilities } from '../native/platform';
@@ -49,6 +49,12 @@ export function CalendarsTab({ initialSection = 'sources' }: { initialSection?: 
   const [proxyTest, setProxyTest] = useTestResult<TestState>();
   const [askClearLocal, setAskClearLocal] = useState(false);
 
+  const [adding, setAdding] = useState(useHasDraft('ics.'));
+  const dav = useDavAccounts().state;
+  const device = useNativeCalendars().state;
+  const loads = calendars.length > 0 || (dav.enabled && dav.accounts.length > 0);
+  const hasProxyField = !capabilities.nativeHttp && (adding || loads || Boolean(settings.proxyUrl) || Boolean(proxy));
+
   const advanced = useRef<HTMLDetailsElement>(null);
   const needsProxy = !capabilities.nativeHttp && !settings.proxyUrl;
   const openAdvanced = () => {
@@ -85,28 +91,6 @@ export function CalendarsTab({ initialSection = 'sources' }: { initialSection?: 
       {section === 'holidays' && <HolidaysTab />}
       {section === 'sources' && (
         <>
-          <Group title={t('settings.calendars.localTitle')} note={t('settings.calendars.localNote')}>
-            <div className="set-card">
-              <Row label={t('settings.calendars.localEnable')} hint={t('settings.calendars.localEnableHint')}>
-                <Switch
-                  checked={settings.localCalendarEnabled}
-                  onChange={(v) => updateSettings({ localCalendarEnabled: v })}
-                  label={t('settings.calendars.localEnable')}
-                />
-              </Row>
-              {(settings.localCalendarEnabled || locals.length > 0) && (
-                <Row
-                  label={t('settings.calendars.localStored')}
-                  hint={locals.length > 0 ? t('settings.calendars.localCount', { n: locals.length }) : t('settings.calendars.localEmpty')}
-                >
-                  <button className="btn danger" disabled={locals.length === 0} onClick={() => setAskClearLocal(true)}>
-                    {t('settings.calendars.localClear')}
-                  </button>
-                </Row>
-              )}
-            </div>
-          </Group>
-
           {askClearLocal && (
             <ConfirmDialog
               title={t('settings.calendars.localClearTitle')}
@@ -121,7 +105,7 @@ export function CalendarsTab({ initialSection = 'sources' }: { initialSection?: 
             </ConfirmDialog>
           )}
 
-          {needsProxy && (
+          {needsProxy && (adding || loads) && (
             <div className="row-actions">
               <p className="help">{t('settings.calendars.noProxy')}</p>
               <button type="button" className="btn" onClick={openAdvanced}>
@@ -129,7 +113,6 @@ export function CalendarsTab({ initialSection = 'sources' }: { initialSection?: 
               </button>
             </div>
           )}
-          <p className="help">{t('settings.calendars.assignHelp')}</p>
 
           <div className="cal-account">
             <div className="cal-account-head">
@@ -138,69 +121,100 @@ export function CalendarsTab({ initialSection = 'sources' }: { initialSection?: 
             {calendars.map((c) => (
               <CalendarRow key={c.id} cal={c} />
             ))}
-            {calendars.length === 0 && <p className="muted cal-empty">{t('settings.calendars.empty')}</p>}
-            <AddCalendar />
+            <p className="muted cal-empty">{t(calendars.length ? 'settings.calendars.assignHelp' : 'settings.calendars.empty')}</p>
+            {adding ? (
+              <AddCalendar onClose={() => setAdding(false)} />
+            ) : (
+              <div className="add-box">
+                <div className="row-actions">
+                  <button type="button" className="btn primary" onClick={() => setAdding(true)}>
+                    {t('settings.calendars.add')}
+                  </button>
+                </div>
+              </div>
+            )}
           </div>
 
-          {capabilities.nativeCalendar && <AndroidCalendarSection />}
-          <DavAccountsSection />
-          <Group>
+          {capabilities.nativeCalendar && (adding || device.enabled) && <AndroidCalendarSection />}
+          {(adding || dav.enabled) && <DavAccountsSection />}
+
+          <Group title={t('settings.calendars.localTitle')} note={t('settings.calendars.localNote')}>
             <div className="set-card">
-              <Row label={t('settings.device.refresh')} hint={t('settings.device.refreshHint')}>
-                <Stepper
-                  value={settings.refreshMinutes}
-                  min={1}
-                  max={120}
-                  unit={t('common.minutesShort')}
-                  onChange={(refreshMinutes) => updateSettings({ refreshMinutes })}
+              <Row label={t('settings.calendars.localEnable')} hint={t('settings.calendars.localEnableHint')}>
+                <Switch
+                  checked={settings.localCalendarEnabled}
+                  onChange={(v) => updateSettings({ localCalendarEnabled: v })}
+                  label={t('settings.calendars.localEnable')}
                 />
               </Row>
             </div>
           </Group>
-          {capabilities.nativeHttp ? (
-            <p className="help">{t('settings.calendars.nativeNote')}</p>
-          ) : (
-            <details ref={advanced} className="settings-data">
-              <summary>{t('settings.calendars.advanced')}</summary>
-              <div className="field">
-                <span>{t('settings.calendars.proxy')}</span>
-                <div className="copy-row">
+
+          {(loads || hasProxyField || locals.length > 0) && (
+            <Fold ref={advanced}>
+              {(loads || locals.length > 0) && (
+                <div className="set-card">
+                  {loads && (
+                    <Row label={t('settings.device.refresh')} hint={t('settings.device.refreshHint')}>
+                      <Stepper
+                        value={settings.refreshMinutes}
+                        min={1}
+                        max={120}
+                        unit={t('common.minutesShort')}
+                        onChange={(refreshMinutes) => updateSettings({ refreshMinutes })}
+                      />
+                    </Row>
+                  )}
+                  {locals.length > 0 && (
+                    <Row label={t('settings.calendars.localStored')} hint={t('settings.calendars.localCount', { n: locals.length })}>
+                      <button className="btn danger" onClick={() => setAskClearLocal(true)}>
+                        {t('settings.calendars.localClear')}
+                      </button>
+                    </Row>
+                  )}
+                </div>
+              )}
+              {hasProxyField && (
+                <div className="field">
+                  <span>{t('settings.calendars.proxy')}</span>
+                  <div className="copy-row">
+                    <input
+                      className="copy-row-input"
+                      value={proxy}
+                      placeholder="https://homewally-ics-proxy.NAME.workers.dev"
+                      onChange={(e) => {
+                        proxyRevision.current++;
+                        setProxyTest(null);
+                        setProxy(e.target.value);
+                      }}
+                      autoCapitalize="off"
+                      autoCorrect="off"
+                      spellCheck={false}
+                    />
+                    <button className="btn primary" onClick={saveProxy} disabled={proxyTest?.busy}>
+                      {t('settings.calendars.saveTest')}
+                    </button>
+                  </div>
                   <input
-                    className="copy-row-input"
-                    value={proxy}
-                    placeholder="https://homewally-ics-proxy.NAME.workers.dev"
+                    className="proxy-key"
+                    type="password"
+                    value={proxyKey}
+                    placeholder={t('settings.calendars.keyPlaceholder')}
+                    aria-label={t('settings.calendars.keyLabel')}
                     onChange={(e) => {
                       proxyRevision.current++;
                       setProxyTest(null);
-                      setProxy(e.target.value);
+                      setProxyKey(e.target.value);
                     }}
+                    autoComplete="off"
                     autoCapitalize="off"
                     autoCorrect="off"
                     spellCheck={false}
                   />
-                  <button className="btn primary" onClick={saveProxy} disabled={proxyTest?.busy}>
-                    {t('settings.calendars.saveTest')}
-                  </button>
+                  {proxyTest && !proxyTest.busy && <p className={proxyTest.ok ? 'success' : 'error'}>{proxyTest.text}</p>}
                 </div>
-                <input
-                  className="proxy-key"
-                  type="password"
-                  value={proxyKey}
-                  placeholder={t('settings.calendars.keyPlaceholder')}
-                  aria-label={t('settings.calendars.keyLabel')}
-                  onChange={(e) => {
-                    proxyRevision.current++;
-                    setProxyTest(null);
-                    setProxyKey(e.target.value);
-                  }}
-                  autoComplete="off"
-                  autoCapitalize="off"
-                  autoCorrect="off"
-                  spellCheck={false}
-                />
-                {proxyTest && !proxyTest.busy && <p className={proxyTest.ok ? 'success' : 'error'}>{proxyTest.text}</p>}
-              </div>
-            </details>
+              )}
+            </Fold>
           )}
         </>
       )}
@@ -465,7 +479,7 @@ function DavAccountsSection() {
   );
 }
 
-function AddCalendar() {
+function AddCalendar({ onClose }: { onClose: () => void }) {
   const { calendars, upsertCalendar, members, settings } = useStore();
   const [name, setName] = useSettingsDraft('ics.name');
   const [url, setUrl] = useSettingsDraft('ics.url');
@@ -504,7 +518,7 @@ function AddCalendar() {
     setName('');
     setUrl('');
     setAdding(null);
-    setShowHelp(false);
+    onClose();
   };
 
   return (
@@ -557,6 +571,17 @@ function AddCalendar() {
       <div className="row-actions">
         <button className="btn primary" disabled={!url.trim() || adding?.busy} onClick={() => add()}>
           {adding?.busy ? t('common.checking') : t('settings.calendars.checkAdd')}
+        </button>
+        <button
+          type="button"
+          className="btn"
+          onClick={() => {
+            setName('');
+            setUrl('');
+            onClose();
+          }}
+        >
+          {t('common.cancel')}
         </button>
         {adding && !adding.busy && !adding.ok && (
           <>

@@ -14,7 +14,15 @@ import { WappUninstallDialog } from '../wapps/WappUninstallDialog';
 import { useVerticalReorder } from './useVerticalReorder';
 import './miniapps-tab.css';
 
-export function MiniAppsTab({ onBrowse, onOpenPermissions }: { onBrowse: () => void; onOpenPermissions: (wappId: string) => void }) {
+export function MiniAppsTab({
+  onBrowse,
+  onTemplates,
+  onOpenPermissions,
+}: {
+  onBrowse: () => void;
+  onTemplates: () => void;
+  onOpenPermissions: (wappId: string) => void;
+}) {
   const { installed, packages } = useInstalledWapps();
   const order = usePersisted(moduleOrderStore);
   const lang = useLanguage();
@@ -146,6 +154,12 @@ export function MiniAppsTab({ onBrowse, onOpenPermissions }: { onBrowse: () => v
           {browse}
         </div>
       )}
+      <div className="set-footer-actions">
+        <button type="button" className="btn" onClick={onTemplates}>
+          <GlyphIcon glyph="✨" name="templates" />
+          <span>{t('settings.tabs.templates')}</span>
+        </button>
+      </div>
       {managing && manageIndex >= 0 && (
         <Modal label={t('settings.miniApps.manage', { name: managing.name })} onClose={() => setManaging(null)}>
           <ManageActions

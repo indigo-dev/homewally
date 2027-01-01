@@ -2,6 +2,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { fakeStorage } from '../test/fakeStorage';
 import { storage } from './persisted';
 import {
+  wasteReminderEvents,
   collectionsInRange,
   defaultWasteSettings,
   defaultWasteState,
@@ -340,6 +341,12 @@ describe('waste calendar expansion & member pruning', () => {
     expect(timed[0].start.getHours()).toBe(19);
     expect(timed[0].start.getMinutes()).toBe(30);
     expect(timed[0].memberIds).toEqual(['m1']);
+
+    const quiet = { ...defaultWasteSettings(), showInCalendar: false, remindEveningBefore: true, remindTime: '19:30' };
+    const range = { start: new Date(2026, 7, 10), end: new Date(2026, 7, 15) };
+    expect(expandWasteEvents(state, quiet, range)).toEqual([]);
+    expect(wasteReminderEvents(state, quiet, range).map((e) => e.key)).toEqual([timed[0].key]);
+    expect(wasteReminderEvents(state, { ...quiet, remindEveningBefore: false }, range)).toEqual([]);
   });
 
   it('prunes deleted member assignments cleanly', () => {

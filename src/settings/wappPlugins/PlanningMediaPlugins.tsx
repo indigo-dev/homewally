@@ -55,7 +55,7 @@ import { TIMER_TAB_IDS, type TimerTabId } from '../../timer/types';
 import { isVoiceConfigured, useVoiceSettings } from '../../voice/settings';
 import { PlacesManager } from '../../weather/Places';
 import { WeatherIconPicker } from '../../weather/WeatherIconPicker';
-import { Group, OptionGroup, Row, Stepper, Switch } from '../controls';
+import { CalendarGroup, Fold, Group, OptionGroup, Row, Stepper, Switch } from '../controls';
 import { FeatureOrderList, type FeatureOrderItem } from '../FeatureOrderList';
 import { MiniAppMembersPicker } from './shared';
 
@@ -123,17 +123,12 @@ export function StudySettingsPlugin() {
         </div>
       </Group>
       {deadlinesEnabled && (
-        <Group title={t('study.settingsDeadlinesTitle')}>
-          <div className="set-card">
-            <Row label={t('study.settingsShowInCalendar')} hint={t('study.settingsShowInCalendarHint')}>
-              <Switch
-                checked={settings.showInCalendar}
-                onChange={(v) => updateSettings({ showInCalendar: v })}
-                label={t('study.settingsShowInCalendar')}
-              />
-            </Row>
-          </div>
-        </Group>
+        <CalendarGroup
+          label={t('study.settingsShowInCalendar')}
+          hint={t('study.settingsShowInCalendarHint')}
+          checked={settings.showInCalendar}
+          onChange={(showInCalendar) => updateSettings({ showInCalendar })}
+        />
       )}
     </div>
   );
@@ -143,14 +138,14 @@ export function WeatherSettingsPlugin() {
   const { settings, updateSettings } = useStore();
   return (
     <div className="form">
+      <Group title={t('weather.places')}>
+        <PlacesManager />
+      </Group>
       <div className="field">
         <span>{t('settings.design.weatherIcons')}</span>
         <p className="hint muted">{t('settings.design.weatherNote')}</p>
         <WeatherIconPicker value={settings.weatherIcons} onChange={(weatherIcons) => updateSettings({ weatherIcons })} />
       </div>
-      <Group title={t('weather.places')}>
-        <PlacesManager />
-      </Group>
     </div>
   );
 }
@@ -224,36 +219,6 @@ export function FrameSettingsPlugin() {
         </div>
       </Group>
 
-      <Group title={t('frame.displayTitle')}>
-        <div className="set-card">
-          <Row label={t('frame.interval')}>
-            <OptionGroup
-              label={t('frame.interval')}
-              value={cfg.intervalSec}
-              onChange={(intervalSec) => patchFrameSettings({ intervalSec })}
-              options={INTERVALS.map((item) => ({ value: item.sec, label: item.label }))}
-            />
-          </Row>
-          <div className="set-card-fields">
-            <div className="field">
-              <span>{t('frame.fit')}</span>
-              <FitPicker />
-            </div>
-          </div>
-          {cfg.fit !== 'mat' && (
-            <Row label={t('frame.zoom')}>
-              <Switch checked={cfg.motion} onChange={(motion) => patchFrameSettings({ motion })} label={t('frame.zoom')} />
-            </Row>
-          )}
-          <div className="set-card-fields">
-            <div className="field">
-              <span>{t('frame.clock')}</span>
-              <ClockFacePicker />
-            </div>
-          </div>
-        </div>
-      </Group>
-
       {capabilities.nativePhotoFolder && (
         <Group title={t('frame.folderTitle')} note={t('frame.folderNote')}>
           <div className="set-card">
@@ -285,46 +250,78 @@ export function FrameSettingsPlugin() {
         </Group>
       )}
 
-      <Group title={t('frame.webdavTitle')} note={t('frame.webdavNote')}>
+      <Group title={t('frame.displayTitle')}>
         <div className="set-card">
-          <Row label={t('frame.webdavEnable')} hint={t('frame.webdavEnableHint')}>
-            <Switch checked={dav.enabled} onChange={(enabled) => updateDav({ enabled })} label={t('frame.webdavEnable')} />
+          <Row label={t('frame.interval')}>
+            <OptionGroup
+              label={t('frame.interval')}
+              value={cfg.intervalSec}
+              onChange={(intervalSec) => patchFrameSettings({ intervalSec })}
+              options={INTERVALS.map((item) => ({ value: item.sec, label: item.label }))}
+            />
           </Row>
-          {dav.enabled && (
-            <>
-              <Row label={t('frame.webdavUrl')}>
-                <input
-                  type="url"
-                  value={dav.url}
-                  placeholder="https://cloud.example.de/remote.php/dav/files/user/Familie/"
-                  aria-label={t('frame.webdavUrl')}
-                  onChange={(e) => updateDav({ url: e.target.value })}
-                />
-              </Row>
-              <Row label={t('settings.calendars.davUserLabel')}>
-                <input
-                  value={dav.username}
-                  aria-label={t('settings.calendars.davUserLabel')}
-                  onChange={(e) => updateDav({ username: e.target.value })}
-                />
-              </Row>
-              <Row label={t('settings.calendars.davPassLabel')}>
-                <input
-                  type="password"
-                  value={dav.password}
-                  aria-label={t('settings.calendars.davPassLabel')}
-                  onChange={(e) => updateDav({ password: e.target.value })}
-                />
-              </Row>
-              <Row label={t('frame.webdavSyncLabel')} hint={davStatus ?? undefined}>
-                <button type="button" className="btn primary" disabled={davBusy || !dav.url.trim()} onClick={() => void syncDav()}>
-                  {davBusy ? t('waste.icsSubLoading') : t('frame.syncNowBtn')}
-                </button>
-              </Row>
-            </>
+          <div className="set-card-fields">
+            <div className="field">
+              <span>{t('frame.fit')}</span>
+              <FitPicker />
+            </div>
+          </div>
+          {cfg.fit !== 'mat' && (
+            <Row label={t('frame.zoom')}>
+              <Switch checked={cfg.motion} onChange={(motion) => patchFrameSettings({ motion })} label={t('frame.zoom')} />
+            </Row>
           )}
+          <div className="set-card-fields">
+            <div className="field">
+              <span>{t('frame.clock')}</span>
+              <ClockFacePicker />
+            </div>
+          </div>
         </div>
       </Group>
+
+      <Fold>
+        <Group title={t('frame.webdavTitle')} note={t('frame.webdavNote')}>
+          <div className="set-card">
+            <Row label={t('frame.webdavEnable')} hint={t('frame.webdavEnableHint')}>
+              <Switch checked={dav.enabled} onChange={(enabled) => updateDav({ enabled })} label={t('frame.webdavEnable')} />
+            </Row>
+            {dav.enabled && (
+              <>
+                <Row label={t('frame.webdavUrl')}>
+                  <input
+                    type="url"
+                    value={dav.url}
+                    placeholder="https://cloud.example.de/remote.php/dav/files/user/Familie/"
+                    aria-label={t('frame.webdavUrl')}
+                    onChange={(e) => updateDav({ url: e.target.value })}
+                  />
+                </Row>
+                <Row label={t('settings.calendars.davUserLabel')}>
+                  <input
+                    value={dav.username}
+                    aria-label={t('settings.calendars.davUserLabel')}
+                    onChange={(e) => updateDav({ username: e.target.value })}
+                  />
+                </Row>
+                <Row label={t('settings.calendars.davPassLabel')}>
+                  <input
+                    type="password"
+                    value={dav.password}
+                    aria-label={t('settings.calendars.davPassLabel')}
+                    onChange={(e) => updateDav({ password: e.target.value })}
+                  />
+                </Row>
+                <Row label={t('frame.webdavSyncLabel')} hint={davStatus ?? undefined}>
+                  <button type="button" className="btn primary" disabled={davBusy || !dav.url.trim()} onClick={() => void syncDav()}>
+                    {davBusy ? t('waste.icsSubLoading') : t('frame.syncNowBtn')}
+                  </button>
+                </Row>
+              </>
+            )}
+          </div>
+        </Group>
+      </Fold>
     </div>
   );
 }
@@ -382,15 +379,19 @@ export function GamesSettingsPlugin() {
               </Row>
             </>
           )}
-          {hasRecords && (
+        </div>
+      </Group>
+      {hasRecords && (
+        <Fold>
+          <div className="set-card">
             <Row label={t('games.resetRecordsTitle')} hint={t('games.resetRecordsHint')}>
               <button type="button" className="btn danger" onClick={() => setConfirmResetRecords(true)}>
                 {t('games.resetRecordsBtn')}
               </button>
             </Row>
-          )}
-        </div>
-      </Group>
+          </div>
+        </Fold>
+      )}
       {confirmResetRecords && (
         <ConfirmDialog
           title={t('games.resetRecordsTitle')}
@@ -416,7 +417,7 @@ export function DeparturesSettingsPlugin() {
   const providers: readonly TrafficProvider[] = ['valhalla', 'tomtom', 'google'];
   return (
     <div className="form">
-      <Group title={t('departures.commuteToggleTitle')} note={t('departures.commuteToggleNote')}>
+      <Group title={t('departures.commuteToggleTitle')}>
         <div className="set-card">
           <Row label={t('departures.commuteToggleLabel')} hint={t('departures.commuteToggleHint')}>
             <Switch checked={commuteRoutesEnabled} onChange={setCommuteRoutesEnabled} label={t('departures.commuteToggleLabel')} />
@@ -425,30 +426,6 @@ export function DeparturesSettingsPlugin() {
       </Group>
       {commuteRoutesEnabled && (
         <>
-          {home && (
-            <Group title={t('departures.tabRoutes')} note={t('departures.homeHint')}>
-              <div className="set-card">
-                <Row label={t('departures.defaultStart', { name: home.name })}>
-                  <button className="btn danger" onClick={() => setRemove(true)}>
-                    {t('common.delete')}
-                  </button>
-                </Row>
-              </div>
-            </Group>
-          )}
-          {remove && home && (
-            <ConfirmDialog
-              title={t('departures.forgetHome')}
-              confirmLabel={t('common.delete')}
-              onConfirm={() => {
-                setHome(undefined);
-                setRemove(false);
-              }}
-              onClose={() => setRemove(false)}
-            >
-              <p>{t('departures.forgetHint', { name: home.name })}</p>
-            </ConfirmDialog>
-          )}
           <Group title={t('departures.trafficTitle')} note={t('departures.trafficIntro')}>
             <div className="set-card">
               <Row label={t('departures.trafficTitle')}>
@@ -501,6 +478,32 @@ export function DeparturesSettingsPlugin() {
           </Group>
         </>
       )}
+      {home && (
+        <Fold>
+          <Group note={t('departures.homeHint')}>
+            <div className="set-card">
+              <Row label={t('departures.homeStored')} hint={home.name}>
+                <button type="button" className="btn danger" onClick={() => setRemove(true)}>
+                  {t('common.delete')}
+                </button>
+              </Row>
+            </div>
+          </Group>
+        </Fold>
+      )}
+      {remove && home && (
+        <ConfirmDialog
+          title={t('departures.forgetHome')}
+          confirmLabel={t('common.delete')}
+          onConfirm={() => {
+            setHome(undefined);
+            setRemove(false);
+          }}
+          onClose={() => setRemove(false)}
+        >
+          <p>{t('departures.forgetHint', { name: home.name })}</p>
+        </ConfirmDialog>
+      )}
     </div>
   );
 }
@@ -539,15 +542,14 @@ export function FinanceSettingsPlugin() {
                   label={t('finance.settingsChoresEnabled')}
                 />
               </Row>
-              <Row label={t('finance.settingsShowInCalendar')} hint={t('finance.settingsShowInCalendarHint')}>
-                <Switch
-                  checked={settings.showInCalendar}
-                  onChange={(showInCalendar) => updateSettings({ showInCalendar })}
-                  label={t('finance.settingsShowInCalendar')}
-                />
-              </Row>
             </div>
           </Group>
+          <CalendarGroup
+            label={t('finance.settingsShowInCalendar')}
+            hint={t('finance.settingsShowInCalendarHint')}
+            checked={settings.showInCalendar}
+            onChange={(showInCalendar) => updateSettings({ showInCalendar })}
+          />
         </>
       )}
     </div>

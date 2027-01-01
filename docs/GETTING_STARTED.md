@@ -35,7 +35,7 @@ There is also the person who owns the **Google account** behind the Firebase pro
 
 ![Three steps: set up the admin phone, pair the wall tablet, add more phones](images/getting-started-en.png)
 
-> **Already using the tablet?** The shared data starts with what is on the admin phone. When the tablet joins afterwards, its entries are replaced. So take them with you first: export them on the tablet under **Settings → Device & Data → Backup & Data** and import the file on the phone **before** you connect it. The import replaces everything in HomeWally on the phone and brings settings along too. The file contains private data. Delete it from both devices afterwards.
+> **Already using the tablet?** The shared data starts with what is on the admin phone. When the tablet joins afterwards, its entries are replaced. So take them with you first: export them on the tablet under **Settings → Data → Backup & Data** and import the file on the phone **before** you connect it. The import replaces everything in HomeWally on the phone and brings settings along too. The file contains private data. Delete it from both devices afterwards.
 
 ### 1. Set up the admin phone
 
@@ -45,8 +45,8 @@ To show the same data, your devices need a shared place to keep it. HomeWally do
 
 ### 2. Pair the wall tablet
 
-1. On the admin phone, open **Settings → Device & Data → Family Sync** and choose **Invite device**. A QR code appears.
-2. On the tablet, choose **Join a family** in the walkthrough and scan the QR code. If HomeWally is already running there, use **Settings → Device & Data → Family Sync** instead.
+1. On the admin phone, open **Settings → Data → Family Sync** and choose **Invite device**. A QR code appears.
+2. On the tablet, choose **Join a family** in the walkthrough and scan the QR code. If HomeWally is already running there, use **Settings → Data → Family Sync** instead.
 3. Compare the code shown on both devices.
 4. On the admin phone, choose **Edit** and approve. Then confirm on the tablet.
 

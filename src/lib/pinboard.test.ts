@@ -4,6 +4,7 @@ import {
   setPinboardNoteDone,
   savePinboardPositions,
   expandPinboardEvents,
+  pinboardReminderEvents,
   prunePinboardNotesMember,
   prunePinboardFactsMember,
   pinboardFacts,
@@ -49,6 +50,12 @@ describe('pinboard calendar & morning reminder provider', () => {
     expect(rem!.start.getHours()).toBe(8);
     expect(rem!.start.getMinutes()).toBe(30);
     expect(rem!.memberIds).toEqual(['m1']);
+  });
+
+  it('reminds in the morning without showing the notes in the calendar', () => {
+    const quiet = { showInCalendar: false, remindMorning: true, remindTime: '09:00' };
+    expect(pinboardReminderEvents(sample, quiet, range).map((e) => e.start.getHours())).toEqual([9]);
+    expect(pinboardReminderEvents(sample, { ...quiet, remindMorning: false }, range)).toEqual([]);
   });
 
   it('returns nothing when showInCalendar is disabled and registers as a calendar provider', () => {

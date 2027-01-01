@@ -26,6 +26,7 @@ Die Pinnwand ist das digitale Gegenstück zu Kühlschrankmagneten und Korktafel 
 - **Neues fällt auf:** Ein neuer Zettel macht einmal kurz auf sich aufmerksam, auch wenn ihn jemand von unterwegs geschrieben hat. Danach ist die Wand wieder ruhig.
 - **Freude am Hantieren:** Zettel lassen sich frei schieben, werfen und vergrößern, und die Wand reagiert darauf. Was man bewusst hinlegt, bleibt genau dort liegen.
 - **Sofortige Lesbarkeit:** Kurze Inhalte sind auf den ersten Blick erfassbar; das Wichtigste sticht heraus, ohne dass man lange suchen muss.
+- **Erinnern auf Wunsch:** Ein Zettel mit Datum kann sich an seinem Morgen melden, auch wenn er nicht im Kalender steht.
 - **Dauerhaftes von Flüchtigem trennen:** Wichtige Dauer-Hinweise lassen sich oben halten oder fixieren, während Kurzlebiges nach Erledigung rasch verschwindet.
 - **Nachvollziehbarer Kontext:** Es ist erkennbar, wer einen Zettel geschrieben hat und wie aktuell er ist, damit alte Hinweise nicht mit heutigen verwechselt werden.
 - **Gemeinsames Bearbeiten:** Andere Haushaltsmitglieder können einen Zettel ergänzen (z. B. weitere Ideen oder eine kurze Antwort) oder nach Erledigung sauber entfernen.

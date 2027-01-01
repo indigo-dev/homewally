@@ -18,7 +18,7 @@ import {
   type SchoolFeatureId,
   type SubjectDisplayMode,
 } from '../lib/schoolExtras';
-import { Group, OptionGroup, Row, Switch } from '../settings/controls';
+import { CalendarGroup, Fold, Group, OptionGroup, Row, Switch } from '../settings/controls';
 import { FeatureOrderList, type FeatureOrderItem } from '../settings/FeatureOrderList';
 import { t } from '../i18n';
 
@@ -140,15 +140,6 @@ export function TimetableSettingsContent() {
                 </Row>
               );
             })}
-            {features.tasks && (
-              <Row label={t('settings.school.homeworkCalendar')} hint={t('settings.school.homeworkCalendarHint')}>
-                <Switch
-                  checked={schoolSettings.homeworkInCalendar}
-                  onChange={(homeworkInCalendar) => updateSchoolSettings({ homeworkInCalendar })}
-                  label={t('settings.school.homeworkCalendar')}
-                />
-              </Row>
-            )}
           </div>
         </Group>
         {isSchoolSubjectsEnabled(schoolSettings) && (
@@ -166,30 +157,6 @@ export function TimetableSettingsContent() {
           </Group>
         )}
 
-        {/* Modular feature settings: Timetable (Basic – always active) */}
-        <Group title={t('schoolExtras.tabTimetable')}>
-          <div className="set-card">
-            <Row label={t('settings.school.subjectDisplayTitle')} hint={t('settings.school.subjectDisplayHint')}>
-              <OptionGroup<SubjectDisplayMode>
-                label={t('settings.school.subjectDisplayTitle')}
-                value={schoolSettings.subjectDisplay}
-                onChange={(subjectDisplay) => updateSchoolSettings({ subjectDisplay })}
-                options={[
-                  { value: 'name', label: t('settings.school.subjectDisplayName') },
-                  { value: 'short', label: t('settings.school.subjectDisplayShort') },
-                ]}
-              />
-            </Row>
-            <Row label={t('settings.view.showSchool')} hint={t('settings.view.showSchoolHint')}>
-              <Switch
-                checked={settings.showSchoolInCalendar}
-                onChange={(v) => updateSettings({ showSchoolInCalendar: v })}
-                label={t('settings.view.showSchool')}
-              />
-            </Row>
-          </div>
-        </Group>
-
         {/* Modular feature settings: Supplies (shown only when enabled) */}
         {suppliesEnabled && (
           <Group title={t('schoolExtras.tabSupplies')}>
@@ -204,6 +171,38 @@ export function TimetableSettingsContent() {
             </div>
           </Group>
         )}
+        <CalendarGroup
+          label={t('settings.view.showSchool')}
+          hint={t('settings.view.showSchoolHint')}
+          checked={settings.showSchoolInCalendar}
+          onChange={(v) => updateSettings({ showSchoolInCalendar: v })}
+        >
+          {features.tasks && (
+            <Row label={t('settings.school.homeworkCalendar')} hint={t('settings.school.homeworkCalendarHint')}>
+              <Switch
+                checked={schoolSettings.homeworkInCalendar}
+                onChange={(homeworkInCalendar) => updateSchoolSettings({ homeworkInCalendar })}
+                label={t('settings.school.homeworkCalendar')}
+              />
+            </Row>
+          )}
+        </CalendarGroup>
+
+        <Group title={t('settings.sections.look')}>
+          <div className="set-card">
+            <Row label={t('settings.school.subjectDisplayTitle')} hint={t('settings.school.subjectDisplayHint')}>
+              <OptionGroup<SubjectDisplayMode>
+                label={t('settings.school.subjectDisplayTitle')}
+                value={schoolSettings.subjectDisplay}
+                onChange={(subjectDisplay) => updateSchoolSettings({ subjectDisplay })}
+                options={[
+                  { value: 'name', label: t('settings.school.subjectDisplayName') },
+                  { value: 'short', label: t('settings.school.subjectDisplayShort') },
+                ]}
+              />
+            </Row>
+          </div>
+        </Group>
       </section>
 
       {/* Per-person settings grouped in person tabs */}
@@ -253,10 +252,9 @@ export function TimetableSettingsContent() {
                     />
                   </Row>
                 </div>
-                <div className="field">
-                  <span>{t('settings.school.bellTimes')}</span>
+                <Fold title={t('settings.school.bellTimes')}>
                   <PeriodEditor key={kid.id} kid={kid} others={kids.filter((k) => k.id !== kid.id)} />
-                </div>
+                </Fold>
               </div>
             )}
           </>
