@@ -242,6 +242,7 @@ async function checkFrame(cdp, sessionId, cfg, mod) {
     await evaluate(`
       if(document.querySelector('.cyc-rings')) throw new Error('Cycle data visible before a profile was chosen');
       const logs=()=>JSON.parse(localStorage.getItem('fc.cycle')||'{"logs":[]}').logs;
+      for(let i=0;i<120&&!document.querySelector('.cyc-private-card');i++) await paint();
       await click('.cyc-private-card');
       const drop=find('.cyc-drop');
       drop.setPointerCapture=()=>{};

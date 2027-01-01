@@ -132,8 +132,8 @@ Developers can [simulate a read-only Firebase inventory check](docs/BACKENDS.md#
   Long-press an app tile to add it to the overview, open Android App Info or uninstall it; includes a quick shortcut to
   Android settings.
 - **HomeWally Wally Apps (Wapps) & HomeWally Store:** Overview, Calendar and My Day (+ Apps on Android) form the fixed core; every other area is a
-  modular **Wapp**. Open the **HomeWally Store** to browse **Wapps** (themed rows in **Discover**, search and category filters) and **Designs** (all 8 visual styles with live light/dark previews).
-  Select a built-in web Wapp to try it in a temporary demo with sample data. **Installed → Manage** opens the
+  modular **Wapp**. Open the **HomeWally Store** to **Discover** what your home does not have yet, see **Our Wapps**, and try **Designs** (all 8 visual styles) on your own overview before keeping one.
+  **Try it** opens the real Wapp with a sample family inside the store, also offline; nothing is saved. **Our Wapps → Manage** opens the
   navigation order and removal controls. Both the Web/PWA and Android builds bundle the reviewed catalog locally
   (uninstalling preserves your saved content for later reinstalls; arbitrary `.wapp` sideloading is intentionally disabled for security),
   and QR codes on detail pages link to the public browse-only [HomeWally Store](https://indigo-dev.github.io/homewally/wapps/).
