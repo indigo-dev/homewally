@@ -55,7 +55,7 @@ Einen zentralen HomeWally-Server gibt es in keinem Modus. Die öffentliche Demo 
 | Wand-Tablet und eigenes Handy | Beliebige Geräte, Multi-Device |
 | Familie oder WG, Haushalt | Nur „Familie“, wenn WGs mitgemeint sind |
 | Familienverbindung, eigenes Firebase-Projekt | „Cloud-Sync“ ohne Angabe, wo die Daten liegen |
-| Open Source unter AGPL-3.0, kostenlos und werbefrei | „Nur für nichtkommerzielle Nutzung“, denn die AGPL erlaubt auch kommerzielle Nutzung |
+| Open Source unter Apache 2.0, kostenlos und werbefrei | „Nur für nichtkommerzielle Nutzung“, denn Apache 2.0 erlaubt auch kommerzielle Nutzung |
 
 ## Geräterollen
 

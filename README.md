@@ -1,6 +1,6 @@
 # HomeWally
 
-HomeWally is free and open-source software under the [GNU Affero General Public License v3.0 or later](LICENSE). If you distribute a modified version or offer it over a network, you must make its source code available under the same license. The license does not grant trademark rights to the HomeWally name or logo. See [third-party notices](THIRD_PARTY_NOTICES.md), [contributing](CONTRIBUTING.md) and [security](SECURITY.md).
+HomeWally is free and open-source software under the [Apache License 2.0](LICENSE). You may use, modify and distribute it, including commercially. If you pass it on, include the license, keep the existing copyright notices and mark the files you changed. The license does not grant trademark rights to the HomeWally name or logo. See [third-party notices](THIRD_PARTY_NOTICES.md), [contributing](CONTRIBUTING.md) and [security](SECURITY.md).
 
 > **HomeWally — The OS made for your wall.**  
 > *If walls could choose their OS, they'd run HomeWally.*

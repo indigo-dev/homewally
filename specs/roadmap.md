@@ -6,7 +6,7 @@ Stand 29.12.2026 · [Produktausrichtung](product.md) · [Plattformen](multiplatf
 
 HomeWally ist die gemeinsame Übersicht für Familien und WGs auf dem Wand-Tablet, ergänzt durch das eigene Handy jedes Mitglieds ([Produktausrichtung](product.md)).
 
-HomeWally ist Open Source unter AGPL-3.0-or-later und bleibt als App kostenlos und werbefrei. Die installierbare PWA und Android funktionieren ohne Einrichtung lokal. Familien sollen ihre Geräte über ein eigenes Firebase-Projekt verbinden können. Die [Demo](https://indigo-dev.github.io/homewally/demo/) bleibt davon getrennt.
+HomeWally ist Open Source unter Apache 2.0 und bleibt als App kostenlos und werbefrei. Die installierbare PWA und Android funktionieren ohne Einrichtung lokal. Familien sollen ihre Geräte über ein eigenes Firebase-Projekt verbinden können. Die [Demo](https://indigo-dev.github.io/homewally/demo/) bleibt davon getrennt.
 
 ## Erreicht
 
