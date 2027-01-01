@@ -249,6 +249,11 @@
   /* Asleep: one blanket per row, the next ones look out the furthest */
   .rm-bed {
     --blanket: color-mix(in srgb, var(--accent) 13%, var(--sheet, var(--surface)));
+    --cave: color-mix(in srgb, var(--bg) 85%, var(--sheet, var(--surface)));
+    position: relative;
+    touch-action: pan-y;
+    user-select: none;
+    -webkit-user-select: none;
     list-style: none;
     margin: 0;
     padding: 12px 0 0;
@@ -267,16 +272,24 @@
     min-width: 0;
   }
   /* The last row stays covered to the edge, even with one sleeper in it. */
-  .rm-bed li:last-child::after {
-    content: '';
+  .rm-tail,
+  .rm-tail i {
     position: absolute;
-    top: 62px;
-    bottom: 0;
-    left: 100%;
-    width: 200vw;
+    inset: 62px auto 0 100%;
+    width: 300vw;
+    background: linear-gradient(rgb(0 0 0 / 0.16), rgb(0 0 0 / 0.04) 50%), var(--cave);
+  }
+  .rm-tail i {
+    inset: 0;
     background: var(--blanket);
   }
+  /* The shadow is the cloth that rises over the edge. */
+  li[data-lifted] .rm-tail i {
+    box-shadow: 0 -62px 0 var(--blanket);
+    clip-path: var(--tail);
+  }
   .rm-sleeper {
+    position: relative;
     flex: 1;
     min-width: 0;
     display: flex;
@@ -322,7 +335,7 @@
     background: var(--tile-mono-bg);
     border: 1px solid var(--tile-mono-border);
     color: var(--accent-ink, var(--accent));
-    transform: translateY(calc(var(--deep) * 27px));
+    transform: translateY(calc(var(--deep) * 27px + var(--lift, 0) * 62px));
     transition: transform 0.35s cubic-bezier(0.2, 0.9, 0.3, 1.1);
     animation: rm-sink 0.6s ease-out backwards;
   }
@@ -331,8 +344,113 @@
       transform: translateY(-12px);
     }
   }
+  li[data-lifted] .rm-sleeper-ico {
+    transition: none;
+  }
+  .rm-pit::after {
+    transform: translateY(calc(var(--lift, 0) * 40px));
+  }
+  /* The cloth is one piece per cell; its outline comes from useBlanket. */
+  .rm-cloth {
+    position: relative;
+    z-index: 1;
+    flex: 1;
+    display: flex;
+  }
+  .rm-tail > span {
+    position: absolute;
+    inset: 0;
+  }
+  li[data-lifted] .rm-tail > span,
+  li[data-lifted] .rm-cloth {
+    filter: drop-shadow(0 2px 0 color-mix(in srgb, var(--accent) 45%, var(--sheet, var(--surface))));
+  }
+  li[data-lifted] .rm-sleeper-text {
+    clip-path: var(--cloth);
+    margin-right: -1px;
+    box-shadow: 0 -62px 0 var(--blanket);
+  }
+  li[data-lifted] .rm-sleeper-text > * {
+    transform: translateY(calc(var(--lift, 0) * -46px));
+  }
+  li[data-lifted] .rm-sleeper-text > span {
+    opacity: calc(1 - var(--lift, 0) * 3);
+  }
+  .rm-under {
+    position: absolute;
+    inset: 62px 0 0;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 8px;
+    padding: 20px 8px 4px;
+    background: linear-gradient(rgb(0 0 0 / 0.16), rgb(0 0 0 / 0.04) 50%), var(--cave);
+    text-align: left;
+    font-size: 0.8rem;
+    line-height: 1.25;
+  }
+  .rm-under-ico {
+    position: relative;
+    flex: none;
+    width: 44px;
+    height: 48px;
+    border-radius: 14px;
+    display: grid;
+    place-items: end center;
+    padding-bottom: 5px;
+    background: var(--sheet, var(--surface));
+    border: 1px solid var(--tile-mono-border);
+    color: var(--accent-ink, var(--accent));
+  }
+  li[data-lifted] .rm-under-ico {
+    animation: rm-breathe 2.6s ease-in-out infinite;
+  }
+  @keyframes rm-breathe {
+    50% {
+      transform: scale(1.05, 0.96) translateY(1px);
+    }
+  }
+  .rm-lids {
+    position: absolute;
+    top: 8px;
+    left: 0;
+    right: 0;
+    display: flex;
+    justify-content: center;
+    gap: 6px;
+  }
+  .rm-lids i {
+    width: 9px;
+    height: 5px;
+    border: solid currentColor;
+    border-width: 0 0 2px;
+    border-radius: 0 0 9px 9px;
+  }
+  li[data-awoken] .rm-lids i {
+    height: 9px;
+    border: 0;
+    border-radius: 50%;
+    background: radial-gradient(circle at 50% 60%, #10131a 0 2px, #fff 2.4px);
+    box-shadow: 0 0 0 1px color-mix(in srgb, var(--text) 45%, transparent);
+    animation: rm-blink 1.3s ease-in-out both;
+  }
+  .rm-under-text {
+    /* Neighbours show a sleepy face, the words come when it is really open. */
+    opacity: calc((var(--lift, 0) - 0.35) * 2.5);
+    min-width: 0;
+    display: flex;
+    flex-direction: column;
+    gap: 1px;
+    overflow-wrap: anywhere;
+    hyphens: auto;
+  }
+  .rm-under-text strong {
+    font-size: 0.86rem;
+  }
   .rm-sleeper-text {
     flex: 1;
+    min-width: 0;
+    min-height: 116px;
     display: flex;
     flex-direction: column;
     gap: 1px;
@@ -933,7 +1051,8 @@
       transition: none;
     }
     .rm-card,
-    .rm-sleeper-ico {
+    .rm-sleeper-ico,
+    li[data-lifted] .rm-under-ico {
       animation: none;
     }
   }

@@ -22,5 +22,13 @@ export function reminderLeft(dueDate: string, today: Date): string {
   return days === 0 ? t('reminders.lastDay') : t('reminders.daysLeft', { n: days });
 }
 
+/** How long something may still sleep, in the roughest unit that is still honest. */
+export function reminderSleep(wake: string, today: Date): string {
+  const days = Math.max(0, daysUntilDue(wake, today));
+  if (days < 60) return t('reminders.daysLeft', { n: days });
+  const months = Math.floor(days / 30.44);
+  return months < 24 ? t('reminders.monthsLeft', { n: months }) : t('reminders.yearsLeft', { n: Math.floor(days / 365.25) });
+}
+
 export const appointmentLabel = (item: ReminderItem) =>
   item.appointment ? [dateLabel(item.appointment), item.appointmentTime && fmtHHMM(item.appointmentTime)].filter(Boolean).join(', ') : '';
