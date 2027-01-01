@@ -13,6 +13,7 @@ import {
   type PetCareLog,
   type PetHealthEntry,
   type PetProfile,
+  isForPet,
 } from '../lib/pets';
 import { OptionGroup } from '../components/OptionGroup';
 import type { Member } from '../types';
@@ -48,8 +49,8 @@ function Health({ pet, logs, today }: { pet: PetProfile; logs: readonly PetCareL
   const list = [
     ...(pet.history ?? []).map((x) => ({ ...x, own: x as PetHealthEntry | undefined })),
     ...logs
-      .filter((l) => l.petId === pet.id && ['med', 'vet'].includes(petTaskKind(l)))
-      .map((l) => ({ id: l.id, date: l.date, title: l.title, who: undefined, own: undefined })),
+      .filter((l) => isForPet(l, pet.id) && ['med', 'vet'].includes(petTaskKind(l)))
+      .map((l) => ({ id: l.id, date: l.date, title: l.title, who: l.mateIds?.length === 1 ? l.mateIds[0] : undefined, own: undefined })),
   ].sort((a, b) => b.date.localeCompare(a.date));
   function add(e: FormEvent) {
     e.preventDefault();
@@ -192,7 +193,7 @@ interface PetRecordProps {
 /** The papers of a pet: what the vet asks for comes first and can be read out. */
 export function PetRecord({ pet: p, rows, logs, today, memberById, focusRef, onEdit, onTask, onAddTask }: PetRecordProps) {
   const weighed = p.weightHistory?.at(-1)?.date;
-  const vaccine = logs.filter((l) => l.petId === p.id && /impfung|vaccin/i.test(l.title)).sort((a, b) => b.date.localeCompare(a.date))[0];
+  const vaccine = logs.filter((l) => isForPet(l, p.id) && /impfung|vaccin/i.test(l.title)).sort((a, b) => b.date.localeCompare(a.date))[0];
   const key = [
     [t('pets.chipLabel'), p.chipNumber],
     [p.species === 'horse' ? t('pets.equineIdLabel') : t('pets.ringLabel'), p.ringNumber],

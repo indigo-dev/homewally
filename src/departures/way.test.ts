@@ -1,7 +1,21 @@
 import { describe, expect, it } from 'vitest';
 import { departureBoard, type DepartureStop, type LiveDeparture, type LiveJourney } from '../lib/departures';
 import { parseTomTomRoute, type LiveRoadRoute } from '../lib/roadRouting';
-import { journeyStretches, placeRides, pointAlong, rideKey, roadStretches, stretchAt, trackSpan, trackTicks, worstStretch } from './way';
+import { parseWalkMinutes } from '../lib/transitous';
+import {
+  isTallWay,
+  journeyStretches,
+  nextTimes,
+  placeRides,
+  pointAlong,
+  rideKey,
+  roadStretches,
+  stretchAt,
+  trackSpan,
+  trackTicks,
+  worstStretch,
+  type BoardRow,
+} from './way';
 
 const now = new Date('2026-12-30T07:40:00');
 const iso = (min: number) => new Date(now.getTime() + min * 60_000).toISOString();
@@ -144,5 +158,50 @@ describe('route strip', () => {
         0.5,
       ),
     ).toEqual([1, 2]);
+  });
+});
+
+describe('sharing out the room', () => {
+  it('puts the map beside the times only for ways from north to south', () => {
+    expect(
+      isTallWay([
+        [52.52, 13.4],
+        [52.43, 13.4],
+      ]),
+    ).toBe(true);
+    expect(
+      isTallWay([
+        [52.52, 13.4],
+        [52.53, 13.2],
+      ]),
+    ).toBe(false);
+    // the same number of degrees is a shorter way from east to west
+    expect(
+      isTallWay([
+        [52.5, 13.4],
+        [52.6, 13.5],
+      ]),
+    ).toBe(true);
+    expect(
+      isTallWay([
+        [0, 0],
+        [0.1, 0.1],
+      ]),
+    ).toBe(false);
+    expect(isTallWay([[52.5, 13.4]])).toBe(false);
+  });
+
+  it('offers only rides that can be reached and fills whole lines', () => {
+    const rows = Array.from({ length: 30 }, (_, i) => ({ status: i % 2 ? 'ok' : 'missed' })) as BoardRow[];
+    expect(nextTimes(rows, 330, false)).toHaveLength(5);
+    expect(nextTimes(rows, 1100, false)).toHaveLength(6);
+    expect(nextTimes(rows, 500, true)).toHaveLength(8);
+    expect(nextTimes(rows, 0, false).every((row) => row.status === 'ok')).toBe(true);
+  });
+
+  it('rounds the way on foot up and takes the shortest', () => {
+    expect(parseWalkMinutes({ direct: [{ duration: 400 }, { duration: 301 }] })).toBe(6);
+    expect(parseWalkMinutes({ direct: [] })).toBeUndefined();
+    expect(parseWalkMinutes(null)).toBeUndefined();
   });
 });

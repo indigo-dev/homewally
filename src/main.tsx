@@ -16,6 +16,7 @@ import { storage } from './lib/persisted';
 import { capabilities, platform } from './native/platform';
 import { shouldRecoverDashboard } from './native/launcher';
 import './styles.css';
+import './arriving.css';
 // self-hosted fonts for the Flow and Aurora styles (only downloaded when a style uses them)
 import '@fontsource-variable/geist/wght.css';
 import '@fontsource-variable/geist-mono/wght.css';

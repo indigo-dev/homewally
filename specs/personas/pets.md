@@ -37,6 +37,9 @@ Die Haustiere-Wapp koordiniert Fütterung, Auslauf, Pflege und Gesundheit der ti
 - **Kompakte Sitter-Übersicht:** Alle wesentlichen Infos für eine Vertretung (Routinen, Futtermengen, Tabus, Notfallkontakt) sind schnell verständlich zusammengefasst.
 - **Einfache Bedienung für alle Altersgruppen:** Auch Kinder oder Großeltern können eine erledigte Fütterung ohne Hürde dokumentieren.
 
+- **Einmal für alle:** Zwei Hunde bekommen zusammen Futter, zwei Vögel zusammen Wasser. Jede Aufgabe gilt für ein oder mehrere Tiere, einmal abhaken zählt für alle. Tierarzt und Impfung gehören zu einem Tier.
+- **Zusammenziehen:** Zieht ein vorhandenes Tier zu einem anderen in den Käfig, bleiben Gewicht, Geburtstag und Gesundheitsverlauf bei jedem Tier.
+
 ## 5. Ausdrückliche Nicht-Erwartungen
 - **Keine IoT- oder GPS-Hardware-Zentrale:** Kein Live-Halsband-Tracking, keine zwingende Kopplung mit smarten Futterautomaten, Kameras oder Katzenklappen.
 - **Keine tierärztliche Diagnose- oder Therapie-KI:** Keine Symptom-Checker oder medizinischen Behandlungsempfehlungen.
@@ -60,3 +63,5 @@ Die Haustiere-Wapp koordiniert Fütterung, Auslauf, Pflege und Gesundheit der ti
 5. **Letzte Käfigreinigung nachsehen:** Jemand möchte wissen, wann der Vogelkäfig zuletzt gereinigt wurde. **Erfolg:** Das ist ohne Öffnen eines Dialogs zu sehen, und eine Reinigung ist mit wenigen Berührungen eingetragen und umkehrbar.
 6. **Drei Gassirunden an einem Tag:** Morgens, mittags und abends geht jeweils eine andere Person. **Erfolg:** Alle drei Runden stehen mit Uhrzeit da, ein versehentlicher Doppeltipp erzeugt keine vierte.
 7. **Zwei Vögel, ein Käfig:** Kiwi war beim Tierarzt, Koko nicht. **Erfolg:** Gewicht und Befund stehen nur bei Kiwi, gefüttert wird weiterhin einmal für beide.
+8. **Zwei Hunde, ein Napfgang:** Balu und Luna werden gefüttert. **Erfolg:** Ein Häkchen gilt für beide, und ihr Tierarzttermin steht nur bei Luna.
+9. **Koko zieht ein:** Kiwi und Koko waren zwei Einträge und teilen sich jetzt einen Käfig. **Erfolg:** Es gibt ein Zuhause und eine Fütterung, der alte Tierarztbesuch steht weiter bei Koko.

@@ -91,7 +91,22 @@ export const DEFAULT_SLOT_TIMES: Record<MedSlot, string> = {
   night: '21:30',
 };
 
+/** What is counted instead of single pieces. Every amount of a stock is in its unit. */
+export const MED_UNITS = ['ml', 'drops', 'puffs'] as const;
+export type MedUnit = (typeof MED_UNITS)[number];
+
+/** Medicines without single pieces are measured. */
+export function medUnitOf(icon: MedIconId): MedUnit | undefined {
+  if (icon === 'syrup') return 'ml';
+  if (icon === 'drops' || icon === 'eyedrops') return 'drops';
+  return icon === 'spray' || icon === 'inhaler' ? 'puffs' : undefined;
+}
+
 export interface MedStock {
+  /** missing = pieces */
+  unit?: MedUnit;
+  /** content of one full bottle, only together with `unit` */
+  packSize?: number;
   remaining: number;
   perDose: number;
   lowThreshold: number;
@@ -270,7 +285,17 @@ function parseStock(raw: unknown): MedStock | undefined {
   const lowThreshold =
     typeof raw.lowThreshold === 'number' && Number.isFinite(raw.lowThreshold) && raw.lowThreshold >= 0 ? Math.round(raw.lowThreshold) : 7;
   const expiresAt = typeof raw.expiresAt === 'string' && YMD_RE.test(raw.expiresAt) ? raw.expiresAt : undefined;
-  return { remaining, perDose, lowThreshold, ...(expiresAt ? { expiresAt } : {}) };
+  const unit = MED_UNITS.find((u) => u === raw.unit);
+  const packSize =
+    unit && typeof raw.packSize === 'number' && Number.isFinite(raw.packSize) && raw.packSize >= 1 ? Math.round(raw.packSize) : undefined;
+  return {
+    ...(unit ? { unit } : {}),
+    ...(packSize ? { packSize } : {}),
+    remaining,
+    perDose,
+    lowThreshold,
+    ...(expiresAt ? { expiresAt } : {}),
+  };
 }
 
 function parseSchedule(raw: unknown): MedSchedule {

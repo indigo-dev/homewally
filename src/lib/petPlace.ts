@@ -11,6 +11,7 @@ import {
   type PetSlot,
   type PetsState,
   type PetSupply,
+  isForPet,
 } from './pets';
 
 /** What the place of a pet shows. Everything here is derived, nothing is stored. */
@@ -51,7 +52,7 @@ export interface PetBowl {
 export function petBowl(state: PetsState, petId: string, kind: 'feed' | 'water', now: Date): PetBowl {
   const today = dayKey(now);
   const current: PetSlot = now.getHours() < 12 ? 'morning' : 'evening';
-  const tasks = state.tasks.filter((x) => x.petId === petId && running(x, today) && petTaskKind(x) === kind);
+  const tasks = state.tasks.filter((x) => isForPet(x, petId) && running(x, today) && petTaskKind(x) === kind);
   const ids = new Set(tasks.map((x) => x.id));
   const last = lastOf(state.logs, (l) => ids.has(l.taskId));
   let conflict = false;
@@ -70,7 +71,7 @@ export function petBowl(state: PetsState, petId: string, kind: 'feed' | 'water',
 
 /** 0 freshly cleaned, 1 due or later. Undefined for pets without such a task. */
 export function petDirt(state: PetsState, petId: string, today: Date): { task: PetCareTask; level: number } | undefined {
-  const tasks = state.tasks.filter((x) => x.petId === petId && running(x, dayKey(today)) && petTaskKind(x) === 'clean');
+  const tasks = state.tasks.filter((x) => isForPet(x, petId) && running(x, dayKey(today)) && petTaskKind(x) === 'clean');
   const task = tasks.sort((a, b) => INTERVAL_DAYS[a.interval] - INTERVAL_DAYS[b.interval] || a.createdAt - b.createdAt)[0];
   if (!task) return undefined;
   return { task, level: Math.min(1, Math.max(0, 1 - petDaysUntil(task.dueDate, today) / INTERVAL_DAYS[task.interval])) };
@@ -80,7 +81,7 @@ export function petDirt(state: PetsState, petId: string, today: Date): { task: P
 export function petFoodDays(state: PetsState, petId: string, supply = petFoodSupply(state.supplies, petId)): number | undefined {
   if (!supply?.portion) return undefined;
   const perDay = state.tasks
-    .filter((x) => x.petId === petId && x.active && x.interval !== 'once' && petTaskKind(x) === 'feed')
+    .filter((x) => isForPet(x, petId) && x.active && x.interval !== 'once' && petTaskKind(x) === 'feed')
     .reduce((sum, x) => sum + petTaskDailyLimit(x.interval) / INTERVAL_DAYS[x.interval], 0);
   return perDay ? Math.floor(supply.amount / supply.portion / perDay + 1e-9) : undefined;
 }

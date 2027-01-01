@@ -26,6 +26,9 @@ Mit einem einzigen Blick im Flur wissen, wann man losgehen muss – ob zum Bus, 
 - **Sofortige Lesbarkeit im Vorbeigehen:** „In X Min. losgehen“, Linie, Richtung und Echtzeit-Status (pünktlich, spürbar verspätet, ausgefallen) sind ohne Kopfrechnen sofort erfassbar.
 - **Verbleibende Zeit auf einen Blick:** Wie viel Luft bis zum Losgehen bleibt, sieht man auch ohne Zahlen. Wer lieber später fährt, prüft das mit einem Tipp. Danach gilt für alle wieder die nächste Fahrt.
 - **Auto und Rad: „Wenn ich jetzt losfahre“:** Fahrzeit, Ankunft und Verkehrslage stehen zusammen, die Karte zeigt, wo es klemmt. Ohne Live-Verkehr wird das gesagt und nie freie Fahrt behauptet.
+- **Uhrzeiten der nächsten Fahrten:** Neben der nächsten Fahrt stehen die Abfahrtszeiten der folgenden erreichbaren Fahrten da, jeweils mit dem Moment zum Losgehen.
+- **Mehrere Wege auf einen Blick:** Zwei Autorouten sind in einer Familie normal. Haltestellen und Routen teilen sich den Platz, die Karten bleiben immer da. Wer nach einer Person filtert, sieht deren Wege groß.
+- **Gehzeit ohne Raten:** Der Fußweg lässt sich selbst eintragen oder auf Wunsch aus der eigenen Adresse vorschlagen.
 - **Ehrliche Echtzeit-Daten ohne API-Key-Zwang:** ÖPNV-Live-Abfahrten laufen ab Werk frei und zuverlässig; Planzeiten, Verspätungen und Ausfälle sind klar unterscheidbar.
 - **Konzentration auf das Wesentliche:** Mehrere Stammhaltestellen (auch dieselbe Station mehrfach mit unterschiedlichen Richtungs-/Linienfiltern), realistischer Fußweg und klare Trennung erreichbarer vs. verpasster Fahrten.
 - **Unübersehbare Störungsklarheit:** Sowohl Ausfälle als auch spürbare Verspätungen (z. B. ab +3 Min.) stechen visuell sofort hervor.
@@ -48,7 +51,7 @@ Mit einem einzigen Blick im Flur wissen, wann man losgehen muss – ob zum Bus, 
 1. **Zwei-Sekunden-Flur-Check:** Beim Schuheanziehen aus einem Meter Entfernung ablesen, wann man losgehen muss – *Erfolg:* Linie, Richtung, Gehzeit-Countdown sowie spürbare Verspätungen/Ausfälle sind sofort klar.
 2. **Realistischer Fußweg & doppelte Haltestelle:** Bei 5 Min. Fußweg werden unerreichbare Abfahrten abgesetzt; dieselbe Station lässt sich zweimal für unterschiedliche Richtungen anlegen.
 3. **Schlanker ÖPNV-Start vs. optionale Pendelrouten:** Im Standard sieht ein ÖPNV-Haushalt nur Haltestellen und keinerlei API-Key-Einstellungen; nach Aktivieren des Pendelrouten-Toggles stehen gespeicherte Auto-/Rad-/ÖPNV-Strecken samt Karte bereit.
-4. **Später fahren:** Eine spätere Fahrt antippen – *Erfolg:* Zeit bis zum Losgehen, Linie und Abfahrt gelten für diese Fahrt; nach einer Minute oder über „Nächste Fahrt“ steht wieder die nächste da.
+4. **Später fahren:** Eine spätere Fahrt antippen – *Erfolg:* Zeit bis zum Losgehen, Linie und Abfahrt gelten für diese Fahrt; nach einer Minute oder mit einem Tipp auf die erste Uhrzeit steht wieder die nächste da.
 5. **Großer Bahnhof:** An einem Knoten mit vielen Fahrten pro Minute – *Erfolg:* Die nächste zu Fuß erreichbare Fahrt ist immer dabei.
 6. **Stau auf dem Arbeitsweg:** Vor dem Losfahren – *Erfolg:* Fahrzeit, Ankunft und die Stelle des Staus sind ohne Öffnen der großen Karte klar.
 7. **WLAN-Ausfall am Morgen:** Bei Netzunterbrechung erscheinen keine täuschenden Alt-Minuten, sondern ein klarer Hinweis, und nach Netzrückkehr aktualisiert die Tafel selbstständig.

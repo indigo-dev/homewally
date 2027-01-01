@@ -17,6 +17,7 @@ import {
   type PetSupply,
   joinPetNames,
   petMates,
+  isForPet,
 } from '../lib/pets';
 import type { Member } from '../types';
 import { grams, whenDone } from './format';
@@ -98,7 +99,7 @@ export function PetPlace(p: PetPlaceProps) {
   const waterRow = rowOf(water, 'water');
   const care = rows.filter((r) => r !== foodRow && r !== waterRow);
   const shown = all || care.length <= FIRST_ROWS + 1 ? care : care.slice(0, FIRST_ROWS);
-  const walks = state.logs.filter((l) => l.walk && l.petId === pet.id);
+  const walks = state.logs.filter((l) => l.walk && isForPet(l, pet.id));
   const walksToday = walks.filter((l) => l.date === today).sort((a, b) => a.completedAt - b.completedAt);
   const lastWalk = lastOf(walks, () => true);
   const left = pack && Math.max(0, pack.amount - (busy(food.task?.id) ? pack.portion! : 0));
@@ -254,6 +255,7 @@ export function PetPlace(p: PetPlaceProps) {
                 <li key={row.task.id} className={p.isCompleting(row.task.id) ? 'hw-completing' : ''}>
                   <button type="button" className="pet-care-main" onClick={() => p.onTask(row.task.id)}>
                     <strong>{row.task.title}</strong>
+                    {row.names !== pet.name && <span className="pet-who-name">{row.names}</span>}
                     {last && <span className="muted">{t('pets.place.last', { when: by(last) })}</span>}
                   </button>
                   {owner && <Avatar member={owner} size={24} ring={false} />}

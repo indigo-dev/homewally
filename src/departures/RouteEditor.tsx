@@ -33,7 +33,7 @@ interface Props {
   onClose: () => void;
 }
 
-function PlacePicker({
+export function PlacePicker({
   label,
   value,
   mode,

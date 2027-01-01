@@ -608,7 +608,7 @@ export function applyCommand(cmd: Changes, deps: ApplyDeps): Applied {
       const undo = deps.undoPetTask;
       undos.push(() => undo(log.id));
     }
-    const label = `${found.pet.name}: ${found.task.title}`;
+    const label = `${found.names}: ${found.task.title}`;
     lines.push({ icon: '🐾', text: t('voice.petCheckedLine', { label }) });
     speech.push(t('voice.petCheckedSpeech', { label }));
   }

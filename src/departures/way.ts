@@ -72,6 +72,30 @@ export function trackTicks(now: Date, span: number, blocked: [number, number]) {
   return ticks;
 }
 
+/* ------------------------------------------------------------ How a map sits in its card */
+
+/** Does the way go rather north to south? Then its map stands beside the times instead of lying below them. */
+export function isTallWay(points: readonly (readonly [number, number])[]): boolean {
+  if (points.length < 2) return false;
+  let [south, north, west, east] = [Infinity, -Infinity, Infinity, -Infinity];
+  for (const [lat, lon] of points) {
+    south = Math.min(south, lat);
+    north = Math.max(north, lat);
+    west = Math.min(west, lon);
+    east = Math.max(east, lon);
+  }
+  // a degree of longitude is shorter than one of latitude
+  return north - south > (east - west) * Math.cos((((south + north) / 2) * Math.PI) / 180) * 1.15;
+}
+
+/** How many of the next rides are offered as clock times. */
+export function nextTimes(rows: readonly BoardRow[], width: number, roomy: boolean): BoardRow[] {
+  const perLine = Math.max(2, Math.floor((width + 8) / 158));
+  // whole lines; the last place belongs to “all departures”
+  const lines = Math.max(Math.ceil(5 / perLine), roomy ? 3 : 1);
+  return rows.filter((row) => row.status === 'ok' || row.status === 'goNow').slice(0, lines * perLine - 1);
+}
+
 /* ------------------------------------------------------- A route as a strip under its map */
 
 type Point = [number, number];

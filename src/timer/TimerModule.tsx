@@ -1,13 +1,15 @@
-import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { ConfirmDialog } from '../components/ConfirmDialog';
 import { ModuleHeader } from '../components/Header';
 import { MoreDots } from '../components/Icon';
 import { OverlayToast } from '../components/OverlayToast';
 import { ViewTabs } from '../components/ViewTabs';
 import { t, useLanguage } from '../i18n';
+import { useMinute } from '../lib/clock';
 import { haptic } from '../lib/haptics';
 import { useSessionState, useSessionTab } from '../lib/hooks';
 import { playSound } from '../lib/sounds';
+import { useGlide } from '../lib/useGlide';
 import { useLifeSign } from '../lib/useLifeSign';
 import { useStore } from '../store';
 import { FavoriteDialog } from './FavoriteDialog';
@@ -57,6 +59,7 @@ export function TimerModule({ onSettings }: { onSettings: () => void }) {
   const { surprises } = useStore().settings;
   const active = activeTimers[0] ?? null;
   const now = useCountdown(active);
+  const minute = useMinute();
 
   const [tab, setTab] = useSessionTab<TimerTabId>('timer', defaultCategory, TIMER_TAB_IDS);
   const [minutes, setMinutes] = useSessionState('timer.minutes', 15);
@@ -96,7 +99,6 @@ export function TimerModule({ onSettings }: { onSettings: () => void }) {
   const release = (value: number) => {
     if (active) return setActiveTimerDuration(active.id, value);
     setMinutes(value);
-    begin({ label, icon: PLAIN_ICON, minutes: value });
   };
   const onPull = (value: number | null) => {
     setPull(value);
@@ -137,46 +139,27 @@ export function TimerModule({ onSettings }: { onSettings: () => void }) {
   }, [tab, favorites]);
   const recent = useMemo(() => recentTimers(sessions, 4), [sessions]);
 
-  // The disc grows and moves to its new place when a timer starts or ends.
-  const discBox = useRef<HTMLDivElement>(null);
-  const before = useRef<DOMRect | null>(null);
+  // When a timer starts or ends, the disc grows and the quick starts glide to their new place.
+  const page = useRef<HTMLDivElement>(null);
   const stage = state === 'idle' ? 'idle' : 'live';
-  useLayoutEffect(() => {
-    const el = discBox.current;
-    if (!el) return;
-    const from = before.current;
-    const to = el.getBoundingClientRect();
-    if (from && to.width && !window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
-      const dx = from.left + from.width / 2 - to.left - to.width / 2;
-      const dy = from.top + from.height / 2 - to.top - to.height / 2;
-      el.animate([{ transform: `translate(${dx}px, ${dy}px) scale(${from.width / to.width})` }, { transform: 'none' }], {
-        duration: 460,
-        easing: 'cubic-bezier(0.2, 1.2, 0.35, 1)',
-      });
-    }
-    return () => {
-      before.current = el.getBoundingClientRect();
-    };
-  }, [stage]);
+  useGlide(page, stage, 480);
 
   const name = active?.label ?? label;
   const hubText =
-    pull !== null && !active
-      ? t('timer.letGo')
-      : state === 'idle'
-        ? `▶ ${t('timer.start')}`
-        : state === 'done'
-          ? t('timer.done')
-          : state === 'paused'
-            ? t('timer.paused')
-            : t('timer.until', { time: fmtTimeOfDay(active?.endsAt ?? now) });
+    state === 'idle'
+      ? t('timer.until', { time: fmtTimeOfDay(minute.getTime() + minutes * 60_000) })
+      : state === 'done'
+        ? t('timer.done')
+        : state === 'paused'
+          ? t('timer.paused')
+          : t('timer.until', { time: fmtTimeOfDay(active?.endsAt ?? now) });
   const overdue = active?.done && active.endsAt !== null ? Math.max(0, (now - active.endsAt) / 1000) : 0;
   const clock = state === 'done' ? `+${fmtTimerClock(Math.floor(overdue))}` : last ? String(Math.ceil(left)) : fmtTimerClock(seconds);
   const hubLabel =
     state === 'idle' ? t('timer.start') : state === 'done' ? t('timer.dismiss') : state === 'paused' ? t('timer.resume') : t('timer.pause');
 
   const quickButton = (q: QuickStart) => (
-    <button key={q.key} type="button" className="tm-quick" onClick={() => request(q)}>
+    <button key={q.key} type="button" className="tm-quick" data-glide={q.key} onClick={() => request(q)}>
       <span className="tm-quick-ico" aria-hidden>
         {q.icon}
       </span>
@@ -191,9 +174,9 @@ export function TimerModule({ onSettings }: { onSettings: () => void }) {
     <>
       <ModuleHeader title={t('titles.timer')} onSettings={onSettings} />
       <div className="tm-mod">
-        <div className={`tm-page is-${state} at-${stage}`}>
+        <div ref={page} className={`tm-page is-${state} at-${stage}`}>
           <section className="tm-stage" aria-label={name || t('titles.timer')}>
-            <label className="tm-name">
+            <label className="tm-name" data-glide="name">
               <input
                 key={active?.id ?? 'new'}
                 type="text"
@@ -209,7 +192,7 @@ export function TimerModule({ onSettings }: { onSettings: () => void }) {
               />
             </label>
             <div className="tm-disc-room">
-              <div className="tm-disc-size" ref={discBox}>
+              <div className="tm-disc-size" data-glide="disc" data-glide-size="">
                 <TimeDisc seconds={seconds} state={state} onPull={onPull} onRelease={release}>
                   <button type="button" className={`tm-hub ${last ? 'is-last' : ''}`} aria-label={hubLabel} onClick={hub}>
                     <span className={`tm-hub-ico ${life ? `does-${life}` : ''}`} aria-hidden>
@@ -228,11 +211,15 @@ export function TimerModule({ onSettings }: { onSettings: () => void }) {
                 </TimeDisc>
               </div>
             </div>
-            {state === 'idle' && <p className="tm-hint">{t('timer.dialHint')}</p>}
+            {state === 'idle' && (
+              <button type="button" className="btn primary tm-go" data-glide="main" onClick={hub}>
+                ▶ {t('timer.start')}
+              </button>
+            )}
           </section>
 
           {active ? (
-            <div className="tm-controls">
+            <div className="tm-controls" key="controls">
               {active.done ? (
                 <>
                   <button type="button" className="btn primary tm-main" onClick={() => clearTimer(active.id)}>
@@ -256,7 +243,7 @@ export function TimerModule({ onSettings }: { onSettings: () => void }) {
                 </>
               ) : (
                 <>
-                  <button type="button" className="btn primary tm-main" onClick={() => toggleTimer(active.id)}>
+                  <button type="button" className="btn primary tm-main" data-glide="main" onClick={() => toggleTimer(active.id)}>
                     {active.paused ? `▶ ${t('timer.resume')}` : `⏸ ${t('timer.pause')}`}
                   </button>
                   <button type="button" className="btn" aria-label={t('timer.plusOne')} onClick={() => adjustActiveTimer(active.id, 60)}>

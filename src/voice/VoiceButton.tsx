@@ -13,7 +13,7 @@ import { requestCleaningView } from '../lib/cleaningNav';
 import { completeReminderItem, remindersStore, scopedReminders, undoReminderLog } from '../lib/reminders';
 import { reviewReminderCommand, type ReminderDraft } from './reminderDraft';
 import { SNOOZE_MINUTES } from '../lib/reminderSnooze';
-import { completePetCareTask, findPetCareTaskByQuery, petSlots, petsStore, scopedPets, undoPetCareLog } from '../lib/pets';
+import { completePetCareTask, findPetCareTaskByQuery, petSlots, petsStore, scopedPets, undoPetCareLog, targetNames } from '../lib/pets';
 import { requestPetTask, requestPetView } from '../lib/petNav';
 import { useWeatherSettings } from '../lib/weather';
 import { requestCalendar } from '../lib/calendarNav';
@@ -674,7 +674,7 @@ export function VoiceButton({
         ) {
           requestPetTask(match.task.id);
           onOpenModule('pets');
-          return { result: t('pets.reviewFirst', { name: match.pet.name, title: match.task.title }) };
+          return { result: t('pets.reviewFirst', { name: match.names, title: match.task.title }) };
         }
       }
     }
@@ -785,11 +785,10 @@ export function VoiceButton({
               petTasks: isAnyModuleEnabled('pets', settings.schoolEnabled, games.enabled, miniApps)
                 ? (() => {
                     const st = scopedPets(petsStore.get(), miniApps.builtInMembers?.pets);
-                    const pm = new Map(st.pets.map((p) => [p.id, p.name]));
                     return st.tasks
                       .filter((x) => x.active && (!x.endDate || x.endDate >= dayKey(new Date())))
                       .slice(0, 40)
-                      .map((x) => `${pm.get(x.petId) ?? ''}: ${x.title} (${x.dueDate})`);
+                      .map((x) => `${targetNames(x, st.pets)}: ${x.title} (${x.dueDate})`);
                   })()
                 : [],
               localEvents: settings.localCalendarEnabled ? localCal.events.slice(0, 40).map((e) => `${e.title} (${e.date})`) : [],

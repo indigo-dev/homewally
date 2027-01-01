@@ -137,6 +137,15 @@ export async function renamePetDoc(id: string, title: string): Promise<void> {
   if (doc) await write({ ...doc, title: title.trim().slice(0, 80) });
   await refresh();
 }
+/** The papers of an animal that moved in with another one. */
+export async function movePetDocs(from: string, to: string): Promise<void> {
+  await refresh();
+  for (const { id } of entries.filter((x) => x.petId === from)) {
+    const doc = await read(id);
+    if (doc) await write({ ...doc, petId: to });
+  }
+  await refresh();
+}
 export async function removePetDocs(match: (doc: PetDocEntry) => boolean): Promise<void> {
   await refresh();
   for (const { id } of entries.filter(match)) {

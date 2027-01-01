@@ -23,7 +23,7 @@
 
 ## 4. Kern-Erwartungen
 - **Ein klarer Fokus-Timer ohne Verwechslung:** Genau ein aktiver Timer steht groß und eindeutig im Mittelpunkt – kein unruhiges Parallel-Chaos.
-- **Sofortiger Start ohne Hürden:** Eine gewünschte Dauer lässt sich direkt am Drehrad oder über passende Schnellwahlen (Küche, Fokus, Familie) ohne Pflichtname starten.
+- **Sofortiger Start ohne Hürden:** Eine gewünschte Dauer lässt sich über passende Schnellwahlen (Küche, Fokus, Familie) mit einem Griff starten oder in Ruhe am Drehrad einstellen. Am Drehrad läuft die Zeit erst nach „Starten“ los, nie schon beim Loslassen. Ein Name ist nie Pflicht.
 - **Zeit sehen statt ausrechnen:** Auch Kinder, die noch keine Uhr lesen, erkennen auf einen Blick, ob noch viel oder wenig Zeit bleibt.
 - **Eigene Gewohnheiten:** Zeiten, die in diesem Haushalt immer wieder vorkommen, lassen sich mit Namen merken und mit einem Griff starten.
 - **Klare Fernlesbarkeit:** Auch aus zwei Metern Entfernung ist sofort erkennbar, wie viel Zeit verbleibt und wann der Timer endet.
@@ -45,7 +45,7 @@
 - **Rücksicht auf den Raum:** Akustische Signale respektieren die Ruhezeit; gerade dann bleibt das sichtbare Ablauf-Banner entscheidend, damit kein Timer-Ende unbemerkt verpufft.
 
 ## 7. Prüfszenarien
-- **Szenario 1 – Direktstart am Drehrad:** Jemand dreht in der Küche rasch auf 12 Minuten und startet ohne Titel – *Erfolg:* Der Timer läuft sofort, ist aus zwei Metern klar ablesbar und zeigt die Endzeit.
+- **Szenario 1 – Direktstart am Drehrad:** Jemand dreht in der Küche auf 12 Minuten, korrigiert auf 11 und tippt ohne Titel auf „Starten“ – *Erfolg:* Erst dann läuft der Timer, ist aus zwei Metern klar ablesbar und zeigt die Endzeit.
 - **Szenario 2 – Laufenden Timer spontan verlängern:** Zwei Minuten vor Ablauf braucht der Auflauf noch etwas länger – *Erfolg:* Mit einem Griff (+5 oder Drehrad) wird genau die laufende Zeit verlängert.
 - **Szenario 3 – Pünktliche Meldung trotz Wapp-Wechsel:** Während der Nudel-Timer läuft, wechselt die Person in den Kalender oder die Übersicht – *Erfolg:* Bei Ablauf erscheint ein gut sichtbares Banner mit Namen, das sich direkt quittieren lässt (und auf Android greift auch im Hintergrund eine Benachrichtigung).
 - **Szenario 4 – Schutz vor Versehen im laufenden Betrieb:** Während „Ofen (28 Min.)“ läuft, tippt jemand versehentlich auf „Tee (3 Min.)“ oder auf „Abbrechen“ – *Erfolg:* Der laufende Timer wird nicht stillschweigend vernichtet, sondern geschützt abgefragt bzw. sofort rückgängig machbar gehalten.

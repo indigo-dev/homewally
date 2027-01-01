@@ -21,7 +21,7 @@ import {
   type WalkStatus,
 } from './departuresTypes';
 import { isRecord, persisted, usePersisted } from './persisted';
-import { distanceToStop, parseApiDepartures, parseApiJourneys, parseTransitPlaces, transitRequest } from './transitous';
+import { distanceToStop, parseApiDepartures, parseApiJourneys, parseTransitPlaces, parseWalkMinutes, transitRequest } from './transitous';
 
 export {
   MAP_STYLE_IDS,
@@ -468,6 +468,22 @@ export async function nearbyTransitStops(lat: number, lon: number, signal?: Abor
     .map((place) => ({ ...stopResult(place), distanceM: distanceToStop(lat, lon, place) }))
     .sort((a, b) => a.distanceM - b.distanceM)
     .slice(0, 6);
+}
+
+/** Minutes on foot from a place to a stop, or undefined if the service knows no way of up to an hour. */
+export async function walkToStop(from: RoutePlace, stop: Pick<DepartureStop, 'id' | 'stopId' | 'name'>, signal?: AbortSignal) {
+  const json = await transitRequest(
+    'v5/plan',
+    {
+      fromPlace: `${from.lat},${from.lon}`,
+      toPlace: await resolveStopId(stop),
+      transitModes: '',
+      directModes: 'WALK',
+      maxDirectTime: '3600',
+    },
+    signal,
+  );
+  return parseWalkMinutes(json);
 }
 
 const depCache = new Map<string, DepartureFeed<LiveDeparture[]>>();

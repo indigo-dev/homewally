@@ -28,6 +28,10 @@ import {
   joinPetNames,
   petMates,
   PET_TOGETHER,
+  canJoin,
+  targetNames,
+  targetPetIds,
+  walkGroup,
   type PetMate,
 } from '../lib/pets';
 import { uid } from '../lib/id';
@@ -609,16 +613,21 @@ export function PetWizard({
 
 export function PetProfileEditor({
   pet,
+  pets,
   members,
   taskCount,
   onSave,
+  onJoin,
   onDelete,
   onClose,
 }: {
   pet: PetProfile;
+  pets: readonly PetProfile[];
   members: readonly Member[];
   taskCount: number;
   onSave: (draft: Omit<PetProfile, 'id' | 'createdAt'> & { id?: string; createdAt?: number }) => void;
+  /** another animal moves in with this one */
+  onJoin: (guest: PetProfile) => void;
   onDelete: (id: string) => void;
   onClose: () => void;
 }) {
@@ -651,6 +660,8 @@ export function PetProfileEditor({
   const [memberId, setMemberId] = useState(pet.memberId ?? '');
   const [coat, setCoat] = useState(pet.coat);
   const [walks, setWalks] = useState(pet.walks ?? false);
+  const [walksAlone, setWalksAlone] = useState(pet.walksAlone ?? false);
+  const [guest, setGuest] = useState<PetProfile>();
   const [mates, setMates] = useState<readonly PetMate[]>(() => petMates(pet));
   const group = mates.length > 0;
   const moveIn = () => {
@@ -675,9 +686,9 @@ export function PetProfileEditor({
   const fields = speciesFields(species);
 
   const ready = group ? mates.every((m) => m.name.trim()) : !!name.trim();
-  const submit = (e: React.FormEvent) => {
-    e.preventDefault();
-    if (!ready) return;
+  const walkers = walkGroup({ ...pet, walksAlone: false }, pets).filter((p) => p !== pet && p.id !== pet.id);
+  const joinable = canJoin(pet, pets);
+  const store = () =>
     onSave({
       ...health,
       id: pet.id,
@@ -690,7 +701,7 @@ export function PetProfileEditor({
       ...(fields.chip && chipNumber.trim() ? { chipNumber: chipNumber.trim() } : {}),
       ...(fields.ring && ringNumber.trim() ? { ringNumber: ringNumber.trim() } : {}),
       ...(fields.livingMode ? { livingMode } : {}),
-      ...(fields.weight && weight.trim() ? { weight: weight.trim() } : {}),
+      ...((fields.weight || species === pet.species) && weight.trim() ? { weight: weight.trim() } : {}),
       ...(fields.vet && vetName.trim() ? { vetName: vetName.trim() } : {}),
       ...(fields.vet && vetPhone.trim() ? { vetPhone: vetPhone.trim() } : {}),
       ...(fields.insurance && insuranceProvider.trim() ? { insuranceProvider: insuranceProvider.trim() } : {}),
@@ -702,9 +713,14 @@ export function PetProfileEditor({
       ...(notes.trim() ? { notes: notes.trim() } : {}),
       ...(coat ? { coat: coatOf(species, coat) } : {}),
       ...(walks ? { walks } : {}),
+      ...(walks && walksAlone ? { walksAlone } : {}),
       ...(memberId ? { memberId } : {}),
       ...(group ? { mates: namedMates(species, mates) } : {}),
     });
+  const submit = (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!ready) return;
+    store();
     playSound('eventSaved');
     haptic('tap');
     onClose();
@@ -712,7 +728,7 @@ export function PetProfileEditor({
 
   return (
     <>
-      {!confirmDelete && (
+      {!confirmDelete && !guest && (
         <Modal onClose={onClose} label={t('pets.editPetTitle')}>
           <form className="modal event-editor pet-editor" onSubmit={submit}>
             <div className="event-editor-head">
@@ -776,7 +792,30 @@ export function PetProfileEditor({
                   {PET_TOGETHER.includes(species) && <MoveIn onClick={moveIn} />}
                 </>
               )}
+              {species === pet.species && joinable.length > 0 && (
+                <div className="event-field">
+                  <span>{t('pets.mates.join')}</span>
+                  <div className="chip-row">
+                    {joinable.map((p) => (
+                      <button key={p.id} type="button" className="chip small off" disabled={!ready} onClick={() => setGuest(p)}>
+                        <PetIcon species={p.species} size={15} />
+                        {p.name}
+                      </button>
+                    ))}
+                  </div>
+                </div>
+              )}
               {(species === 'dog' || walks) && <WalksSwitch value={walks} onChange={setWalks} />}
+              {walks && walkers.length > 0 && (
+                <div className="pet-switch-row">
+                  <span>{t('pets.walksWith', { names: joinPetNames(walkers.map((p) => p.name)) })}</span>
+                  <Switch
+                    checked={!walksAlone}
+                    onChange={(on) => setWalksAlone(!on)}
+                    label={t('pets.walksWith', { names: joinPetNames(walkers.map((p) => p.name)) })}
+                  />
+                </div>
+              )}
 
               <div className="field-row">
                 {(!group || birthDate) && (
@@ -907,6 +946,22 @@ export function PetProfileEditor({
         </Modal>
       )}
 
+      {guest && (
+        <ConfirmDialog
+          title={t('pets.mates.joinTitle', { a: pet.name, b: guest.name })}
+          confirmLabel={t('pets.mates.joinBtn')}
+          onConfirm={() => {
+            store();
+            onJoin(guest);
+            playSound('eventSaved');
+            haptic('tap');
+            onClose();
+          }}
+          onClose={() => setGuest(undefined)}
+        >
+          <p>{t('pets.mates.joinText')}</p>
+        </ConfirmDialog>
+      )}
       {confirmDelete && (
         <ConfirmDialog
           title={t('pets.deletePetTitle', { name: pet.name })}
@@ -944,7 +999,9 @@ export function PetCareTaskEditor({
   onDelete: (id: string) => void;
   onClose: () => void;
 }) {
-  const [petId, setPetId] = useState(initial.petId);
+  const [chosen, setChosen] = useState<{ petIds: readonly string[]; mateIds: readonly string[] } | undefined>(() =>
+    isNew ? undefined : { petIds: targetPetIds(initial), mateIds: initial.mateIds ?? [] },
+  );
   const [title, setTitle] = useState(initial.title);
   const [dueDate, setDueDate] = useState(initial.dueDate);
   const [endDate, setEndDate] = useState(initial.endDate ?? '');
@@ -957,7 +1014,35 @@ export function PetCareTaskEditor({
   const [picked, setPicked] = useState<PetTaskKind | undefined>(initial.kind);
   const kind = picked ?? petTitleKind(title);
 
-  const pet = pets.find((p) => p.id === petId);
+  // Food and water are for everyone of a kind, the vet sees one animal. Any other choice is up to the person.
+  const first = pets.find((p) => p.id === initial.petId);
+  const aboutOne = ['med', 'vet'].includes(kind);
+  const suggested = {
+    petIds: !first ? [] : ['feed', 'water'].includes(kind) ? pets.filter((p) => p.species === first.species).map((p) => p.id) : [first.id],
+    mateIds:
+      first && aboutOne
+        ? petMates(first)
+            .slice(0, 1)
+            .map((m) => m.id)
+        : [],
+  };
+  const { petIds, mateIds } = chosen ?? suggested;
+  const pet = pets.find((p) => petIds.includes(p.id));
+  const togglePet = (p: PetProfile) => {
+    const on = petIds.includes(p.id);
+    const own = petMates(p).map((m) => m.id);
+    setChosen({
+      petIds: on ? petIds.filter((id) => id !== p.id) : [...petIds, p.id],
+      mateIds: [...mateIds.filter((id) => !own.includes(id)), ...(!on && aboutOne ? own.slice(0, 1) : [])],
+    });
+  };
+  const toggleMate = (p: PetProfile, id: string) => {
+    const own = petMates(p).map((m) => m.id);
+    const now = mateIds.some((x) => own.includes(x)) ? mateIds.filter((x) => own.includes(x)) : own;
+    const next = now.includes(id) ? now.filter((x) => x !== id) : [...now, id];
+    if (!next.length) return;
+    setChosen({ petIds, mateIds: [...mateIds.filter((x) => !own.includes(x)), ...(next.length < own.length ? next : [])] });
+  };
   const inherited = members.find((m) => m.id === pet?.memberId);
   const [confirmDelete, setConfirmDelete] = useState(false);
   const canSave =
@@ -967,6 +1052,12 @@ export function PetCareTaskEditor({
     (interval === 'once' || !endDate || (validPetDate(endDate) && endDate >= dueDate)) &&
     (!memberId || members.some((m) => m.id === memberId));
 
+  const targets = () => {
+    const ids = [...pets.map((p) => p.id).filter((id) => petIds.includes(id)), ...petIds.filter((id) => !pets.some((p) => p.id === id))];
+    const gone = pets.filter((p) => !petIds.includes(p.id)).flatMap((p) => petMates(p).map((m) => m.id));
+    const some = mateIds.filter((id) => !gone.includes(id));
+    return { petId: ids[0], petIds: ids.length > 1 ? ids : undefined, mateIds: some.length ? some : undefined };
+  };
   const submit = (e: React.FormEvent) => {
     e.preventDefault();
     if (!canSave) return;
@@ -975,7 +1066,8 @@ export function PetCareTaskEditor({
       shareNotes: !!notes.trim() && shareNotes,
       id: initial.id,
       createdAt: initial.createdAt,
-      petId,
+      // in the order of the pets; whoever is hidden on this device stays included
+      ...targets(),
       title: title.trim(),
       dueDate,
       interval,
@@ -1004,7 +1096,7 @@ export function PetCareTaskEditor({
           onClose();
         }}
       >
-        {t('pets.deleteTask', { title: initial.title, name: pets.find((p) => p.id === initial.petId)?.name ?? '' })}
+        {t('pets.deleteTask', { title: initial.title, name: targetNames(initial, pets) })}
       </ConfirmDialog>
     );
   return (
@@ -1028,25 +1120,6 @@ export function PetCareTaskEditor({
         </div>
 
         <div className="event-editor-body">
-          {pets.length > 1 && (
-            <div className="event-field">
-              <span>{t('pets.petLabel')}</span>
-              <div className="chip-row">
-                {pets.map((p) => (
-                  <button
-                    key={p.id}
-                    type="button"
-                    className={`chip small ${petId === p.id ? 'on tinted' : 'off'}`}
-                    onClick={() => setPetId(p.id)}
-                  >
-                    <PetIcon species={p.species} size={15} />
-                    {p.name}
-                  </button>
-                ))}
-              </div>
-            </div>
-          )}
-
           <label className="event-field">
             <span>{t('pets.taskTitleLabel')}</span>
             <input
@@ -1076,6 +1149,52 @@ export function PetCareTaskEditor({
               ))}
             </div>
           </div>
+
+          {(pets.length > 1 || (pet && petMates(pet).length > 0)) && (
+            <div className="event-field">
+              <span>{t('pets.forWhom')}</span>
+              {pets.length > 1 && (
+                <div className="chip-row" role="group" aria-label={t('pets.forWhom')}>
+                  {pets.map((p) => (
+                    <button
+                      key={p.id}
+                      type="button"
+                      aria-pressed={petIds.includes(p.id)}
+                      className={`chip small ${petIds.includes(p.id) ? 'on tinted' : 'off'}`}
+                      onClick={() => togglePet(p)}
+                    >
+                      <PetIcon species={p.species} size={15} />
+                      {p.name}
+                    </button>
+                  ))}
+                </div>
+              )}
+              {pets
+                .filter((p) => petIds.includes(p.id) && petMates(p).length > 1)
+                .map((p) => {
+                  const some = petMates(p).some((m) => mateIds.includes(m.id));
+                  return (
+                    <div key={p.id} className="chip-row pet-for-mates" role="group" aria-label={p.name}>
+                      {petMates(p).map((m) => {
+                        const on = !some || mateIds.includes(m.id);
+                        return (
+                          <button
+                            key={m.id}
+                            type="button"
+                            aria-pressed={on}
+                            className={`chip small ${on ? 'on tinted' : 'off'}`}
+                            onClick={() => toggleMate(p, m.id)}
+                          >
+                            {m.name}
+                          </button>
+                        );
+                      })}
+                    </div>
+                  );
+                })}
+              {petIds.length > 1 && <small className="muted">{t('pets.forAllHint')}</small>}
+            </div>
+          )}
 
           <div className="field-row">
             <label className="event-field">

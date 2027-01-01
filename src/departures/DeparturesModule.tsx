@@ -1,5 +1,5 @@
 import { ModuleHeader } from '../components/Header';
-import { Suspense, lazy, useEffect, useState, type ReactNode } from 'react';
+import { Suspense, lazy, useEffect, useRef, useState, type ReactNode } from 'react';
 import { AvatarStack } from '../components/Avatar';
 import { GlyphIcon } from '../components/Icon';
 import { Modal } from '../components/Modal';
@@ -24,10 +24,12 @@ import {
   type SavedRoute,
 } from '../lib/departures';
 import { haptic } from '../lib/haptics';
-import { useSessionScroll, useSessionState } from '../lib/hooks';
+import { useSessionScroll, useSessionState, useSize } from '../lib/hooks';
 import { formatDistanceKm, roadFeed, useTrafficSecrets, type LiveRoadRoute, type TrafficProvider } from '../lib/roadRouting';
 import { playSound } from '../lib/sounds';
 import { TRANSIT_SOURCES } from '../lib/transitous';
+import { useArriving } from '../lib/useArriving';
+import { useGlide } from '../lib/useGlide';
 import { useLifeSign } from '../lib/useLifeSign';
 import { useStore } from '../store';
 import { RouteEditor } from './RouteEditor';
@@ -35,7 +37,17 @@ import { RouteStrip, stretchColor } from './RouteStrip';
 import { StopEditor } from './StopEditor';
 import { Track, type TrackSurprise } from './Track';
 import { Traveller, Vehicle } from './Vehicle';
-import { journeyStretches, rideKey, roadStretches, stretchAt, worstStretch, type BoardRow, type Stretch } from './way';
+import {
+  isTallWay,
+  journeyStretches,
+  nextTimes,
+  rideKey,
+  roadStretches,
+  stretchAt,
+  worstStretch,
+  type BoardRow,
+  type Stretch,
+} from './way';
 import {
   atTime,
   departureBaseInfo,
@@ -45,6 +57,7 @@ import {
   isNoticeableDelay,
   journeyInfo,
   journeyTime,
+  leaveIn,
   roadEstimate,
   timeLeft,
 } from './presentation';
@@ -156,7 +169,53 @@ function RideRow({ row, now, picked, onPick }: { row: BoardRow; now: Date; picke
   );
 }
 
-function StopCard({ stop, edit, lively }: { stop: DepartureStop; edit: () => void; lively: boolean }) {
+/** The next rides that can still be reached, with the clock time first. A tap looks at that ride. */
+function NextTimes({
+  rows,
+  picked,
+  roomy,
+  onPick,
+  onAll,
+}: {
+  rows: readonly BoardRow[];
+  picked?: BoardRow;
+  roomy: boolean;
+  onPick: (row: BoardRow) => void;
+  onAll: () => void;
+}) {
+  const [ref, { width }] = useSize<HTMLDivElement>('width');
+  return (
+    <div ref={ref} className="dep-times" role="group" aria-label={t('departures.nextTimes')}>
+      {nextTimes(rows, width, roomy).map((row) => {
+        const color = PRODUCT_META[row.dep.product].color;
+        return (
+          <button
+            key={rideKey(row.dep)}
+            type="button"
+            className="dep-time"
+            aria-pressed={row === picked}
+            title={row.dep.direction}
+            onClick={() => onPick(row)}
+          >
+            <b>{fmtTime(new Date(row.dep.when))}</b>
+            <span className="dep-time-line" style={{ background: color, color: contrastInk(color) }}>
+              {row.dep.line}
+            </span>
+            <small>
+              {leaveIn(row.remaining)}
+              {isNoticeableDelay(row.dep) && <span className="dep-delay late"> +{row.dep.delayMin}</span>}
+            </small>
+          </button>
+        );
+      })}
+      <button type="button" className="dep-time is-all" onClick={onAll}>
+        {t('departures.allDepartures')}
+      </button>
+    </div>
+  );
+}
+
+function StopCard({ stop, edit, lively, roomy }: { stop: DepartureStop; edit: () => void; lively: boolean; roomy: boolean }) {
   useMinute();
   const now = new Date();
   const live = useDepartureFeed(stopFeed(stop), now);
@@ -181,7 +240,7 @@ function StopCard({ stop, edit, lively }: { stop: DepartureStop; edit: () => voi
   };
   const title = stop.label || stop.name;
   return (
-    <section id={`stop:${stop.id}`} tabIndex={-1} className="dep-board-card">
+    <section id={`stop:${stop.id}`} tabIndex={-1} className="dep-board-card" data-glide={stop.id} data-glide-size="">
       <BoardHeader item={stop} updated={live.stale ? undefined : live.updated} edit={edit} />
       <div className="dep-way">
         {notice || !rows.length ? (
@@ -220,16 +279,7 @@ function StopCard({ stop, edit, lively }: { stop: DepartureStop; edit: () => voi
           surprise={surprise}
         />
         {!notice && rows.length > 0 && (
-          <div className="dep-way-foot">
-            <button type="button" className="btn ghost" onClick={() => setListOpen(true)}>
-              {t('departures.allDepartures')}
-            </button>
-            {picked !== first && (
-              <button type="button" className="btn ghost" onClick={() => setWanted(undefined)}>
-                {t('departures.nextRide')}
-              </button>
-            )}
-          </div>
+          <NextTimes rows={rows} picked={picked} roomy={roomy} onPick={pick} onAll={() => setListOpen(true)} />
         )}
       </div>
       {listOpen && (
@@ -327,6 +377,12 @@ function RouteCard({
   const live = roadSource ? roadState : transit;
   const road = roadState.data;
   const { first, rows, target } = journeyBoard(transit.data ?? [], route, now);
+  const way = road ? road.coords : (first?.legs.flatMap((leg) => leg.coords) ?? []);
+  const ends: [number, number][] = [
+    [route.from.lat, route.from.lon],
+    [route.to.lat, route.to.lon],
+  ];
+  const tall = isTallWay(way.length > 1 ? way : ends);
   const notice = feedNotice(live);
   const canOpen = Boolean(road || first);
   const altRows = !road ? rows.filter((j) => j !== first) : [];
@@ -347,7 +403,13 @@ function RouteCard({
   };
 
   return (
-    <section id={`route:${route.id}`} tabIndex={-1} className="dep-route-card">
+    <section
+      id={`route:${route.id}`}
+      tabIndex={-1}
+      className={`dep-route-card ${tall ? 'is-tall' : ''}`}
+      data-glide={route.id}
+      data-glide-size=""
+    >
       <BoardHeader item={route} updated={live.stale ? undefined : live.updated} edit={edit} onOpen={canOpen ? openDetail : undefined} />
       {notice ? (
         <BoardMessage>{notice}</BoardMessage>
@@ -463,7 +525,9 @@ export function DeparturesModule({ onSettings }: { onSettings: () => void }) {
   const [map, setMap] = useState<MapView>();
   const [refreshing, setRefreshing] = useState(false);
   const hasAny = stops.length + routes.length > 0;
-  const hasBoth = stops.length > 0 && routes.length > 0;
+  const arriving = useArriving(2500);
+  const room = useRef<HTMLDivElement>(null);
+  useGlide(room, [...stops, ...routes].map((item) => item.id).join());
   useEffect(focusRequestedBoard, []);
   const close = () => setEditor(undefined);
   const saved = () => {
@@ -524,12 +588,18 @@ export function DeparturesModule({ onSettings }: { onSettings: () => void }) {
               <p className="muted">{t('departures.overviewEmptyHint')}</p>
             </div>
           ) : (
-            <div className={hasBoth ? 'dep-split' : 'dep-boards-grid'}>
+            <div ref={room} className={`dep-room ${arriving ? 'is-arriving' : ''}`}>
               {['stop', 'route'].map((kind) => {
                 const cards =
                   kind === 'stop'
                     ? stops.map((stop, i) => (
-                        <StopCard key={stop.id} stop={stop} lively={i === 0} edit={() => setEditor({ kind: 'stop', item: stop })} />
+                        <StopCard
+                          key={stop.id}
+                          stop={stop}
+                          lively={i === 0}
+                          roomy={!routes.length}
+                          edit={() => setEditor({ kind: 'stop', item: stop })}
+                        />
                       ))
                     : routes.map((route) => (
                         <RouteCard
@@ -543,12 +613,17 @@ export function DeparturesModule({ onSettings }: { onSettings: () => void }) {
                           mapStyle={store.mapStyle}
                         />
                       ));
-                return hasBoth ? (
-                  <div className="dep-col-list" key={kind}>
-                    {cards}
-                  </div>
-                ) : (
-                  cards
+                return (
+                  cards.length > 0 && (
+                    <div
+                      className={`dep-zone is-${kind}s`}
+                      key={kind}
+                      data-n={Math.min(cards.length, 5)}
+                      data-odd={cards.length % 2 === 1 || undefined}
+                    >
+                      {cards}
+                    </div>
+                  )
                 );
               })}
             </div>
