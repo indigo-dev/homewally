@@ -6,7 +6,16 @@ import { usePersisted } from '../../lib/persisted';
 import { requestPetTask } from '../../lib/petNav';
 import { dayKey, fmtTime } from '../../lib/dates';
 import { petBowl } from '../../lib/petPlace';
-import { formatPetCountdown, petCareRows, petsStore, petTaskKind, scopedPets, type PetCareLog, type PetsState } from '../../lib/pets';
+import {
+  formatPetCountdown,
+  petCareRows,
+  petsStore,
+  petTaskKind,
+  scopedPets,
+  type PetCareLog,
+  type PetsState,
+  isForPet,
+} from '../../lib/pets';
 import { useMiniApps } from '../../modules/miniAppsStore';
 import { PetFace } from '../../pets/PetArt';
 import { useStore } from '../../store';
@@ -39,7 +48,7 @@ function PetsView({ size, state, members, now }: WidgetProps & { state: PetsStat
   const used = new Set<string>();
   const pets = state.pets.map((pet) => {
     const bowl = petBowl(state, pet.id, 'feed', now);
-    const next = care.find((r) => r.pet.id === pet.id);
+    const next = care.find((r) => isForPet(r.task, pet.id));
     const hungry = bowl.tracked && !bowl.full;
     if (!hungry && next && (next.days <= 0 || !bowl.last)) {
       used.add(next.task.id);

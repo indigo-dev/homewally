@@ -4,9 +4,10 @@ import { t } from '../i18n';
 import { useMinute } from '../lib/clock';
 import { fmt } from '../lib/dates';
 import { calm, lift } from '../lib/flight';
-import { blisterOf, packFormOf, sinceParts, stockReach } from '../lib/medPack';
+import { blisterOf, bottlesOf, packFormOf, sinceParts } from '../lib/medPack';
 import { medColorOf, medIconOf, stockExpiryStatus, type MedLog, type Medication } from '../lib/meds';
 import { MedIcon } from './MedIcon';
+import { amountText, packsText, reachText } from './medAmount';
 
 const DOUBLE_MS = 700;
 
@@ -57,18 +58,22 @@ function BlisterStrip({ med, taken, order }: { med: Medication; taken: boolean; 
 /** Bottles and everything else that is not pressed out: the level sinks instead. */
 function LevelPack({ med, bottle }: { med: Medication; bottle: boolean }) {
   const full = med.stock && Math.max(med.stock.lowThreshold * 4, 30, med.stock.remaining);
-  const level = med.stock && full ? Math.max(0, Math.min(1, med.stock.remaining / full)) : 1;
+  const bottles = bottlesOf(med.stock);
+  const level = bottles ? bottles.level : med.stock && full ? Math.max(0, Math.min(1, med.stock.remaining / full)) : 1;
   const style = { '--level': `${Math.round(level * 1000) / 10}%` } as CSSProperties;
   return (
-    <span className={bottle ? 'med-bottle' : 'med-thing'} style={style}>
-      {(bottle || med.stock) && (
-        <span className="med-level">
-          <i />
-        </span>
-      )}
-      <MedIcon icon={medIconOf(med)} color={medColorOf(med)} design={med.pillDesign} size={bottle ? 34 : 48} />
-      <span className="med-drop" />
-    </span>
+    <>
+      <span className={bottle ? 'med-bottle' : 'med-thing'} style={style}>
+        {(bottle || med.stock) && (
+          <span className="med-level">
+            <i />
+          </span>
+        )}
+        <MedIcon icon={medIconOf(med)} color={medColorOf(med)} design={med.pillDesign} size={bottle ? 34 : 48} />
+        <span className="med-drop" />
+      </span>
+      {!!bottles?.spare && med.stock?.unit && <span className="med-spare">+ {packsText(bottles.spare, med.stock.unit)}</span>}
+    </>
   );
 }
 
@@ -164,18 +169,11 @@ export function MedPack({
 /** What is left, said as a date wherever the plan allows it. */
 export function MedSupply({ med, logs, today }: { med: Medication; logs: readonly MedLog[]; today: Date }) {
   if (!med.stock) return null;
-  const reach = stockReach(med, logs, today);
   const low = med.stock.remaining <= med.stock.lowThreshold;
-  const text =
-    reach?.kind === 'until'
-      ? t('meds.lastsUntil', { date: fmt(reach.date, { weekday: 'long', day: 'numeric', month: 'long' }) })
-      : reach?.kind === 'course'
-        ? t('meds.lastsCourse')
-        : reach?.kind === 'short'
-          ? t('meds.lastsShort')
-          : med.stock.remaining <= 0
-            ? t('meds.stockEmpty')
-            : t('meds.remainingCount', { n: med.stock.remaining });
+  const left = t('meds.amountLeft', { amount: amountText(med.stock.remaining, med.stock.unit) });
+  const reach = reachText(med, logs, today);
+  // of a bottle nobody sees the amount, so it is said next to the date
+  const text = reach ? (med.stock.unit && med.stock.remaining > 0 ? `${left} · ${reach}` : reach) : left;
   return (
     <>
       <small className={`med-reach${low ? ' is-low' : ''}`}>{text}</small>

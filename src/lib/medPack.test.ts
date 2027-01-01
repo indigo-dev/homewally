@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { blisterOf, packFormOf, sinceParts, stockReach } from './medPack';
+import { blisterOf, packFormOf, sinceParts, stockReach, bottlesOf, doseAmountOf } from './medPack';
 import { dayKey } from './dates';
 import type { MedLog, Medication } from './meds';
 
@@ -81,4 +81,26 @@ it('tells the time since the last dose', () => {
   expect(at(27 * 60)).toMatchObject({ days: 0, hours: 27 });
   expect(at(49 * 60)).toMatchObject({ days: 2 });
   expect(sinceParts(1000, 0).minutes).toBe(0);
+});
+
+describe('bottles', () => {
+  const stock = (remaining: number) => ({ unit: 'ml' as const, packSize: 100, remaining, perDose: 5, lowThreshold: 15 });
+
+  it('splits the amount into full bottles and the opened one', () => {
+    expect(bottlesOf(stock(260))).toEqual({ full: 2, rest: 60, level: 0.6, spare: 2 });
+    expect(bottlesOf(stock(200))).toEqual({ full: 2, rest: 0, level: 1, spare: 1 });
+    expect(bottlesOf(stock(0))).toEqual({ full: 0, rest: 0, level: 0, spare: 0 });
+    expect(bottlesOf({ remaining: 20, perDose: 1, lowThreshold: 7 })).toBeNull();
+  });
+
+  it('reads the dose only when it says what leaves the pack', () => {
+    expect(doseAmountOf('5 ml', 'ml')).toBe(5);
+    expect(doseAmountOf('2,5ml abends', 'ml')).toBe(2.5);
+    expect(doseAmountOf('20 Tropfen', 'drops')).toBe(20);
+    expect(doseAmountOf('1 Hub', 'puffs')).toBe(1);
+    expect(doseAmountOf('½ Tablette', undefined)).toBe(0.5);
+    expect(doseAmountOf('100 mg', undefined)).toBeUndefined();
+    expect(doseAmountOf('100 mg', 'ml')).toBeUndefined();
+    expect(doseAmountOf('', 'ml')).toBeUndefined();
+  });
 });

@@ -2,6 +2,7 @@ import { useRef, useState, type CSSProperties, type KeyboardEvent, type PointerE
 import { t } from '../i18n';
 import { haptic } from '../lib/haptics';
 import { playDialTick } from '../lib/sounds';
+import { useGrowing } from '../lib/useArriving';
 import { beginPull, clampPull, discArea, discPoint, extraHours, minuteAt, turnBy } from './disc';
 import { fmtTimerClock } from './store';
 
@@ -13,8 +14,8 @@ const RING_R = 189;
 
 /**
  * The time as a coloured area that shrinks. It is wound up like a kitchen timer: while it is pulled,
- * `onPull` reports the minutes, letting go calls `onRelease`. While a timer counts only the handle can
- * be grabbed, so a careless touch does not change the time.
+ * `onPull` reports the minutes, letting go calls `onRelease`. Letting go only sets the time and never starts
+ * it. While a timer counts only the handle can be grabbed, so a careless touch does not change the time.
  */
 export function TimeDisc({
   seconds,
@@ -32,9 +33,11 @@ export function TimeDisc({
   const drag = useRef<{ at: number; exact: number; value: number } | null>(null);
   const [pulling, setPulling] = useState(false);
   const minutes = state === 'done' ? 60 : seconds / 60;
-  const area = discArea(minutes, AREA_R);
-  const [hour2, hour3] = state === 'done' ? [0, 0] : extraHours(minutes);
-  const [kx, ky] = discPoint(minutes, AREA_R);
+  const grown = useGrowing();
+  const shown = pulling ? minutes : minutes * grown;
+  const area = discArea(shown, AREA_R);
+  const [hour2, hour3] = state === 'done' ? [0, 0] : extraHours(shown);
+  const [kx, ky] = discPoint(shown, AREA_R);
 
   const where = (e: RPointerEvent<SVGSVGElement>) => {
     const box = e.currentTarget.getBoundingClientRect();
@@ -82,9 +85,7 @@ export function TimeDisc({
     e.preventDefault();
     const next = clampPull(Math.ceil(minutes) + step);
     playDialTick(next % 5 === 0);
-    // With the keyboard nothing is let go: it only sets the time, the button in the middle starts.
-    if (state === 'idle') onPull(next);
-    else onRelease(next);
+    onRelease(next);
   };
 
   return (

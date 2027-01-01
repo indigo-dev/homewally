@@ -221,7 +221,9 @@ async function checkFrame(cdp, sessionId, cfg, mod) {
       send('pointerdown',15);send('pointermove',20);await paint();
       if(state().activeTimers.length) throw new Error('Timer started before the disc was let go');
       send('pointerup',20);await paint();await paint();
-      if(state().activeTimers.length!==1||state().activeTimers[0].totalSec!==1200) throw new Error('Winding up did not start 20 minutes');
+      if(state().activeTimers.length) throw new Error('Letting the disc go must only set the time');
+      await click('.tm-go');await paint();
+      if(state().activeTimers.length!==1||state().activeTimers[0].totalSec!==1200) throw new Error('Start did not use the 20 minutes that were set');
       for(const el of document.querySelectorAll('.tm-controls button,.tm-hub')){
         const r=el.getBoundingClientRect();
         if(r.width<44||r.height<44||r.bottom>innerHeight+1||r.top<0) throw new Error('Timer action too small or out of view: '+el.textContent);

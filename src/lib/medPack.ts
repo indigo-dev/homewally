@@ -1,5 +1,5 @@
 import { addDays, dayKey, startOfDay } from './dates';
-import { isMedScheduledOnDay, medIconOf, type MedLog, type Medication } from './meds';
+import { isMedScheduledOnDay, medIconOf, type MedLog, type MedStock, type MedUnit, type Medication } from './meds';
 
 /* What a pack looks like today and how far it goes. Pure functions for the "today" view of Medikamente. */
 
@@ -42,6 +42,31 @@ export function blisterOf(remaining: number, perDose: number): Blister {
   const cells = fill(open);
   const after = fill(Math.max(0, open - perDose));
   return { cells, next: cells.flatMap((c, i) => (after[i] < c ? [i] : [])), spare };
+}
+
+/** The opened bottle and the full ones behind it. Null when nothing is known about the size of a bottle. */
+export function bottlesOf(stock: MedStock | undefined): { full: number; rest: number; level: number; spare: number } | null {
+  if (!stock?.packSize) return null;
+  const full = Math.floor((stock.remaining + 1e-6) / stock.packSize);
+  const rest = Math.round((stock.remaining - full * stock.packSize) * 10) / 10;
+  // without an opened bottle the next one in line is a full one
+  const next = rest <= 0 && full > 0;
+  return { full, rest: Math.max(0, rest), level: next ? 1 : rest / stock.packSize, spare: next ? full - 1 : full };
+}
+
+const UNIT_WORDS: Record<MedUnit | 'pieces', RegExp> = {
+  ml: /^ml\b|^millilit/i,
+  drops: /^(tropfen|trpf|gtt|drops?)\b/i,
+  puffs: /^(hub|hübe|sprühst|spr[üu]h|stö?ß|stoß|puffs?|sprays?)/i,
+  pieces: /^(tabl|kaps|stück|pille|dragee|zäpfchen|beutel|pflaster|tab|caps|pill|piece|sachet|patch)/i,
+};
+
+/** Reads “5 ml” or “½ Tablette”. Anything else, such as “100 mg”, says nothing about what leaves the pack. */
+export function doseAmountOf(dosage: string, unit: MedUnit | undefined): number | undefined {
+  const match = /^\s*(\d+(?:[.,]\d+)?|½)\s*(.+)$/.exec(dosage);
+  if (!match || !UNIT_WORDS[unit ?? 'pieces'].test(match[2])) return undefined;
+  const amount = match[1] === '½' ? 0.5 : Number(match[1].replace(',', '.'));
+  return amount > 0 ? amount : undefined;
 }
 
 export type Reach = { kind: 'until'; date: Date } | { kind: 'course' } | { kind: 'empty' } | { kind: 'short' };

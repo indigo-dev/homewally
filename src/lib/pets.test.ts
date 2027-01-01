@@ -3,6 +3,10 @@ import { createDomainStoreAdapters } from './familyDomainBridge';
 import { fakeStorage } from '../test/fakeStorage';
 import {
   canUndoPetCare,
+  logPetWalk,
+  mergePets,
+  targetNames,
+  upsertPetSupply,
   petOrder,
   petSlots,
   upsertPet,
@@ -301,5 +305,79 @@ describe('animals that live together', () => {
     expect(left.name).toBe('Koko');
     expect(left.ringNumber).toBeUndefined();
     expect(left.history).toEqual([{ id: 'h1', date: '2026-01-02', title: 'Kiwi: Kralle' }]);
+  });
+});
+
+describe('one task for several animals', () => {
+  const two = () => {
+    const a = upsertPet({ name: 'Balu', species: 'dog', color: '#d97706', walks: true });
+    const b = upsertPet({ name: 'Luna', species: 'dog', color: '#d97706', walks: true });
+    const feed = upsertPetCareTask({
+      petId: a.id,
+      petIds: [a.id, b.id],
+      title: 'Füttern',
+      dueDate: '2026-11-23',
+      interval: 'daily',
+      leadDays: 0,
+      active: true,
+    });
+    return { a, b, feed };
+  };
+
+  it('counts once for all, takes from every pack and gives it back', () => {
+    const { a, b, feed } = two();
+    for (const pet of [a, b]) upsertPetSupply({ petId: pet.id, name: 'Futter', kind: 'bulk', amount: 1000, pack: 1000, portion: 200 });
+    const log = completePetCareTask(feed.id, TODAY, 'm1')!;
+    expect(log.petName).toBe('Balu & Luna');
+    expect(petsStore.get().supplies.map((x) => x.amount)).toEqual([800, 800]);
+    expect(parsePetsState(JSON.parse(JSON.stringify(petsStore.get()))).logs[0]).toMatchObject({ petIds: [a.id, b.id] });
+    expect(undoPetCareLog(log.id)).toBe(true);
+    expect(petsStore.get().supplies.map((x) => x.amount)).toEqual([1000, 1000]);
+  });
+
+  it('keeps the task for whoever stays', () => {
+    const { a, b, feed } = two();
+    removePet(a.id);
+    const task = petsStore.get().tasks.find((x) => x.id === feed.id)!;
+    expect([task.petId, task.petIds]).toEqual([b.id, undefined]);
+    removePet(b.id);
+    expect(petsStore.get().tasks).toEqual([]);
+  });
+
+  it('notes one walk for everyone who goes along', () => {
+    const { a, b } = two();
+    const noon = new Date(2026, 10, 23, 12);
+    expect(logPetWalk(a.id, 'Gassi', 'm1', undefined, noon)?.petName).toBe('Balu & Luna');
+    expect(logPetWalk(b.id, 'Gassi', 'm1', undefined, new Date(noon.getTime() + 60_000))).toBeNull();
+    upsertPet({ ...b, walksAlone: true });
+    expect(logPetWalk(a.id, 'Gassi', 'm1', undefined, new Date(noon.getTime() + 3_600_000))?.petName).toBe('Balu');
+  });
+
+  it('lets two animals move in together without losing what belongs to each', () => {
+    const kiwi = upsertPet({ name: 'Kiwi', species: 'bird', color: '#8b5cf6', ringNumber: 'A1', foodNotes: 'Hirse' });
+    const koko = upsertPet({ name: 'Koko', species: 'bird', color: '#8b5cf6', ringNumber: 'B2', foodNotes: 'Körner' });
+    setPetHistory(koko.id, () => [{ id: 'h', date: '2026-01-01', title: 'Flügel' }]);
+    const task = (petId: string, title: string, interval: 'daily' | 'once') =>
+      upsertPetCareTask({ petId, title, dueDate: '2026-11-23', interval, leadDays: 0, active: true });
+    task(kiwi.id, 'Füttern', 'daily');
+    task(koko.id, 'Füttern', 'daily');
+    const vet = task(koko.id, 'Tierarzt', 'once');
+    upsertPetSupply({ petId: koko.id, name: 'Cracker', kind: 'count', amount: 2, pack: 2 });
+    const home = mergePets(kiwi.id, koko.id)!;
+    const state = parsePetsState(JSON.parse(JSON.stringify(petsStore.get())));
+    expect(state.pets).toHaveLength(1);
+    expect(home.name).toBe('Kiwi & Koko');
+    expect(petMates(state.pets[0]).map((m) => m.ringNumber)).toEqual(['A1', 'B2']);
+    expect(state.pets[0].foodNotes).toBe('Hirse · Koko: Körner');
+    expect(state.pets[0].history).toEqual([{ id: 'h', date: '2026-01-01', title: 'Flügel', who: firstMateId(koko.id) }]);
+    expect(state.tasks.map((x) => x.title)).toEqual(['Füttern', 'Tierarzt']);
+    expect(
+      targetNames(
+        state.tasks.find((x) => x.id === vet.id)!,
+        state.pets,
+      ),
+    ).toBe('Koko');
+    expect(state.supplies[0].petId).toBe(kiwi.id);
+    expect(mergePets(kiwi.id, 'nobody')).toBeNull();
   });
 });

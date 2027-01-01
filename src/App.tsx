@@ -8,6 +8,7 @@ import { oneOf, onStorageWriteError, persisted, usePersisted } from './lib/persi
 import { OverlayToast } from './components/OverlayToast';
 import { useStudyFocusAlarm } from './lib/studyFocus';
 import { clearSessionState, useIsPhone, useWakeLock } from './lib/hooks';
+import { Arrival } from './lib/useArriving';
 import { pushTrail, stepPhoneHeadroom, type PhoneHeadroomState } from './components/frameLayout';
 import type { MedSlot } from './lib/meds';
 import { onMinute, useMinute } from './lib/clock';
@@ -898,6 +899,7 @@ export function App() {
               </>
             ) : (
               <>
+                <Arrival wapp={module} />
                 {module === 'dashboard' && (
                   <>
                     <ModuleHeader

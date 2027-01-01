@@ -62,6 +62,13 @@ export async function transitRequest(path: string, params: Record<string, string
   return res.json();
 }
 
+/** The shortest way on foot in full minutes, always rounded up: nobody misses a bus because of a friendly estimate. */
+export function parseWalkMinutes(raw: unknown): number | undefined {
+  const ways = isRecord(raw) && Array.isArray(raw.direct) ? raw.direct : [];
+  const seconds = ways.flatMap((way) => (isRecord(way) ? (number(way.duration) ?? []) : [])).filter((value) => value >= 0);
+  return seconds.length ? Math.ceil(Math.min(...seconds) / 60) : undefined;
+}
+
 export function parseTransitPlaces(raw: unknown): PlaceSearchResult[] {
   if (!Array.isArray(raw)) throw new Error('Invalid Transitous geocoding response');
   return raw.flatMap((row): PlaceSearchResult[] => {

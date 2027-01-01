@@ -374,6 +374,17 @@
     outline: 2px solid var(--accent-ink, var(--accent));
   }
 
+  /* when the Wapp opens, everything rolls to where it is now */
+  .is-arriving .dep-ride {
+    animation: dep-roll-in 0.6s cubic-bezier(0.15, 0.8, 0.3, 1) backwards;
+  }
+  @keyframes dep-roll-in {
+    from {
+      translate: min(40vw, 420px) 0;
+      opacity: 0;
+    }
+  }
+
   @media (prefers-reduced-motion: reduce) {
     .dep-track-lanes,
     .dep-mod .dep-ride,

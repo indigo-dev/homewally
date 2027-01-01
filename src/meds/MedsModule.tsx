@@ -39,7 +39,9 @@ import { playSound } from '../lib/sounds';
 import { addToShoppingSink, isItemOnShoppingSink, useHasShoppingSink } from '../modules/shoppingProviders';
 import { useStore } from '../store';
 import { effectiveMiniAppMemberIds, useMiniApps } from '../modules/miniAppsStore';
+import { bottlesOf } from '../lib/medPack';
 import { MedEditor } from './MedEditor';
+import { amountText, packsText } from './medAmount';
 import { MedIcon } from './MedIcon';
 import { MedPack, MedSince, MedSupply, MedSupplyActions, plateId } from './MedPack';
 import './meds.css';
@@ -56,6 +58,8 @@ const FUTURE_DAYS = 7;
 
 function stockRatio(med: Medication): number {
   if (!med.stock) return 1;
+  const bottles = bottlesOf(med.stock);
+  if (bottles) return bottles.level;
   const maxRef = Math.max(med.stock.lowThreshold * 4, 30, med.stock.remaining);
   return Math.max(0, Math.min(1, med.stock.remaining / maxRef));
 }
@@ -127,11 +131,14 @@ function MedicationHistory({ medications, logs, onClose }: { medications: Medica
 }
 
 const REFILL_PRESETS = [10, 20, 30, 50, 100] as const;
+const REFILL_PACKS = [1, 2, 3] as const;
 
 function MedRefillModal({ med, onRefill, onClose }: { med: Medication; onRefill: (amount: number) => void; onClose: () => void }) {
   const close = useModalClose(onClose);
   const current = med.stock?.remaining ?? 0;
-  const [rawAmount, setRawAmount] = useState('30');
+  const { unit, packSize } = med.stock ?? {};
+  const packs = unit && packSize ? packSize : 0;
+  const [rawAmount, setRawAmount] = useState(String(packs || 30));
   const parsed = Number(rawAmount.replace(',', '.'));
   const amount = Number.isFinite(parsed) && parsed > 0 ? Math.round(parsed * 100) / 100 : 0;
   const newTotal = Math.round((current + amount) * 100) / 100;
@@ -153,7 +160,7 @@ function MedRefillModal({ med, onRefill, onClose }: { med: Medication; onRefill:
           <div className="med-refill-title">
             <h2>{t('meds.refillTitle')}</h2>
             <span className="muted small">
-              {med.name} · {t('meds.remainingCount', { n: current })}
+              {med.name} · {t('meds.amountLeft', { amount: amountText(current, unit) })}
             </span>
           </div>
         </div>
@@ -166,7 +173,7 @@ function MedRefillModal({ med, onRefill, onClose }: { med: Medication; onRefill:
         <div className="event-field">
           <span>{t('meds.refillQuickLabel')}</span>
           <div className="med-refill-presets" role="group" aria-label={t('meds.refillQuickLabel')}>
-            {REFILL_PRESETS.map((n) => {
+            {(packs ? REFILL_PACKS.map((n) => n * packs) : REFILL_PRESETS).map((n) => {
               const active = amount === n;
               return (
                 <button
@@ -179,7 +186,7 @@ function MedRefillModal({ med, onRefill, onClose }: { med: Medication; onRefill:
                     setRawAmount(String(n));
                   }}
                 >
-                  +{n}
+                  +{packs && unit ? packsText(n / packs, unit) : n}
                 </button>
               );
             })}
@@ -187,7 +194,10 @@ function MedRefillModal({ med, onRefill, onClose }: { med: Medication; onRefill:
         </div>
 
         <label className="event-field">
-          <span>{t('meds.refillAmountLabel')}</span>
+          <span>
+            {t('meds.refillAmountLabel')}
+            {unit && ` (${t(`meds.units.${unit}`)})`}
+          </span>
           <input
             type="number"
             inputMode="decimal"
@@ -201,7 +211,7 @@ function MedRefillModal({ med, onRefill, onClose }: { med: Medication; onRefill:
 
         {amount > 0 && (
           <div className="med-refill-preview" role="status">
-            <span>📦 {t('meds.refillNewTotal', { n: newTotal })}</span>
+            <span>📦 {t('meds.refillNewTotal', { amount: amountText(newTotal, unit) })}</span>
           </div>
         )}
       </div>
@@ -813,7 +823,7 @@ export function MedsModule({ initialSlot }: { initialSlot?: MedSlot }) {
                     {med.stock && (
                       <div className={`med-stock-panel ${low || expiry === 'soon' ? 'low' : ''} ${expiry === 'expired' ? 'expired' : ''}`}>
                         <div className="med-stock-top">
-                          <span>📦 {t('meds.remainingCount', { n: med.stock.remaining })}</span>
+                          <span>📦 {t('meds.amountLeft', { amount: amountText(med.stock.remaining, med.stock.unit) })}</span>
                           <div className="med-low-actions">
                             {hasShopping && (
                               <button
@@ -952,7 +962,11 @@ export function MedsModule({ initialSlot }: { initialSlot?: MedSlot }) {
               playSound('eventSaved');
               haptic('tap');
               setBmpToast({
-                message: t('meds.refillDone', { name: refillingMed.name, amount, total: nextTotal }),
+                message: t('meds.refillDone', {
+                  name: refillingMed.name,
+                  amount: amountText(amount, refillingMed.stock?.unit),
+                  total: amountText(nextTotal, refillingMed.stock?.unit),
+                }),
                 tone: 'ok',
               });
             }}

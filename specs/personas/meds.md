@@ -31,6 +31,9 @@
 - **Erinnern ohne Kalendereintrag:** Zur Einnahmezeit kommt auf Wunsch ein ruhiger Hinweis. Ob Einnahmen auch im gemeinsamen Kalender stehen, ist eine eigene Entscheidung und anfangs aus.
 - **Verlässlicher Überblick ohne Lärm:** Ruhige Unterscheidung zwischen heute noch offenen, bereits erledigten und pausierten oder beendeten Einnahmen.
 
+- **Säfte, Tropfen und Sprays zählen, wie man sie kennt:** Saft in Millilitern und Flaschen, Tropfen in Tropfen, Spray in Hüben. Man gibt an, was im Schrank steht: volle Flaschen und der Rest in der angebrochenen.
+- **Schnell angelegt:** Form, Name, Dosierung, Person und Zeiten reichen. Vorrat, Aussehen und Weiteres kann man auslassen und sieht trotzdem auf einen Blick, was dort eingestellt ist.
+
 ## 5. Ausdrückliche Nicht-Erwartungen
 - **Kein medizinischer Berater:** Keine automatischen Wechselwirkungs-Checks, keine Dosierungsrechner mit Heilversprechen und keine Diagnose- oder Beipackzettel-Datenbank.
 - **Kein Einkaufs- oder E-Rezept-Zwang:** Keine Pflichtanbindung an Online-Apotheken, Krankenkassen oder zwingendes Barcode-Scannen beim Anlegen.

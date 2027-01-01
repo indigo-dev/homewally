@@ -1,6 +1,7 @@
-import { useState, type CSSProperties } from 'react';
+import { useState, type CSSProperties, type ReactNode } from 'react';
 import { Avatar } from '../components/Avatar';
 import { ConfirmDialog } from '../components/ConfirmDialog';
+import { GlyphIcon } from '../components/Icon';
 import { Modal } from '../components/Modal';
 import { OptionGroup } from '../components/OptionGroup';
 import { ViewTabs } from '../components/ViewTabs';
@@ -15,20 +16,106 @@ import {
   MED_SLOTS,
   medColorOf,
   medIconOf,
+  medUnitOf,
+  useMeds,
   pillUsesSecondColor,
   type MedIconId,
   type MedPillDesign,
   type MedPillShape,
   type MedPillTexture,
   type MedSlot,
+  type MedUnit,
   type Medication,
 } from '../lib/meds';
+import { useToday } from '../lib/clock';
+import { fmt } from '../lib/dates';
 import { haptic } from '../lib/haptics';
+import { bottlesOf, doseAmountOf } from '../lib/medPack';
+import { Switch } from '../settings/controls';
+import { amountText, bottlesText, reachText } from './medAmount';
 import { MedIcon } from './MedIcon';
 import { useStore } from '../store';
 import { useMiniApps } from '../modules/miniAppsStore';
 
 const WEEKDAYS = [1, 2, 3, 4, 5, 6, 0] as const;
+/** What most households have; everything else is one tap away. */
+const FORMS: readonly MedIconId[] = ['tablet-round', 'capsule', 'syrup', 'drops', 'spray', 'ointment'];
+const PILLS: readonly MedIconId[] = ['capsule', 'capsule-soft', 'tablet-round', 'tablet-oval', 'tablet-double', 'effervescent'];
+const USUAL = { ml: { dose: 5, pack: 100 }, drops: { dose: 20, pack: 400 }, puffs: { dose: 1, pack: 100 } } as const;
+
+const num = (raw: string) => Math.max(0, Number(raw.replace(',', '.')) || 0);
+
+type FoldId = 'stock' | 'look' | 'more';
+
+/** One closed row that already says what is inside. */
+function Fold({
+  id,
+  title,
+  summary,
+  symbol,
+  open,
+  onOpen,
+  children,
+}: {
+  id: FoldId;
+  title: string;
+  summary: string;
+  symbol: ReactNode;
+  open: FoldId | null;
+  onOpen: (id: FoldId | null) => void;
+  children: ReactNode;
+}) {
+  const on = open === id;
+  return (
+    <section className={`med-fold ${on ? 'on' : ''}`}>
+      <button
+        type="button"
+        className="med-fold-head"
+        aria-expanded={on}
+        onClick={() => {
+          haptic('tap');
+          onOpen(on ? null : id);
+        }}
+      >
+        <span className="med-fold-symbol" aria-hidden>
+          {symbol}
+        </span>
+        <span className="med-fold-title">
+          <strong>{title}</strong>
+          <small>{summary}</small>
+        </span>
+        <span className="med-fold-arrow" aria-hidden>
+          ›
+        </span>
+      </button>
+      {on && <div className="med-fold-body">{children}</div>}
+    </section>
+  );
+}
+
+function NumberField({
+  label,
+  hint,
+  value,
+  min,
+  step,
+  onChange,
+}: {
+  label: string;
+  hint?: string;
+  value: string;
+  min: number;
+  step: number;
+  onChange: (raw: string) => void;
+}) {
+  return (
+    <label className="event-field">
+      <span>{label}</span>
+      <input type="number" inputMode="decimal" min={min} step={step} value={value} onChange={(e) => onChange(e.target.value)} />
+      {hint && <small className="muted">{hint}</small>}
+    </label>
+  );
+}
 
 export function MedEditor({
   initial,
@@ -66,7 +153,16 @@ export function MedEditor({
   const [trackStock, setTrackStock] = useState(Boolean(initial.stock));
   const [remaining, setRemaining] = useState(String(initial.stock?.remaining ?? 30));
   const [perDose, setPerDose] = useState(String(initial.stock?.perDose ?? 1));
-  const [lowThreshold, setLowThreshold] = useState(String(initial.stock?.lowThreshold ?? 7));
+  const [lowThreshold, setLowThreshold] = useState<string | undefined>(initial.stock && String(initial.stock.lowThreshold));
+  const [unit, setUnit] = useState<MedUnit | undefined>(initial.stock ? initial.stock.unit : medUnitOf(medIconOf(initial)));
+  const [packSize, setPackSize] = useState(String(initial.stock?.packSize ?? (unit ? USUAL[unit].pack : 100)));
+  const bottles = bottlesOf(initial.stock);
+  const [full, setFull] = useState(String(bottles?.full ?? 1));
+  const [rest, setRest] = useState(bottles?.rest ?? 0);
+  const [open, setOpen] = useState<FoldId | null>(null);
+  const [allForms, setAllForms] = useState(() => !FORMS.includes(medIconOf(initial)));
+  const today = useToday();
+  const { logs } = useMeds();
   const [expiresAt, setExpiresAt] = useState(initial.stock?.expiresAt ?? '');
   const [askDelete, setAskDelete] = useState(false);
 
@@ -76,6 +172,28 @@ export function MedEditor({
 
   const toggleDay = (d: number) => {
     setDays((cur) => (cur.includes(d) ? cur.filter((x) => x !== d) : [...cur, d]));
+  };
+
+  const measureIn = (next: MedUnit | undefined) => {
+    setUnit(next);
+    setPerDose(String(doseAmountOf(dosage, next) ?? (next ? USUAL[next].dose : 1)));
+    setPackSize(String(next ? USUAL[next].pack : 100));
+    setFull('1');
+    setRest(0);
+    setLowThreshold(undefined);
+  };
+
+  const chooseForm = (next: MedIconId) => {
+    haptic('tap');
+    setIcon(next);
+    if (!PILLS.includes(next)) setVisualMode('symbols');
+    if (medUnitOf(next) !== medUnitOf(icon)) measureIn(medUnitOf(next));
+  };
+
+  const changeDosage = (next: string) => {
+    setDosage(next);
+    const amount = doseAmountOf(next, unit);
+    if (amount) setPerDose(String(amount));
   };
 
   const needsPerson = Boolean(participants?.length) && !members.some((m) => m.id === memberId);
@@ -92,12 +210,14 @@ export function MedEditor({
       : undefined;
   const previewAccent = visualMode === 'designer' ? (pillColor1 === '#f8fafc' ? pillColor2 : pillColor1) : color;
 
-  const save = () => {
-    if (!canSave) return;
-    const remNum = Math.max(0, Number(remaining) || 0);
-    const perNum = Math.max(0.5, Number(perDose) || 1);
-    const lowNum = Math.max(0, Math.round(Number(lowThreshold) || 0));
-    onSave({
+  const canDesign = PILLS.includes(icon);
+  const perNum = num(perDose) || 1;
+  // unless someone says otherwise, liquids report three days ahead
+  const low = lowThreshold ?? String(unit ? Math.ceil(perNum * 3 * (kind === 'daily' ? slots.length : 1)) : 7);
+
+  const draft = (): Medication => {
+    const pack = Math.max(1, Math.round(num(packSize)));
+    return {
       ...initial,
       name: name.trim(),
       dosage: dosage.trim(),
@@ -113,8 +233,39 @@ export function MedEditor({
         times: kind === 'daily' ? times : undefined,
         endDate: kind === 'daily' && endDate ? endDate : undefined,
       },
-      stock: trackStock ? { remaining: remNum, perDose: perNum, lowThreshold: lowNum, ...(expiresAt ? { expiresAt } : {}) } : undefined,
-    });
+      stock: trackStock
+        ? {
+            ...(unit ? { unit, packSize: pack } : {}),
+            remaining: unit ? Math.round(num(full)) * pack + Math.min(rest, pack) : num(remaining),
+            perDose: perNum,
+            lowThreshold: Math.round(num(low)),
+            ...(expiresAt ? { expiresAt } : {}),
+          }
+        : undefined,
+    };
+  };
+  const current = draft();
+
+  const stockSummary = current.stock
+    ? [bottlesText(current.stock), reachText(current, logs, today, true)].filter(Boolean).join(' · ')
+    : t('meds.stockOff');
+  const moreSummary =
+    [
+      kind === 'daily' &&
+        current.schedule.days &&
+        WEEKDAYS.filter((d) => days.includes(d))
+          .map((d) => t(`meds.weekdays.d${d}`))
+          .join(', '),
+      kind === 'daily' &&
+        endDate &&
+        t('meds.courseUntil', { date: fmt(new Date(`${endDate}T12:00:00`), { day: 'numeric', month: 'short', year: 'numeric' }) }),
+      notes.trim(),
+    ]
+      .filter(Boolean)
+      .join(' · ') || t(kind === 'daily' ? 'meds.moreNone' : 'meds.moreNonePrn');
+
+  const save = () => {
+    if (canSave) onSave(current);
   };
 
   return (
@@ -133,21 +284,48 @@ export function MedEditor({
         </div>
 
         <div className="event-editor-body">
-          {/* 1. Priority: Name & Dosage */}
+          <div className="event-field">
+            <span>{t('meds.formLabel')}</span>
+            <div className="med-icon-grid" role="radiogroup" aria-label={t('meds.formLabel')}>
+              {(allForms ? MED_ICON_IDS : FORMS).map((id) => {
+                const on = icon === id;
+                return (
+                  <button
+                    key={id}
+                    type="button"
+                    role="radio"
+                    aria-checked={on}
+                    className={`med-icon-opt ${on ? 'on' : ''}`}
+                    style={{ '--med-c': color } as CSSProperties}
+                    onClick={() => chooseForm(id)}
+                  >
+                    <MedIcon icon={id} color={color} size={30} />
+                    <span>{t(`meds.icons.${id}`)}</span>
+                  </button>
+                );
+              })}
+              {!allForms && (
+                <button type="button" className="med-icon-opt" onClick={() => setAllForms(true)}>
+                  <span aria-hidden>•••</span>
+                  <span>{t('meds.moreForms')}</span>
+                </button>
+              )}
+            </div>
+          </div>
+
           <div className="event-editor-grid">
             <label className="event-field">
               <span>{t('meds.nameLabel')}</span>
-              <input
-                type="text"
-                value={name}
-                onChange={(e) => setName(e.target.value)}
-                placeholder={t('meds.namePlaceholder')}
-                autoFocus={isNew}
-              />
+              <input type="text" value={name} onChange={(e) => setName(e.target.value)} placeholder={t('meds.namePlaceholder')} />
             </label>
             <label className="event-field">
               <span>{t('meds.dosageLabel')}</span>
-              <input type="text" value={dosage} onChange={(e) => setDosage(e.target.value)} placeholder={t('meds.dosagePlaceholder')} />
+              <input
+                type="text"
+                value={dosage}
+                onChange={(e) => changeDosage(e.target.value)}
+                placeholder={medUnitOf(icon) ? t(`meds.dosageHint.${medUnitOf(icon)!}`) : t('meds.dosagePlaceholder')}
+              />
             </label>
           </div>
 
@@ -190,7 +368,6 @@ export function MedEditor({
             </div>
           )}
 
-          {/* 3. Priority: Schedule & Time of day */}
           <div className="event-field">
             <span>{t('meds.scheduleKind')}</span>
             <OptionGroup
@@ -206,169 +383,148 @@ export function MedEditor({
           </div>
 
           {kind === 'daily' && (
-            <>
-              <div className="event-field">
-                <span>{t('meds.slotsLabel')}</span>
-                <div className="med-slot-grid">
-                  {MED_SLOTS.map((s) => {
-                    const on = slots.includes(s);
-                    return (
-                      <div key={s} className={`med-slot-pick ${on ? 'on' : ''}`}>
-                        <button type="button" className="med-slot-btn" aria-pressed={on} onClick={() => toggleSlot(s)}>
-                          {t(`meds.slots.${s}`)}
-                        </button>
-                        {on && (
-                          <input
-                            type="time"
-                            className="med-slot-time"
-                            value={times[s] ?? DEFAULT_SLOT_TIMES[s]}
-                            onChange={(e) => setTimes((cur) => ({ ...cur, [s]: e.target.value }))}
-                          />
-                        )}
-                      </div>
-                    );
-                  })}
-                </div>
-              </div>
-
-              <div className="event-field">
-                <span>{t('meds.weekdaysLabel')}</span>
-                <div className="med-days-row">
-                  {WEEKDAYS.map((d) => {
-                    const active = days.length === 0 || days.includes(d);
-                    return (
-                      <button
-                        key={d}
-                        type="button"
-                        className={`chip ${active ? 'on' : ''}`}
-                        aria-pressed={active}
-                        onClick={() => toggleDay(d)}
-                      >
-                        {t(`meds.weekdays.d${d}`)}
+            <div className="event-field">
+              <span>{t('meds.slotsLabel')}</span>
+              <div className="med-slot-grid">
+                {MED_SLOTS.map((s) => {
+                  const on = slots.includes(s);
+                  return (
+                    <div key={s} className={`med-slot-pick ${on ? 'on' : ''}`}>
+                      <button type="button" className="med-slot-btn" aria-pressed={on} onClick={() => toggleSlot(s)}>
+                        {t(`meds.slots.${s}`)}
                       </button>
-                    );
-                  })}
-                </div>
-                <small className="muted">{days.length === 0 ? t('meds.everyDay') : t('meds.selectedDays')}</small>
+                      {on && (
+                        <input
+                          type="time"
+                          className="med-slot-time"
+                          value={times[s] ?? DEFAULT_SLOT_TIMES[s]}
+                          onChange={(e) => setTimes((cur) => ({ ...cur, [s]: e.target.value }))}
+                        />
+                      )}
+                    </div>
+                  );
+                })}
               </div>
-
-              <label className="event-field">
-                <span>{t('meds.endDateLabel')}</span>
-                <div className="med-opt-date-row">
-                  <input type="date" value={endDate} onChange={(e) => setEndDate(e.target.value)} />
-                  {endDate && (
-                    <button type="button" className="btn small" onClick={() => setEndDate('')}>
-                      {t('common.remove')}
-                    </button>
-                  )}
-                </div>
-                <small className="muted">{t('meds.endDateHint')}</small>
-              </label>
-            </>
+            </div>
           )}
 
-          {/* 4. Priority: Stock tracking (fields always visible, inactive when unchecked) */}
-          <div className="med-stock-box">
-            <label className="med-stock-toggle">
-              <input type="checkbox" checked={trackStock} onChange={(e) => setTrackStock(e.target.checked)} />
-              <span>📦 {t('meds.trackStock')}</span>
-            </label>
-            <div className={`event-editor-grid med-stock-grid ${trackStock ? '' : 'is-disabled'}`}>
-              <label className="event-field">
-                <span>{t('meds.stockRemaining')}</span>
-                <input
-                  type="number"
-                  min={0}
-                  step={0.5}
-                  disabled={!trackStock}
-                  value={remaining}
-                  onChange={(e) => setRemaining(e.target.value)}
-                />
-              </label>
-              <label className="event-field">
-                <span>{t('meds.stockPerDose')}</span>
-                <input
-                  type="number"
-                  min={0.5}
-                  step={0.5}
-                  disabled={!trackStock}
-                  value={perDose}
-                  onChange={(e) => setPerDose(e.target.value)}
-                />
-              </label>
-              <label className="event-field">
-                <span>{t('meds.stockLowAt')}</span>
-                <input
-                  type="number"
-                  min={0}
-                  step={1}
-                  disabled={!trackStock}
-                  value={lowThreshold}
-                  onChange={(e) => setLowThreshold(e.target.value)}
-                />
-              </label>
-            </div>
-            <label className={`event-field ${trackStock ? '' : 'is-disabled'}`}>
-              <span>{t('meds.expiresAtLabel')}</span>
-              <div className="med-opt-date-row">
-                <input type="date" disabled={!trackStock} value={expiresAt} onChange={(e) => setExpiresAt(e.target.value)} />
-                {trackStock && expiresAt && (
-                  <button type="button" className="btn small" onClick={() => setExpiresAt('')}>
-                    {t('common.remove')}
-                  </button>
-                )}
+          <div className="med-folds">
+            <Fold
+              id="stock"
+              title={t('meds.stockTitle')}
+              summary={stockSummary}
+              symbol={<GlyphIcon name="prepping" glyph="📦" />}
+              open={open}
+              onOpen={setOpen}
+            >
+              <div className="med-fold-switch">
+                <span>{t('meds.trackStock')}</span>
+                <Switch checked={trackStock} onChange={setTrackStock} label={t('meds.trackStock')} />
               </div>
-            </label>
-          </div>
+              {trackStock && (
+                <>
+                  {unit ? (
+                    <div className="event-editor-grid">
+                      <NumberField
+                        label={`${t('meds.stockPerDose')} (${t(`meds.units.${unit}`)})`}
+                        value={perDose}
+                        min={0.5}
+                        step={0.5}
+                        onChange={setPerDose}
+                      />
+                      <NumberField
+                        label={t(`meds.packSize.${unit}`)}
+                        hint={unit === 'drops' ? t('meds.packSizeDrops') : undefined}
+                        value={packSize}
+                        min={1}
+                        step={1}
+                        onChange={setPackSize}
+                      />
+                      <NumberField
+                        label={t(unit === 'puffs' ? 'meds.fullSprays' : 'meds.fullBottles')}
+                        value={full}
+                        min={0}
+                        step={1}
+                        onChange={setFull}
+                      />
+                      <label className="event-field">
+                        <span>{t('meds.openedRest')}</span>
+                        <span className="med-rest">
+                          <input
+                            type="range"
+                            min={0}
+                            max={num(packSize)}
+                            step={1}
+                            value={Math.min(rest, num(packSize))}
+                            aria-valuetext={amountText(rest, unit)}
+                            onChange={(e) => setRest(Number(e.target.value))}
+                          />
+                          <b>{rest ? amountText(Math.min(rest, num(packSize)), unit) : t('meds.openedNone')}</b>
+                        </span>
+                      </label>
+                    </div>
+                  ) : (
+                    <>
+                      <div className="event-editor-grid">
+                        <NumberField label={t('meds.stockRemaining')} value={remaining} min={0} step={0.5} onChange={setRemaining} />
+                        <NumberField label={t('meds.stockPerDose')} value={perDose} min={0.5} step={0.5} onChange={setPerDose} />
+                      </div>
+                      {medUnitOf(icon) && (
+                        <button type="button" className="btn small" onClick={() => measureIn(medUnitOf(icon))}>
+                          {t(`meds.measure.${medUnitOf(icon)!}`)}
+                        </button>
+                      )}
+                    </>
+                  )}
+                  <div className="event-editor-grid">
+                    <NumberField
+                      label={`${t('meds.stockLowAt')}${unit ? ` (${t(`meds.units.${unit}`)})` : ''}`}
+                      value={low}
+                      min={0}
+                      step={1}
+                      onChange={setLowThreshold}
+                    />
+                    <label className="event-field">
+                      <span>{t('meds.expiresAtLabel')}</span>
+                      <div className="med-opt-date-row">
+                        <input type="date" value={expiresAt} onChange={(e) => setExpiresAt(e.target.value)} />
+                        {expiresAt && (
+                          <button type="button" className="btn small" onClick={() => setExpiresAt('')}>
+                            {t('common.remove')}
+                          </button>
+                        )}
+                      </div>
+                    </label>
+                  </div>
+                </>
+              )}
+            </Fold>
 
-          {/* 5. Priority: Notes */}
-          <label className="event-field">
-            <span>{t('calendar.local.notesLabel')}</span>
-            <input type="text" value={notes} onChange={(e) => setNotes(e.target.value)} placeholder={t('meds.notesPlaceholder')} />
-          </label>
-
-          {/* 6. Lowest priority: Appearance (icon / pill designer & color) */}
-          <div className="event-field med-appearance-sec">
-            <div className="med-visual-head">
-              <span>{t('meds.iconAndColor')}</span>
-              <ViewTabs<'symbols' | 'designer'>
-                ariaLabel={t('meds.iconAndColor')}
-                value={visualMode}
-                onChange={(next) => {
-                  haptic('tap');
-                  setVisualMode(next);
-                }}
-                options={[
-                  { id: 'symbols', label: t('meds.modeSymbols') },
-                  { id: 'designer', label: `✨ ${t('meds.modeDesigner')}` },
-                ]}
-              />
-            </div>
-
-            {visualMode === 'symbols' ? (
-              <>
-                <div className="med-icon-grid" role="radiogroup" aria-label={t('meds.modeSymbols')}>
-                  {MED_ICON_IDS.map((id) => {
-                    const on = icon === id;
-                    return (
-                      <button
-                        key={id}
-                        type="button"
-                        role="radio"
-                        aria-checked={on}
-                        className={`med-icon-opt ${on ? 'on' : ''}`}
-                        style={{ '--med-c': color } as CSSProperties}
-                        onClick={() => {
-                          haptic('tap');
-                          setIcon(id);
-                        }}
-                      >
-                        <MedIcon icon={id} color={color} size={30} />
-                        <span>{t(`meds.icons.${id}`)}</span>
-                      </button>
-                    );
-                  })}
+            <Fold
+              id="look"
+              title={t('meds.iconAndColor')}
+              summary={activeDesign ? `${t(`meds.shapes.${pillShape}`)} · ${t(`meds.textures.${pillTexture}`)}` : t(`meds.icons.${icon}`)}
+              symbol={<MedIcon icon={icon} color={color} design={activeDesign} size={26} />}
+              open={open}
+              onOpen={setOpen}
+            >
+              {canDesign && (
+                <div className="med-visual-head">
+                  <ViewTabs<'symbols' | 'designer'>
+                    ariaLabel={t('meds.iconAndColor')}
+                    value={visualMode}
+                    onChange={(next) => {
+                      haptic('tap');
+                      setVisualMode(next);
+                    }}
+                    options={[
+                      { id: 'symbols', label: t('meds.modeSymbols') },
+                      { id: 'designer', label: `✨ ${t('meds.modeDesigner')}` },
+                    ]}
+                  />
                 </div>
+              )}
+              {visualMode === 'symbols' ? (
                 <div className="med-color-row" role="radiogroup" aria-label={t('meds.colorLabel')}>
                   {MED_ICON_COLORS.map((c) => {
                     const on = color.toLowerCase() === c.toLowerCase();
@@ -389,130 +545,104 @@ export function MedEditor({
                     );
                   })}
                 </div>
-              </>
-            ) : (
-              <div className="med-designer">
-                <div className="med-designer-stage">
-                  <MedIcon icon={icon} design={activeDesign} size={74} />
-                  <span className="muted small">
-                    {t(`meds.shapes.${pillShape}`)} · {t(`meds.textures.${pillTexture}`)}
-                  </span>
-                </div>
-                <div className="med-designer-controls">
-                  <div className="event-field">
-                    <span>{t('meds.shapeLabel')}</span>
-                    <div className="med-pill-grid" role="radiogroup" aria-label={t('meds.shapeLabel')}>
-                      {MED_PILL_SHAPES.map((sh) => {
-                        const on = pillShape === sh;
-                        return (
-                          <button
-                            key={sh}
-                            type="button"
-                            role="radio"
-                            aria-checked={on}
-                            className={`med-pill-opt ${on ? 'on' : ''}`}
-                            onClick={() => {
-                              haptic('tap');
-                              setPillShape(sh);
-                            }}
-                          >
-                            <MedIcon
-                              icon={icon}
-                              design={{
-                                shape: sh,
-                                texture: pillTexture,
-                                color1: pillColor1,
-                                color2: pillUsesSecondColor(sh, pillTexture) ? pillColor2 : undefined,
-                              }}
-                              size={30}
-                            />
-                            <span>{t(`meds.shapes.${sh}`)}</span>
-                          </button>
-                        );
-                      })}
-                    </div>
+              ) : (
+                <div className="med-designer">
+                  <div className="med-designer-stage">
+                    <MedIcon icon={icon} design={activeDesign} size={74} />
+                    <span className="muted small">
+                      {t(`meds.shapes.${pillShape}`)} · {t(`meds.textures.${pillTexture}`)}
+                    </span>
                   </div>
-
-                  <div className="event-field">
-                    <span>{t('meds.textureLabel')}</span>
-                    <div className="med-pill-grid" role="radiogroup" aria-label={t('meds.textureLabel')}>
-                      {MED_PILL_TEXTURES.map((tx) => {
-                        const on = pillTexture === tx;
-                        return (
-                          <button
-                            key={tx}
-                            type="button"
-                            role="radio"
-                            aria-checked={on}
-                            className={`med-pill-opt ${on ? 'on' : ''}`}
-                            onClick={() => {
-                              haptic('tap');
-                              setPillTexture(tx);
-                            }}
-                          >
-                            <MedIcon
-                              icon={icon}
-                              design={{
-                                shape: pillShape,
-                                texture: tx,
-                                color1: pillColor1,
-                                color2: pillUsesSecondColor(pillShape, tx) ? pillColor2 : undefined,
-                              }}
-                              size={28}
-                            />
-                            <span>{t(`meds.textures.${tx}`)}</span>
-                          </button>
-                        );
-                      })}
-                    </div>
-                  </div>
-
-                  <div className="event-field">
-                    <div className="med-color-head">
-                      <span>{t('meds.color1Label')}</span>
-                      {pillUsesSecondColor(pillShape, pillTexture) && (
-                        <button
-                          type="button"
-                          className="btn small"
-                          onClick={() => {
-                            haptic('tap');
-                            const prev1 = pillColor1;
-                            setPillColor1(pillColor2);
-                            setPillColor2(prev1);
-                          }}
-                        >
-                          ⇄ {t('meds.swapColors')}
-                        </button>
-                      )}
-                    </div>
-                    <div className="med-color-row" role="radiogroup" aria-label={t('meds.color1Label')}>
-                      {MED_PILL_COLORS.map((c) => {
-                        const on = pillColor1.toLowerCase() === c.toLowerCase();
-                        return (
-                          <button
-                            key={c}
-                            type="button"
-                            role="radio"
-                            aria-checked={on}
-                            aria-label={c}
-                            className={`med-color-dot pill-swatch ${on ? 'on' : ''}`}
-                            style={{ background: c }}
-                            onClick={() => {
-                              haptic('tap');
-                              setPillColor1(c);
-                            }}
-                          />
-                        );
-                      })}
-                    </div>
-                  </div>
-
-                  {pillUsesSecondColor(pillShape, pillTexture) && (
+                  <div className="med-designer-controls">
                     <div className="event-field">
-                      <span>{t('meds.color2Label')}</span>
-                      <div className="med-color-row" role="radiogroup" aria-label={t('meds.color2Label')}>
+                      <span>{t('meds.shapeLabel')}</span>
+                      <div className="med-pill-grid" role="radiogroup" aria-label={t('meds.shapeLabel')}>
+                        {MED_PILL_SHAPES.map((sh) => {
+                          const on = pillShape === sh;
+                          return (
+                            <button
+                              key={sh}
+                              type="button"
+                              role="radio"
+                              aria-checked={on}
+                              className={`med-pill-opt ${on ? 'on' : ''}`}
+                              onClick={() => {
+                                haptic('tap');
+                                setPillShape(sh);
+                              }}
+                            >
+                              <MedIcon
+                                icon={icon}
+                                design={{
+                                  shape: sh,
+                                  texture: pillTexture,
+                                  color1: pillColor1,
+                                  color2: pillUsesSecondColor(sh, pillTexture) ? pillColor2 : undefined,
+                                }}
+                                size={30}
+                              />
+                              <span>{t(`meds.shapes.${sh}`)}</span>
+                            </button>
+                          );
+                        })}
+                      </div>
+                    </div>
+
+                    <div className="event-field">
+                      <span>{t('meds.textureLabel')}</span>
+                      <div className="med-pill-grid" role="radiogroup" aria-label={t('meds.textureLabel')}>
+                        {MED_PILL_TEXTURES.map((tx) => {
+                          const on = pillTexture === tx;
+                          return (
+                            <button
+                              key={tx}
+                              type="button"
+                              role="radio"
+                              aria-checked={on}
+                              className={`med-pill-opt ${on ? 'on' : ''}`}
+                              onClick={() => {
+                                haptic('tap');
+                                setPillTexture(tx);
+                              }}
+                            >
+                              <MedIcon
+                                icon={icon}
+                                design={{
+                                  shape: pillShape,
+                                  texture: tx,
+                                  color1: pillColor1,
+                                  color2: pillUsesSecondColor(pillShape, tx) ? pillColor2 : undefined,
+                                }}
+                                size={28}
+                              />
+                              <span>{t(`meds.textures.${tx}`)}</span>
+                            </button>
+                          );
+                        })}
+                      </div>
+                    </div>
+
+                    <div className="event-field">
+                      <div className="med-color-head">
+                        <span>{t('meds.color1Label')}</span>
+                        {pillUsesSecondColor(pillShape, pillTexture) && (
+                          <button
+                            type="button"
+                            className="btn small"
+                            onClick={() => {
+                              haptic('tap');
+                              const prev1 = pillColor1;
+                              setPillColor1(pillColor2);
+                              setPillColor2(prev1);
+                            }}
+                          >
+                            ⇄ {t('meds.swapColors')}
+                          </button>
+                        )}
+                      </div>
+                      <div className="med-color-row" role="radiogroup" aria-label={t('meds.color1Label')}>
                         {MED_PILL_COLORS.map((c) => {
-                          const on = pillColor2.toLowerCase() === c.toLowerCase();
+                          const on = pillColor1.toLowerCase() === c.toLowerCase();
                           return (
                             <button
                               key={c}
@@ -524,17 +654,94 @@ export function MedEditor({
                               style={{ background: c }}
                               onClick={() => {
                                 haptic('tap');
-                                setPillColor2(c);
+                                setPillColor1(c);
                               }}
                             />
                           );
                         })}
                       </div>
                     </div>
-                  )}
+
+                    {pillUsesSecondColor(pillShape, pillTexture) && (
+                      <div className="event-field">
+                        <span>{t('meds.color2Label')}</span>
+                        <div className="med-color-row" role="radiogroup" aria-label={t('meds.color2Label')}>
+                          {MED_PILL_COLORS.map((c) => {
+                            const on = pillColor2.toLowerCase() === c.toLowerCase();
+                            return (
+                              <button
+                                key={c}
+                                type="button"
+                                role="radio"
+                                aria-checked={on}
+                                aria-label={c}
+                                className={`med-color-dot pill-swatch ${on ? 'on' : ''}`}
+                                style={{ background: c }}
+                                onClick={() => {
+                                  haptic('tap');
+                                  setPillColor2(c);
+                                }}
+                              />
+                            );
+                          })}
+                        </div>
+                      </div>
+                    )}
+                  </div>
                 </div>
-              </div>
-            )}
+              )}
+            </Fold>
+
+            <Fold
+              id="more"
+              title={t('meds.moreTitle')}
+              summary={moreSummary}
+              symbol={<GlyphIcon name="edit" glyph="✎" />}
+              open={open}
+              onOpen={setOpen}
+            >
+              {kind === 'daily' && (
+                <>
+                  <div className="event-field">
+                    <span>{t('meds.weekdaysLabel')}</span>
+                    <div className="med-days-row">
+                      {WEEKDAYS.map((d) => {
+                        const active = days.length === 0 || days.includes(d);
+                        return (
+                          <button
+                            key={d}
+                            type="button"
+                            className={`chip ${active ? 'on' : ''}`}
+                            aria-pressed={active}
+                            onClick={() => toggleDay(d)}
+                          >
+                            {t(`meds.weekdays.d${d}`)}
+                          </button>
+                        );
+                      })}
+                    </div>
+                    <small className="muted">{days.length === 0 ? t('meds.everyDay') : t('meds.selectedDays')}</small>
+                  </div>
+
+                  <label className="event-field">
+                    <span>{t('meds.endDateLabel')}</span>
+                    <div className="med-opt-date-row">
+                      <input type="date" value={endDate} onChange={(e) => setEndDate(e.target.value)} />
+                      {endDate && (
+                        <button type="button" className="btn small" onClick={() => setEndDate('')}>
+                          {t('common.remove')}
+                        </button>
+                      )}
+                    </div>
+                    <small className="muted">{t('meds.endDateHint')}</small>
+                  </label>
+                </>
+              )}
+              <label className="event-field">
+                <span>{t('calendar.local.notesLabel')}</span>
+                <input type="text" value={notes} onChange={(e) => setNotes(e.target.value)} placeholder={t('meds.notesPlaceholder')} />
+              </label>
+            </Fold>
           </div>
         </div>
 

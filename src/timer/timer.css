@@ -192,15 +192,16 @@
     color: var(--muted);
     white-space: nowrap;
   }
-  .is-idle .tm-hub-sub,
   .is-done .tm-hub-sub {
     color: var(--accent-ink, var(--text));
     font-weight: 700;
   }
-  .tm-hint {
-    margin: 0;
-    color: var(--muted);
-    text-align: center;
+  .tm-go {
+    min-width: min(100%, 260px);
+    min-height: 60px;
+    flex: none;
+    font-size: 1.2rem;
+    font-weight: 700;
   }
 
   /* ---- what can be done ---- */
@@ -455,6 +456,12 @@
 
   /* ---- movement ---- */
   @media (prefers-reduced-motion: no-preference) {
+    .tm-controls > :not(.tm-main) {
+      animation: tm-follow 0.32s ease-out 0.14s backwards;
+    }
+    .at-idle .tm-side > :not(.tm-quicks) {
+      animation: tm-follow 0.32s ease-out 0.1s backwards;
+    }
     .tm-hub {
       transition: transform 0.12s ease;
     }
@@ -487,6 +494,12 @@
     .does-steam::after {
       left: 58%;
       animation-delay: 0.45s;
+    }
+  }
+  @keyframes tm-follow {
+    from {
+      opacity: 0;
+      transform: translateY(12px);
     }
   }
   @keyframes tm-beat {

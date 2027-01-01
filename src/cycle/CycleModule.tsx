@@ -1,4 +1,5 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useLayoutEffect, useMemo, useState } from 'react';
+import { arriveNow } from '../lib/useArriving';
 import { Avatar } from '../components/Avatar';
 import { ConfirmDialog } from '../components/ConfirmDialog';
 import { ModuleHeader } from '../components/Header';
@@ -78,6 +79,9 @@ function CycleProfiles({ profiles, onSettings }: { profiles: Member[]; onSetting
   const [rawTab, setTab] = useSessionTab<CycleTab>('cycle', 'overview');
   const tab: CycleTab = rawTab === 'calendar' ? 'calendar' : 'overview';
   const member = profiles.find((m) => m.id === selected);
+  useLayoutEffect(() => {
+    if (member?.id) arriveNow();
+  }, [member?.id]);
   const door = member ? undefined : profiles.find((m) => m.id === asking);
   const locked = Boolean(selected && pins[selected]);
   const [editing, setEditing] = useState<CycleDayLog | null>(null);

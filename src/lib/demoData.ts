@@ -512,6 +512,17 @@ export function loadDemo(today = new Date()): { members: Member[]; photos: Promi
           stock: { remaining: 6, perDose: 1, lowThreshold: 7 },
           createdAt: Date.now() + 1,
         },
+        {
+          id: demoId(),
+          name: isDe ? 'Hustensaft' : 'Cough syrup',
+          dosage: '5 ml',
+          icon: 'syrup',
+          color: '#8b5cf6',
+          active: true,
+          schedule: { kind: 'prn', slots: [] },
+          stock: { unit: 'ml', packSize: 100, remaining: 160, perDose: 5, lowThreshold: 15 },
+          createdAt: Date.now() + 2,
+        },
       ],
       logs: [
         ...cur.logs,

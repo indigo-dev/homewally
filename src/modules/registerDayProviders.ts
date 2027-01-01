@@ -29,7 +29,7 @@ import {
   trainingStore,
 } from '../lib/training';
 import { canUndoCleaning, cleaningAssignee, cleaningStore, completeCleaningTask, isOnPlan, undoCleaningLog } from '../lib/cleaning';
-import { canUndoPetCare, petSlots, petTaskKind, petsStore, scopedPets, undoPetCareLog } from '../lib/pets';
+import { canUndoPetCare, petSlots, petTaskKind, petsStore, scopedPets, undoPetCareLog, isForPet, targetNames } from '../lib/pets';
 import { completeReminderItem, remindersStore, scopedReminders, undoReminderLog } from '../lib/reminders';
 import { collectionsInRange, toggleWastePutOut, wasteStore } from '../lib/waste';
 import { schoolExtrasStore, toggleSchoolHomework } from '../lib/schoolExtras';
@@ -398,21 +398,19 @@ registerDayTaskProvider({
   getSnapshot: () => petsStore.get(),
   collect: ({ ymd, todayYmd }) => {
     const state = scopedPets(petsStore.get(), miniAppsStore.get().builtInMembers?.pets);
-    const petById = new Map(state.pets.map((p) => [p.id, p]));
     const out: DayTaskItem[] = [];
     const seenTaskIds = new Set<string>();
 
     for (const log of state.logs) {
       // walks are a record, not a task
       if (log.date !== ymd || log.walk) continue;
-      const pet = petById.get(log.petId);
       seenTaskIds.add(log.taskId);
       out.push({
         id: `pets:done:${log.id}`,
         source: 'pets',
         moduleId: 'pets',
         title: log.title + (log.slot ? ' · ' + t(`pets.${log.slot}`) : ''),
-        subtitle: pet?.name ?? log.petName ?? t('nav.pets'),
+        subtitle: targetNames(log, state.pets) || log.petName || t('nav.pets'),
         iconName: 'pets',
         emoji: '🐾',
         dueDate: ymd,
@@ -441,7 +439,7 @@ registerDayTaskProvider({
             ? t('pets.morning')
             : t('pets.intervals.twiceDaily');
       if (!matchesViewedDay(task.dueDate, ymd, todayYmd)) continue;
-      const pet = petById.get(task.petId);
+      const pet = state.pets.find((p) => isForPet(task, p.id));
       const who = task.memberId ?? pet?.memberId;
       out.push({
         id: `pets:${task.id}:${task.dueDate}:${slots.entries.length}`,
@@ -449,7 +447,7 @@ registerDayTaskProvider({
         source: 'pets',
         moduleId: 'pets',
         title: task.title + (task.interval === 'twiceDaily' ? ' · ' + nextSlot : ''),
-        subtitle: (pet?.name ?? t('nav.pets')) + (task.time ? ` · ${task.time}` : ''),
+        subtitle: (targetNames(task, state.pets) || t('nav.pets')) + (task.time ? ` · ${task.time}` : ''),
         iconName: 'pets',
         emoji: '🐾',
         dueDate: task.dueDate,

@@ -62,6 +62,8 @@ export interface PetProfile {
   coat?: PetCoat;
   /** walks are recorded for this pet, as often as they happen */
   walks?: boolean;
+  /** does not join the walks of the others */
+  walksAlone?: boolean;
   /** surgeries, illnesses and visits from before or outside the care tasks */
   history?: PetHealthEntry[];
   /** Optional primary responsible family member */
@@ -110,12 +112,34 @@ export interface PetSupply {
   createdAt: number;
 }
 
-export interface PetCareTask {
+/** Who something is for. One tick counts for all of them. */
+export interface PetTargets {
+  petId: string;
+  /** everyone, `petId` included; only when it is more than one */
+  petIds?: string[];
+  /** only these animals of a shared home */
+  mateIds?: string[];
+}
+export const targetPetIds = (x: PetTargets): readonly string[] => x.petIds ?? [x.petId];
+export const isForPet = (x: PetTargets, petId: string) => (x.petIds ? x.petIds.includes(petId) : x.petId === petId);
+
+/** “Balu & Luna”, or “Kiwi” if it is only about one of the birds. */
+export function targetNames(x: PetTargets, pets: readonly PetProfile[]): string {
+  return joinPetNames(
+    pets
+      .filter((p) => isForPet(x, p.id))
+      .flatMap((p) => {
+        const some = x.mateIds ? petMates(p).filter((m) => x.mateIds!.includes(m.id)) : [];
+        return some.length ? some.map((m) => m.name) : [p.name];
+      }),
+  );
+}
+
+export interface PetCareTask extends PetTargets {
   undoLogId?: string;
   endDate?: string;
   shareNotes?: boolean;
   id: string;
-  petId: string;
   title: string;
   /** YYYY-MM-DD next due date */
   dueDate: string;
@@ -132,13 +156,16 @@ export interface PetCareTask {
   createdAt: number;
 }
 
+type PetUse = { supplyId: string; amount: number };
 export type PetSlot = 'morning' | 'evening';
 export const PET_SLOTS: readonly PetSlot[] = ['morning', 'evening'];
-export interface PetCareLog {
+export interface PetCareLog extends PetTargets {
   /** A walk belongs to the pet and not to a task: it happens several times a day. */
   walk?: true;
   /** what this feeding took from the supply, given back by undo */
-  used?: { supplyId: string; amount: number };
+  used?: PetUse;
+  /** the same from the packs of the other animals */
+  usedMore?: PetUse[];
   slot?: PetSlot;
   confirmedActor?: boolean;
   previousLogId?: string;
@@ -146,7 +173,6 @@ export interface PetCareLog {
   sitterName?: string;
   id: string;
   taskId: string;
-  petId: string;
   petName: string;
   species: PetSpecies;
   color: string;
@@ -373,12 +399,13 @@ export function scopedPets(state: PetsState, allowed?: readonly string[]): PetsS
   const visible = (x: { memberId?: string }) => !x.memberId || allowed.includes(x.memberId);
   const pets = state.pets.filter(visible);
   const ids = new Set(pets.map((p) => p.id));
-  const tasks = state.tasks.filter((x) => ids.has(x.petId) && visible(x));
+  const known = (x: PetTargets) => targetPetIds(x).some((id) => ids.has(id));
+  const tasks = state.tasks.filter((x) => known(x) && visible(x));
   const sharedTasks = new Set(tasks.map((x) => x.id));
   const hidden = new Set(state.tasks.filter((x) => !visible(x)).map((x) => x.id));
   // A shared routine must not look unrecorded just because the actor left the scope.
   const logs = state.logs.flatMap((x): PetCareLog[] => {
-    if (!ids.has(x.petId) || hidden.has(x.taskId)) return [];
+    if (!known(x) || hidden.has(x.taskId)) return [];
     if (visible(x)) return [x];
     if (!sharedTasks.has(x.taskId) && !x.walk) return [];
     return [{ ...x, memberId: undefined, confirmedActor: false, prevDueDate: undefined, previousLogId: undefined }];
@@ -390,12 +417,13 @@ export function petCareRows(state: PetsState, today: Date) {
   const pets = new Map(state.pets.map((p) => [p.id, p]));
   return state.tasks
     .flatMap((task) => {
-      const pet = pets.get(task.petId);
+      const pet = targetPetIds(task).flatMap((id) => pets.get(id) ?? [])[0];
       if (!pet || !task.active || (task.endDate && task.endDate < dayKey(today))) return [];
       return [
         {
           task,
           pet,
+          names: targetNames(task, state.pets),
           days: petDaysUntil(task.dueDate, today),
           urgency: petTaskUrgency(task, today),
           ownerId: task.memberId ?? pet.memberId,
@@ -531,6 +559,7 @@ function parsePet(raw: unknown): PetProfile | null {
     ...(cleanStr(raw.notes, 400) ? { notes: cleanStr(raw.notes, 400) } : {}),
     ...(PET_COATS.includes(raw.coat as PetCoat) ? { coat: raw.coat as PetCoat } : {}),
     ...(raw.walks === true ? { walks: true } : {}),
+    ...(raw.walksAlone === true ? { walksAlone: true } : {}),
     ...(Array.isArray(raw.history)
       ? {
           history: raw.history.flatMap((v) => {
@@ -569,6 +598,27 @@ function parseSupply(raw: unknown): PetSupply | null {
   };
 }
 
+const idList = (v: unknown) =>
+  Array.isArray(v) ? [...new Set(v.filter((id): id is string => typeof id === 'string' && !!id && id.length <= 96))].slice(0, 40) : [];
+function parseTargets(raw: Record<string, unknown>, petId: string): PetTargets {
+  const petIds = idList(raw.petIds);
+  const mateIds = idList(raw.mateIds);
+  return {
+    petId,
+    ...(petIds.length > 1 && petIds.includes(petId) ? { petIds } : {}),
+    ...(mateIds.length ? { mateIds } : {}),
+  };
+}
+/** Leaves out animals that are gone. Null when nobody is left. */
+function onlyFor<T extends PetTargets>(x: T, keep: (petId: string) => boolean): T | null {
+  const petIds = targetPetIds(x).filter(keep);
+  if (!petIds.length) return null;
+  if (petIds.length === targetPetIds(x).length) return x;
+  return { ...x, petId: petIds[0], petIds: petIds.length > 1 ? petIds : undefined };
+}
+const parseUse = (v: unknown): PetUse[] =>
+  isRecord(v) && typeof v.supplyId === 'string' && quantity(v.amount) ? [{ supplyId: v.supplyId, amount: quantity(v.amount)! }] : [];
+
 function parseTask(raw: unknown): PetCareTask | null {
   if (!isRecord(raw) || typeof raw.id !== 'string' || !raw.id) return null;
   if (typeof raw.petId !== 'string' || !raw.petId) return null;
@@ -579,7 +629,7 @@ function parseTask(raw: unknown): PetCareTask | null {
     typeof raw.leadDays === 'number' && Number.isFinite(raw.leadDays) ? Math.max(0, Math.min(90, Math.round(raw.leadDays))) : 7;
   return {
     id: raw.id,
-    petId: raw.petId,
+    ...parseTargets(raw, raw.petId),
     undoLogId: cleanStr(raw.undoLogId),
     ...(typeof raw.endDate === 'string' && validPetDate(raw.endDate) ? { endDate: raw.endDate } : {}),
     ...(raw.shareNotes === true ? { shareNotes: true } : {}),
@@ -606,14 +656,13 @@ function parseLog(raw: unknown): PetCareLog | null {
     id: raw.id,
     ...(raw.slot === 'morning' || raw.slot === 'evening' ? { slot: raw.slot } : {}),
     ...(raw.walk === true ? { walk: true as const } : {}),
-    ...(isRecord(raw.used) && typeof raw.used.supplyId === 'string' && quantity(raw.used.amount)
-      ? { used: { supplyId: raw.used.supplyId, amount: quantity(raw.used.amount)! } }
-      : {}),
+    ...(parseUse(raw.used).length ? { used: parseUse(raw.used)[0] } : {}),
+    ...(Array.isArray(raw.usedMore) && raw.usedMore.length ? { usedMore: raw.usedMore.slice(0, 40).flatMap(parseUse) } : {}),
     ...(raw.confirmedActor === true ? { confirmedActor: true } : {}),
     ...(raw.sitter === true ? { sitter: true, sitterName: cleanStr(raw.sitterName, 48) } : {}),
     ...(cleanStr(raw.previousLogId) ? { previousLogId: cleanStr(raw.previousLogId) } : {}),
     taskId: typeof raw.taskId === 'string' ? raw.taskId : '',
-    petId: typeof raw.petId === 'string' ? raw.petId : '',
+    ...parseTargets(raw, typeof raw.petId === 'string' ? raw.petId : ''),
     petName: cleanStr(raw.petName, 80) ?? '',
     species,
     color,
@@ -641,7 +690,7 @@ export function parsePetsState(raw: unknown): PetsState {
   const r = isRecord(raw) ? raw : {};
   const pets = Array.isArray(r.pets) ? r.pets.map(parsePet).filter((x): x is PetProfile => x !== null) : [];
   const petIds = new Set(pets.map((p) => p.id));
-  const tasks = Array.isArray(r.tasks) ? r.tasks.map(parseTask).filter((x): x is PetCareTask => x !== null && petIds.has(x.petId)) : [];
+  const tasks = Array.isArray(r.tasks) ? r.tasks.map(parseTask).flatMap((x) => (x && onlyFor(x, (id) => petIds.has(id))) ?? []) : [];
   const logs = Array.isArray(r.logs) ? trimPetLogs(r.logs.map(parseLog).filter((x): x is PetCareLog => x !== null)) : [];
   const supplies = Array.isArray(r.supplies)
     ? r.supplies.map(parseSupply).filter((x): x is PetSupply => x !== null && petIds.has(x.petId))
@@ -778,13 +827,81 @@ export function removePet(petId: string): void {
   petsStore.set((cur) => ({
     ...cur,
     pets: cur.pets.filter((p) => p.id !== petId),
-    tasks: cur.tasks.filter((task) => task.petId !== petId),
+    tasks: cur.tasks.flatMap((task) => onlyFor(task, (id) => id !== petId) ?? []),
     supplies: cur.supplies.filter((x) => x.petId !== petId),
   }));
 }
 
 export function setPetHistory(petId: string, change: (cur: readonly PetHealthEntry[]) => PetHealthEntry[]): void {
   petsStore.set((cur) => ({ ...cur, pets: cur.pets.map((p) => (p.id === petId ? { ...p, history: change(p.history ?? []) } : p)) }));
+}
+
+/** Pets that could share a home with this one. */
+export const canJoin = (pet: PetProfile, pets: readonly PetProfile[]) =>
+  PET_TOGETHER.includes(pet.species)
+    ? pets.filter((p) => p.id !== pet.id && p.species === pet.species && housemates(p).length + housemates(pet).length <= MAX_MATES)
+    : [];
+
+function housemates(pet: PetProfile): readonly PetMate[] {
+  const mates = petMates(pet);
+  if (mates.length) return mates;
+  const { name, coat, birthDate, ringNumber, weight, weightHistory } = pet;
+  return [{ id: firstMateId(pet.id), name, coat, birthDate, ringNumber, weight, weightHistory }];
+}
+
+/** Two homes become one. Every animal keeps what belongs to it, and equal daily tasks become a single one. */
+export function mergePets(homeId: string, guestId: string): PetProfile | null {
+  const cur = petsStore.get();
+  const home = cur.pets.find((p) => p.id === homeId);
+  const guest = cur.pets.find((p) => p.id === guestId);
+  if (!home || !guest || !canJoin(home, [guest]).length) return null;
+  const mates = [...housemates(home), ...housemates(guest)];
+  const both = (a = '', b = '') => (!b || a === b ? a : a ? `${a} · ${guest.name}: ${b}` : b) || undefined;
+  /** what used to be about a single animal stays about it */
+  const aboutOne = (p: PetProfile) => (petMates(p).length ? undefined : [firstMateId(p.id)]);
+  const personal = (x: { title: string; kind?: PetTaskKind }) => ['med', 'vet'].includes(petTaskKind(x));
+  const history = [home, guest].flatMap((p) =>
+    (p.history ?? []).map((entry): PetHealthEntry => {
+      const who = entry.who ?? aboutOne(p)?.[0];
+      if (who) return { ...entry, who };
+      return p === guest ? { ...entry, title: `${guest.name}: ${entry.title}`.slice(0, 160) } : entry;
+    }),
+  );
+  const named = petMates(home).length > 0 && home.name !== joinPetNames(petMates(home).map((m) => m.name));
+  const saved: PetProfile = {
+    ...guest,
+    ...home,
+    name: named ? home.name : joinPetNames(mates.map((m) => m.name)).slice(0, 80),
+    mates,
+    coat: mates[0].coat,
+    breed: both(home.breed, guest.breed)?.replace(`· ${guest.name}: `, '· '),
+    allergies: both(home.allergies, guest.allergies),
+    foodNotes: both(home.foodNotes, guest.foodNotes),
+    sitterNotes: both(home.sitterNotes, guest.sitterNotes),
+    notes: both(home.notes, guest.notes),
+    history: history.length ? history : undefined,
+    birthDate: undefined,
+    ringNumber: undefined,
+    weight: undefined,
+    weightHistory: undefined,
+  };
+  const moved = <T extends PetTargets & { title: string; kind?: PetTaskKind }>(x: T): T => {
+    const from = isForPet(x, guestId) ? guest : isForPet(x, homeId) ? home : undefined;
+    if (!from) return x;
+    const petIds = [...new Set(targetPetIds(x).map((id) => (id === guestId ? homeId : id)))];
+    const mateIds = x.mateIds ?? (personal(x) && targetPetIds(x).length === 1 ? aboutOne(from) : undefined);
+    return { ...x, petId: petIds[0], petIds: petIds.length > 1 ? petIds : undefined, mateIds };
+  };
+  const same = (a: PetCareTask, b: PetCareTask) =>
+    a.active && b.active && !personal(a) && a.interval === b.interval && a.title.trim().toLowerCase() === b.title.trim().toLowerCase();
+  const own = cur.tasks.filter((x) => isForPet(x, homeId));
+  petsStore.set({
+    pets: cur.pets.flatMap((p) => (p.id === guestId ? [] : p.id === homeId ? [saved] : [p])),
+    tasks: cur.tasks.filter((x) => isForPet(x, homeId) || !isForPet(x, guestId) || !own.some((o) => same(o, x))).map(moved),
+    logs: cur.logs.map(moved),
+    supplies: cur.supplies.map((x) => (x.petId === guestId ? { ...x, petId: homeId } : x)),
+  });
+  return saved;
 }
 
 /* ------------------------------------------------------------------ Supplies */
@@ -822,21 +939,33 @@ export const petFoodSupply = (supplies: readonly PetSupply[], petId: string) =>
 const walkTaskId = (petId: string) => `walk:${petId}`;
 const SAME_WALK_MS = 5 * 60_000;
 
+/** Everyone who goes out when this pet does. */
+export const walkGroup = (pet: PetProfile, pets: readonly PetProfile[]) => [
+  pet,
+  ...(pet.walksAlone ? [] : pets.filter((p) => p !== pet && p.walks && !p.walksAlone && p.species === pet.species)),
+];
+
 /** Records one more walk. Two people or two taps right after each other mean the same one. */
 export function logPetWalk(petId: string, title: string, memberId?: string, sitterName?: string, now = new Date()): PetCareLog | null {
   const cur = petsStore.get();
   const allowed = miniAppsStore.get().builtInMembers?.pets;
-  const pet = scopedPets(cur, allowed).pets.find((p) => p.id === petId);
+  const pets = scopedPets(cur, allowed).pets;
+  const pet = pets.find((p) => p.id === petId);
   const sitter = cleanStr(sitterName, 48);
   if (!pet || (!memberId && !sitter) || (memberId && allowed && !allowed.includes(memberId))) return null;
   const at = now.getTime();
-  if (cur.logs.some((l) => l.walk && l.petId === petId && Math.abs(at - l.completedAt) < SAME_WALK_MS)) return null;
+  const recent = cur.logs.filter((l) => l.walk && Math.abs(at - l.completedAt) < SAME_WALK_MS);
+  if (recent.some((l) => isForPet(l, petId))) return null;
+  const petIds = walkGroup(pet, pets)
+    .map((p) => p.id)
+    .filter((id) => !recent.some((l) => isForPet(l, id)));
+  const targets: PetTargets = { petId, ...(petIds.length > 1 ? { petIds } : {}) };
   const log: PetCareLog = {
     walk: true,
     id: uid(),
     taskId: walkTaskId(petId),
-    petId,
-    petName: pet.name,
+    ...targets,
+    petName: targetNames(targets, pets).slice(0, 80),
     species: pet.species,
     color: pet.color,
     title,
@@ -958,18 +1087,21 @@ export function completePetCareTask(
   if (!pet) return null;
   const remainingAfterThis = petTaskDailyLimit(task.interval) - (doneTodayCount + 1);
   const nextDue = remainingAfterThis > 0 ? todayStr : nextPetDueDate(task.interval, today);
-  const food = petTaskKind(task) === 'feed' ? petFoodSupply(cur.supplies, pet.id) : undefined;
-  const used = food && Math.min(food.portion!, food.amount);
+  const packs = petTaskKind(task) === 'feed' ? targetPetIds(task).flatMap((id) => petFoodSupply(cur.supplies, id) ?? []) : [];
+  const [used, ...usedMore] = packs.flatMap((x) => (x.amount ? [{ supplyId: x.id, amount: Math.min(x.portion!, x.amount) }] : []));
   const log: PetCareLog = {
     ...(slot ? { slot } : {}),
-    ...(food && used ? { used: { supplyId: food.id, amount: used } } : {}),
+    ...(used ? { used } : {}),
+    ...(usedMore.length ? { usedMore } : {}),
     ...(sitter ? { sitter: true, sitterName: sitter } : {}),
     confirmedActor: !!memberId || !!sitter,
     previousLogId: task.undoLogId,
     id: uid(),
     taskId: task.id,
     petId: task.petId,
-    petName: pet.name,
+    ...(task.petIds ? { petIds: task.petIds } : {}),
+    ...(task.mateIds ? { mateIds: task.mateIds } : {}),
+    petName: targetNames(task, cur.pets).slice(0, 80),
     species: pet.species,
     color: pet.color,
     title: task.title,
@@ -987,17 +1119,19 @@ export function completePetCareTask(
         : x,
     ),
     logs: trimPetLogs([log, ...state.logs]),
-    supplies: food && used ? takeSupply(state.supplies, food.id, used) : state.supplies,
+    supplies: usedOf(log).reduce((all, x) => takeSupply(all, x.supplyId, x.amount), state.supplies),
   }));
   return log;
 }
 
+const usedOf = (log: PetCareLog): readonly PetUse[] => [...(log.used ? [log.used] : []), ...(log.usedMore ?? [])];
+
 export function canUndoPetCare(state: PetsState, log: PetCareLog) {
-  if (log.walk) return state.pets.some((p) => p.id === log.petId);
+  if (log.walk) return state.pets.some((p) => isForPet(log, p.id));
   return (
     !!log.prevDueDate &&
     validPetDate(log.prevDueDate) &&
-    state.tasks.some((x) => x.id === log.taskId && x.petId === log.petId && x.undoLogId === log.id) &&
+    state.tasks.some((x) => x.id === log.taskId && targetPetIds(x).some((id) => isForPet(log, id)) && x.undoLogId === log.id) &&
     !state.logs.some(
       (x) => x.taskId === log.taskId && x.id !== log.id && (x.date > log.date || (x.date === log.date && x.completedAt > log.completedAt)),
     )
@@ -1022,7 +1156,7 @@ export function undoPetCareLog(logId: string): boolean {
         : task,
     ),
     logs: cur.logs.filter((l) => l.id !== logId),
-    supplies: entry.used ? takeSupply(cur.supplies, entry.used.supplyId, -entry.used.amount) : cur.supplies,
+    supplies: usedOf(entry).reduce((all, x) => takeSupply(all, x.supplyId, -x.amount), cur.supplies),
   });
   return true;
 }
@@ -1037,21 +1171,22 @@ function normQuery(s: string): string {
 }
 
 /** Never resolve a tie or ignore an unmatched pet name. */
-export function findPetCareTaskByQuery(state: PetsState, query: string): { task: PetCareTask; pet: PetProfile } | null {
+export function findPetCareTaskByQuery(state: PetsState, query: string): { task: PetCareTask; pet: PetProfile; names: string } | null {
   const q = normQuery(query);
   if (!q) return null;
   const qTokens = q.split(' ');
   const petById = new Map(state.pets.map((p) => [p.id, p]));
-  let match: { task: PetCareTask; pet: PetProfile } | null = null;
+  let match: { task: PetCareTask; pet: PetProfile; names: string } | null = null;
   for (const task of state.tasks) {
     if (!task.active || (task.endDate && task.endDate < dayKey(new Date()))) continue;
-    const pet = petById.get(task.petId);
+    const own = targetPetIds(task).flatMap((id) => petById.get(id) ?? []);
+    const pet = own[0];
     if (!pet) continue;
     const title = normQuery(task.title).split(' ');
-    const words = [...normQuery([pet.name, ...petMates(pet).map((m) => m.name)].join(' ')).split(' '), ...title];
+    const words = [...normQuery(own.flatMap((p) => [p.name, ...petMates(p).map((m) => m.name)]).join(' ')).split(' '), ...title];
     if (!qTokens.every((token) => words.includes(token)) || !qTokens.some((token) => title.includes(token))) continue;
     if (match) return null;
-    match = { task, pet };
+    match = { task, pet, names: targetNames(task, state.pets) };
   }
   return match;
 }
@@ -1352,12 +1487,12 @@ export function expandPetEvents(
   const out: CalEvent[] = [];
   for (const task of state.tasks) {
     if (!task.active || (task.endDate && task.dueDate > task.endDate) || task.dueDate < startKey || task.dueDate >= endKey) continue;
-    const pet = petById.get(task.petId);
+    const pet = targetPetIds(task).flatMap((id) => petById.get(id) ?? [])[0];
     if (!pet) continue;
     const start = parsePetYmd(task.dueDate);
     if (task.time) start.setHours(Number(task.time.slice(0, 2)), Number(task.time.slice(3)));
     const memberId = task.memberId ?? pet.memberId;
-    const label = `${pet.name}: ${task.title}`;
+    const label = `${targetNames(task, state.pets)}: ${task.title}`;
     out.push({
       key: `pets:${task.id}:${task.dueDate}`,
       petTaskId: task.id,
@@ -1425,13 +1560,18 @@ function getPetLookupSnapshot(): readonly PetLookupEntry[] {
   const pets = petsStore.get().pets;
   if (pets !== cachedLookupSource) {
     cachedLookupSource = pets;
-    cachedLookupEntries = pets.map((p) => ({
-      id: p.id,
-      name: p.name,
-      species: p.species,
-      icon: PET_LOOKUP_EMOJI[p.species] ?? '🐾',
-      ...(p.birthDate ? { birthDate: p.birthDate } : {}),
-    }));
+    cachedLookupEntries = pets.flatMap((p) => {
+      const entry = (id: string, { name, birthDate }: Pick<PetProfile, 'name' | 'birthDate'>): PetLookupEntry => ({
+        id,
+        name,
+        species: p.species,
+        icon: PET_LOOKUP_EMOJI[p.species] ?? '🐾',
+        ...(birthDate ? { birthDate } : {}),
+      });
+      // whoever moved in later is still known by the earlier id, so that birthdays keep their animal
+      const moved = (p.mates ?? []).filter((m) => m.id.endsWith(':0') && m.id !== firstMateId(p.id));
+      return [entry(p.id, p), ...moved.map((m) => entry(m.id.slice(0, -2), m))];
+    });
   }
   return cachedLookupEntries;
 }

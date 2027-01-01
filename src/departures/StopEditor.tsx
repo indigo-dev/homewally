@@ -13,11 +13,15 @@ import {
   TRANSIT_PRODUCTS,
   nearbyTransitStops,
   searchTransitStops,
+  useDeparturesStore,
+  walkToStop,
   type DepartureStop,
+  type RoutePlace,
   type StopSearchResult,
   type TransitProduct,
 } from '../lib/departures';
 import { useStore } from '../store';
+import { PlacePicker } from './RouteEditor';
 
 export function StopEditor({
   initial,
@@ -55,6 +59,21 @@ export function StopEditor({
   const [lineFilter, setLineFilter] = useState(initial?.lineFilter ?? '');
   const [memberIds, setMemberIds] = useState<string[]>(initial?.memberIds ?? (defaultMember ? [defaultMember] : []));
   const [askDelete, setAskDelete] = useState(false);
+  const { home, setHome } = useDeparturesStore();
+  const [walk, setWalk] = useState<{ busy?: boolean; ask?: boolean; from?: string; failed?: boolean }>({});
+  const walkRequest = useRef<AbortController | null>(null);
+  const suggestWalk = async (from: RoutePlace) => {
+    if (!selectedStop) return;
+    walkRequest.current?.abort();
+    const request = new AbortController();
+    walkRequest.current = request;
+    setWalk({ busy: true });
+    const minutes = await walkToStop(from, selectedStop, request.signal).catch(() => undefined);
+    if (request.signal.aborted) return;
+    if (minutes === undefined) return setWalk({ failed: true });
+    setWalkMin(String(minutes));
+    setWalk({ from: from.name });
+  };
 
   useEffect(() => {
     if (searchMode !== 'text' || selectedStop?.name === query) return;
@@ -79,7 +98,13 @@ export function StopEditor({
     };
   }, [query, searchMode, selectedStop?.name]);
 
-  useEffect(() => () => nearbyRequest.current?.abort(), []);
+  useEffect(
+    () => () => {
+      nearbyRequest.current?.abort();
+      walkRequest.current?.abort();
+    },
+    [],
+  );
 
   const { data: homePlace, feed: homePlaceFeed } = useSourceData('homePlace');
   const [offerWeather, setOfferWeather] = useState(false);
@@ -206,6 +231,8 @@ export function StopEditor({
                     type="button"
                     className="dep-result-btn"
                     onClick={() => {
+                      walkRequest.current?.abort();
+                      setWalk({});
                       setSelectedStop({ id: r.id, name: r.name });
                       setQuery(r.name);
                       if (isNew) setProducts(r.products);
@@ -247,11 +274,57 @@ export function StopEditor({
                 placeholder={t('departures.customLabelPlaceholder')}
               />
             </label>
-            <label className="event-field">
-              <span>🚶 {t('departures.walkMinLabel')}</span>
-              <input type="number" min={0} max={60} value={walkMin} onChange={(e) => setWalkMin(e.target.value)} />
-            </label>
+            <div className="event-field">
+              <span id="dep-walk-label">🚶 {t('departures.walkMinLabel')}</span>
+              <div className="dep-walk-row">
+                <input
+                  type="number"
+                  min={0}
+                  max={60}
+                  aria-labelledby="dep-walk-label"
+                  value={walkMin}
+                  onChange={(e) => {
+                    setWalkMin(e.target.value);
+                    setWalk({});
+                  }}
+                />
+                <button
+                  type="button"
+                  className="btn"
+                  disabled={!selectedStop || walk.busy}
+                  onClick={() => (home ? void suggestWalk(home) : setWalk({ ask: true }))}
+                >
+                  {walk.busy ? t('common.loading') : t('departures.walkSuggest')}
+                </button>
+              </div>
+              <small className="muted" role="status">
+                {walk.from
+                  ? t('departures.walkFound', { name: walk.from })
+                  : walk.failed
+                    ? t('departures.walkUnknown')
+                    : t('departures.walkHint')}
+              </small>
+              {home && !walk.ask && (
+                <button type="button" className="btn ghost dep-walk-other" onClick={() => setWalk({ ask: true })}>
+                  {t('departures.walkOther')}
+                </button>
+              )}
+            </div>
           </div>
+          {walk.ask && (
+            <PlacePicker
+              label={t('departures.walkAddress')}
+              value={null}
+              mode="car"
+              placeholder={t('departures.walkAddressPlaceholder')}
+              allowGeo
+              onChange={(place) => {
+                if (!place) return;
+                setHome(place);
+                void suggestWalk(place);
+              }}
+            />
+          )}
 
           <div className="event-field">
             <span>{t('departures.productsLabel')}</span>
