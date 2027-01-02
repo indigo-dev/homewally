@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { arrange, fitsAt, freeCells, packScreens, rowsOf } from './pack';
+import { arrange, fitsAt, freeCells, moveBox, packScreens, rowsOf } from './pack';
 
 const s = { w: 1, h: 1 };
 const m = { w: 2, h: 1 };
@@ -101,5 +101,48 @@ describe('dashboard arrangement', () => {
     expect(fitsAt(boxes, cells, 0, { x: 2, y: 1 }, 4)).toBe(false);
     // moving onto its own old place is fine
     expect(fitsAt(boxes, cells, 0, { x: 0, y: 0 }, 4)).toBe(true);
+  });
+});
+
+describe('dragging a widget', () => {
+  const at = (...list: [number, number][]) => list.map(([x, y]) => ({ x, y }));
+
+  it('takes a free place and trades with what fits into the old one', () => {
+    expect(moveBox([s, s], at([0, 0], [1, 0]), 0, { x: 0, y: 1 }, 2)).toEqual(at([0, 1], [1, 0]));
+    expect(moveBox([m, m], at([0, 0], [0, 1]), 0, { x: 0, y: 1 }, 2)).toEqual(at([0, 1], [0, 0]));
+    // a wide widget and two small ones, both ways
+    expect(moveBox([m, s, s], at([0, 0], [0, 1], [1, 1]), 0, { x: 0, y: 1 }, 2)).toEqual(at([0, 1], [0, 0], [1, 0]));
+  });
+
+  it('passes a taller widget in both directions without leaving a gap', () => {
+    const below = at([0, 2], [0, 0], [0, 3]);
+    expect(moveBox([m, l, m], at([0, 0], [0, 1], [0, 3]), 0, { x: 0, y: 1 }, 2)).toEqual(below);
+    expect(moveBox([m, l, m], at([0, 0], [0, 1], [0, 3]), 0, { x: 0, y: 2 }, 2)).toEqual(below);
+    expect(moveBox([m, l, m], below, 0, { x: 0, y: 1 }, 2)).toEqual(at([0, 0], [0, 1], [0, 3]));
+    expect(moveBox([m, l, m], at([0, 0], [0, 1], [0, 3]), 1, { x: 0, y: 2 }, 2)).toEqual(at([0, 0], [0, 2], [0, 1]));
+  });
+
+  it('pushes the rest down when a small widget passes a wide one', () => {
+    expect(moveBox([s, s, m, s], at([0, 0], [1, 0], [0, 1], [0, 2]), 0, { x: 0, y: 1 }, 2)).toEqual(at([0, 2], [1, 0], [0, 1], [0, 3]));
+  });
+
+  it('never leaves the screens of a tablet and never overlaps', () => {
+    expect(moveBox([s, t, m, m], at([0, 0], [1, 0], [2, 0], [2, 1]), 0, { x: 1, y: 1 }, 4, 2)).toBeNull();
+    for (const [cols, rows] of [
+      [2, 0],
+      [4, 4],
+    ]) {
+      const boxes = rows ? [s, m, l, t, s] : [s, m, l, t, s, m, t];
+      const cells = arrange(boxes, cols, rows);
+      boxes.forEach((_, idx) => {
+        for (let y = 0; y < 10; y++)
+          for (let x = 0; x < cols; x++) {
+            const next = moveBox(boxes, cells, idx, { x, y }, cols, rows);
+            if (!next) continue;
+            expect(next.every((c, i) => fitsAt(boxes, next, i, c, cols))).toBe(true);
+            if (rows) expect(rowsOf(boxes, next)).toBeLessThanOrEqual(rows);
+          }
+      });
+    }
   });
 });

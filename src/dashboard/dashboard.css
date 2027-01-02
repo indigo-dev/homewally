@@ -420,6 +420,10 @@
     animation: dw-wiggle 0.34s ease-in-out infinite alternate;
     animation-delay: calc(var(--i) * -0.11s);
   }
+  .dash.editing {
+    /* Otherwise Chrome scrolls along when widgets make room and the target slips away under the finger. */
+    overflow-anchor: none;
+  }
   .dash.dragging,
   .dash.dragging .dw {
     touch-action: none;
@@ -2037,7 +2041,7 @@
     font-variant-numeric: tabular-nums;
   }
 
-  /* ---------------- Zähler (To-dos / Einkauf klein) */
+  /* ---------------- Zähler (To-dos klein) */
   .dw-count {
     display: flex;
     flex-direction: column;
@@ -2066,11 +2070,8 @@
     background: color-mix(in srgb, var(--accent) 14%, transparent);
   }
   .dw-count-emoji {
-    padding: 6px 14px 0;
-    font-size: 1.15rem;
+    font-size: 1rem;
     letter-spacing: 2px;
-    white-space: nowrap;
-    overflow: hidden;
   }
 
   /* ---------------- To-dos */
