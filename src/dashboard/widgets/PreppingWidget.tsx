@@ -10,7 +10,7 @@ import { expiringItems, preppingSettingsStore, preppingStore } from '../../lib/p
 import { PrepHouse } from '../../prepping/PrepHouse';
 import { areaStatus, outlookText } from '../../prepping/wording';
 import { useStore } from '../../store';
-import { Head, useDash, type WidgetProps } from './shared';
+import { Figure, Head, useDash, type WidgetProps } from './shared';
 
 /** How long the household gets by. An official warning always comes first. */
 export function PreppingWidget({ size }: WidgetProps) {
@@ -33,10 +33,13 @@ export function PreppingWidget({ size }: WidgetProps) {
   const { title, hint } = outlookText(outlook);
   const due = settings.features.stock ? expiringItems(state.items, today, settings.expiryWarnDays) : [];
   const big = size === 'l' || size === 't';
+  const note = outlook.days >= outlook.targetDays ? t('prepping.goalReached') : t(`prepping.outlook.first.${outlook.first}`);
+  const days = t('prepping.dayMark', { n: outlook.days });
+  const figure = size === 's' && settings.features.stock && !warning && !outlook.empty;
   return (
     <div className={`w-prep w-prep-${size}`}>
       <Head title={t('nav.prepping')} />
-      <div className="w-prep-body">
+      <div className={`w-prep-body ${figure ? 'figure' : ''}`}>
         {warning && (
           <button type="button" className={`w-prep-warning ${alerts.length ? 'alert' : ''}`} onClick={open('emergency')}>
             <strong>
@@ -53,6 +56,17 @@ export function PreppingWidget({ size }: WidgetProps) {
           <button type="button" className="w-prep-main" onClick={open('emergency')}>
             <strong>{t('prepping.tabs.emergency')}</strong>
           </button>
+        ) : figure ? (
+          <button type="button" className="w-prep-main" onClick={open('days')}>
+            <Figure
+              value={
+                <>
+                  {outlook.days} <small>{days.replace(String(outlook.days), '').trim()}</small>
+                </>
+              }
+              label={note}
+            />
+          </button>
         ) : size === 's' ? (
           !(warning && alerts.length) && (
             <button type="button" className="w-prep-main" onClick={open('days')}>
@@ -60,10 +74,8 @@ export function PreppingWidget({ size }: WidgetProps) {
                 <strong>{t('prepping.startStock')}</strong>
               ) : (
                 <>
-                  <strong className="w-prep-big">{t('prepping.dayMark', { n: outlook.days })}</strong>
-                  <small>
-                    {outlook.days >= outlook.targetDays ? t('prepping.goalReached') : t(`prepping.outlook.first.${outlook.first}`)}
-                  </small>
+                  <strong className="w-prep-big">{days}</strong>
+                  <small>{note}</small>
                 </>
               )}
             </button>

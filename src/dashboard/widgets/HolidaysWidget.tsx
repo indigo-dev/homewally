@@ -97,7 +97,7 @@ export function HolidaysWidget({ size }: WidgetProps) {
               </div>
             </>
           ) : (
-            <div className="dw-cd-label">{t('dashboard.noHolidays')}</div>
+            <Empty>{t('dashboard.noHolidays')}</Empty>
           )}
         </div>
         {size === 'm' && (

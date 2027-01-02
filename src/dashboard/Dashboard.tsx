@@ -47,7 +47,7 @@ import { remindersStore, reminderRows, scopedReminders } from '../lib/reminders'
 import { hasNoParticipants, useMiniApps } from '../modules/miniAppsStore';
 import { WIDGET_OWNER_MODULE, isAnyModuleEnabled, toMiniAppModuleId } from '../modules/registry';
 import { PageTabs, type PageTabsHandle } from './PageTabs';
-import { MoreDots } from '../components/Icon';
+import { GlyphIcon, MoreDots } from '../components/Icon';
 import { PageEditor } from './PageEditor';
 import { usePersisted } from '../lib/persisted';
 import { setActivePlace, useWeatherSettings } from '../lib/weather';
@@ -62,7 +62,7 @@ import { t } from '../i18n';
 import { launchApp } from '../native/launcher';
 import { OverlayToast } from '../components/OverlayToast';
 import { GAP, gridGeometry } from './geometry';
-import { packScreens, fitsAt, freeCells, rowsOf, type Cell } from './pack';
+import { packScreens, freeCells, rowsOf, moveBox, type Cell } from './pack';
 
 const LONG_PRESS_MS = 550;
 /** short hold in edit mode on touch so swiping still scrolls a full dashboard */
@@ -555,6 +555,8 @@ export function Dashboard({ reloadKey, editing, onEditing, openModule, startFram
   const dragOff = useRef<{ x: number; y: number } | null>(null);
   const dragPos = useRef<{ x: number; y: number } | null>(null);
   const dragId = useRef<string | null>(null);
+  /** every widget's cell when the drag began, so passing over others leaves no trace */
+  const dragStart = useRef<Map<string, Cell> | null>(null);
   const ghostRef = useRef<HTMLDivElement>(null);
   const gridMetricsRef = useRef<{ rect: DOMRect; pad: number } | null>(null);
   const dragMoveRaf = useRef(0);
@@ -563,17 +565,18 @@ export function Dashboard({ reloadKey, editing, onEditing, openModule, startFram
   const scrollRaf = useRef(0);
   const beginDragRef = useRef<(id: string, originX: number, originY: number, curX: number, curY: number) => boolean>(() => false);
 
-  // Attach non-passive touchmove ONLY while in edit mode so normal viewing never delays the touch compositor
+  // Attach non-passive touchmove ONLY while in edit mode so normal viewing never delays the touch compositor.
+  // On the stage, because switching pages replaces the grid.
   useEffect(() => {
     if (!editing) return;
-    const el = gridRef.current;
+    const el = stageRef.current;
     if (!el) return;
     const block = (e: TouchEvent) => {
       if (press.current?.armed || dragId.current) e.preventDefault();
     };
     el.addEventListener('touchmove', block, { passive: false });
     return () => el.removeEventListener('touchmove', block);
-  }, [gridRef, editing]);
+  }, [stageRef, editing]);
 
   const endPress = () => {
     if (press.current?.timer) window.clearTimeout(press.current.timer);
@@ -587,34 +590,18 @@ export function Dashboard({ reloadKey, editing, onEditing, openModule, startFram
         scrollRaf.current = 0;
       }
     };
-    /** moves the dragged widget to `cell` if it is free, or swaps it with a widget of the same size there */
+    /** moves the dragged widget to `cell`; the others make room, always seen from where the drag began */
     const place = (id: string, cell: Cell) => {
       const g = geo.current;
       const idx = g.layout.findIndex((w) => w.id === id);
       if (idx < 0) return;
-      const cur = g.cells[idx];
-      if (cur.x === cell.x && cur.y === cell.y) return;
-      if (g.rows && cell.y + g.boxes[idx].h > g.rows) return;
-      const save = (changes: Record<string, Cell>) => {
-        const fixed = Object.fromEntries(
-          g.layout.map((w, i) => {
-            const at = changes[w.id] ?? g.cells[i];
-            return [w.id, { x: at.x, y: at.y + g.offset }];
-          }),
-        );
-        setPositions(g.matrix, fixed, g.pageId);
-      };
-      if (fitsAt(g.boxes, g.cells, idx, cell, g.cols)) {
-        save({ [id]: cell });
-        return;
-      }
-      const other = g.cells.findIndex(
-        (c, i) => i !== idx && c.x === cell.x && c.y === cell.y && g.boxes[i].w === g.boxes[idx].w && g.boxes[i].h === g.boxes[idx].h,
-      );
-      if (other >= 0) save({ [id]: cell, [g.layout[other].id]: cur });
+      const start = g.layout.map((w, i) => dragStart.current?.get(w.id) ?? g.cells[i]);
+      const back = start[idx].x === cell.x && start[idx].y === cell.y;
+      const next = back ? start : moveBox(g.boxes, start, idx, cell, g.cols, g.rows);
+      if (!next || next.every((c, i) => c.x === g.cells[i].x && c.y === g.cells[i].y)) return;
+      setPositions(g.matrix, Object.fromEntries(g.layout.map((w, i) => [w.id, { x: next[i].x, y: next[i].y + g.offset }])), g.pageId);
     };
-    // the cell under the dragged widget's top-left corner: free → it moves there,
-    // a widget of the same size → the two swap places
+    // the cell under the dragged widget's top-left corner
     const updateTarget = (id: string, clientX: number, clientY: number) => {
       const g = geo.current;
       const grid = gridRef.current;
@@ -681,6 +668,7 @@ export function Dashboard({ reloadKey, editing, onEditing, openModule, startFram
       dragOff.current = { x: originX - r.left, y: originY - r.top };
       dragPos.current = { x: curX, y: curY };
       dragId.current = id;
+      dragStart.current = new Map(geo.current.layout.map((w, i) => [w.id, geo.current.cells[i]]));
       setDrag({ id, x: curX, y: curY, offX: originX - r.left, offY: originY - r.top, w: r.width, h: r.height });
       if (!geo.current.rows) startAutoScroll();
       return true;
@@ -1175,7 +1163,8 @@ export function Dashboard({ reloadKey, editing, onEditing, openModule, startFram
             >
               <MoreDots />
             </button>
-            <button className="btn" onClick={() => setGallery(true)}>
+            <button className="btn dash-add" onClick={() => setGallery(true)}>
+              <GlyphIcon glyph="+" name="wappPlus" />
               {t('dashboard.addWidget')}
             </button>
             <button className="btn primary" onClick={() => onEditing(false)}>
@@ -1314,12 +1303,13 @@ export function Dashboard({ reloadKey, editing, onEditing, openModule, startFram
                         <p>{t('dashboard.empty')}</p>
                         {isActive && (
                           <button
-                            className="btn primary"
+                            className="btn primary dash-add"
                             onClick={() => {
                               onEditing(true);
                               setGallery(true);
                             }}
                           >
+                            <GlyphIcon glyph="+" name="wappPlus" />
                             {t('dashboard.addWidgetLong')}
                           </button>
                         )}

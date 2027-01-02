@@ -7,7 +7,7 @@ import { addDays, dayKey, fmt } from '../../lib/dates';
 import { sortOpen } from '../../pinboard/layout';
 import { noteStyle } from '../../lib/noteStyle';
 import type { PinboardNote } from '../../lib/pinboard';
-import { Head, stop, useDash, useUndo, type WidgetProps } from './shared';
+import { Figure, Head, stop, useDash, useUndo, type WidgetProps } from './shared';
 import { useToday } from '../../lib/clock';
 import { t } from '../../i18n';
 
@@ -55,11 +55,13 @@ export function PinboardWidget({ size, widget }: WidgetProps) {
 
   if (size === 's') {
     return (
-      <div className="dw-count dw-todo-count">
+      <div className="dw-countdown s">
         <Head icon="📌" iconName="pinboard" title={t('dashboard.widgets.pinboard.title')} />
-        <div className="dw-count-num">{open.length}</div>
-        <div className="dw-count-label">{t('dashboard.openTasks', { n: open.length })}</div>
-        {dueToday > 0 && <div className="dw-count-hint">{t('dashboard.dueCount', { n: dueToday })}</div>}
+        <Figure
+          value={open.length}
+          label={t('dashboard.openTasks', { n: open.length })}
+          foot={dueToday > 0 && <b className="dw-fig-due">{t('dashboard.dueCount', { n: dueToday })}</b>}
+        />
         {undoNode}
       </div>
     );

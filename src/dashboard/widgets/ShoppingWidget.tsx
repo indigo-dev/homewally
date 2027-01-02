@@ -4,7 +4,7 @@ import { useStore } from '../../store';
 import { shoppingSaved, BUILTIN, CATEGORIES, type ListEntry, type ShopItem } from '../../lib/shopping';
 import { useCheckOff, reportCheckFailure } from '../../lib/useCheckOff';
 import { useShoppingCatalogExtras, useShoppingCategoryExtras } from '../../modules/shoppingProviders';
-import { Head, stop, useDash, useUndo, type WidgetProps } from './shared';
+import { Figure, Head, stop, useDash, useUndo, type WidgetProps } from './shared';
 import { t } from '../../i18n';
 import { Sym } from '../../components/Sym';
 
@@ -76,17 +76,23 @@ function ShoppingContents({ size, widget }: WidgetProps) {
   const reader = shopping.family && !shopping.canWrite;
   if (size === 's') {
     return (
-      <div className="dw-count">
+      <div className="dw-countdown s">
         <Head icon="🛒" iconName="shopping" title={shopping.family ? t('shopping.familyTitle') : t('dashboard.shopping')} />
-        <div className="dw-count-num">{list.length}</div>
-        <div className="dw-count-label">{reader ? t('shopping.readOnly') : t('dashboard.onList', { n: list.length })}</div>
-        <div className="dw-count-emoji">
-          {list.slice(0, 6).map(({ e, item }) => (
-            <span key={e.itemId} style={{ '--cat': paint(catColor.get(item.cat)) } as CSSProperties}>
-              <Sym emoji={item.emoji} fallback={catIcon.get(item.cat)} />
-            </span>
-          ))}
-        </div>
+        <Figure
+          value={list.length}
+          label={reader ? t('shopping.readOnly') : t('dashboard.onList', { n: list.length })}
+          foot={
+            list.length > 0 && (
+              <span className="dw-count-emoji">
+                {list.slice(0, 6).map(({ e, item }) => (
+                  <span key={e.itemId} style={{ '--cat': paint(catColor.get(item.cat)) } as CSSProperties}>
+                    <Sym emoji={item.emoji} fallback={catIcon.get(item.cat)} />
+                  </span>
+                ))}
+              </span>
+            )
+          }
+        />
         {undoNode}
       </div>
     );

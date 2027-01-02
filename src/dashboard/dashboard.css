@@ -32,6 +32,22 @@
   }
   .dash-toolbar-wrap.open > .dash-toolbar {
     transform: translateY(0);
+    /* Clip only while unfolding, so the button shadows stay whole. */
+    overflow: visible;
+    transition:
+      transform 0.26s cubic-bezier(0.2, 0.8, 0.2, 1),
+      overflow 0s 0.26s allow-discrete;
+  }
+  .dash-add {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 7px;
+  }
+  .dash-add .ui-icon {
+    width: 18px;
+    height: 18px;
+    flex: none;
   }
   .dash-pager-viewport {
     flex: 1;
@@ -197,7 +213,6 @@
     max-width: 100%;
     display: flex;
     justify-content: center;
-    margin: 0 0 12px;
   }
   .dash-page-tabs .vtabs {
     max-width: 100%;
@@ -404,6 +419,10 @@
     backface-visibility: hidden;
     animation: dw-wiggle 0.34s ease-in-out infinite alternate;
     animation-delay: calc(var(--i) * -0.11s);
+  }
+  .dash.editing {
+    /* Otherwise Chrome scrolls along when widgets make room and the target slips away under the finger. */
+    overflow-anchor: none;
   }
   .dash.dragging,
   .dash.dragging .dw {
@@ -681,10 +700,12 @@
   @container dw (max-width: 200px) {
     .dw-head {
       gap: 6px;
-      padding: 10px 12px 4px;
+      padding: 10px 14px 4px;
     }
     .dw-body,
-    .dw-cd-split,
+    .dw-cd-split {
+      padding: 2px 14px 10px;
+    }
     .dw-fig,
     .dw-bat-content,
     .dw-app-body,
@@ -947,6 +968,16 @@
     align-self: start;
     line-height: 1.15rem;
     white-space: normal;
+  }
+  .dw-fig-due {
+    color: var(--accent-ink, var(--accent));
+  }
+  .dw-fig .dw-cd-num small {
+    display: inline;
+    font-size: 0.9rem;
+    font-weight: var(--fw-content);
+    letter-spacing: 0;
+    color: var(--muted);
   }
   .dw-fig-foot,
   .dw-wxc-tile .wx-summary-chart {
@@ -2022,40 +2053,9 @@
     font-variant-numeric: tabular-nums;
   }
 
-  /* ---------------- Zähler (To-dos / Einkauf klein) */
-  .dw-count {
-    display: flex;
-    flex-direction: column;
-    padding-bottom: 12px;
-  }
-  .dw-count-num {
-    padding: 0 14px;
-    font-size: 2.6rem;
-    font-weight: var(--fw-focus);
-    line-height: 1;
-    letter-spacing: -0.03em;
-  }
-  .dw-count-label {
-    padding: 2px 14px 0;
-    font-size: 0.85rem;
-    font-weight: var(--fw-label);
-  }
-  .dw-count-hint {
-    margin: 6px 14px 0;
-    align-self: flex-start;
-    padding: 2px 8px;
-    border-radius: 8px;
-    font-size: 0.75rem;
-    font-weight: var(--fw-label);
-    color: var(--accent-ink, var(--accent));
-    background: color-mix(in srgb, var(--accent) 14%, transparent);
-  }
   .dw-count-emoji {
-    padding: 6px 14px 0;
-    font-size: 1.15rem;
+    font-size: 1rem;
     letter-spacing: 2px;
-    white-space: nowrap;
-    overflow: hidden;
   }
 
   /* ---------------- To-dos */
@@ -2216,15 +2216,6 @@
     }
   }
   @container dw (max-height:180px) {
-    .dw-todo-count .dw-count-num {
-      font-size: clamp(1.45rem, 20cqh, 2.1rem);
-    }
-    .dw-todo-count .dw-count-hint {
-      margin-top: 3px;
-    }
-    .dw-todo-count .dw-count-label {
-      font-size: 0.77rem;
-    }
     .dw-pinboard.m .dw-notes {
       gap: 7px;
       padding: 0 10px 8px;
@@ -4568,6 +4559,13 @@
     justify-content: center;
     gap: 4px;
   }
+  .w-prep-body.figure {
+    padding: 0;
+  }
+  .w-prep-body.figure .w-prep-main {
+    align-items: stretch;
+    padding: 0;
+  }
   .w-prep-big {
     font-size: 1.7rem;
     line-height: 1.1;
@@ -4770,6 +4768,10 @@
     line-height: 1.08;
     font-size: 0.73rem;
     hyphens: auto;
+  }
+  /* a single deadline fills its tile */
+  .dw.size-s .w-deadlines.slim .w-deadline {
+    height: 100%;
   }
   .w-deadlines.slim .w-deadline strong {
     -webkit-line-clamp: 3;
@@ -5042,6 +5044,14 @@
     gap: 8px;
     padding: 4px 14px 12px;
     min-height: 0;
+  }
+  .dw-health .w-wg-s .w-wg-body {
+    justify-content: center;
+  }
+  .dw-health .w-wg-s .w-wg-hero {
+    align-items: center;
+    gap: 8px;
+    text-align: center;
   }
   .w-wg-hero {
     display: flex;
