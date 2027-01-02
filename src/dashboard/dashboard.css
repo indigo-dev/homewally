@@ -32,6 +32,22 @@
   }
   .dash-toolbar-wrap.open > .dash-toolbar {
     transform: translateY(0);
+    /* Clip only while unfolding, so the button shadows stay whole. */
+    overflow: visible;
+    transition:
+      transform 0.26s cubic-bezier(0.2, 0.8, 0.2, 1),
+      overflow 0s 0.26s allow-discrete;
+  }
+  .dash-add {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 7px;
+  }
+  .dash-add .ui-icon {
+    width: 18px;
+    height: 18px;
+    flex: none;
   }
   .dash-pager-viewport {
     flex: 1;
@@ -197,7 +213,6 @@
     max-width: 100%;
     display: flex;
     justify-content: center;
-    margin: 0 0 12px;
   }
   .dash-page-tabs .vtabs {
     max-width: 100%;

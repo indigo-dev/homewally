@@ -47,7 +47,7 @@ import { remindersStore, reminderRows, scopedReminders } from '../lib/reminders'
 import { hasNoParticipants, useMiniApps } from '../modules/miniAppsStore';
 import { WIDGET_OWNER_MODULE, isAnyModuleEnabled, toMiniAppModuleId } from '../modules/registry';
 import { PageTabs, type PageTabsHandle } from './PageTabs';
-import { MoreDots } from '../components/Icon';
+import { GlyphIcon, MoreDots } from '../components/Icon';
 import { PageEditor } from './PageEditor';
 import { usePersisted } from '../lib/persisted';
 import { setActivePlace, useWeatherSettings } from '../lib/weather';
@@ -1175,7 +1175,8 @@ export function Dashboard({ reloadKey, editing, onEditing, openModule, startFram
             >
               <MoreDots />
             </button>
-            <button className="btn" onClick={() => setGallery(true)}>
+            <button className="btn dash-add" onClick={() => setGallery(true)}>
+              <GlyphIcon glyph="+" name="wappPlus" />
               {t('dashboard.addWidget')}
             </button>
             <button className="btn primary" onClick={() => onEditing(false)}>
@@ -1314,12 +1315,13 @@ export function Dashboard({ reloadKey, editing, onEditing, openModule, startFram
                         <p>{t('dashboard.empty')}</p>
                         {isActive && (
                           <button
-                            className="btn primary"
+                            className="btn primary dash-add"
                             onClick={() => {
                               onEditing(true);
                               setGallery(true);
                             }}
                           >
+                            <GlyphIcon glyph="+" name="wappPlus" />
                             {t('dashboard.addWidgetLong')}
                           </button>
                         )}
