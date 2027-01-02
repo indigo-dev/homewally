@@ -700,10 +700,12 @@
   @container dw (max-width: 200px) {
     .dw-head {
       gap: 6px;
-      padding: 10px 12px 4px;
+      padding: 10px 14px 4px;
     }
     .dw-body,
-    .dw-cd-split,
+    .dw-cd-split {
+      padding: 2px 14px 10px;
+    }
     .dw-fig,
     .dw-bat-content,
     .dw-app-body,
@@ -966,6 +968,16 @@
     align-self: start;
     line-height: 1.15rem;
     white-space: normal;
+  }
+  .dw-fig-due {
+    color: var(--accent-ink, var(--accent));
+  }
+  .dw-fig .dw-cd-num small {
+    display: inline;
+    font-size: 0.9rem;
+    font-weight: var(--fw-content);
+    letter-spacing: 0;
+    color: var(--muted);
   }
   .dw-fig-foot,
   .dw-wxc-tile .wx-summary-chart {
@@ -2041,34 +2053,6 @@
     font-variant-numeric: tabular-nums;
   }
 
-  /* ---------------- Zähler (To-dos klein) */
-  .dw-count {
-    display: flex;
-    flex-direction: column;
-    padding-bottom: 12px;
-  }
-  .dw-count-num {
-    padding: 0 14px;
-    font-size: 2.6rem;
-    font-weight: var(--fw-focus);
-    line-height: 1;
-    letter-spacing: -0.03em;
-  }
-  .dw-count-label {
-    padding: 2px 14px 0;
-    font-size: 0.85rem;
-    font-weight: var(--fw-label);
-  }
-  .dw-count-hint {
-    margin: 6px 14px 0;
-    align-self: flex-start;
-    padding: 2px 8px;
-    border-radius: 8px;
-    font-size: 0.75rem;
-    font-weight: var(--fw-label);
-    color: var(--accent-ink, var(--accent));
-    background: color-mix(in srgb, var(--accent) 14%, transparent);
-  }
   .dw-count-emoji {
     font-size: 1rem;
     letter-spacing: 2px;
@@ -2232,15 +2216,6 @@
     }
   }
   @container dw (max-height:180px) {
-    .dw-todo-count .dw-count-num {
-      font-size: clamp(1.45rem, 20cqh, 2.1rem);
-    }
-    .dw-todo-count .dw-count-hint {
-      margin-top: 3px;
-    }
-    .dw-todo-count .dw-count-label {
-      font-size: 0.77rem;
-    }
     .dw-pinboard.m .dw-notes {
       gap: 7px;
       padding: 0 10px 8px;
@@ -4584,6 +4559,13 @@
     justify-content: center;
     gap: 4px;
   }
+  .w-prep-body.figure {
+    padding: 0;
+  }
+  .w-prep-body.figure .w-prep-main {
+    align-items: stretch;
+    padding: 0;
+  }
   .w-prep-big {
     font-size: 1.7rem;
     line-height: 1.1;
@@ -4786,6 +4768,10 @@
     line-height: 1.08;
     font-size: 0.73rem;
     hyphens: auto;
+  }
+  /* a single deadline fills its tile */
+  .dw.size-s .w-deadlines.slim .w-deadline {
+    height: 100%;
   }
   .w-deadlines.slim .w-deadline strong {
     -webkit-line-clamp: 3;
@@ -5058,6 +5044,14 @@
     gap: 8px;
     padding: 4px 14px 12px;
     min-height: 0;
+  }
+  .dw-health .w-wg-s .w-wg-body {
+    justify-content: center;
+  }
+  .dw-health .w-wg-s .w-wg-hero {
+    align-items: center;
+    gap: 8px;
+    text-align: center;
   }
   .w-wg-hero {
     display: flex;
