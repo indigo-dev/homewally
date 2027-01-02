@@ -1,8 +1,8 @@
-import { memo, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
+import { memo, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useStore } from '../store';
 import { t, useLanguage } from '../i18n';
 import { dayDots } from '../lib/calendarWeek';
-import { addDays, dayKey, fmt, isoWeek, MONTH_BUF_WEEKS, startOfDay, startOfWeek, weekdayNames } from '../lib/dates';
+import { addDays, dayKey, fmt, isoWeek, MONTH_BUF_WEEKS, parseYmd, startOfDay, startOfWeek, weekdayNames } from '../lib/dates';
 import { calm } from '../lib/flight';
 import { useSize } from '../lib/hooks';
 import type { Member } from '../types';
@@ -10,12 +10,13 @@ import { AgendaView } from './AgendaView';
 import { markClass } from './common';
 import type { OverviewProps } from './OverviewView';
 import { TAPE_WEEKS, useTapeWeeks, type TapeWeek } from './tapeWeeks';
+import { useDayList } from './useDayList';
 import { useWeekTape } from './useWeekTape';
 import './overview.css';
 
 const ROW = 48;
 
-/** The overview on narrow screens: the month small on top, the chosen week as a list below. Both follow each other. */
+/** The overview on narrow screens: the month small on top, all days as an endless list below. Both follow each other. */
 export const OverviewPhone = memo(function OverviewPhone({ open, onOpenChange, jumpNonce, ...view }: OverviewProps) {
   const { date, now, events, marks, onAnchorChange, onLiveDate } = view;
   const { settings, memberById } = useStore();
@@ -24,8 +25,8 @@ export const OverviewPhone = memo(function OverviewPhone({ open, onOpenChange, j
   const weeks = useTapeWeeks(first, events, marks);
   const [ref, size] = useSize<HTMLDivElement>();
   const list = useRef<HTMLDivElement>(null);
-  /** the day at the top of the list */
-  const [at, setAt] = useState<string | null>(null);
+  /** a tap leads to its day even if the list is already somewhere on it */
+  const [taps, setTaps] = useState(0);
 
   const weekMs = startOfWeek(open.week ?? date, settings.weekStartsOn).getTime();
   const week = useMemo(() => new Date(weekMs), [weekMs]);
@@ -49,50 +50,63 @@ export const OverviewPhone = memo(function OverviewPhone({ open, onOpenChange, j
     onLive: (n) => onLiveDate?.(n === 0 ? null : addDays(first, n * 7)),
   });
 
-  // the month leads: a tapped day comes to the top of the list
-  const scrollTo = useCallback((key: string, smooth: boolean) => {
-    const box = list.current?.querySelector<HTMLElement>('.agenda');
-    const day = box?.querySelector<HTMLElement>(`[data-day="${key}"]`);
-    if (!box || !day) return;
-    const top = box.scrollTop + day.getBoundingClientRect().top - box.getBoundingClientRect().top;
-    box.scrollTo({ top, behavior: smooth && !calm() ? 'smooth' : 'auto' });
-  }, []);
-  const shownWeek = useRef(0);
-  useLayoutEffect(() => {
-    scrollTo(target, shownWeek.current === weekMs);
-    shownWeek.current = weekMs;
-  }, [scrollTo, target, weekMs, jumpNonce, open.day]);
+  // the month leads: a tapped day comes to the top of the list … and the list answers: its uppermost day lights up
+  const onDay = useCallback(
+    (key: string) => {
+      const day = parseYmd(key);
+      onOpenChange({ week: startOfWeek(day, settings.weekStartsOn), day });
+    },
+    [onOpenChange, settings.weekStartsOn],
+  );
+  const loadedMs = weeks[0].start.getTime();
+  const loaded = useMemo(() => ({ from: new Date(loadedMs), weeks: TAPE_WEEKS }), [loadedMs]);
+  const content = useMemo(() => ({ events, marks }), [events, marks]);
+  const days = useDayList({ ref: list, week, target, jump: jumpNonce + taps, loaded, content, onDay });
 
-  // … and the list answers: its uppermost day lights up in the month
+  // the month moves along row by row, so that the week of the list and the next one stay in sight
+  const height = size.height;
+  /** where the month is on its way to */
+  const heading = useRef<{ row: number; jump: number; loadedMs: number } | null>(null);
+  const follow = useCallback(() => {
+    const tape = ref.current;
+    if (!tape || height <= 0) return;
+    const row = Math.round((weekMs - loadedMs) / (7 * 86_400_000));
+    const way = heading.current;
+    const top = way && way.jump === jumpNonce && way.loadedMs === loadedMs ? way.row : tape.scrollTop / ROW;
+    const goal = Math.min(row, Math.max(top, row - Math.max(0, Math.floor(height / ROW) - 2)));
+    if (Math.abs(goal - top) < 0.05) return;
+    heading.current = { row: goal, jump: jumpNonce, loadedMs };
+    tape.scrollTo({ top: goal * ROW, behavior: Math.abs(goal - top) > 3 || calm() ? 'auto' : 'smooth' });
+  }, [ref, weekMs, loadedMs, height, jumpNonce]);
+  useEffect(follow, [follow]);
   useEffect(() => {
-    const box = list.current?.querySelector<HTMLElement>('.agenda');
-    if (!box) return;
-    let raf = 0;
-    const read = () => {
-      raf = 0;
-      // the whole week fits: there is nothing to follow
-      if (box.scrollHeight <= box.clientHeight + 1) {
-        setAt(null);
-        return;
-      }
-      const line = box.getBoundingClientRect().top + 40;
-      const days = [...box.querySelectorAll<HTMLElement>('[data-day]')];
-      const end = box.scrollTop + box.clientHeight >= box.scrollHeight - 2 && box.scrollTop > 0;
-      const day = end ? undefined : days.find((d) => d.getBoundingClientRect().bottom > line);
-      if (day) setAt(day.dataset.day ?? null);
+    const tape = ref.current;
+    if (!tape) return;
+    const byHand = () => {
+      heading.current = null;
     };
-    const onScroll = () => {
-      if (!raf) raf = window.requestAnimationFrame(read);
+    const arrived = () => {
+      if (!heading.current) return;
+      heading.current = null;
+      follow();
     };
-    raf = window.requestAnimationFrame(read);
-    box.addEventListener('scroll', onScroll, { passive: true });
+    tape.addEventListener('scrollend', arrived, { passive: true });
+    tape.addEventListener('touchstart', byHand, { passive: true });
+    tape.addEventListener('wheel', byHand, { passive: true });
     return () => {
-      if (raf) window.cancelAnimationFrame(raf);
-      box.removeEventListener('scroll', onScroll);
+      tape.removeEventListener('scrollend', arrived);
+      tape.removeEventListener('touchstart', byHand);
+      tape.removeEventListener('wheel', byHand);
     };
-  }, [weekMs]);
+  }, [ref, follow]);
 
-  const pick = useCallback((w: Date, d: Date) => onOpenChange({ week: w, day: d }), [onOpenChange]);
+  const pick = useCallback(
+    (w: Date, d: Date) => {
+      setTaps((n) => n + 1);
+      onOpenChange({ week: w, day: d });
+    },
+    [onOpenChange],
+  );
 
   return (
     <div className="month overview overview-phone">
@@ -110,7 +124,7 @@ export const OverviewPhone = memo(function OverviewPhone({ open, onOpenChange, j
               key={w.start.getTime()}
               week={w}
               open={mine}
-              at={mine ? (at ?? target) : ''}
+              at={mine ? target : ''}
               today={today}
               memberById={memberById}
               onPick={pick}
@@ -119,7 +133,7 @@ export const OverviewPhone = memo(function OverviewPhone({ open, onOpenChange, j
         })}
       </div>
       <div className="week-agenda" ref={list}>
-        <AgendaView {...view} date={week} span={7} />
+        <AgendaView {...view} date={days.from} span={days.days} />
       </div>
     </div>
   );

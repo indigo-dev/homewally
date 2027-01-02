@@ -763,6 +763,23 @@ async function checkFrame(cdp, sessionId, cfg, mod) {
       await click('.cal-toolbar .cal-step-btn[aria-label*="Nächster"], .cal-toolbar .cal-step-btn[aria-label*="Next"]');
       if (find('.cal-today-btn').getAttribute('aria-pressed')!=='false'||Math.abs(find('.cal-today-btn').getBoundingClientRect().x-todayX)>1) throw new Error('Unstable calendar controls');
       await click('.cal-today-btn');
+      const list = find('.week-agenda .agenda');
+      const day = () => {
+        const edge = list.getBoundingClientRect().top + 40;
+        return [...list.querySelectorAll('[data-day]')].find((d) => d.getBoundingClientRect().bottom > edge).dataset.day;
+      };
+      const rest = () => new Promise((resolve) => setTimeout(resolve, 400));
+      const first = day();
+      for (let i = 0; i < 6; i++) { list.scrollTop = list.scrollHeight; await rest(); }
+      if (new Date(day()) - new Date(first) < 60 * 86400000) throw new Error('Phone overview list ends too early: ' + day());
+      if (!document.querySelector('.is-picked .month-cell.at')) throw new Error('Month does not follow the list');
+      await click('.cal-today-btn');
+      await rest();
+      if (day() !== first) throw new Error('Today does not lead back in the list: ' + day());
+      for (let i = 0; i < 6; i++) { list.scrollTop = 0; await rest(); }
+      if (new Date(first) - new Date(day()) < 40 * 86400000) throw new Error('Phone overview list does not go back: ' + day());
+      await click('.cal-today-btn');
+      await rest();
       if (find('.cal-today-btn').getAttribute('aria-pressed')!=='true')
         throw new Error('Calendar did not return to today');
       await click('.member-drop-btn');
