@@ -134,8 +134,34 @@ export interface AppConfig {
   school: SchoolConfig;
 }
 
+/** Where an event of an external calendar comes from. Lets copies of one appointment be recognized. */
+export interface EventOrigin {
+  /** the calendar: `ics:<id>`, `android:<id>`, `caldav:<id>` or the id of a calendar shared by the family */
+  calendar: string;
+  /** original id of the appointment, the same in every calendar it was sent to. Never leaves this device. */
+  uid?: string;
+  /** hashed id of a shared copy */
+  id?: string;
+  /** original day of one occurrence of a series (YYYY-MM-DD) */
+  occurrence?: string;
+  /** version counter of the calendar file */
+  sequence?: number;
+  /** when the sharing device noticed the last change */
+  changedAt?: number;
+  /** when the sharing device last loaded the calendar */
+  loadedAt?: number;
+  /** only the busy time is known */
+  busy?: boolean;
+  /** copy from the family connection */
+  shared?: boolean;
+}
+
 export interface CalEvent {
   key: string;
+  /** keys of all copies shown as this one event, so nobody is reminded twice */
+  aliasKeys?: string[];
+  /** set for events of external calendars only */
+  origin?: EventOrigin;
   title: string;
   start: Date;
   /** exclusive end */

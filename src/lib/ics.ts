@@ -16,6 +16,12 @@ export interface IcsEvent {
   notes?: string;
   /** true when CLASS:PRIVATE or CLASS:CONFIDENTIAL is set in the ICS source */
   isPrivate?: boolean;
+  /** original day of this occurrence (YYYY-MM-DD), only for series */
+  occurrence?: string;
+  /** SEQUENCE of the entry */
+  sequence?: number;
+  /** the owner of this calendar declined the invitation */
+  declined?: boolean;
 }
 
 interface Prop {
@@ -408,11 +414,21 @@ interface RawEvent {
   exdates: Set<string>;
   rdates: DT[];
   recurrenceId?: DT;
+  sequence?: number;
+  /** addresses that declined the invitation */
+  declinedBy: string[];
+  declined?: boolean;
 }
 
 function occKey(dt: DT): string {
   return dt.zone.kind === 'date' ? 'D' + dateKeyOf(dt.naive) : 'T' + toReal(dt.naive, dt.zone).getTime();
 }
+
+const addressOf = (value: string) =>
+  value
+    .trim()
+    .replace(/^mailto:/i, '')
+    .toLowerCase();
 
 function readEvent(c: Comp): RawEvent | null {
   const get = (n: string) => c.props.find((p) => p.name === n);
@@ -473,7 +489,16 @@ function readEvent(c: Comp): RawEvent | null {
     exdates,
     rdates,
     recurrenceId: ridP ? (parseDT(ridP.value, ridP.params) ?? undefined) : undefined,
+    sequence: /^\d+$/.test(get('SEQUENCE')?.value.trim() ?? '') ? Number(get('SEQUENCE')?.value) : undefined,
+    declinedBy: c.props
+      .filter((p) => p.name === 'ATTENDEE' && (p.params.PARTSTAT ?? '').toUpperCase() === 'DECLINED')
+      .map((p) => addressOf(p.value)),
   };
+}
+
+function dayText(naive: Naive): string {
+  const s = ymd(naive);
+  return `${s.y}-${String(s.m + 1).padStart(2, '0')}-${String(s.d).padStart(2, '0')}`;
 }
 
 function instance(ev: RawEvent, naive: Naive): IcsEvent {
@@ -496,6 +521,9 @@ function instance(ev: RawEvent, naive: Naive): IcsEvent {
     location: ev.location,
     notes: ev.notes,
     ...(ev.isPrivate ? { isPrivate: true } : {}),
+    ...(ev.recurrenceId || ev.rrule || ev.rdates.length ? { occurrence: dayText(ev.recurrenceId?.naive ?? naive) } : {}),
+    ...(ev.sequence !== undefined ? { sequence: ev.sequence } : {}),
+    ...(ev.declined ? { declined: true } : {}),
   };
 }
 
@@ -626,6 +654,9 @@ function compileIcs(text: string): CompiledIcs {
     .filter((c) => c.type === 'VEVENT')
     .map(readEvent)
     .filter((e): e is RawEvent => !!e);
+  // The file does not say whose calendar it is. Providers usually name the main calendar after its address.
+  const owner = icsCalendarName(text)?.toLowerCase();
+  if (owner?.includes('@')) for (const e of events) e.declined = e.declinedBy.includes(owner);
 
   // moved / cancelled single occurrences of a series
   const overrides = new Map<string, Set<string>>();

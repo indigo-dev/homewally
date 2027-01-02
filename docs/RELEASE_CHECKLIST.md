@@ -51,8 +51,8 @@ Betroffene Abläufe am installierten Paket mit Testdaten prüfen. Gerät, Androi
 - [ ] Eine **zweite Person** richtet ein leeres Spark-Projekt allein nach [`docs/BACKENDS.md`](BACKENDS.md) mit `npm run backend:setup -- --cloud-plan` → `--cloud-apply --config-out homewally-web-config.json` ein.
 - [ ] Erstes Admin-Gerät mit `--cloud-admin` freigeben; zweites Gerät per QR (Kamera & PNG) koppeln, Prüfwert vergleichen, Rolle **Nur lesen** → **Bearbeiten** wechseln, Zugriff entziehen.
 - [ ] **Admin-Wiederherstellung:** Verlorenes Admin-Gerät mit `--cloud-recover` ersetzen (altes Gerät gesperrt, Daten erhalten).
-- [ ] **Regel-Upgrade & Epochen-Verdichtung:** `--cloud-upgrade` (z. B. Vorgängerversionen → `v1.9`) und `--cloud-compact` (Löschmarkierungen bereinigen, Wiederverbindung in der App mit **Mit neuer Epoche verbinden**).
-- [ ] **Weitere Familienbereiche:** Automatischen Abgleich aktiver Familien-Wapps über die 23 `SYNC_DOMAINS` (inkl. `members`, `pinboard`, `myday`, `localEvents`, `meals`, `birthdays`, `school` usw.) testen; bestätigen, dass `EXCLUDED_LOCAL_DOMAINS` (`cycle`, `photos`, `calendars`, `voice`, `launcher`, `reminderSnoozes`) strikt lokal bleiben.
+- [ ] **Regel-Upgrade & Epochen-Verdichtung:** `--cloud-upgrade` (z. B. Vorgängerversionen → `v1.10`) und `--cloud-compact` (Löschmarkierungen bereinigen, Wiederverbindung in der App mit **Mit neuer Epoche verbinden**).
+- [ ] **Weitere Familienbereiche:** Automatischen Abgleich aktiver Familien-Wapps über die 24 `SYNC_DOMAINS` (inkl. `sharedCalendars`, `members`, `pinboard`, `myday`, `localEvents`, `meals`, `birthdays`, `school` usw.) testen; bestätigen, dass `EXCLUDED_LOCAL_DOMAINS` (`cycle`, `photos`, `calendars`, `voice`, `launcher`, `reminderSnoozes`) strikt lokal bleiben.
 
 ---
 

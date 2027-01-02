@@ -25,7 +25,7 @@ BUILT FOR A WALL TABLET
 • 8 visual styles (including HomeWally & Glass themes) in light and dark mode, plus full local JSON backup export/import.
 
 PRIVACY FIRST
-No accounts, no ads, no tracking. Without a family connection, your entries stay on the device. With one, entries from active family Wapps are stored in your own Firebase project at Google, including health, medication, training and expenses, without end-to-end encryption. Photos, cycle data and external calendar links are never shared this way. Optional camera access is used strictly in memory on-device to scan QR invitations.
+No accounts, no ads, no tracking. Without a family connection, your entries stay on the device. With one, entries from active family Wapps are stored in your own Firebase project at Google, including health, medication, training and expenses, without end-to-end encryption. Photos, cycle data and calendar links are never shared this way, events from external calendars only if you choose. Optional camera access is used strictly in memory on-device to scan QR invitations.
 
 SOURCES & NOTES
 HomeWally is not a government app and does not represent any government entity. Official German warnings: NINA/BBK (https://warnung.bund.de) and Deutscher Wetterdienst (https://www.dwd.de) via Bright Sky. The original sources prevail. HomeWally is not a medical device and does not replace medical advice.

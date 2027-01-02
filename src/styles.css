@@ -3560,6 +3560,10 @@
   .cal-row.disabled {
     opacity: 0.55;
   }
+  .cal-row > .set-row {
+    flex: 1 1 100%;
+    padding-inline: 0;
+  }
   .cal-row .cal-name {
     flex: 1;
     min-width: 180px;

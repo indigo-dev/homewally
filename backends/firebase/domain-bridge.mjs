@@ -60,6 +60,7 @@ export function createDomainSyncCoordinator({
       reconcile: async () => {},
       flush: async () => {},
       resolve: async () => {},
+      writtenBy: async () => [],
       stop: () => {},
     };
   }
@@ -165,9 +166,20 @@ export function createDomainSyncCoordinator({
   /** Records local edits. Returns false if this device may not write yet. */
   async function capture(entry, local) {
     if (!writable(currentRole)) return false;
-    const result = await entry.journal.capture(local, entry.seen);
+    const result = await entry.journal.capture(local, entry.seen, entry.adapter.mayWrite);
     if (result) entry.seen = result.seen;
     return !!result;
+  }
+
+  /** Areas with a single source per record decide themselves, so nobody is asked about a conflict. */
+  async function settle(entry, view) {
+    if (!entry.adapter.settle || !view.conflicts.length) return view;
+    const state = (row) => (row?.state === 'active' ? 'active' : 'removed');
+    const choice = (id) => (writable(view.role) ? entry.adapter.settle(id, state(view.rows[id]), state(view.confirmedRows[id])) : 'family');
+    for (const id of view.conflicts) {
+      await entry.journal.resolveConflict(id, choice(id));
+    }
+    return syncJournal(entry);
   }
 
   /** Returns the journal view, or null if this device has no access. */
@@ -191,6 +203,8 @@ export function createDomainSyncCoordinator({
       view = await syncJournal(entry);
       if (!view || gone()) return;
     }
+    view = await settle(entry, view);
+    if (!view || gone()) return;
     summarize(domain, entry, view);
     // Edited while syncing: keep the local state and record the edit first, never overwrite it.
     if (writable(view.role) && writable(currentRole) && !sameRecords(readLocal(entry), before)) {
@@ -202,7 +216,9 @@ export function createDomainSyncCoordinator({
     entry.adapter.apply(remoteActive, [...removed, ...view.gone.filter((id) => !remoteActive[id] && !removed.includes(id))]);
     // Compare later edits with what the store really kept, not with the raw remote payload.
     await saveSeen(entry, baselineOf(readLocal(entry), view.rows));
-    if (gone() || !entry.adoptLocal) return;
+    if (gone()) return;
+    entry.adapter.synced?.({ pending: view.pending, ids: Object.keys(remoteActive) });
+    if (!entry.adoptLocal) return;
     if (await capture(entry, readLocal(entry))) {
       await entry.journal.sync();
       if (!gone()) summarize(domain, entry, await entry.journal.view());
@@ -328,6 +344,15 @@ export function createDomainSyncCoordinator({
         for (const domain of EXTENDED_DOMAINS) {
           if (active.has(domain)) await cycle(domain);
         }
+      });
+    },
+    /** IDs of the active records a device wrote last. */
+    writtenBy(domain, uid) {
+      return enqueue(async () => {
+        const entry = active.get(domain);
+        if (!entry) return [];
+        const { confirmedRows } = await entry.journal.view();
+        return Object.keys(confirmedRows).filter((id) => confirmedRows[id]?.state === 'active' && confirmedRows[id].writer === uid);
       });
     },
     /** Settles one parked record with this device's version (`local`) or the family's (`family`). */

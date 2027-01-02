@@ -35,7 +35,10 @@ export interface DomainSyncStatus {
 }
 interface State {
   domainSync?: DomainSyncStatus | null;
-  devices?: { uid: string; role: ShoppingRole; active: boolean }[];
+  /** `calendars`: how many calendars the device shares */
+  devices?: { uid: string; role: ShoppingRole; active: boolean; calendars?: number }[];
+  /** Disconnecting stopped because shared calendars could not be removed from the family yet. */
+  calendarsLeft?: boolean;
   diagnostics?: { epoch: number; active: number; tombstones: number; totalRows: number } | null;
   enabledDomains?: string[] | null;
   ownerSetup?: boolean;

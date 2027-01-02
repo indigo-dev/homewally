@@ -1,4 +1,4 @@
-// Full sync of all 22 domains: real app stores and adapters, real journal, real Firestore and rules (emulator).
+// Full sync of all areas: real app stores and adapters, real journal, real Firestore and rules (emulator).
 import { IDBFactory } from 'fake-indexeddb';
 import { afterAll, beforeAll, expect, it, vi } from 'vitest';
 import { createDomainSyncCoordinator } from './domain-bridge.mjs';
@@ -16,6 +16,7 @@ vi.mock('../../src/lib/frame', async (original) => ({ ...(await original()), add
 
 const { configStore } = await import('../../src/lib/config');
 const { loadDemo } = await import('../../src/lib/demoData');
+const { calendarShares, sharedCalendars } = await import('../../src/lib/sharedCalendarStore');
 const { clearSyncedDomainStores, createDomainStoreAdapters } = await import('../../src/lib/familyDomainBridge');
 const { birthdays } = await import('../../src/lib/birthdays');
 const { localEvents } = await import('../../src/lib/localEvents');
@@ -79,7 +80,7 @@ function start(device, domains, storage = new IDBFactory()) {
 }
 const readAll = (adapters) => Object.fromEntries(EXTENDED_DOMAINS.map((domain) => [domain, adapters[domain].read()]));
 
-it('carries the complete data of all 22 domains to a second device', async () => {
+it('carries the complete data of all areas to a second device', async () => {
   loadDemo();
   configStore.set((cur) => ({ ...cur, members: cur.members.map((m) => ({ ...m, demo: undefined })) }));
   const [first, second] = configStore.get().members;
@@ -114,6 +115,14 @@ it('carries the complete data of all 22 domains to a second device', async () =>
       },
     ],
   }));
+  calendarShares.set((cur) => ({ ...cur, active: { 'ics:verein': 'share-1' } }));
+  sharedCalendars.set({
+    'cal:share-1': { kind: 'calendar', source: 'ics', name: 'Verein', memberIds: [first.id], status: 'ok', loadedAt: 1 },
+    'mon:share-1:2027-01': {
+      kind: 'month',
+      events: [{ id: 'e1', title: 'Training', allDay: true, start: '2027-01-20', end: '2027-01-21' }],
+    },
+  });
   const adapters = createDomainStoreAdapters();
   // The stores normalize restored records (defaults are dropped). Compare with that settled state.
   for (const domain of EXTENDED_DOMAINS) adapters[domain].apply(adapters[domain].read(), []);

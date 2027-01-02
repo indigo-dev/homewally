@@ -392,6 +392,7 @@ export function expandDavCalendarEvents(state: DavState, range: DateRange): CalE
     if (ev.endMs <= startMs || ev.startMs >= endMs) continue;
     out.push({
       key: `caldav:${ev.accountId}:${ev.uid}:${ev.startMs}`,
+      origin: { calendar: `caldav:${ev.accountId}`, uid: ev.uid },
       title: ev.title,
       start: new Date(ev.startMs),
       end: new Date(Math.max(ev.endMs, ev.startMs + 60_000)),

@@ -135,7 +135,8 @@ service cloud.firestore {
         'finance',
         'meds',
         'training',
-        'myday'
+        'myday',
+        'sharedCalendars'
       ];
     }
     function validRecordId(id) {

@@ -2,7 +2,7 @@ import { reminderStorage } from '../lib/publicDemo';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import type { CalEvent, Member } from '../types';
 import { useStore } from '../store';
-import { useEvents } from '../lib/events';
+import { isHouseholdEvent, useEvents } from '../lib/events';
 import { medReminderEvents, medsStore } from '../lib/meds';
 import { pinboardNotes, pinboardReminderEvents, pinboardSettingsStore } from '../lib/pinboard';
 import { wasteReminderEvents, wasteSettingsStore, wasteStore } from '../lib/waste';
@@ -16,7 +16,7 @@ import { speak } from '../native/speech';
 import { AvatarStack } from './Avatar';
 import { LocalMark } from './Icon';
 import { t } from '../i18n';
-import { clearSnoozes, eventKey, snoozes, snoozeStatus, type Snoozes } from '../lib/reminderSnooze';
+import { clearSnoozes, eventKey, eventKeys, snoozes, snoozeStatus, type Snoozes } from '../lib/reminderSnooze';
 import { SnoozeButton, useReminderSnooze } from './ReminderSnooze';
 
 const SEEN_KEY = 'fc.reminded';
@@ -35,7 +35,7 @@ function readSeen(): Set<string> {
 
 function writeSeen(set: Set<string>) {
   try {
-    reminderStorage().setItem(SEEN_KEY, JSON.stringify([...set].slice(-80)));
+    reminderStorage().setItem(SEEN_KEY, JSON.stringify([...set].slice(-400)));
   } catch {
     /* ignore */
   }
@@ -43,6 +43,15 @@ function writeSeen(set: Set<string>) {
 
 /** Wapps with a reminder switch of their own, which works whether or not the calendar shows them. */
 const OWN_REMINDERS = new Set<string>(['meds', 'pinboard', 'waste']);
+
+/**
+ * A device that belongs to one person reminds of their own appointments and of those for everybody. The tablet on the
+ * wall reminds of all, otherwise every phone would ring for the whole family.
+ */
+export function concernsDevice(e: CalEvent, owner: string | null, members: readonly Member[]): boolean {
+  if (!owner || e.memberIds.length === 0 || e.memberIds.includes(owner) || isHouseholdEvent(e)) return true;
+  return members.every((m) => e.memberIds.includes(m.id));
+}
 
 /** An explicit snooze takes precedence over both the usual lead window and prior delivery. */
 export function dueReminders(
@@ -56,9 +65,11 @@ export function dueReminders(
   const nowMs = now.getTime();
   return events.filter((e) => {
     if (e.allDay) return false;
-    const status = snoozeStatus(pending, eventKey(e), clockMs);
+    const status = eventKeys(e)
+      .map((key) => snoozeStatus(pending, key, clockMs))
+      .find(Boolean);
     if (status) return status === 'due';
-    if (seen.has(e.key)) return false;
+    if (seen.has(e.key) || e.aliasKeys?.some((key) => seen.has(key))) return false;
     const minsLeft = Math.round((e.start.getTime() - nowMs) / 60_000);
     return minsLeft <= leadMinutes && minsLeft >= -1;
   });
@@ -91,7 +102,7 @@ function spokenReminder(e: CalEvent, minsLeft: number, memberNames: string[], to
  */
 export function EventReminders({ onOpenEvent, covered = false }: { onOpenEvent?: (e: CalEvent) => void; covered?: boolean } = {}) {
   const sound = useSoundSettings();
-  const { members, calendars, settings, memberById } = useStore();
+  const { members, calendars, settings, memberById, deviceMemberId } = useStore();
   const now = useMinute();
   const { pending, nowMs } = useReminderSnooze();
   const today = useToday();
@@ -110,12 +121,14 @@ export function EventReminders({ onOpenEvent, covered = false }: { onOpenEvent?:
   const events = useMemo(() => {
     const on = (id: 'meds' | 'pinboard' | 'waste') => isBuiltInMiniAppEnabled(id, miniApps, true, true);
     return [
-      ...calendarEvents.filter((e) => !e.sourceModuleId || !OWN_REMINDERS.has(e.sourceModuleId)),
+      ...calendarEvents.filter(
+        (e) => (!e.sourceModuleId || !OWN_REMINDERS.has(e.sourceModuleId)) && concernsDevice(e, deviceMemberId, members),
+      ),
       ...(on('meds') ? medReminderEvents(medsState, range, miniApps.builtInMembers?.meds) : []),
       ...(on('pinboard') ? pinboardReminderEvents(notes, pinboard, range) : []),
       ...(on('waste') ? wasteReminderEvents(bins, waste, range) : []),
     ];
-  }, [calendarEvents, medsState, notes, pinboard, bins, waste, miniApps, range]);
+  }, [calendarEvents, medsState, notes, pinboard, bins, waste, miniApps, range, deviceMemberId, members]);
   const seenRef = useRef<Set<string> | null>(null);
   const [active, setActive] = useState<CalEvent[]>([]);
   const speechTimer = useRef<number | undefined>(undefined);
@@ -133,8 +146,8 @@ export function EventReminders({ onOpenEvent, covered = false }: { onOpenEvent?:
     const due = dueReminders(events, now, sound.reminderMinutes, seen, snoozes.get(), nowMs);
     if (due.length === 0) return;
 
-    due.forEach((e) => seen.add(e.key));
-    clearSnoozes(due.map(eventKey));
+    due.forEach((e) => [e.key, ...(e.aliasKeys ?? [])].forEach((key) => seen.add(key)));
+    clearSnoozes(due.flatMap(eventKeys));
 
     setActive((cur) => {
       const existing = new Set(cur.map((x) => x.key));
@@ -176,7 +189,10 @@ export function EventReminders({ onOpenEvent, covered = false }: { onOpenEvent?:
     };
   }, [active, covered]);
 
-  if (active.length === 0) return null;
+  // The family stopped sharing this calendar: nothing of it stays on the screen.
+  const known = new Set(events.flatMap((e) => [e.key, ...(e.aliasKeys ?? [])]));
+  const shown = active.filter((e) => !e.origin?.shared || known.has(e.key) || e.aliasKeys?.some((key) => known.has(key)));
+  if (shown.length === 0) return null;
 
   const dismiss = (key: string) => setActive((cur) => cur.filter((x) => x.key !== key));
 
@@ -187,7 +203,7 @@ export function EventReminders({ onOpenEvent, covered = false }: { onOpenEvent?:
 
   return (
     <div className="event-reminders" role="region" aria-live="polite" aria-label={t('reminders.region')}>
-      {active.map((e) => {
+      {shown.map((e) => {
         const ms = e.memberIds.map((id) => memberById.get(id)).filter((m): m is Member => !!m);
         const minsLeft = Math.round((e.start.getTime() - now.getTime()) / 60_000);
         return (
@@ -211,7 +227,7 @@ export function EventReminders({ onOpenEvent, covered = false }: { onOpenEvent?:
               <SnoozeButton
                 target={eventKey(e)}
                 onSnooze={() => {
-                  if (active.length === 1) window.clearTimeout(speechTimer.current);
+                  if (shown.length === 1) window.clearTimeout(speechTimer.current);
                   dismiss(e.key);
                 }}
               />

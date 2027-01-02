@@ -90,6 +90,11 @@ describe('overallSyncStatus', () => {
     expect(overallSyncStatus('synced', area(['blocked'], 1))).toBe('areaIssue');
     expect(syncStatusTone('areaIssue')).toBe('warn');
   });
+  it('does not call the connection broken because only the rules for shared calendars are missing', () => {
+    const domainSync = { issues: [{ code: 'blocked', domain: 'sharedCalendars' }], conflicts: [] };
+    expect(overallSyncStatus('synced', domainSync)).toBe('synced');
+    expect(overallSyncStatus('synced', { ...domainSync, issues: [{ code: 'blocked', domain: 'meals' }] })).toBe('areaIssue');
+  });
   it('keeps more important connection states', () => {
     expect(overallSyncStatus('offline', area(['retry'], 1))).toBe('offline');
     expect(overallSyncStatus('revoked', area(['blocked']))).toBe('revoked');

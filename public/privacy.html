@@ -130,7 +130,7 @@
       <section id="de">
         <h2>Datenschutzerklärung (Deutsch)</h2>
         <p class="muted">
-          Stand: Dezember 2026 · Gilt für die Web- und Android-App <strong>HomeWally</strong> (<code>io.github.indigodev.homewally</code>).
+          Stand: Januar 2027 · Gilt für die Web- und Android-App <strong>HomeWally</strong> (<code>io.github.indigodev.homewally</code>).
         </p>
 
         <h3>1. Lokale Speicherung</h3>
@@ -189,8 +189,11 @@
             Geburtstage, Schule, Müllkalender, Vorrat, Putzplan, Reminder, Haustiere, Gesundheit, WG, Spiele-Bestenlisten, Wetter-Orte,
             Abfahrten, Studium, Timer-Sitzungen, Finanzen, Medikamente, Training und Mein Tag). Es gibt keine zentrale HomeWally-Datenbank
             und keine Ende-zu-Ende-Verschlüsselung: Projektinhaber und freigegebene Familiengeräte können geteilte Inhalte lesen.
-            Zyklus-Daten, Fotos &amp; Foto-Avatare, App-Launcher, Geräteeinstellungen, externe Kalenderlinks, Kaufhäufigkeiten und
-            API-Schlüssel bleiben dauerhaft lokal. Bereits lokal geladene oder exportierte Kopien müssen auf jedem Gerät separat entfernt
+            Zyklus-Daten, Fotos &amp; Foto-Avatare, App-Launcher, Geräteeinstellungen, Links und Zugänge externer Kalender, Kaufhäufigkeiten
+            und API-Schlüssel bleiben dauerhaft lokal. Termine aus abonnierten Kalendern oder aus dem Kalender deines Android-Geräts werden
+            nur übertragen, wenn du den einzelnen Kalender ausdrücklich teilst. Dann gehen Titel, Zeit, Ort und gekürzte Notizen an dein
+            Firebase-Projekt, bei „Belegt“ und privaten Terminen nur die Zeit. Teilnehmerlisten werden nie übertragen. Beendest du das
+            Teilen, werden die Termine dort gelöscht. Bereits lokal geladene oder exportierte Kopien müssen auf jedem Gerät separat entfernt
             werden.
           </li>
           <li>
@@ -228,7 +231,7 @@
           </li>
           <li>
             <strong>Kalender (<code>READ_CALENDAR</code> / <code>WRITE_CALENDAR</code>):</strong> Optional, um Termine aus Android-Kalendern
-            anzuzeigen und eigene Termine dort einzutragen.
+            anzuzeigen, eigene Termine dort einzutragen und einzelne Kalender auf Wunsch mit deiner Familie zu teilen.
           </li>
           <li>
             <strong>Health Connect (nur Workouts):</strong> Optional und nur lesend für die Wapp Training. Übernommene Einheiten werden bei
@@ -266,7 +269,7 @@
       <section id="en" lang="en">
         <h2>Privacy Policy (English)</h2>
         <p class="muted">
-          Last updated: December 2026 · Applies to the web and Android app
+          Last updated: January 2027 · Applies to the web and Android app
           <strong>HomeWally</strong> (<code>io.github.indigodev.homewally</code>).
         </p>
 
@@ -322,8 +325,11 @@
             flatshare, cleaning schedule, long-term reminders, pets, family health, game scores, weather places, departures, study, timer
             sessions, finances, medications, training, and My Day). There is no central HomeWally server and no end-to-end encryption: the
             project owner and approved family devices can read shared records. Cycle data, photos &amp; photo avatars, app launcher, device
-            settings, external calendar links, purchase history, and API keys remain strictly local. Already downloaded or exported copies
-            must be deleted separately on each device.
+            settings, links and logins of external calendars, purchase history, and API keys remain strictly local. Events from subscribed
+            calendars or from the calendar of your Android device are only transferred if you explicitly share that calendar. Title, time,
+            place and shortened notes then go to your Firebase project, for “Busy” and private events only the time. Attendee lists are
+            never transferred. When you stop sharing, the events are deleted there. Already downloaded or exported copies must be deleted
+            separately on each device.
           </li>
           <li>
             <strong>Other optional features:</strong> The rain radar loads data of the German weather service (DWD) via Bright Sky
@@ -358,7 +364,7 @@
           </li>
           <li>
             <strong>Calendar (<code>READ_CALENDAR</code> / <code>WRITE_CALENDAR</code>):</strong> Optional, to show events from Android
-            calendars and add your own events to them.
+            calendars, add your own events to them and, if you choose, share single calendars with your family.
           </li>
           <li>
             <strong>Health Connect (workouts only):</strong> Optional and read-only, for the Training Wapp. Imported workouts are included

@@ -1,5 +1,7 @@
 import { publicDemo } from './publicDemo';
 
+import { SHARED_CALENDARS_DB } from './sharedCalendarStore';
+
 /** IndexedDB databases with the family's data and this device's open edits. */
 const SHOPPING = 'fc.family.pilot';
 const DOMAINS = 'fc.family.domains';
@@ -28,5 +30,5 @@ export const dropDomainJournals = () => drop(DOMAINS);
 export async function dropUnboundJournals(): Promise<void> {
   // The demo shares its origin with the real app but sees a storage of its own.
   if (publicDemo || typeof indexedDB === 'undefined' || localStorage.getItem(BINDING) !== null) return;
-  await Promise.all([drop(SHOPPING), drop(DOMAINS)]);
+  await Promise.all([drop(SHOPPING), drop(DOMAINS), drop(SHARED_CALENDARS_DB)]);
 }

@@ -8,16 +8,17 @@ import { hasLocalSyncedData } from '../lib/familyDomainBridge';
 import type { ExtendedSyncDomain } from '../lib/familyDomains';
 import { cloudPilot, guestPilot, pilot, regularFamily, usePilot, type DomainVersion } from '../lib/familyPilot';
 import { BUILTIN } from '../lib/shopping';
+import { ownCalendarNames } from '../lib/sharedCalendarStore';
 import { useStore } from '../store';
-import { Group, Row } from './controls';
-import { overallSyncStatus, resolveSyncFlow, syncStatusTone, type StepperKind } from './familyConnectionFlow';
+import { Group, Row, Switch } from './controls';
+import { needsNewRules, overallSyncStatus, resolveSyncFlow, syncStatusTone, type StepperKind } from './familyConnectionFlow';
 import { InvitationCamera } from './InvitationCamera';
 import './familyConnection.css';
 
 const itemLabel = (id: string) => BUILTIN.find((i) => i.id === id)?.name;
 
 const areaLabel = (domain: ExtendedSyncDomain) =>
-  domain === 'members' || domain === 'localEvents'
+  domain === 'members' || domain === 'localEvents' || domain === 'sharedCalendars'
     ? t(`familyPilot.areas.${domain}`)
     : t(`titles.${domain === 'school' ? 'timetable' : domain}`);
 
@@ -81,6 +82,9 @@ export function FamilyConnection() {
   const s = usePilot();
   const { config, members, deviceMemberId, setDeviceMember } = useStore();
   const [confirmId, setConfirmId] = useState('');
+  /** the open question is about the role instead of the access */
+  const [confirmRole, setConfirmRole] = useState(false);
+  const [removeCalendars, setRemoveCalendars] = useState(false);
   const [rescan, setRescan] = useState(false);
   const [camera, setCamera] = useState(false);
   const [project, setProject, clearProject] = useSettingsDraft('family.project');
@@ -92,6 +96,8 @@ export function FamilyConnection() {
   const [choices, setChoices] = useState<Record<string, string>>({});
   const [role, setRole] = useState('reader');
 
+  const areaIssues = s.domainSync?.issues.filter((issue) => !needsNewRules(issue)) ?? [];
+  const sharedNames = s.exit ? ownCalendarNames() : [];
   const status = overallSyncStatus(s.status === 'binding-changed' || s.status === 'sequence-conflict' ? 'blocked' : s.status, s.domainSync);
   const pendingCount = (s.pending ?? 0) + (s.domainSync?.pending ?? 0);
   const tone = syncStatusTone(status, pendingCount, Boolean(s.saving));
@@ -212,8 +218,24 @@ export function FamilyConnection() {
                 <p>{t('familyPilot.remaining')}</p>
               </div>
             )}
+            {s.calendarsLeft ? (
+              <div className="fs-callout warn" role="alert">
+                <p>{t('familyPilot.calendarsLeft')}</p>
+              </div>
+            ) : (
+              sharedNames.length > 0 && (
+                <div className="fs-callout warn">
+                  <p>{t('familyPilot.calendarsLeaving', { names: sharedNames.join(', ') })}</p>
+                </div>
+              )
+            )}
             <div className="fs-actions">
-              {actionBtn('disconnect', { variant: 'danger' })}
+              {actionBtn(
+                'disconnect',
+                s.calendarsLeft
+                  ? { variant: 'danger', arg: { force: true }, labelKey: 'familyPilot.disconnectAnyway' }
+                  : { variant: 'danger' },
+              )}
               <button type="button" className="btn ghost" onClick={() => void pilot('cancel')}>
                 {t('common.cancel')}
               </button>
@@ -635,11 +657,17 @@ export function FamilyConnection() {
               </section>
             )}
 
-            {!!s.domainSync?.issues.length && status !== 'offline' && (
+            {s.domainSync?.issues.some(needsNewRules) && status !== 'offline' && (
+              <p className="muted" data-pilot="calendarRules">
+                {t('familyPilot.calendarRules')}
+              </p>
+            )}
+
+            {areaIssues.length > 0 && status !== 'offline' && (
               <section className="fs-callout warn" data-pilot="domainIssues">
                 <strong>{t('familyPilot.areaIssueTitle')}</strong>
                 <p className="muted">{t('familyPilot.areaIssueHint')}</p>
-                {s.domainSync.issues.map((issue) => (
+                {areaIssues.map((issue) => (
                   <p key={issue.domain}>
                     {areaLabel(issue.domain)} · {t(`familyPilot.areaIssues.${issue.code}`)}
                   </p>
@@ -745,18 +773,31 @@ export function FamilyConnection() {
                               </div>
                               {confirmId === d.uid ? (
                                 <div className="fs-device-confirm">
-                                  <p className="muted">{t('familyPilot.revokeWarning')}</p>
+                                  <p className="muted">{t(confirmRole ? 'familyPilot.readOnlyCalendars' : 'familyPilot.revokeWarning')}</p>
+                                  {!!d.calendars && (
+                                    <Row
+                                      label={t('familyPilot.removeCalendars', { n: d.calendars })}
+                                      hint={t('familyPilot.removeCalendarsHint')}
+                                    >
+                                      <Switch
+                                        checked={removeCalendars}
+                                        onChange={setRemoveCalendars}
+                                        label={t('familyPilot.removeCalendars', { n: d.calendars })}
+                                      />
+                                    </Row>
+                                  )}
                                   <div className="fs-actions">
                                     <button
                                       className="btn danger small"
                                       type="button"
-                                      data-pilot="revoke"
+                                      data-pilot={confirmRole ? 'confirmRole' : 'revoke'}
                                       onClick={() => {
                                         setConfirmId('');
-                                        void pilot('revoke', d.uid);
+                                        if (confirmRole) void pilot('changeRole', { uid: d.uid, role: 'reader', removeCalendars });
+                                        else void pilot('revoke', { uid: d.uid, removeCalendars });
                                       }}
                                     >
-                                      {t('familyPilot.revoke')}
+                                      {t(confirmRole ? 'familyPilot.readOnly' : 'familyPilot.revoke')}
                                     </button>
                                     <button type="button" className="btn ghost small" onClick={() => setConfirmId('')}>
                                       {t('common.cancel')}
@@ -769,9 +810,13 @@ export function FamilyConnection() {
                                     type="button"
                                     className="btn small"
                                     data-pilot="changeRole"
-                                    onClick={() =>
-                                      void pilot('changeRole', { uid: d.uid, role: d.role === 'reader' ? 'editor' : 'reader' })
-                                    }
+                                    onClick={() => {
+                                      if (d.role !== 'reader' && d.calendars) {
+                                        setConfirmRole(true);
+                                        setRemoveCalendars(false);
+                                        setConfirmId(d.uid);
+                                      } else void pilot('changeRole', { uid: d.uid, role: d.role === 'reader' ? 'editor' : 'reader' });
+                                    }}
                                   >
                                     {t(d.role === 'reader' ? 'familyPilot.allowWrite' : 'familyPilot.readOnly')}
                                   </button>
@@ -779,7 +824,11 @@ export function FamilyConnection() {
                                     type="button"
                                     className="btn ghost small"
                                     data-pilot="askRevoke"
-                                    onClick={() => setConfirmId(d.uid)}
+                                    onClick={() => {
+                                      setConfirmRole(false);
+                                      setRemoveCalendars(Boolean(d.calendars));
+                                      setConfirmId(d.uid);
+                                    }}
                                   >
                                     {t('familyPilot.revoke')}
                                   </button>

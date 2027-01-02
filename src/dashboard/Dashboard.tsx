@@ -255,8 +255,11 @@ export function Dashboard({ reloadKey, editing, onEditing, openModule, startFram
       document.removeEventListener('visibilitychange', onVis);
     };
   }, [settings.refreshMinutes]);
-  const { events: raw, status: eventsStatus } = useEvents(range, members, calendars, proxyOf(settings), nonce);
-  const eventsStale = useMemo(() => Object.values(eventsStatus).some((s) => s.state === 'error'), [eventsStatus]);
+  const { events: raw, status: eventsStatus, outdated } = useEvents(range, members, calendars, proxyOf(settings), nonce);
+  const eventsStale = useMemo(
+    () => !!outdated?.length || Object.values(eventsStatus).some((s) => s.state === 'error'),
+    [eventsStatus, outdated],
+  );
   const events = useMemo(() => {
     const ids = new Set(members.map((m) => m.id));
     return raw

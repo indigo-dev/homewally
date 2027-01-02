@@ -129,7 +129,7 @@ npm.cmd run backend:setup -- --cloud-recover --project PROJEKT_ID --number PROJE
 
 HomeWally prüft jede Regelquelle per SHA-256-Prüfsumme. Unbekannte oder manuell geänderte Regeln werden **niemals** überschrieben.
 
-Wenn eine neue HomeWally-Version eine aktualisierte, geprüfte Regelvorlage mitbringt (z. B. Upgrade auf `v1.9` für den automatischen Abgleich aller 23 Familien-Domains):
+Wenn eine neue HomeWally-Version eine aktualisierte, geprüfte Regelvorlage mitbringt (z. B. Upgrade auf `v1.10` für den Abgleich aller 24 Familien-Domains, neu dabei sind geteilte Kalender):
 
 ```powershell
 # Vorschau (verändert nichts)
@@ -186,7 +186,7 @@ Ablauf:
 ### Datenschutz & Sicherheitsgrenzen
 
 - **Keine Ende-zu-Ende-Verschlüsselung:** Der Google-Projektinhaber und aktive Familiengeräte können alle synchronisierten Wapp-Daten im eigenen Projekt lesen.
-- **Datenumfang:** Alle auf einem verbundenen Gerät aktiven Familien-Wapps synchronisieren automatisch denselben Familienstand (23 Domains: Einkaufsliste, Familienmitglieder ohne Foto-Avatare, Pinnwand, Mein Tag, eigene Termine inkl. Serien/Zeitzonen, Essensplan & eigene Rezepte, Geburtstage, Schule, Müllkalender, Vorrat, Putzplan, Erinnerungen, Haustiere, Gesundheit, WG, Spiele-Bestenlisten, Wetter-Orte, Abfahrten-Haltestellen, Studium, Timer-Sitzungen, Finanzen, Medikamente und Training) sowie anonyme Geräte-IDs und Rollen. **Immer lokal** bleiben Zyklus, Fotos & Foto-Avatare, App-Launcher, Erinnerungs-Schlummerzustände, Geräteeinstellungen, externe Kalenderlinks, Kaufhäufigkeiten und API-Schlüssel.
+- **Datenumfang:** Alle auf einem verbundenen Gerät aktiven Familien-Wapps synchronisieren automatisch denselben Familienstand (24 Domains: Einkaufsliste, Familienmitglieder ohne Foto-Avatare, Pinnwand, Mein Tag, eigene Termine inkl. Serien/Zeitzonen, Essensplan & eigene Rezepte, Geburtstage, Schule, Müllkalender, Vorrat, Putzplan, Erinnerungen, Haustiere, Gesundheit, WG, Spiele-Bestenlisten, Wetter-Orte, Abfahrten-Haltestellen, Studium, Timer-Sitzungen, Finanzen, Medikamente, Training und die Termine ausdrücklich geteilter Kalender) sowie anonyme Geräte-IDs und Rollen. **Immer lokal** bleiben Zyklus, Fotos & Foto-Avatare, App-Launcher, Erinnerungs-Schlummerzustände, Geräteeinstellungen, Links und Zugänge externer Kalender, Kaufhäufigkeiten und API-Schlüssel.
 - **Gemeinsame Geräte & Kopien:** Auf einem entsperrten Wand-Tablet schützt die App nicht vor anderen Personen im Raum. Beim Entzug verliert ein Gerät den Serverzugriff; bereits geladene oder exportierte JSON-Kopien müssen lokal entfernt werden.
 - **Datenschutzerklärung:** Die vollständige zweisprachige Erklärung liegt in [`public/privacy.html`](../public/privacy.html) (identisch zur gehosteten Fassung unter <https://indigo-dev.github.io/homewally/privacy.html>).
 

@@ -108,7 +108,7 @@ export function CalendarModule({ reloadKey, settingsOpen, onSettings, onOpenTime
   const [liveAnchor, setLiveAnchor] = useState<Date | null>(null);
   const anchor = liveAnchor ?? date;
   const visibleRange = useMemo(() => rollingRange(activeView, anchor, nDays), [activeView, anchor, nDays]);
-  const { events, loading, status, lastUpdated } = useEvents(range, members, calendars, proxyOf(settings), nonce);
+  const { events, loading, status, lastUpdated, outdated } = useEvents(range, members, calendars, proxyOf(settings), nonce);
   const { marks } = useHolidayMarks(range, settings.holidays);
 
   /** Goes to a view and a day. 'week' is the overview with that week open, 'month' the whole month. */
@@ -367,7 +367,12 @@ export function CalendarModule({ reloadKey, settingsOpen, onSettings, onOpenTime
         {activeView === 'year' && <YearView key={jumpNonce} {...viewProps} yearCols={yearCols} />}
         {activeView === 'agenda' && <AgendaView {...viewProps} />}
       </main>
-      {lastUpdated && <div className="statusline muted">{t('calendar.updated', { time: fmtTime(lastUpdated) })}</div>}
+      {lastUpdated && (
+        <div className="statusline muted">
+          {t('calendar.updated', { time: fmtTime(lastUpdated) })}
+          {!!outdated?.length && ` · ${t('calendar.outdated', { names: outdated.join(', ') })}`}
+        </div>
+      )}
       {selected && (
         <EventDetail
           key={selected.key}

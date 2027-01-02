@@ -26,6 +26,7 @@ export const EXTENDED_DOMAINS = Object.freeze([
   'meds',
   'training',
   'myday',
+  'sharedCalendars',
 ]);
 export const ALL_SYNC_DOMAINS = Object.freeze(['shopping', ...EXTENDED_DOMAINS]);
 export const EXCLUDED_DOMAINS = Object.freeze(['cycle', 'photos', 'calendars', 'voice', 'launcher', 'reminderSnoozes']);
@@ -199,8 +200,9 @@ const versionOf = (row) => ({ revision: revisionOf(row), generation: generationO
 /**
  * Queues everything the user changed since `seen`, the local state after the last sync, based on the version
  * they actually saw. Edits to a parked record update its draft, so one conflict never stops other records.
+ * `mayWrite(type, id)` keeps records untouched that this device must not change, whatever its store contains.
  */
-function captureLocal(state, uid, domain, local, seen) {
+function captureLocal(state, uid, domain, local, seen, mayWrite) {
   const next = Object.create(null);
   let queued = 0;
   const edit = (type, id, payload) => {
@@ -229,11 +231,17 @@ function captureLocal(state, uid, domain, local, seen) {
       next[id] = prior;
       continue;
     }
+    if (!mayWrite('put', id)) {
+      if (prior) next[id] = prior;
+      continue;
+    }
     edit('put', id, payload);
     next[id] = { payload: structuredClone(payload), ...versionOf(draft(state, id)) };
   }
   for (const id of Object.keys(seen)) {
-    if (!Object.hasOwn(local, id)) edit('delete', id);
+    if (Object.hasOwn(local, id)) continue;
+    if (mayWrite('delete', id)) edit('delete', id);
+    else next[id] = seen[id];
   }
   return { seen: next, queued };
 }
@@ -427,13 +435,13 @@ export async function openDomainJournal(device, domain, { storage = globalThis.i
      * Records local edits atomically with the state they were compared to. `seen` is null after a start and
      * then comes from the last session. Returns null while this device may not write.
      */
-    capture: (local, seen = null) =>
+    capture: (local, seen = null, mayWrite = () => true) =>
       access((state) => {
         if (!writable(state.role)) return null;
         let base = seen ?? state.baseline;
         // A completely empty store after a start means lost storage, not that the family deleted everything.
         if (!seen && base && Object.keys(local).length === 0 && Object.keys(base).length > 1) base = null;
-        const result = captureLocal(state, uid, domain, local, base ?? initialBaseline(state, local));
+        const result = captureLocal(state, uid, domain, local, base ?? initialBaseline(state, local), mayWrite);
         state.baseline = result.seen;
         delete state.carried;
         return result;

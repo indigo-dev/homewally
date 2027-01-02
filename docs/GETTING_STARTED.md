@@ -29,7 +29,9 @@ Every connected device has exactly one role. It applies to the device, not to th
 - **Why not make the tablet the admin?** It hangs on the wall for anyone to use. Whoever stands in front of it could invite devices or lock them out. A phone is locked and belongs to one person.
 - **There is exactly one admin device.** It is connected first. The other devices keep syncing even when it is switched off.
 - **New devices can only read at first.** Choose **Edit** when you approve the tablet.
-- **Calendar links usually belong on the tablet.** It is always running, and the Android app loads them directly. Collection dates from a waste subscription reach every device from there. Other subscribed calendars only show on the device where you add them.
+- **Calendar links usually belong on the tablet.** It is always running, and the Android app loads them directly. Collection dates from a waste subscription reach every device from there. Other subscribed calendars first show only on the device where you add them. Turn on **Share with family** at a calendar and its events appear on all devices.
+- **Calendars on an Android phone** can be shared the same way, for example a Google calendar without a link. They are only updated while HomeWally is open on that phone. For an iPhone, add the calendar’s link on the tablet.
+- **Every shared appointment shows only once,** with everyone who has it in their calendar. Your work calendar stays private unless you share it.
 
 There is also the person who owns the **Google account** behind the Firebase project. They can read all shared entries and choose a new admin phone if the old one is lost. It is easiest if the admin phone is theirs too.
 
@@ -73,7 +75,7 @@ You can change roles later on the admin phone under **Connected devices**.
 
 - **Without a connection,** your entries stay on the device where you made them. Two devices know nothing about each other.
 - **With a connection,** shared entries are stored in your Firebase project at Google. This includes health, medication and expenses if you use those Wapps. All connected devices and the person with the Google account can read them. There is no end-to-end encryption.
-- **Always on the device only:** cycle data, photos, subscribed calendar links and API keys.
+- **Always on the device only:** cycle data, photos, subscribed calendar links and API keys. Others only see the events of a calendar if you share it.
 - **“Who uses this device?” is not a lock.** Anyone who unlocks your phone can view the other people too.
 - **Without internet,** HomeWally keeps working. Changes sync later.
 - **Lost a phone or tablet?** Revoke its access on the admin phone. This does not delete entries already on the device.

@@ -1,6 +1,6 @@
 import { useTestResult } from './useTestResult';
 import { useHasDraft, useSettingsDraft } from './drafts';
-import { useState, useLayoutEffect, useRef } from 'react';
+import { Fragment, useState, useLayoutEffect, useRef } from 'react';
 import type { CalendarSource } from '../types';
 import { useStore } from '../store';
 import { linkHelp, newCalendar } from '../lib/config';
@@ -14,7 +14,9 @@ import { Fold, Group, Row, Stepper, Switch } from './controls';
 import { ViewTab } from './ViewTab';
 import { HolidaysTab } from './HolidaysTab';
 import { capabilities } from '../native/platform';
-import { listAndroidCalendars, syncAndroidCalendarEvents, useNativeCalendars } from '../native/calendarBridge';
+import { androidKey, icsKey } from '../lib/sharedCalendarPublisher';
+import { BusyOnly, FamilyCalendars, ShareCalendar, useIsShared } from './CalendarSharing';
+import { listAndroidCalendars, syncAndroidCalendarEvents, useNativeCalendars, type NativeCalendarOptions } from '../native/calendarBridge';
 import {
   fetchCalDavTodos,
   fetchCardDavBirthdays,
@@ -138,6 +140,8 @@ export function CalendarsTab({ initialSection = 'sources' }: { initialSection?: 
           {capabilities.nativeCalendar && (adding || device.enabled) && <AndroidCalendarSection />}
           {(adding || dav.enabled) && <DavAccountsSection />}
 
+          <FamilyCalendars />
+
           <Group title={t('settings.calendars.localTitle')} note={t('settings.calendars.localNote')}>
             <div className="set-card">
               <Row label={t('settings.calendars.localEnable')} hint={t('settings.calendars.localEnableHint')}>
@@ -224,6 +228,7 @@ export function CalendarsTab({ initialSection = 'sources' }: { initialSection?: 
 
 function AndroidCalendarSection() {
   const { state, update } = useNativeCalendars();
+  const { members, deviceMemberId } = useStore();
   const [busy, setBusy] = useState(false);
   const [status, setStatus] = useState<string | null>(null);
 
@@ -255,8 +260,11 @@ function AndroidCalendarSection() {
 
   const toggleCal = (id: string) => {
     const next = state.selectedIds.includes(id) ? state.selectedIds.filter((x) => x !== id) : [...state.selectedIds, id];
-    update({ selectedIds: next });
+    const isNew = !state.options[id] && deviceMemberId !== null;
+    update({ selectedIds: next, ...(isNew ? { options: { ...state.options, [id]: { memberIds: [deviceMemberId] } } } : {}) });
   };
+  const patchOptions = (id: string, patch: Partial<NativeCalendarOptions>) =>
+    update({ options: { ...state.options, [id]: { ...(state.options[id] ?? { memberIds: [] }), ...patch } } });
 
   const writable = state.cachedCalendars.filter((c) => c.writable);
 
@@ -283,11 +291,48 @@ function AndroidCalendarSection() {
                 </button>
               </div>
             </Row>
-            {state.cachedCalendars.map((cal) => (
-              <Row key={cal.id} label={cal.name} hint={cal.accountName || undefined}>
-                <Switch checked={state.selectedIds.includes(cal.id)} onChange={() => toggleCal(cal.id)} label={cal.name} />
-              </Row>
-            ))}
+            {state.cachedCalendars.map((cal) => {
+              const selected = state.selectedIds.includes(cal.id);
+              const options = state.options[cal.id];
+              const memberIds = options?.memberIds ?? [];
+              return (
+                <Fragment key={cal.id}>
+                  <Row label={cal.name} hint={cal.accountName || undefined}>
+                    <Switch checked={selected} onChange={() => toggleCal(cal.id)} label={cal.name} />
+                  </Row>
+                  {selected && (
+                    <div className="cal-row">
+                      {members.length > 0 && (
+                        <PersonPicker
+                          mode="multi"
+                          className="assign"
+                          chipClassName="cal-assign-chip"
+                          members={members}
+                          selectedIds={memberIds}
+                          label={`${cal.name}: ${t('settings.calendars.people')}`}
+                          onToggle={(m, on) =>
+                            patchOptions(cal.id, { memberIds: on ? memberIds.filter((id) => id !== m.id) : [...memberIds, m.id] })
+                          }
+                        />
+                      )}
+                      <BusyOnly
+                        name={cal.name}
+                        shareKey={androidKey(cal.id)}
+                        busyOnly={Boolean(options?.busyOnly)}
+                        onChange={(busyOnly) => patchOptions(cal.id, { busyOnly })}
+                      />
+                      <ShareCalendar
+                        shareKey={androidKey(cal.id)}
+                        name={cal.name}
+                        memberIds={memberIds}
+                        busyOnly={Boolean(options?.busyOnly)}
+                        phone
+                      />
+                    </div>
+                  )}
+                </Fragment>
+              );
+            })}
             {writable.length > 0 && (
               <Row label={t('settings.calendars.nativeCalWriteTarget')} hint={t('settings.calendars.nativeCalWriteHint')}>
                 <select
@@ -622,6 +667,7 @@ function CalendarRow({ cal }: { cal: CalendarSource }) {
   };
 
   const host = hostOf(cal.url);
+  const shared = useIsShared(icsKey(cal.id));
 
   return (
     <div className={`cal-row ${cal.enabled ? '' : 'disabled'}`}>
@@ -658,15 +704,12 @@ function CalendarRow({ cal }: { cal: CalendarSource }) {
         </div>
       )}
       <div className="row-actions">
-        <button
-          type="button"
-          className={`chip ${cal.busyOnly ? 'on' : ''}`}
-          aria-pressed={Boolean(cal.busyOnly)}
-          title={t('settings.calendars.busyOnlyHint')}
-          onClick={() => patchCalendar(cal.id, { busyOnly: !cal.busyOnly })}
-        >
-          {t('settings.calendars.busyOnlyBtn')}
-        </button>
+        <BusyOnly
+          name={cal.name}
+          shareKey={icsKey(cal.id)}
+          busyOnly={Boolean(cal.busyOnly)}
+          onChange={(busyOnly) => patchCalendar(cal.id, { busyOnly })}
+        />
         <button type="button" className="btn" onClick={run} disabled={test?.busy}>
           {t('settings.calendars.test')}
         </button>
@@ -674,6 +717,13 @@ function CalendarRow({ cal }: { cal: CalendarSource }) {
           ✕
         </button>
       </div>
+      <ShareCalendar
+        shareKey={icsKey(cal.id)}
+        name={cal.name}
+        memberIds={cal.memberIds}
+        busyOnly={Boolean(cal.busyOnly)}
+        paused={!cal.enabled}
+      />
       {askRemove && (
         <ConfirmDialog
           title={t('common.remove')}
@@ -685,6 +735,7 @@ function CalendarRow({ cal }: { cal: CalendarSource }) {
           onClose={() => setAskRemove(false)}
         >
           <p>{t('settings.calendars.confirmRemove', { name: cal.name })}</p>
+          {shared && <p>{t('settings.calendars.shareGone')}</p>}
         </ConfirmDialog>
       )}
     </div>

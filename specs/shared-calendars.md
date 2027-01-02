@@ -1,6 +1,6 @@
 # HomeWally · Gemeinsame Kalender für die ganze Familie
 
-Stand 01.01.2027 · **Entwurf, noch nicht umgesetzt** · [Persona Kalender](personas/calendar.md) · [Familienabgleich](family-sync.md) · [Produktausrichtung](product.md#teilen-in-der-familienverbindung) · [Integrationen](integrations.md)
+Stand 01.01.2027 · **Umgesetzt, Prüfung auf echten Handys offen (Schritt 0)** · [Persona Kalender](personas/calendar.md) · [Familienabgleich](family-sync.md) · [Produktausrichtung](product.md#teilen-in-der-familienverbindung) · [Integrationen](integrations.md)
 
 ## 1. Ziel
 
@@ -52,7 +52,7 @@ Beim Einschalten zeigt ein `<ConfirmDialog>`:
 - dass alle verbundenen Geräte und die Person mit dem Google-Konto die Termine samt Notizen lesen können
 - auf Handys und im Browser zusätzlich, dass nur aktualisiert wird, solange HomeWally offen ist, und dass Abo-Links am Wand-Tablet besser aufgehoben sind
 
-Mit **Nur lesen** sind die Schalter gesperrt und nennen den Grund. Solange ein Kalender keine Person hat, ist sein Schalter ebenfalls gesperrt und führt zur Zuordnung. Neu hinzugefügte Kalender starten ungeteilt.
+Mit **Nur lesen** sind die Schalter gesperrt und nennen den Grund. Solange ein Kalender keine Person hat, ist sein Schalter ebenfalls gesperrt und verweist auf die Zuordnung daneben. Neu hinzugefügte Kalender starten ungeteilt.
 
 **Handykalender** bekommen dieselben Angaben wie Abos: Personen und „Nur Belegt“. Auf einem Handy mit fester Person ist diese vorgeschlagen. Ausgewählt ist anfangs nichts.
 
@@ -113,7 +113,7 @@ Beenden heißt: Die Kopie verschwindet bei der Familie, **das Abo oder der Handy
 - **Verdeckte Termine werden nie mit lesbaren zusammengefasst.** Teilt Person 1 „Grillen“ mit Details und Person 2 nur „Belegt“, stehen dort „Grillen“ bei Person 1 und „Belegt“ bei Person 2. Sonst würde der Termin verraten, wo Person 2 ist. Gleiche Uhrzeiten bleiben sichtbar und lassen Vermutungen zu. Das ist der Preis dafür, belegte Zeit zu zeigen.
 - **Als privat markierte Termine** (ICS `CLASS:PRIVATE`/`CONFIDENTIAL`, Android `ACCESS_LEVEL` privat oder vertraulich) werden genauso behandelt.
 - **Abgelehnte Einladungen** werden nicht geteilt. Den Zu- oder Absagestatus selbst überträgt HomeWally nie.
-- Wird „Nur Belegt“ nachträglich eingeschaltet, ersetzt der nächste Abgleich die Details sofort. Geräte, die gerade offline sind, zeigen sie bis zur nächsten Verbindung. Der Hinweis am Schalter sagt das.
+- Wird „Nur Belegt“ nachträglich eingeschaltet, ersetzt der nächste Abgleich die Details sofort. Geräte, die gerade offline sind, zeigen sie bis zur nächsten Verbindung. Werden die Details eines geteilten Kalenders wieder gezeigt, fragt HomeWally vorher nach.
 - Teilnehmerlisten, Organisatoren und Anhänge werden nie übertragen. Notizen werden auf 500 Zeichen gekürzt.
 - Fehler- und Konfliktmeldungen nennen den Kalender, nie einen Termin.
 
@@ -149,7 +149,7 @@ Ein Dokument pro Termin wäre zu teuer: Jede Änderung kostet zwei Schreibvorgä
 
 | Eintrag | Kennung | Inhalt |
 |---|---|---|
-| Kalender | `cal:<calendarId>` | `kind: 'calendar'`, `source` (`ics`/`android`), `name`, `memberIds`, `publisherId`, `status` (`ok`/`error`), `loadedAt` |
+| Kalender | `cal:<calendarId>` | `kind: 'calendar'`, `source` (`ics`/`android`), `name`, `memberIds`, `status` (`ok`/`error`), `loadedAt` |
 | Monat | `mon:<calendarId>:<YYYY-MM>` | `kind: 'month'`, `events: SharedFeedEvent[]` |
 
 ```ts
@@ -174,8 +174,8 @@ type SharedFeedEvent = {
 - **Personen und Name** stehen nur beim Kalender. Eine neue Zuordnung ändert ein Dokument, nicht alle Monate.
 - **Feste Reihenfolge:** Termine nach Beginn, dann `id`. Gleicher Inhalt erzeugt keinen Schreibvorgang.
 - **`loadedAt`** wird nur bei geändertem Inhalt oder Status und sonst höchstens alle 6 Stunden geschrieben.
-- **`calendarId`** ist zufällig. Die Android-Kalendernummer und der Kontoname verlassen das Handy nicht. Der Kalendername schon. Ist er eine E-Mail-Adresse, schlägt HomeWally stattdessen den Namen der Person vor.
-- **`publisherId`** ist eine zufällige lokale Kennung, keine Firebase-UID. Nur dieses Gerät ändert den Kalender, andere dürfen ihn nur entfernen.
+- **`calendarId`** ist zufällig und entsteht bei jedem Einschalten neu. Verspätete Antworten zu einem beendeten Kalender können ihn so nie zurückbringen. Die Android-Kalendernummer und der Kontoname verlassen das Handy nicht. Der Kalendername schon. Ist er eine E-Mail-Adresse, schlägt HomeWally stattdessen den Namen der Person vor.
+- **Wem ein Kalender gehört,** weiß nur das teilende Gerät selbst (`fc.calendarShares`). Es allein ändert ihn, andere dürfen ihn nur entfernen. Für Rollenwechsel und Sperre erkennt das Admin-Gerät ihn am Schreibvermerk `writer` des Familienbestands.
 - **Größengrenze:** höchstens 200 kB je Monat. Darüber entfallen zuerst die Notizen. Reicht das nicht, wird der Kalender nicht geteilt und der Grund angezeigt. Termine nie still weglassen.
 
 ### Ein Termin, mehrere Kalender
@@ -195,7 +195,7 @@ type SharedFeedEvent = {
 1. **Gleiche Kennung:** `id` und bei Serien zusätzlich `occ` sind gleich. Die Startzeit zählt nicht mit, damit ein verschobener Termin derselbe bleibt. Findet eine Serie mehrmals am Tag statt, zählt dort die ursprüngliche Uhrzeit mit.
 2. **Ersatzregel:** Titel (ohne Unterschiede bei Groß- und Kleinschreibung oder Leerzeichen), Beginn, Ende und Ganztägigkeit sind exakt gleich. Die Orte sind gleich oder einer fehlt. Die Kopien stammen aus verschiedenen Kalendern.
 
-Verdeckte Termine nehmen an beiden Regeln nicht teil. Ähnliche Titel oder Zeiten reichen nie.
+Verdeckte Termine nehmen an beiden Regeln nicht teil. Nur untereinander gilt: Mehrere verdeckte Termine derselben Personen zur exakt gleichen Zeit stehen als ein „Belegt“ da. Ähnliche Titel oder Zeiten reichen nie.
 
 **Was der zusammengefasste Termin zeigt**
 
@@ -267,8 +267,8 @@ Die Firestore-Regeln lassen nur bekannte Bereiche zu. Bestehende Familien brauch
 | 5 | Einstellungen, Hinweise, Beenden samt Rückfragen bei Rollenwechsel, Sperre und Trennen, Erinnerungsregel, Texte in DE und EN | `src/settings/CalendarsTab.tsx`, `src/settings/FamilyConnection.tsx`, `src/components/EventReminders.tsx`, `src/i18n/` |
 | 6 | Anleitungen, Datenschutzseite und deren Hosting-Kopie, Sync-Specs | `docs/`, `public/privacy.html`, `specs/` |
 
-- **Sicherung:** Geteilte Kalender, Teilen-Schalter, Auswahl der Handykalender, `publisherId` und der lokale Schlüssel kommen nicht in den Export. Eine Sicherung des Tablets auf einem Handy darf dort nicht das Teilen starten.
-- **Demo:** Die Beispielfamilie zeigt geteilte Kalender mit einem gemeinsamen Termin, ohne etwas zu laden.
+- **Sicherung:** Geteilte Kalender, Teilen-Schalter, Auswahl der Handykalender und der lokale Schlüssel kommen nicht in den Export. Eine Sicherung des Tablets auf einem Handy darf dort nicht das Teilen starten.
+- **Demo:** Die Beispielfamilie zeigt gemeinsame Termine mit mehreren Personen. Der Schalter erscheint dort nicht, weil es keine Familienverbindung gibt.
 - **Sprache:** Geteilte Termine werden vorgelesen. Ändern und Löschen lehnt die App mit demselben Hinweis ab wie bei Abos.
 - **Reihenfolge:** Schritte 1 bis 4 gehen erst zusammen mit Schritt 5 in ein Release.
 

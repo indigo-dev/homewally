@@ -25,7 +25,7 @@ GEMACHT FÜRS WAND-TABLET
 • 8 Designs (inkl. HomeWally-Design & Glas-Stile) im Hell- und Dunkelmodus sowie vollständiger JSON-Export/Import.
 
 DATENSCHUTZ
-Keine Registrierung, keine Werbung, kein Tracking. Ohne Familienverbindung bleiben deine Einträge lokal. Mit Familienverbindung werden die Einträge aktiver Familien-Wapps in deinem Firebase-Projekt bei Google gespeichert, auch Gesundheit, Medikamente, Training und Ausgaben, ohne Ende-zu-Ende-Verschlüsselung. Fotos, Zyklusdaten und externe Kalenderlinks werden nie darüber geteilt. Die optionale Kamera-Berechtigung wird ausschließlich lokal im Arbeitsspeicher für QR-Einladungen genutzt.
+Keine Registrierung, keine Werbung, kein Tracking. Ohne Familienverbindung bleiben deine Einträge lokal. Mit Familienverbindung werden die Einträge aktiver Familien-Wapps in deinem Firebase-Projekt bei Google gespeichert, auch Gesundheit, Medikamente, Training und Ausgaben, ohne Ende-zu-Ende-Verschlüsselung. Fotos, Zyklusdaten und Kalenderlinks werden nie darüber geteilt, Termine aus externen Kalendern nur auf Wunsch. Die optionale Kamera-Berechtigung wird ausschließlich lokal im Arbeitsspeicher für QR-Einladungen genutzt.
 
 QUELLEN & HINWEISE
 HomeWally ist keine Behörden-App und vertritt keine staatliche Stelle. Amtliche Warnungen: NINA/BBK (https://warnung.bund.de) und Deutscher Wetterdienst (https://www.dwd.de) über Bright Sky. Maßgeblich sind die Originalquellen. HomeWally ist kein Medizinprodukt und ersetzt keine ärztliche Beratung.

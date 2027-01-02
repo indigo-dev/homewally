@@ -130,6 +130,23 @@ describe('recurring events', () => {
     const evs = parseIcs(text, ...range('2026-05-01', '2026-06-01')).sort((a, b) => a.start.getTime() - b.start.getTime());
     expect(evs.map((e) => local(e.start))).toEqual(['2026-05-04 08:00', '2026-05-06 12:00', '2026-05-07 08:00', '2026-05-08 08:00']);
     expect(evs[1].title).toBe('Frühdienst (verschoben)');
+    expect(evs.map((e) => e.occurrence)).toEqual(['2026-05-04', '2026-05-06', '2026-05-07', '2026-05-08']);
+  });
+
+  it('knows the version, and a refusal only if the calendar belongs to the invited person', () => {
+    const event = [
+      'UID:g',
+      'DTSTART:20260504T080000Z',
+      'DTEND:20260504T090000Z',
+      'SEQUENCE:3',
+      'SUMMARY:Grillen',
+      'ATTENDEE;PARTSTAT=DECLINED:mailto:Max@example.com',
+    ];
+    const named = (name: string) => ics(event).replace('CALNAME:Familie', `CALNAME:${name}`);
+    const read = (text: string) => parseIcs(text, ...range('2026-05-01', '2026-06-01'))[0];
+    expect(read(named('max@example.com'))).toMatchObject({ sequence: 3, declined: true });
+    expect(read(named('lena@example.com')).declined).toBeUndefined();
+    expect(read(ics(event)).occurrence).toBeUndefined();
   });
 
   it('finds the last Friday of the month (BYDAY=-1FR)', () => {

@@ -40,6 +40,7 @@ import { buildCurrentLocalNotifications, localNotificationSettingsStore } from '
 import { remindersStore } from './lib/reminders';
 import { wasteStore, wasteSettingsStore } from './lib/waste';
 import { startWasteIcsRefresh } from './lib/wasteIcsRefresh';
+import { startCalendarSharing } from './lib/sharedCalendarPublisher';
 import { medsStore } from './lib/meds';
 import { birthdays as birthdaysStore, nextBirthdayInfo } from './lib/birthdays';
 import { specialDay } from './lib/specialDay';
@@ -669,6 +670,9 @@ export function App() {
 
   // Keep a subscribed waste calendar current even if nobody opens the waste view
   useEffect(() => startWasteIcsRefresh(), []);
+
+  // Load the calendars this device shares with the family, whichever view is open
+  useEffect(() => startCalendarSharing(), []);
 
   // Keep native Android OS-local notifications synchronized whenever relevant stores change
   useEffect(() => {

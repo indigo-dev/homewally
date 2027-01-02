@@ -17,7 +17,9 @@ import com.getcapacitor.annotation.CapacitorPlugin;
 import com.getcapacitor.annotation.Permission;
 import com.getcapacitor.annotation.PermissionCallback;
 
+import java.util.HashMap;
 import java.util.HashSet;
+import java.util.Map;
 import java.util.Set;
 import java.util.TimeZone;
 
@@ -78,6 +80,15 @@ public class CalendarBridgePlugin extends Plugin {
             return;
         }
 
+        Map<Long, EventMeta> metas;
+        try {
+            metas = readMeta(allowed);
+        } catch (Exception e) {
+            // Without it private events would be shown with details, so nothing is better.
+            call.reject("events_read_failed", e);
+            return;
+        }
+
         Uri.Builder builder = CalendarContract.Instances.CONTENT_URI.buildUpon();
         ContentUris.appendId(builder, startMs);
         ContentUris.appendId(builder, endMs);
@@ -118,6 +129,7 @@ public class CalendarBridgePlugin extends Plugin {
                     if (loc != null && !loc.trim().isEmpty()) ev.put("location", loc.trim());
                     String desc = cursor.getString(7);
                     if (desc != null && !desc.trim().isEmpty()) ev.put("notes", desc.trim());
+                    putMeta(ev, metas, cursor.getLong(0), cursor.getLong(3));
                     out.put(ev);
                 }
             }
@@ -127,6 +139,75 @@ public class CalendarBridgePlugin extends Plugin {
         } catch (Exception e) {
             call.reject("events_read_failed", e);
         }
+    }
+
+    /** Details that only the event itself has, not its single occurrences. */
+    private static class EventMeta {
+        String uid;
+        boolean series;
+        long originalId;
+        long originalStart;
+        boolean isPrivate;
+        boolean declined;
+    }
+
+    private Map<Long, EventMeta> readMeta(Set<String> calendarIds) {
+        Map<Long, EventMeta> out = new HashMap<>();
+        StringBuilder where = new StringBuilder(CalendarContract.Events.CALENDAR_ID).append(" IN (");
+        for (int i = 0; i < calendarIds.size(); i++) where.append(i == 0 ? "?" : ",?");
+        where.append(")");
+        String[] projection = new String[] {
+            CalendarContract.Events._ID,
+            CalendarContract.Events.UID_2445,
+            CalendarContract.Events._SYNC_ID,
+            CalendarContract.Events.ACCOUNT_TYPE,
+            CalendarContract.Events.RRULE,
+            CalendarContract.Events.RDATE,
+            CalendarContract.Events.ORIGINAL_ID,
+            CalendarContract.Events.ORIGINAL_INSTANCE_TIME,
+            CalendarContract.Events.ACCESS_LEVEL,
+            CalendarContract.Events.SELF_ATTENDEE_STATUS
+        };
+        try (Cursor cursor = getContext().getContentResolver().query(
+            CalendarContract.Events.CONTENT_URI, projection, where.toString(), calendarIds.toArray(new String[0]), null
+        )) {
+            if (cursor == null) throw new IllegalStateException("no_cursor");
+            while (cursor.moveToNext()) {
+                EventMeta meta = new EventMeta();
+                meta.uid = cursor.getString(1);
+                if (meta.uid == null || meta.uid.trim().isEmpty()) meta.uid = googleUid(cursor.getString(2), cursor.getString(3));
+                meta.series = !isBlank(cursor.getString(4)) || !isBlank(cursor.getString(5));
+                meta.originalId = cursor.isNull(6) ? 0 : cursor.getLong(6);
+                meta.originalStart = cursor.isNull(7) ? 0 : cursor.getLong(7);
+                int access = cursor.getInt(8);
+                meta.isPrivate = access == CalendarContract.Events.ACCESS_PRIVATE || access == CalendarContract.Events.ACCESS_CONFIDENTIAL;
+                meta.declined = cursor.getInt(9) == CalendarContract.Attendees.ATTENDEE_STATUS_DECLINED;
+                out.put(cursor.getLong(0), meta);
+            }
+        }
+        return out;
+    }
+
+    private static boolean isBlank(String value) {
+        return value == null || value.trim().isEmpty();
+    }
+
+    /** Google names its own appointments after their sync id. A changed occurrence carries a date suffix. */
+    private static String googleUid(String syncId, String accountType) {
+        if (isBlank(syncId) || !"com.google".equals(accountType)) return null;
+        return syncId.replaceFirst("_R?\\d{8}(T\\d{6}Z?)?$", "") + "@google.com";
+    }
+
+    private static void putMeta(JSObject ev, Map<Long, EventMeta> metas, long id, long begin) {
+        EventMeta meta = metas.get(id);
+        if (meta == null) return;
+        EventMeta series = meta.originalId > 0 ? metas.get(meta.originalId) : null;
+        String uid = series != null && !isBlank(series.uid) ? series.uid : meta.uid;
+        if (!isBlank(uid)) ev.put("uid", uid.trim());
+        if (meta.originalStart > 0) ev.put("occurrenceMs", meta.originalStart);
+        else if (meta.series) ev.put("occurrenceMs", begin);
+        if (meta.isPrivate) ev.put("isPrivate", true);
+        if (meta.declined) ev.put("declined", true);
     }
 
     @PluginMethod

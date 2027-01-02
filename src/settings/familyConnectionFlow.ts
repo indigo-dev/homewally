@@ -91,12 +91,15 @@ export function resolveSyncFlow(s: SyncFlowInput, ctx: SyncFlowContext): Resolve
 }
 
 /** The shopping list may be fine while another area is stuck. The headline must not claim "in sync" then. */
+/** A family whose project still has the previous rules: everything else works, only shared calendars wait for the upgrade. */
+export const needsNewRules = (issue: { code: string; domain?: string }) => issue.domain === 'sharedCalendars' && issue.code === 'blocked';
+
 export function overallSyncStatus<T extends string>(
   status: T,
-  domainSync?: { issues: readonly { code: string }[]; conflicts: readonly unknown[] } | null,
+  domainSync?: { issues: readonly { code: string; domain?: string }[]; conflicts: readonly unknown[] } | null,
 ): T | 'conflict' | 'quota' | 'retry' | 'areaIssue' {
   if (!domainSync || (status !== 'synced' && status !== 'reader')) return status;
-  const codes = new Set(domainSync.issues.map((issue) => issue.code));
+  const codes = new Set(domainSync.issues.filter((issue) => !needsNewRules(issue)).map((issue) => issue.code));
   if (codes.has('blocked')) return 'areaIssue';
   if (domainSync.conflicts.length > 0) return 'conflict';
   if (codes.has('quota')) return 'quota';

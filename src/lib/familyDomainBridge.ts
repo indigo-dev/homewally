@@ -48,6 +48,7 @@ import { presenceStore } from './presence';
 import { remindersStore } from './reminders';
 import { parseSchool, parseTimetable } from './school';
 import { schoolExtrasStore } from './schoolExtras';
+import { createSharedCalendarsAdapter, resetSharedCalendars, sharedCalendars } from './sharedCalendarStore';
 import { defaultStudySettings, sanitizeStudySettings, studySettingsStore, studyStore } from './study';
 import { trainingStore } from './training';
 import { wasteStore } from './waste';
@@ -63,9 +64,17 @@ export interface DomainStoreAdapter {
   apply(activeRecords: Record<string, Record<string, unknown>>, removedIds: readonly string[]): void;
   /** Subscribes to local store changes; callback is NOT fired while `apply()` is executing. */
   subscribe(listener: () => void): () => void;
+  /** Only for areas where a record belongs to one device: whether this device may change it. */
+  mayWrite?(type: 'put' | 'delete', id: string): boolean;
+  /** Decides a conflict without asking. */
+  settle?(id: string, local: 'active' | 'removed', remote: 'active' | 'removed'): 'local' | 'family';
+  /** Called after every complete round with the server, `ids` are the records it has. */
+  synced?(state: { pending: number; ids: readonly string[] }): void;
 }
 
-export type DomainStoreAdapters = Record<ExtendedSyncDomain, DomainStoreAdapter>;
+export type DomainStoreAdapters = Record<ExtendedSyncDomain, DomainStoreAdapter> & {
+  sharedCalendars: ReturnType<typeof createSharedCalendarsAdapter>;
+};
 
 export interface ActiveDomainsSource {
   read(): ExtendedSyncDomain[];
@@ -231,6 +240,8 @@ export function getActiveSyncDomains(): ExtendedSyncDomain[] {
       out.push(dom);
     }
   }
+  // An empty store that is still loading would look like deleted calendars.
+  if (sharedCalendars.isLoaded()) out.push('sharedCalendars');
   return out;
 }
 
@@ -249,10 +260,12 @@ export function createActiveDomainsSource(): ActiveDomainsSource {
       const offMini = miniAppsStore.subscribe(check);
       const offCfg = configStore.subscribe(check);
       const offGames = gamesSettingsStore.subscribe(check);
+      const offShared = sharedCalendars.subscribe(check);
       return () => {
         offMini();
         offCfg();
         offGames();
+        offShared();
       };
     },
   };
@@ -1297,6 +1310,7 @@ export function createDomainStoreAdapters(): DomainStoreAdapters {
     meds: createMedsAdapter(),
     training: createTrainingAdapter(),
     myday: createMyDayAdapter(),
+    sharedCalendars: createSharedCalendarsAdapter(),
   };
   for (const domain of EXTENDED_SYNC_DOMAINS) {
     if (!adapters[domain]) throw new Error(`Missing domain store adapter for ${domain}`);
@@ -1332,6 +1346,7 @@ export function hasLocalSyncedData(): boolean {
  * cycle tracking, photos/frame, app launcher, voice settings & API keys, and Wapp display preferences.
  */
 export function clearSyncedDomainStores(): void {
+  resetSharedCalendars();
   withStorageBatch(() => {
     configStore.set((cur) => ({
       ...cur,

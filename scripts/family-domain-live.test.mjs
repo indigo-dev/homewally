@@ -66,6 +66,8 @@ function makeMockFirestore() {
     finance: {},
     meds: {},
     training: {},
+    myday: {},
+    sharedCalendars: {},
   };
   const cursors = {};
   const watchers = new Map();

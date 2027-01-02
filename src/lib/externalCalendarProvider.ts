@@ -19,7 +19,7 @@ registerCalendarProvider({
   getSnapshot: () => {
     const n = nativeCalendarStore.get();
     const d = davStore.get();
-    return `${n.enabled}:${n.lastSyncedAt ?? 0}:${n.selectedIds.join(',')}|${d.enabled}:${d.cachedEvents.length}:${d.accounts.map((a) => a.lastSyncedAt ?? 0).join(',')}`;
+    return `${n.enabled}:${n.lastSyncedAt ?? 0}:${n.selectedIds.join(',')}:${JSON.stringify(n.options)}|${d.enabled}:${d.cachedEvents.length}:${d.accounts.map((a) => a.lastSyncedAt ?? 0).join(',')}`;
   },
   expand: (range) => [...expandNativeCalendarEvents(nativeCalendarStore.get(), range), ...expandDavCalendarEvents(davStore.get(), range)],
 });

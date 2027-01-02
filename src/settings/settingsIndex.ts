@@ -35,6 +35,7 @@ export const SETTINGS_INDEX: readonly SettingEntry[] = [
     ['settings.calendars.localEnable', 'settings.calendars.localEnableHint'],
     ['settings.calendars.localStored', undefined, { under: 'settings.calendars.localEnable' }],
     ['settings.calendars.subscribed', 'settings.calendars.assignHelp'],
+    ['settings.calendars.share', 'settings.calendars.shareOff', { under: 'settings.calendars.subscribed' }],
     ['settings.device.refresh', 'settings.device.refreshHint', { under: 'settings.calendars.add' }],
     [
       'settings.calendars.nativeCalEnable',

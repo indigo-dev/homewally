@@ -193,7 +193,7 @@ test('settings pair two isolated devices and sync shopping', { timeout: 300000 }
   console.log('Reader on narrow viewport and repeated setup OK');
   assert.ok((await stored(c)).areas > 0);
   const revoked = await c.evaluate(() => globalThis.pilotState().uid);
-  await a.evaluate(async (uid) => (await import('/src/lib/familyPilot.ts')).pilot('revoke', uid), revoked);
+  await a.evaluate(async (uid) => (await import('/src/lib/familyPilot.ts')).pilot('revoke', { uid }), revoked);
   await c.waitForFunction(() => globalThis.pilotState().status === 'revoked');
   await c.waitForFunction(async () => !(await globalThis.indexedDB.databases()).some((db) => db.name === 'fc.family.domains'));
   // Leftovers of a device that lost its connection without a clean disconnect disappear at the next start.

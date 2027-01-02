@@ -131,7 +131,10 @@ export function createPilot({
       ++version;
       privateMode();
       // Confirmed by the server: nothing of the family's areas may stay in the sync storage.
-      if (status === 'revoked') void dropDomainJournals();
+      if (status === 'revoked') {
+        void dropDomainJournals();
+        domains?.sharedCalendars?.reset();
+      }
       preview = undefined;
       update({ devices: null, preview: null, role: null, joined: false, conflicts: [], qr: null, approval: null, blocked: true });
     } else void refresh().catch(() => report('blocked'));
@@ -236,6 +239,7 @@ export function createPilot({
   }
   function closeState(remote) {
     privateMode();
+    domains?.sharedCalendars?.reset();
     localStorage.removeItem(selected);
     localStorage.removeItem('fc.family.pilot.ready');
     if (guestPilot) {
@@ -246,6 +250,7 @@ export function createPilot({
     status = 'idle';
     update({
       status,
+      calendarsLeft: false,
       uid: null,
       devices: null,
       diagnostics: null,
@@ -263,6 +268,9 @@ export function createPilot({
       remote,
     });
   }
+  /** Calendars a device shares. It can no longer remove them itself once it may not write. */
+  const calendarsOf = async (uid) =>
+    ((await domainCoordinator?.writtenBy('sharedCalendars', uid)) ?? []).filter((id) => id.startsWith('cal:'));
   const actions = {
     async boot() {
       if (localStorage.getItem(binding)) await open(false);
@@ -286,22 +294,26 @@ export function createPilot({
     },
     async devices() {
       if (view?.role !== 'admin' || !device.isCurrent()) throw Error('Not admin');
-      const devices = (await listDevices(device))
-        .filter((d) => d.uid !== device.uid && d.active)
-        .map(({ uid, role, active }) => ({ uid, role, active }));
+      const devices = [];
+      for (const { uid, role, active } of await listDevices(device))
+        if (uid !== device.uid && active) devices.push({ uid, role, active, calendars: (await calendarsOf(uid)).length });
       update({ devices });
     },
     hideDevices() {
       update({ devices: null });
     },
-    async changeRole({ uid, role }) {
+    async changeRole({ uid, role, removeCalendars = false }) {
       if (!['reader', 'editor'].includes(role) || view?.role !== 'admin' || uid === device.uid) throw Error('Invalid role');
+      const calendars = removeCalendars ? await calendarsOf(uid) : [];
       await setRole(device, uid, role);
+      domains?.sharedCalendars?.removeShared(calendars);
       await actions.devices();
     },
-    async revoke(uid) {
+    async revoke({ uid, removeCalendars = false }) {
       if (view?.role !== 'admin' || uid === device.uid) throw Error('Not admin');
+      const calendars = removeCalendars ? await calendarsOf(uid) : [];
       await revoke(device, uid);
+      domains?.sharedCalendars?.removeShared(calendars);
       await actions.devices();
     },
     async scan(input) {
@@ -398,7 +410,7 @@ export function createPilot({
       preview?.cancel();
       exit?.cancel();
       preview = exit = restore = undefined;
-      update({ preview: null, exit: null, restore: null });
+      update({ preview: null, exit: null, restore: null, calendarsLeft: false });
     },
     family: activate,
     private() {
@@ -433,7 +445,7 @@ export function createPilot({
     },
     async exit() {
       exit = session ? await session.prepareExit('disconnect') : { pending: 0, remote: 'admin-required' };
-      update({ exit });
+      update({ exit, calendarsLeft: false });
     },
     async reset() {
       if (session) {
@@ -446,8 +458,13 @@ export function createPilot({
       }
       closeState('reset');
     },
-    async disconnect() {
+    /** `force`: leave although the shared calendars could not be removed from the family. */
+    async disconnect({ force = false } = {}) {
       let remote;
+      if (session && !force && (await domains?.sharedCalendars?.stopSharingAll()) === false) {
+        update({ calendarsLeft: true });
+        return;
+      }
       if (session) {
         const result = await exit.confirm({ discardPending: true, acceptRemote: true });
         remote = result.membership;

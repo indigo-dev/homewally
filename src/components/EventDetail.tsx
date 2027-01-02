@@ -103,7 +103,12 @@ export function EventDetail({
           </div>
         )}
         {event.notes && <p className="event-notes">{event.notes}</p>}
-        {event.calendarName && <p className="muted small">{t('calendar.calendarOf', { name: event.calendarName })}</p>}
+        {event.calendarName && (
+          <p className="muted small">
+            {t('calendar.calendarOf', { name: event.calendarName })}
+            {event.origin?.shared && ` · ${t('calendar.sharedReadOnly')}`}
+          </p>
+        )}
         {stale && <p role="alert">{t('calendar.local.changed')}</p>}
         <div className="modal-actions">
           {source && !stale && (!series || event.occurrenceDate) && onDelete && (

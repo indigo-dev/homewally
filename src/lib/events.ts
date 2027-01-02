@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useState, useSyncExternalStore } from 'react';
 import type { CalEvent, CalendarSource, DateRange, Member } from '../types';
 import { addDays, dayKey, overlaps } from './dates';
 import { parseIcs, icsCalendarName } from './ics';
@@ -8,9 +8,12 @@ import { configStore } from './config';
 import { expandLocalEvents, localEvents } from './localEvents';
 import '../modules/registerCalendarProviders';
 import { useMiniAppCalendarEvents } from '../modules/calendarProviders';
+import { combineCalendars, isStale } from './sharedCalendars';
+import { ownShareIds, sharedIndex, subscribeShared } from './sharedCalendarStore';
 import { arrayOf, isString, storage, usePersisted } from './persisted';
 import { fetchIcs, TEXT_TTL_MS, type Proxy } from './icsFetch';
-import { t } from '../i18n';
+import { onMinute } from './clock';
+import { t, useLanguage } from '../i18n';
 
 export type CalStatus = { state: 'ok' } | { state: 'error'; message: string };
 
@@ -84,10 +87,19 @@ export async function testCalendarLink(proxy: Proxy, url: string): Promise<{ nam
 }
 
 function calendarEvents(text: string, cal: CalendarSource, range: DateRange): CalEvent[] {
-  return parseIcs(text, range.start, range.end).map((e) => {
+  const shown = parseIcs(text, range.start, range.end).filter((e) => !e.declined);
+  return shown.map((e) => {
     const hideDetails = Boolean(cal.busyOnly || e.isPrivate);
     return {
-      key: `${e.uid}|${e.start.getTime()}`,
+      // A hidden event never joins the readable copy of somebody else. That would reveal what it is about.
+      key: `${hideDetails ? `busy:${cal.id}|` : ''}${e.uid}|${e.start.getTime()}`,
+      origin: {
+        calendar: `ics:${cal.id}`,
+        uid: e.uid,
+        occurrence: e.occurrence,
+        sequence: e.sequence,
+        ...(hideDetails ? { busy: true } : {}),
+      },
       title: hideDetails ? t('calendar.busyTitle') : e.title,
       start: e.start,
       end: e.end.getTime() > e.start.getTime() ? e.end : new Date(e.start.getTime() + (e.allDay ? 86400000 : 15 * 60000)),
@@ -103,7 +115,7 @@ function calendarEvents(text: string, cal: CalendarSource, range: DateRange): Ca
 
 /** Merges the same meeting appearing in several family members' calendars into one event. */
 /** Entries that concern the whole household even when one person is named (the cook of a meal, a birthday). */
-const isHouseholdEvent = (e: CalEvent) => Boolean(e.birthdayId) || e.sourceModuleId === 'meals';
+export const isHouseholdEvent = (e: CalEvent) => Boolean(e.birthdayId) || e.sourceModuleId === 'meals';
 
 /**
  * Applies the calendar's person filter. With a selection, entries that only concern other people are hidden;
@@ -158,6 +170,8 @@ export interface EventsState {
   /** per calendar id */
   status: Record<string, CalStatus>;
   lastUpdated?: Date;
+  /** names of family calendars that nobody has loaded for a long time */
+  outdated?: string[];
 }
 
 const SLAB_PAD_BEFORE_DAYS = 35;
@@ -185,6 +199,19 @@ export function calendarRefreshFallback(range: DateRange, cached: CalEvent[], pr
 }
 
 const slabCache = new Map<string, SlabEntry>();
+
+function subscribeOutdated(listener: () => void) {
+  const offs = [subscribeShared(listener), onMinute(listener)];
+  return () => offs.forEach((off) => off());
+}
+/** As one text, so nothing renders again until it really changes. */
+function outdatedNames(): string {
+  const now = Date.now();
+  return sharedIndex()
+    .calendars.filter((c) => !ownShareIds().has(c.id) && isStale(c, now))
+    .map((c) => c.name)
+    .join('\n');
+}
 
 export function useEvents(
   range: DateRange,
@@ -317,6 +344,9 @@ export function useEvents(
     useMemo(() => ({ region: demoRegion, showPublic: true, showSchool: true }), [demoRegion]),
   );
 
+  const shared = useSyncExternalStore(subscribeShared, sharedIndex, sharedIndex);
+  const ownShares = useSyncExternalStore(subscribeShared, ownShareIds, ownShareIds);
+  useLanguage();
   const events = useMemo(() => {
     const base = demoFree.size ? baseState.events.filter((e) => !isDemoSchool(e) || !demoFree.has(dayKey(e.start))) : baseState.events;
     const extras: CalEvent[][] = [];
@@ -328,8 +358,14 @@ export function useEvents(
     if (miniAppEvents.length > 0) {
       extras.push(miniAppEvents);
     }
-    return extras.length ? merge([base, ...extras]) : base;
-  }, [baseState.events, demoFree, localEnabled, local, miniAppEvents, members, range]);
+    const all = extras.length ? merge([base, ...extras]) : base;
+    const external = all.filter((e) => e.origin);
+    if (!external.length && !shared.events.length) return all;
+    return merge([all.filter((e) => !e.origin), combineCalendars(external, shared, range, ownShares)]);
+  }, [baseState.events, demoFree, localEnabled, local, miniAppEvents, members, range, shared, ownShares]);
 
-  return { ...baseState, events };
+  const names = useSyncExternalStore(subscribeOutdated, outdatedNames, outdatedNames);
+  const outdated = useMemo(() => (names ? names.split('\n') : []), [names]);
+
+  return { ...baseState, events, outdated };
 }

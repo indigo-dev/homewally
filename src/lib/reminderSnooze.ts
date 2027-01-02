@@ -9,6 +9,9 @@ const GRACE = 2 * 60 * 60_000;
 export type Snoozes = Readonly<Record<string, number>>;
 
 export const eventKey = (event: CalEvent) => `event:${event.key}:${event.start.getTime()}`;
+/** Also the keys of joined copies: an event keeps its snooze when somebody else shares it meanwhile. */
+export const eventKeys = (event: CalEvent) => unique([event.key, ...(event.aliasKeys ?? [])]).map((key) => eventKey({ ...event, key }));
+const unique = (keys: string[]) => [...new Set(keys)];
 export const deadlineKey = (item: ReminderItem) => `deadline:${item.id}:${item.dueDate}`;
 
 function recent(raw: unknown, now: number): Snoozes {

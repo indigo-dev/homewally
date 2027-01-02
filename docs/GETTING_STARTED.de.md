@@ -29,7 +29,9 @@ Jedes verbundene Gerät hat genau eine Rolle. Sie gilt für das Gerät, nicht f�
 - **Warum nicht das Tablet als Admin?** Es hängt offen an der Wand. Wer davorsteht, könnte Geräte einladen oder aussperren. Ein Handy ist gesperrt und gehört einer Person.
 - **Es gibt genau ein Admin-Gerät.** Es wird als erstes verbunden. Die anderen Geräte gleichen sich auch ab, wenn es ausgeschaltet ist.
 - **Neue Geräte dürfen zunächst nur lesen.** Wähle für das Tablet beim Freigeben **Bearbeiten**.
-- **Kalender-Links gehören meist aufs Tablet.** Es läuft durchgehend, und die Android-App lädt sie direkt. Abholtermine aus einem Müll-Abo erreichen von dort alle Geräte. Andere abonnierte Kalender siehst du nur auf dem Gerät, auf dem du sie einträgst.
+- **Kalender-Links gehören meist aufs Tablet.** Es läuft durchgehend, und die Android-App lädt sie direkt. Abholtermine aus einem Müll-Abo erreichen von dort alle Geräte. Andere abonnierte Kalender siehst du zuerst nur auf dem Gerät, auf dem du sie einträgst. Mit dem Schalter **Mit Familie teilen** am Kalender erscheinen ihre Termine auf allen Geräten.
+- **Kalender vom Android-Handy** lassen sich genauso teilen, zum Beispiel ein Google-Kalender ohne Link. Sie werden nur aktualisiert, solange HomeWally auf diesem Handy offen ist. Für ein iPhone trägst du den Link des Kalenders am Tablet ein.
+- **Jeder gemeinsame Termin erscheint nur einmal,** mit allen Personen, die ihn im Kalender haben. Dein Arbeitskalender bleibt privat, solange du ihn nicht teilst.
 
 Daneben gibt es die Person, der das **Google-Konto** des Firebase-Projekts gehört. Sie kann alle geteilten Einträge lesen und bei Verlust des Admin-Handys ein neues bestimmen. Am einfachsten ist es, wenn ihr auch das Admin-Handy gehört.
 
@@ -73,7 +75,7 @@ Rollen änderst du später auf dem Admin-Handy unter **Verbundene Geräte**.
 
 - **Ohne Verbindung** bleiben deine Einträge auf dem jeweiligen Gerät. Zwei Geräte wissen dann nichts voneinander.
 - **Mit Verbindung** liegen die geteilten Einträge in deinem Firebase-Projekt bei Google. Dazu gehören auch Gesundheit, Medikamente und Ausgaben, wenn du diese Wapps nutzt. Alle verbundenen Geräte und die Person mit dem Google-Konto können sie lesen. Es gibt keine Ende-zu-Ende-Verschlüsselung.
-- **Immer nur auf dem Gerät** bleiben Zyklus, Fotos, abonnierte Kalender-Links und API-Schlüssel.
+- **Immer nur auf dem Gerät** bleiben Zyklus, Fotos, abonnierte Kalender-Links und API-Schlüssel. Termine aus einem Kalender sehen die anderen nur, wenn du ihn teilst.
 - **„Wem gehört dieses Gerät?“ ist keine Sperre.** Wer dein Handy entsperrt, kann auch die anderen Personen ansehen.
 - **Ohne Internet** läuft HomeWally weiter. Änderungen werden später abgeglichen.
 - **Handy oder Tablet verloren?** Entziehe ihm auf dem Admin-Handy den Zugriff. Bereits geladene Einträge auf dem Gerät löscht das nicht.
