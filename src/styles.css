@@ -1235,7 +1235,11 @@
     min-height: 0;
     height: auto;
   }
-  /* Seven days only; skipped off-screen days would make jumps to a day inexact */
+  /* useDayList keeps the place itself when weeks are added above */
+  .overview-phone .week-agenda .agenda {
+    overflow-anchor: none;
+  }
+  /* skipped off-screen days would make jumps to a day inexact */
   .week-agenda .agenda-day {
     content-visibility: visible;
   }
